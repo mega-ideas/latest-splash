@@ -50,7 +50,7 @@ export default function BalanceCard({ overview, actions }: { overview: Overview;
       <p className="jade-balance-big mt-4 tabular-nums">
         {b ? <>{whole}{cents ? <span className="jade-dec">.{cents}</span> : null}<span className="ml-2 align-baseline text-lg font-bold tracking-normal text-[var(--mint-slab)]">USDC</span></> : 'Not available'}
       </p>
-      {overview.balanceError ? <div className="mt-3"><Note tone="error">{overview.balanceError}</Note></div> : null}
+      {overview.balanceError ? <div className="mt-3 rounded-xl bg-white"><Note tone="error">{overview.balanceError}</Note></div> : null}
       {b ? (
         <dl className="mt-4 grid gap-3 sm:grid-cols-2">
           <div className="jade-tile px-4 py-3">
@@ -71,7 +71,7 @@ export default function BalanceCard({ overview, actions }: { overview: Overview;
               <>
                 <dt className="text-sm font-bold">On hold, not spent</dt>
                 <dd>
-                  <p className="mt-1.5 font-mono text-2xl font-semibold tabular-nums">{formatUsdc(held)}<span className="ml-1 text-xs text-[var(--ink-faint)]">USDC</span></p>
+                  <p className="mt-1.5 font-mono text-2xl font-semibold tabular-nums">{formatUsdc(held)}<span className="ml-1 text-xs text-[var(--ink-sub)]">USDC</span></p>
                   <div className="jade-bar mt-2" aria-hidden="true"><i style={{ width: share(held) }} /></div>
                   <p className="mt-1.5 text-[12.5px] font-semibold text-[var(--warn-ink)]">{held > 0n ? 'Screened first; not spent until it clears.' : 'Nothing on hold.'}</p>
                 </dd>

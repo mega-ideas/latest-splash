@@ -7831,7 +7831,7 @@ button.iso-product-row {
 .jade-balance {
   border: 2px solid var(--ink-outline);
   border-radius: 20px;
-  background: url(/jade/grain-gs85.png) 0 0 / 240px 240px repeat, radial-gradient(120% 90% at 85% 0%, var(--teal-glow), var(--teal-base) 55%, var(--teal-deep));
+  background: url(/jade/grain-gs85.png) 0 0 / 240px 240px repeat, radial-gradient(120% 90% at 85% 0%, #1B6772, var(--teal-base) 55%, var(--teal-deep)); /* the glow a shade under --teal-glow, so mint and white text keep 4.5:1 on it */
   box-shadow: var(--jade-slab);
   color: #fff;
 }
