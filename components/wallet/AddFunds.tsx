@@ -339,7 +339,7 @@ function WaysIn({ funding, cctpLabels, value, onChange }: { funding: FundingOpti
               {w.off ? <Pill tone="wait">Coming</Pill> : null}
             </span>
             <span className="text-base font-extrabold text-[var(--ink-outline)]">{w.title}</span>
-            <span className="text-[13px] leading-5 text-[#4C6A70]">{w.line}</span>
+            <span className="text-[13px] leading-5 text-[var(--ink-body)]">{w.line}</span>
           </button>
         );
       })}

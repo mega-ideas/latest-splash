@@ -7752,6 +7752,14 @@ button.iso-product-row {
    colours (--ok-bg, --warn-*, --error-*) take Jade's values, so the
    wallet's pills, notes and pop-ups follow without their own copies.
    ═══════════════════════════════════════════════════════════════════ */
+/* The few Jade colours the wallet's pieces use outside the Wallet page too
+   (the top-up panels on Transfer). New names, so nothing else changes. */
+:root {
+  --mint-jade: #12A383;
+  --mint-slab: #BFE3D9;
+  --jade-mist: #D5EEE8;
+  --ink-body: #4C6A70;
+}
 .jade {
   --teal-base: #155561;
   --teal-deep: #0E4B52;

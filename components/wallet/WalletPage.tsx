@@ -156,7 +156,7 @@ function MoneyLocked({ reason }: { reason: string }) {
         <Lock className="h-6 w-6 text-[var(--ink-outline)]" aria-hidden="true" />
       </span>
       <h2 id="money-locked-title" className="text-2xl font-black tracking-tight text-[var(--ink-outline)]">Money opens after your business check</h2>
-      <p className="max-w-xl text-sm leading-6 text-[#4C6A70]">Until your business is verified, nothing comes in or goes out, on any chain or coin. {reason}</p>
+      <p className="max-w-xl text-sm leading-6 text-[var(--ink-body)]">Until your business is verified, nothing comes in or goes out, on any chain or coin. {reason}</p>
       <Link href="/dashboard/setup" className="dash-btn dash-btn-gold inline-flex min-h-11 items-center !px-5 !py-2 !text-[14px]">Continue your business check</Link>
     </section>
   );

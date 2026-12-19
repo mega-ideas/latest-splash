@@ -178,7 +178,7 @@ export default function CctpTopUp({ intentId, destination, chainLabel, wait, bur
       <ol className="divide-y divide-[#326273]/10">
         {rows.map((r) => (
           <li key={r.label} className="flex items-start gap-3 py-2.5">
-            <span className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full ${r.state === 'done' ? 'bg-[#12A383] text-white' : r.state === 'now' ? 'bg-[var(--warn-bg)] text-[var(--warn-ink)]' : 'border border-[#326273]/25 text-transparent'}`} aria-hidden="true">
+            <span className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full ${r.state === 'done' ? 'bg-[var(--mint-jade)] text-white' : r.state === 'now' ? 'bg-[var(--warn-bg)] text-[var(--warn-ink)]' : 'border border-[#326273]/25 text-transparent'}`} aria-hidden="true">
               {r.state === 'done' ? <Check className="h-3.5 w-3.5" strokeWidth={3} /> : <Clock3 className="h-3.5 w-3.5" />}
             </span>
             <span className="min-w-0">

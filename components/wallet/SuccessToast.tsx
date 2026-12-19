@@ -158,5 +158,5 @@ export function FailDetail({ open, lead, rows, onClose, onRetry }: { open: boole
 
 /** The same tick, small, for the right of a "done" heading. */
 export function SuccessMark() {
-  return <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#12A383] text-white" aria-hidden="true"><Check className="h-6 w-6" strokeWidth={3} /></span>;
+  return <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[var(--mint-jade)] text-white" aria-hidden="true"><Check className="h-6 w-6" strokeWidth={3} /></span>;
 }

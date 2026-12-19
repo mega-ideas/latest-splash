@@ -48,7 +48,7 @@ export default function BalanceCard({ overview, actions }: { overview: Overview;
         </span>
       </div>
       <p className="jade-balance-big mt-4 tabular-nums">
-        {b ? <>{whole}{cents ? <span className="jade-dec">.{cents}</span> : null}<span className="ml-2 align-baseline text-lg font-bold tracking-normal text-[#BFE3D9]">USDC</span></> : 'Not available'}
+        {b ? <>{whole}{cents ? <span className="jade-dec">.{cents}</span> : null}<span className="ml-2 align-baseline text-lg font-bold tracking-normal text-[var(--mint-slab)]">USDC</span></> : 'Not available'}
       </p>
       {overview.balanceError ? <div className="mt-3"><Note tone="error">{overview.balanceError}</Note></div> : null}
       {b ? (
@@ -81,10 +81,10 @@ export default function BalanceCard({ overview, actions }: { overview: Overview;
         </dl>
       ) : null}
       {unknown ? (
-        <p className="mt-3 text-[13px] leading-5 text-[#D5EEE8]">Money on hold could not be checked just now, so nothing is offered to spend. Try again shortly.</p>
+        <p className="mt-3 text-[13px] leading-5 text-[var(--jade-mist)]">Money on hold could not be checked just now, so nothing is offered to spend. Try again shortly.</p>
       ) : null}
       {held > 0n ? (
-        <p className="mt-3 text-[13px] leading-5 text-[#D5EEE8]">
+        <p className="mt-3 text-[13px] leading-5 text-[var(--jade-mist)]">
           Money that arrives is screened first. Held money is not spent until it clears.{' '}
           <a href="#funding-history" className="font-semibold text-[var(--mint-bright)] underline underline-offset-2">See why</a>
         </p>
@@ -112,7 +112,7 @@ export default function BalanceCard({ overview, actions }: { overview: Overview;
           <Link href="/dashboard/transfer" className="jade-on-dark inline-flex min-h-11 items-center gap-2 px-4 py-2 text-[14px]">Send a payment<ArrowRight className="h-4 w-4" aria-hidden="true" /></Link>
         </div>
       )}
-      <p className="mt-4 flex items-center gap-2 text-[13px] text-[#BFE3D9]">
+      <p className="mt-4 flex items-center gap-2 text-[13px] text-[var(--mint-slab)]">
         <ShieldCheck className="h-4 w-4" aria-hidden="true" />
         Held by your business. Splash has no key to it.
       </p>

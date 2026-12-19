@@ -180,6 +180,8 @@ export const envSchema = z.object({
    *  are saved unscreened, and reach mainnet only through a named admin's
    *  attestation (lib/server/wallet-screening.ts). */
   CHAINALYSIS_SANCTIONS_API_KEY: opt(str.min(8)),
+  /** The free sanctions-list check: Splash's own copy of OFAC's SDN list (lib/compliance/kyt.ts). Off unless true. */
+  OFAC_SANCTIONS_LIST_ENABLED: flag('false'),
   /** Mainnet fullnode (gRPC-web) for the stablecoin lane, which is mainnet-only
    *  while the rest of the app may run on testnet — so it cannot share
    *  SUI_RPC_URL. Unset: Mysten's public mainnet fullnode. */
@@ -426,6 +428,21 @@ export const envSchema = z.object({
   FUNDING_CCTP_BASE_ENABLED: flag('false'),
   FUNDING_CCTP_ARBITRUM_ENABLED: flag('false'),
   FUNDING_CCTP_SOLANA_ENABLED: flag('false'),
+  /** Other coins by NEAR Intents 1Click (lib/server/funding-near.ts): off unless true.
+   *  In production the route refuses without the partner key. */
+  FUNDING_NEAR_INTENTS_ENABLED: flag('false'),
+  NEAR_INTENTS_API_KEY: optional,
+  NEAR_INTENTS_API_URL: httpsUrl,
+  /** Where the paying wallet of such a top-up is read (lib/server/funding-near-origin.ts). Public nodes when unset. */
+  TRON_API_URL: httpsUrl,
+  TRONGRID_API_KEY: optional,
+  SOLANA_RPC_URL: httpsUrl,
+  /** The business's own receiving account at NEAR Intents (lib/server/funding-receiving.ts). Off unless true. */
+  FUNDING_RECEIVING_ACCOUNT_ENABLED: flag('false'),
+  NEAR_RPC_URL: httpsUrl,
+  /** Splash's NEAR gas account (lib/server/near-relay.ts): a function-call key for intents.near / execute_intents only. Both unset = adding or removing passkeys is off. */
+  NEAR_RELAYER_ACCOUNT_ID: optional,
+  NEAR_RELAYER_PRIVATE_KEY: optional,
   FUNDING_PROVIDER_STRIPE_ENABLED: flag('true'),
   FUNDING_PROVIDER_AIRWALLEX_ENABLED: flag('true'),
 
