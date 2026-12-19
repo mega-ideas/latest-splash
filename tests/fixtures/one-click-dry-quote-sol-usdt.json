@@ -1,0 +1,52 @@
+{
+  "_source": "POST https://1click.chaindefuser.com/v0/quote on 2026-12-18T23:42:11.455Z, sample addresses, no money sent",
+  "_request": {
+    "dry": true,
+    "swapType": "EXACT_INPUT",
+    "slippageTolerance": 50,
+    "originAsset": "nep141:sol-c800a4bd850783ccb82c2b2c7e84175443606352.omft.near",
+    "depositType": "ORIGIN_CHAIN",
+    "destinationAsset": "nep141:sui-c1b81ecaf27933252d31a963bc5e9458f13c18ce.omft.near",
+    "amount": "1000000000",
+    "refundTo": "D6A1UDvjznifpD4jPGiMEVw4wT9KLxUq8XJcPH51Fcrh",
+    "refundType": "ORIGIN_CHAIN",
+    "recipient": "0x00ea18889868519abd2f238966cab9875750bb2859ed3a34debec37781520138",
+    "recipientType": "DESTINATION_CHAIN",
+    "deadline": "2026-12-19T00:12:11.455Z"
+  },
+  "quote": {
+    "amountIn": "1000000000",
+    "amountInFormatted": "1000.0",
+    "amountInUsd": "999.204000000000",
+    "minAmountIn": "1000000000",
+    "amountOut": "998786925",
+    "amountOutFormatted": "998.786925",
+    "amountOutUsd": "998.402392033875",
+    "minAmountOut": "993792990",
+    "timeEstimate": 37,
+    "refundFee": "153227",
+    "withdrawFee": "20000"
+  },
+  "quoteRequest": {
+    "dry": true,
+    "depositMode": "SIMPLE",
+    "swapType": "EXACT_INPUT",
+    "slippageTolerance": 50,
+    "originAsset": "nep141:sol-c800a4bd850783ccb82c2b2c7e84175443606352.omft.near",
+    "depositType": "ORIGIN_CHAIN",
+    "destinationAsset": "nep141:sui-c1b81ecaf27933252d31a963bc5e9458f13c18ce.omft.near",
+    "amount": "1000000000",
+    "refundTo": "D6A1UDvjznifpD4jPGiMEVw4wT9KLxUq8XJcPH51Fcrh",
+    "refundType": "ORIGIN_CHAIN",
+    "recipient": "0x00ea18889868519abd2f238966cab9875750bb2859ed3a34debec37781520138",
+    "recipientType": "DESTINATION_CHAIN",
+    "deadline": "2026-12-19T00:12:11.455Z",
+    "confidentiality": "public",
+    "quoteWaitingTimeMs": 0,
+    "insured": false,
+    "appFees": []
+  },
+  "signature": "ed25519:29QMqLEr1tgBM7YQCUKNALHBiDvrKkmLPJSQ3UkHPbri6wJKnq9Jb8ajKv4dZH6ZE6ET69cMeVC2Etf7UvgKUCcN",
+  "timestamp": "2026-12-18T23:42:13.014Z",
+  "correlationId": "f661bccc-e57a-429d-b5a4-42d4c99287f6"
+}

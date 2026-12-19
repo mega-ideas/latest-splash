@@ -112,7 +112,7 @@ test('the payout is local when the record or the reading names a local currency,
 });
 
 test('an unverified business: a USDC reading is not refused as fiat, and a PHP one still is', async () => {
-  const { invoiceLocalCurrency, laneAccess, FIAT_LOCKED_REASON } = await lane();
+  const { invoiceLocalCurrency, laneAccess, SETUP_REQUIRED_REASON } = await lane();
   const unverified = 'REGISTERED';
 
   // What the route does, in order: read the document, ask which local
@@ -127,7 +127,7 @@ test('an unverified business: a USDC reading is not refused as fiat, and a PHP o
   assert.equal(invoiceLocalCurrency('PHP', php.currency), 'PHP');
   const access = laneAccess(unverified, 'FIAT_OUT_LOCAL');
   assert.equal(access.allowed, false, 'the PHP payout is still refused in verification');
-  assert.equal(access.reason, FIAT_LOCKED_REASON);
+  assert.equal(access.reason, SETUP_REQUIRED_REASON);
   assert.equal(laneAccess('ACTIVE', 'FIAT_OUT_LOCAL').allowed, true, 'and allowed once verified');
 });
 

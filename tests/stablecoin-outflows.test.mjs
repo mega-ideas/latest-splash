@@ -40,7 +40,7 @@ const FEE = '0x' + '33'.repeat(32);
 const usdc = (s) => parseUsdcMinor(s);
 const HASH = 'a'.repeat(64);
 
-async function org(client, { id = 'org_sc', kyb = 'REGISTERED' } = {}) {
+async function org(client, { id = 'org_sc', kyb = 'ACTIVE' } = {}) {
   await client.exec(`INSERT INTO organizations (id, name, kyb_lifecycle) VALUES ('${id}', 'SC Co', '${kyb}')`);
   return id;
 }
@@ -60,6 +60,20 @@ function reserve(db, orgId, principal, extra = {}) {
   });
 }
 
+// A business must be verified to send at all (decision of 2026-12-19), so the
+// window these tests fill is the verified one: 20,000 USDC a transfer, 500,000
+// in 30 days. `fill` reserves up to a total in transfers of at most 20,000.
+async function fill(db, orgId, total, extra = {}) {
+  let left = usdc(total);
+  const step = usdc('20000');
+  while (left > 0n) {
+    const amount = left > step ? step : left;
+    const r = await reserve(db, orgId, amount, extra);
+    assert.equal(r.ok, true, `filling the window: ${r.reason ?? ''}`);
+    left -= amount;
+  }
+}
+
 test('a reservation holds allowance, and a mainnet row is marked anchor-pending', async () => {
   const { client, db } = await migratedDb();
   const orgId = await org(client);
@@ -70,17 +84,19 @@ test('a reservation holds allowance, and a mainnet row is marked anchor-pending'
   assert.equal(row.status, 'PENDING');
   assert.equal(row.anchor_status, 'PENDING_MAINNET_PUBLISH');
 
+  await fill(db, orgId, '495000');
   const next = await reserve(db, orgId, usdc('1000') + 1n);
-  assert.equal(next.ok, false, 'the pending reservation already counts');
-  assert.match(next.reason, /5000\.000000 USDC in any 30 days/);
+  assert.equal(next.ok, false, 'the pending reservations already count');
+  assert.match(next.reason, /30-day limit of 500000\.000000 USDC/);
   await client.close();
 });
 
 test('two quotes fired at once cannot jointly breach the cap', async () => {
   const { client, db } = await migratedDb();
   const orgId = await org(client);
+  await fill(db, orgId, '495000');
   const [a, b] = await Promise.all([reserve(db, orgId, usdc('3000')), reserve(db, orgId, usdc('3000'))]);
-  assert.equal([a, b].filter((r) => r.ok).length, 1, 'exactly one of two 3,000 quotes fits in 5,000');
+  assert.equal([a, b].filter((r) => r.ok).length, 1, 'exactly one of two 3,000 quotes fits in the 5,000 left');
   await client.close();
 });
 
@@ -88,8 +104,7 @@ test('an abandoned reservation lapses and stops counting', async () => {
   const { client, db } = await migratedDb();
   const orgId = await org(client);
   const t0 = Date.UTC(2026, 8, 24, 12, 0, 0);
-  const r = await reserve(db, orgId, usdc('5000'), { nowMs: t0 });
-  assert.equal(r.ok, true);
+  await fill(db, orgId, '500000', { nowMs: t0 });
   assert.equal((await reserve(db, orgId, usdc('1'), { nowMs: t0 + 60_000 })).ok, false, 'held while live');
   assert.equal((await reserve(db, orgId, usdc('1'), { nowMs: t0 + RESERVATION_MS + 1 })).ok, true, 'released once lapsed');
   await client.close();
@@ -124,7 +139,8 @@ test('a failed or mismatched outflow releases its allowance', async () => {
 test('confirmed x402 payments count against the same allowance', async () => {
   const { client, db } = await migratedDb();
   const orgId = await org(client);
-  const x = await reserve(db, orgId, usdc('4999.99'), { kind: 'X402', feeMinor: 0n, resource: 'https://api.example.com/r' });
+  await fill(db, orgId, '480000');
+  const x = await reserve(db, orgId, usdc('19999.99'), { kind: 'X402', feeMinor: 0n, resource: 'https://api.example.com/r' });
   assert.equal(x.ok, true);
   await confirmOutflow(db, { orgId, id: x.id, txDigest: 'DIGEST_X', auditHash: HASH });
   const { allowance } = await readAllowance(db, orgId);

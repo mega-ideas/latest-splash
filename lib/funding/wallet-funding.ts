@@ -29,6 +29,7 @@
  * (`spendableAfterHolds`). A sanctions hit BLOCKS it for good.
  */
 
+import { normalizeTronAddress } from './tron.ts';
 import { createHash, createHmac } from 'node:crypto';
 
 import { fromBase58, normalizeSuiAddress } from '@mysten/sui/utils';
@@ -57,7 +58,8 @@ export type DepositStatus = 'held' | 'cleared' | 'blocked';
 export type ArrivalAsset = 'USDC' | 'USDT' | 'USDSUI';
 
 /** Chains a funding wallet can live on: Sui, or a CCTP V2 / swap source chain. */
-export type SourceChain = 'SUI' | 'SOLANA' | 'EVM';
+export type SourceChain = 'SUI' | 'SOLANA' | 'EVM' | 'TRON';
+export const SOURCE_CHAINS: readonly SourceChain[] = ['SUI', 'SOLANA', 'EVM', 'TRON'];
 
 export type HoldReason =
   | 'source_unknown'
@@ -274,7 +276,8 @@ export function cardIdentity(input: { provider: string; providerFingerprint: str
 
 /**
  * A wallet address in the one form Splash compares: Sui 0x + 64 lowercase
- * hex; an EVM address lowercased; a Solana address as base58 of 32 bytes.
+ * hex; an EVM address lowercased; a Tron address in base58 with a good
+ * checksum; a Solana address as base58 of 32 bytes.
  */
 export function normalizeSourceAddress(chain: SourceChain, address: string): string {
   const raw = address.trim();
@@ -285,6 +288,13 @@ export function normalizeSourceAddress(chain: SourceChain, address: string): str
   if (chain === 'EVM') {
     if (!/^0x[0-9a-fA-F]{40}$/.test(raw)) throw new FundingSourceError('An EVM address is 0x and 40 hex digits.');
     return raw.toLowerCase();
+  }
+  if (chain === 'TRON') {
+    try {
+      return normalizeTronAddress(raw);
+    } catch {
+      throw new FundingSourceError('That is not a Tron address.');
+    }
   }
   let bytes: Uint8Array;
   try {
@@ -323,7 +333,7 @@ export function walletProofMessage(input: { business: string; chain: SourceChain
 
 /** Which chains' wallet signatures Splash can verify today. */
 export function walletProofSupported(chain: SourceChain): boolean {
-  return chain === 'SUI' || chain === 'SOLANA';
+  return SOURCE_CHAINS.includes(chain);
 }
 
 // ─── Amounts ────────────────────────────────────────────────────────────────

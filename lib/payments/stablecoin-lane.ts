@@ -273,6 +273,7 @@ export interface StablecoinLimits {
 
 export type Lane =
   | 'FIAT_IN_USD'
+  | 'FUND_CROSS_CHAIN'
   | 'FIAT_OUT_LOCAL'
   | 'STABLECOIN_WALLET'
   | 'X402'
@@ -293,6 +294,15 @@ const ONBOARDING_STATES: ReadonlySet<KybLifecycleState> = new Set([
 export const FIAT_LOCKED_REASON =
   'USD in and local-currency payouts unlock when your business is verified. Until then you can send USDC on Sui to a wallet recipient you have saved — up to 5,000 USDC in any 30 days.';
 
+/**
+ * A business that has not finished verification moves no money at all, in or
+ * out (decision of 2026-12-19). Before that date it could send and receive
+ * USDC on Sui up to a small allowance; that was dropped because the unverified
+ * paths were the hard ones to check and the easy ones to get wrong.
+ */
+export const SETUP_REQUIRED_REASON =
+  'Finish setting up your account to move money. Verification is the last step in Account setup.';
+
 export function isOnboarding(state: KybLifecycleState): boolean {
   return ONBOARDING_STATES.has(state);
 }
@@ -306,20 +316,8 @@ export function laneAccess(state: KybLifecycleState, lane: Lane): LaneAccess {
   }
   if (state === 'ACTIVE') return { allowed: true, reason: '' };
 
-  // Onboarding.
-  switch (lane) {
-    case 'STABLECOIN_WALLET':
-    case 'X402':
-      return { allowed: true, reason: '' };
-    case 'FIAT_IN_USD':
-    case 'FIAT_OUT_LOCAL':
-      return { allowed: false, reason: FIAT_LOCKED_REASON };
-    case 'TREASURY':
-      return {
-        allowed: false,
-        reason: 'Treasury is for verified businesses. Finish verification in Account setup to open it.',
-      };
-  }
+  // Onboarding: nothing is open until a person at Splash has signed off.
+  return { allowed: false, reason: SETUP_REQUIRED_REASON };
 }
 
 /**

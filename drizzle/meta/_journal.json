@@ -617,6 +617,34 @@
       "when": 1796083200000,
       "tag": "0087_approval_wait_ladder",
       "breakpoints": true
+    },
+    {
+      "idx": 88,
+      "version": "7",
+      "when": 1797638400000,
+      "tag": "0088_funding_declaration",
+      "breakpoints": true
+    },
+    {
+      "idx": 89,
+      "version": "7",
+      "when": 1797724800000,
+      "tag": "0089_receiving_accounts",
+      "breakpoints": true
+    },
+    {
+      "idx": 90,
+      "version": "7",
+      "when": 1797811200000,
+      "tag": "0090_receiving_account_keys",
+      "breakpoints": true
+    },
+    {
+      "idx": 91,
+      "version": "7",
+      "when": 1797897600000,
+      "tag": "0091_sanctioned_addresses",
+      "breakpoints": true
     }
   ]
 }

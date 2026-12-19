@@ -13,7 +13,7 @@ export const dynamic = 'force-dynamic';
  *           four digits are kept. Checked once on its first deposit.
  *         { kind: 'card', provider, providerFingerprint, last4, holderName }
  *           the card as the funding partner identifies it; never its number.
- *         { kind: 'wallet', chain: 'SUI' | 'SOLANA' | 'EVM', address }
+ *         { kind: 'wallet', chain: 'SUI' | 'SOLANA' | 'EVM' | 'TRON', address }
  *           pending until the business signs Splash's message with it
  *           (POST /sources/:id/challenge, then /sources/:id/verify).
  */

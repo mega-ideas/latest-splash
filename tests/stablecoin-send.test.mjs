@@ -101,7 +101,7 @@ function scriptedChain({ buildError, gaslessBuildError, senderPaysBuildError, si
   };
 }
 
-async function setup({ kyb = 'REGISTERED', verdict = 'CLEAR', payoutMethod = 'WALLET', fee = FEE, approved = true, chainOpts, anchorFee = false, splashWallet = false, gasless = true, delivery = { deliveryKind: 'SELF_CUSTODY', ownershipStatus: 'proven' } } = {}) {
+async function setup({ kyb = 'ACTIVE', verdict = 'CLEAR', payoutMethod = 'WALLET', fee = FEE, approved = true, chainOpts, anchorFee = false, splashWallet = false, gasless = true, delivery = { deliveryKind: 'SELF_CUSTODY', ownershipStatus: 'proven' } } = {}) {
   const { client, db } = await migratedDb();
   await client.exec(`INSERT INTO organizations (id, name, kyb_lifecycle) VALUES ('org_s', 'S Co', '${kyb}')`);
   await client.exec(`INSERT INTO users (id, email, name) VALUES ('u_owner', 'owner@s.test', 'Owner')`);
@@ -389,13 +389,13 @@ test('Sui refusing the signed transaction at the check before sending: nothing s
   await s.client.close();
 });
 
-test('the unverified cap holds across quotes', async () => {
-  const { client, deps } = await setup();
-  assert.equal((await quote(deps, '5000')).ok, true);
-  const over = await quote(deps, '1');
-  assert.equal(over.status, 409);
-  assert.match(over.error, /5000\.000000 USDC in any 30 days/);
-  assert.equal(over.allowance.remainingMinor, '0');
+test('a business that has not finished verification is refused at the quote, whatever the amount', async () => {
+  const { client, db, deps } = await setup({ kyb: 'REGISTERED' });
+  const refused = await quote(deps, '1');
+  assert.equal(refused.ok, false);
+  assert.equal(refused.status, 409);
+  assert.match(refused.error, /Finish setting up your account/);
+  assert.equal((await readAllowance(db, 'org_s', T0)).allowance.usedMinor, 0n, 'nothing was reserved');
   await client.close();
 });
 

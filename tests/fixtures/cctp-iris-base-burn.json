@@ -1,0 +1,15 @@
+{
+  "_source": "Circle Iris, read 2026-12-19 a few minutes after the burn: not attested yet.",
+  "messages": [
+    {
+      "attestation": "PENDING",
+      "message": null,
+      "eventNonce": "0xad64c60c79f024782c70779579169898795326fb4b7a78fa2719552a0fcbc591",
+      "cctpVersion": 2,
+      "status": "pending_confirmations",
+      "decodedMessage": null,
+      "delayReason": null
+    }
+  ],
+  "sourceTxHash": "0x0601b511554cc3f91ff3351a1e3f744b21f4fe6c81e2870bc512b68cac44e731"
+}

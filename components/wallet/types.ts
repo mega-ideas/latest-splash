@@ -9,6 +9,8 @@ export type Overview = {
   canManage: boolean;
   /** What this person may do with Add funds and Withdraw: owners both, others only what an owner granted. */
   access?: { addFunds: boolean; withdraw: boolean };
+  /** Set while the business check is not complete: no money moves, and this says why. Absent on an older server. */
+  locked?: { reason: string } | null;
 };
 
 export type FundingSource = {
@@ -31,6 +33,10 @@ export type FundingOptions = {
     wallet: { address: string; assets: Array<{ asset: string; converts: boolean }> };
     cctp: { chains: Array<{ chain: string; label: string; fast: boolean }> };
     swap: { routes: Array<{ id: string; label: string }> };
+    /** Other coins by NEAR Intents. Absent on an older server. */
+    near?: { enabled: boolean; origins: Array<{ id: string; chain: string; token: string; label: string; chainLabel: string }> };
+    /** The business's own account at NEAR Intents with permanent addresses (off unless the server switches it on). */
+    receiving?: { enabled: boolean };
   };
   sources: FundingSource[];
   heldMinor: string;

@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 
 import { resolveAuthorityForSession, UnauthorizedError } from '@/lib/auth/authority';
+import { canMoveMoney, kybGateReason } from '@/lib/compliance/kyb-state';
+import { kybGateEnabled, readOrgKybState } from '@/lib/compliance/org-kyb';
 import { currentWalletMembers, walletRegistration } from '@/lib/server/business-wallet';
 import { requireCustomerRequest } from '@/lib/server/customer-auth';
 import { orgMemberNames } from '@/lib/server/org-member-names';
@@ -38,12 +40,15 @@ export async function GET(request: Request) {
 
   const limited = await limitWalletReads(authority.userId);
   if (limited) return limited;
+  // Nothing moves before the business check (Sky, 19 Dec 2026). The money routes refuse on their own (requireActiveOrg); this only tells the page, so it shows the lock instead of offering what would be refused.
+  const kyb = kybGateEnabled() ? await readOrgKybState(authority.orgId) : 'ACTIVE';
+  const locked = canMoveMoney(kyb) ? null : { reason: kybGateReason(kyb) };
   const live = await liveWalletContext(authority.orgId);
   if (!live.ok) {
     const walletState = live.status === 409 ? 'none' : live.status === 503 ? 'off' : 'unavailable';
     return NextResponse.json(
       // Without a wallet context there is no database handle here: an owner has Add funds and Withdraw, no one else is offered them.
-      { role: authority.role, walletState, wallet: null, balance: null, balanceError: null, signers: null, canManage: authority.role === 'OWNER', access: { addFunds: authority.role === 'OWNER', withdraw: authority.role === 'OWNER' } },
+      { role: authority.role, walletState, wallet: null, balance: null, balanceError: null, signers: null, canManage: authority.role === 'OWNER', access: { addFunds: authority.role === 'OWNER', withdraw: authority.role === 'OWNER' }, locked },
       { headers: NO_STORE },
     );
   }
@@ -66,5 +71,5 @@ export async function GET(request: Request) {
   });
   // What this person may do with Add funds and Withdraw, from the server: owners both, others only what an owner granted.
   const access = await fundsAccessOf(db, orgId, authority.userId);
-  return NextResponse.json({ ...overview, access }, { headers: NO_STORE });
+  return NextResponse.json({ ...overview, access, locked }, { headers: NO_STORE });
 }

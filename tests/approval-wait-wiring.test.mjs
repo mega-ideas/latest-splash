@@ -114,7 +114,9 @@ test('migration 0087 is journalled and re-lists the trail CHECK in full', () => 
   const journal = JSON.parse(read('drizzle/meta/_journal.json'));
   assert.ok(journal.entries.some((e) => e.tag === '0087_approval_wait_ladder' && e.idx === 87));
   const files = readdirSync(new URL('../drizzle/', import.meta.url)).filter((f) => f.endsWith('.sql')).sort();
-  assert.equal(files[files.length - 1], '0087_approval_wait_ladder.sql', 'the next free number');
+  // It took the next free number when it was written; later migrations follow it.
+  assert.equal(files.filter((f) => f.startsWith('0087_')).join(), '0087_approval_wait_ladder.sql', 'one migration holds 0087');
+  assert.equal(files[files.indexOf('0087_approval_wait_ladder.sql') - 1].slice(0, 4), '0086', 'it follows 0086');
   const sql = read('drizzle/0087_approval_wait_ladder.sql');
   const listed = (text) => new Set([...text.matchAll(/'([a-z_]+)'/g)].map((m) => m[1]));
   const check = sql.slice(sql.indexOf('wallet_authority_events_action_check" CHECK'));

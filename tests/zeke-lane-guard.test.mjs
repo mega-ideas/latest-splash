@@ -93,19 +93,20 @@ test('USD in and Treasury requests are recognised', () => {
 
 // ─── The words ──────────────────────────────────────────────────────────────
 
-test('the refusal says what is locked, what is open, and how to unlock it', () => {
+test('the refusal says what is locked and how to unlock it, and offers nothing before verification', () => {
   const t = laneRefusalText('FIAT_OUT_LOCAL', 'REGISTERED', 'PHP');
   assert.match(t, /isn't verified/);
   assert.match(t, /PHP/);
-  assert.match(t, /USDC on Sui/);
-  assert.match(t, /5,000 USDC in any 30 days/);
-  assert.match(t, /x402 payments counting toward the same limit/);
+  assert.match(t, /No money can move, in or out, until your business is verified/);
+  assert.doesNotMatch(t, /5,000 USDC|What you can do today/);
   assert.match(t, /Finish verification/);
 
   assert.equal(laneRefusalText('FIAT_OUT_LOCAL', 'ACTIVE', 'PHP'), '', 'a verified business is not refused');
   assert.match(laneRefusalText('STABLECOIN_WALLET', 'SUSPENDED'), /suspended/);
   assert.match(laneRefusalText('TREASURY', 'KYB_SUBMITTED'), /verified businesses/);
-  assert.match(laneRefusalText('FIAT_IN_USD', 'REGISTERED'), /CCTP/);
+  assert.match(laneRefusalText('FIAT_IN_USD', 'REGISTERED'), /USD in stays locked/);
+  assert.doesNotMatch(laneRefusalText('FIAT_IN_USD', 'REGISTERED'), /CCTP|fund with USDC instead/);
+  assert.match(laneRefusalText('STABLECOIN_WALLET', 'REGISTERED'), /No money can move, in or out/);
 });
 
 test('the remaining allowance is shown rounded down, never overstated', () => {
@@ -125,8 +126,9 @@ test('Zeke follows the money gate: off locks nothing, on reads the org (and fail
   await withGate(true, async () => {
     assert.equal(await zekeLaneState('any-org'), 'REGISTERED');
     await assert.rejects(() => assertZekeLane('any-org', 'FIAT_OUT_LOCAL', 'PHP'), ZekeLaneRefusal);
-    await assertZekeLane('any-org', 'STABLECOIN_WALLET');
-    await assertZekeLane('any-org', 'X402');
+    // Nothing moves before verification, the wallet lanes included (2026-12-19).
+    await assert.rejects(() => assertZekeLane('any-org', 'STABLECOIN_WALLET'), ZekeLaneRefusal);
+    await assert.rejects(() => assertZekeLane('any-org', 'X402'), ZekeLaneRefusal);
   });
 });
 
@@ -187,7 +189,7 @@ test('every fiat and treasury propose tool refuses an unverified business direct
 
 // ─── What Zeke can read about recipients ────────────────────────────────────
 
-test('Zeke sees saved wallet recipients as payable by wallet, and bank recipients as locked', async () => {
+test('before verification Zeke sees no saved recipient as payable, wallet or bank', async () => {
   await withGate(true, async () => {
     const orgId = `org-recip-${Date.now()}`;
     const wallet = await persistRecipient(buildRecipient({
@@ -206,13 +208,14 @@ test('Zeke sees saved wallet recipients as payable by wallet, and bank recipient
     const bank = recipients.find((r) => r.name === 'Mabuhay Bank Payee');
 
     assert.equal(w.payoutMethod, 'WALLET');
-    assert.equal(w.payable, true);
+    assert.equal(w.payable, false, 'nothing moves before verification (2026-12-19)');
+    assert.match(w.blockedBecause, /Finish setting up your account/);
     assert.match(w.wallet, /^0xababab…ababab$/, 'shortened: enough to confirm, not to copy');
     assert.match(w.howToPay, /signs it in its own wallet/);
 
     assert.equal(bank.payoutMethod, 'BANK');
     assert.equal(bank.payable, false);
-    assert.match(bank.blockedBecause, /unlock when your business is verified/);
+    assert.match(bank.blockedBecause, /Finish setting up your account/);
 
     const found = await findSavedRecipient({ orgId, name: 'Maria' });
     assert.equal(found.status, 'FOUND');
