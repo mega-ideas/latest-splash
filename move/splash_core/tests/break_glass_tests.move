@@ -12,6 +12,9 @@
 #[test_only]
 module splash_core::break_glass_tests;
 
+use splash_core::test_clock::advance_ms;
+use fun advance_ms as sui::clock::Clock.advance_ms;
+
 use splash_core::audit_anchor;
 use splash_core::business_account::{Self, AdminCap, AnchorCap};
 use splash_core::cap_registry::{Self, CapRegistry};
@@ -103,7 +106,7 @@ fun break_glass(scenario: &mut Scenario, holder: address, reason: vector<u8>) {
 fun advance(scenario: &mut Scenario, by_ms: u64) {
     scenario.next_tx(PUBLISHER);
     let mut c = scenario.take_shared<Clock>();
-    c.increment_for_testing(by_ms);
+    c.advance_ms(by_ms);
     ts::return_shared(c);
 }
 

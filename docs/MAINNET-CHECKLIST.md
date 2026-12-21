@@ -13,7 +13,7 @@ procedure in [`docs/UPGRADE-POLICY.md`](UPGRADE-POLICY.md).
 
 **Before any publish**
 
-- [ ] Sui CLI `mainnet-v1.82.3`. Every package passes `sui move build &&
+- [ ] Sui CLI `mainnet-v1.86.1`. Every package passes `sui move build &&
       sui move test`, and `npm run lint` passes, including `check:core`,
       `check:spend` and `check:fees` (the generated fee-vector test is up to
       date, the 100 bps ceiling is the same in `splash_core`, `splash_spend`

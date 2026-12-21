@@ -13,6 +13,9 @@
 #[test_only]
 module splash_core::authority_tests;
 
+use splash_core::test_clock::advance_ms;
+use fun advance_ms as sui::clock::Clock.advance_ms;
+
 use splash_core::address_registry;
 use splash_core::audit_anchor;
 use splash_core::business_account::{Self, BusinessAccount};
@@ -128,7 +131,7 @@ fun pay(scenario: &mut Scenario, n: u8, amount: u64) {
 fun advance(scenario: &mut Scenario, by_ms: u64) {
     scenario.next_tx(OWNER);
     let mut c = scenario.take_shared<Clock>();
-    c.increment_for_testing(by_ms);
+    c.advance_ms(by_ms);
     ts::return_shared(c);
 }
 

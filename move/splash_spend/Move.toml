@@ -15,7 +15,7 @@
 # function returns a permit, and the package can never change.
 # `scripts/check-spend-permits.mjs` fails the build if that stops being true.
 #
-# Built and tested with Sui CLI mainnet-v1.82.3. `sui::allowance` first ships
+# Built and tested with Sui CLI mainnet-v1.86.1. `sui::allowance` first ships
 # in mainnet-v1.80.1; older CLIs cannot build this package.
 [package]
 name = "splash_spend"

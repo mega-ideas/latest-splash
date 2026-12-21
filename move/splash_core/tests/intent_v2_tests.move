@@ -22,6 +22,9 @@
 #[allow(implicit_const_copy)]
 module splash_core::intent_v2_tests;
 
+use splash_core::test_clock::advance_ms;
+use fun advance_ms as sui::clock::Clock.advance_ms;
+
 use splash_core::audit_anchor;
 use splash_core::address_registry;
 use splash_core::business_account::{Self, BusinessAccount};
@@ -197,7 +200,7 @@ fun give(account: BusinessAccount, config: ComplianceConfig, c: Clock) {
 fun advance(s: &mut Scenario, by_ms: u64) {
     s.next_tx(h::founder());
     let mut c = s.take_shared<Clock>();
-    c.increment_for_testing(by_ms);
+    c.advance_ms(by_ms);
     ts::return_shared(c);
 }
 
@@ -662,19 +665,14 @@ fun anyone_can_expire_an_intent_at_exactly_expires_at() {
     let mut s = h::setup();
     let id = wallet_opens(&mut s, 1);
     advance(&mut s, FIVE_MINUTES - 1);
-    s.next_tx(STRANGER);
-    {
-        let intent = s.take_shared_by_id<PaymentIntent>(id);
-        let c = s.take_shared<Clock>();
-        assert!(!payment_intent::is_expired(&intent, &c));
-        ts::return_shared(c);
-        ts::return_shared(intent);
-    };
-    advance(&mut s, 1);
+    // Both instants in one transaction: each Sui 1.86.1 test transaction
+    // moves the clock 1 ms, so two transactions cannot be 1 ms apart.
     s.next_tx(STRANGER);
     {
         let mut intent = s.take_shared_by_id<PaymentIntent>(id);
-        let c = s.take_shared<Clock>();
+        let mut c = s.take_shared<Clock>();
+        assert!(!payment_intent::is_expired(&intent, &c));
+        c.advance_ms(1);
         assert_eq!(c.timestamp_ms(), payment_intent::expires_at(&intent));
         assert!(payment_intent::is_expired(&intent, &c));
         payment_intent::cancel_payment_intent(&mut intent, &c, s.ctx());

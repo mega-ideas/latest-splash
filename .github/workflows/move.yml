@@ -34,10 +34,10 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
-      SUI_TAG: mainnet-v1.82.3
-      # sha256 of sui-mainnet-v1.82.3-ubuntu-x86_64.tgz, as GitHub reports it
-      # for the release asset (gh release view mainnet-v1.82.3 -R MystenLabs/sui --json assets).
-      SUI_SHA256: d616d63d90309926cf7f544633c8dd4132f762fdbba555a35c4842cfa4129379
+      SUI_TAG: mainnet-v1.86.1
+      # sha256 of sui-mainnet-v1.86.1-ubuntu-x86_64.tgz, as GitHub reports it
+      # for the release asset (gh release view mainnet-v1.86.1 -R MystenLabs/sui --json assets).
+      SUI_SHA256: 9a632333709e0b61703e0cf63def76082ebec2b14dbc33aedf734107d41139f0
     steps:
       - uses: actions/checkout@v4
 

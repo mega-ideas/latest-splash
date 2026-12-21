@@ -12,6 +12,9 @@
 /// a recovery cannot complete while compliance has the account frozen.
 module splash_core::recipient_and_recovery_tests;
 
+use splash_core::test_clock::advance_ms;
+use fun advance_ms as sui::clock::Clock.advance_ms;
+
 use splash_core::address_registry::Registry;
 use splash_core::audit_anchor;
 use splash_core::business_account::{Self, BusinessAccount};
@@ -91,7 +94,7 @@ fun wallet_pays(s: &mut Scenario, id: ID) {
 fun advance(s: &mut Scenario, by_ms: u64) {
     s.next_tx(h::founder());
     let mut c = s.take_shared<Clock>();
-    c.increment_for_testing(by_ms);
+    c.advance_ms(by_ms);
     ts::return_shared(c);
 }
 
@@ -272,10 +275,13 @@ fun the_new_recovery_party_waits_the_full_notice() {
     let mut s = h::setup();
     name_rescuer(&mut s, RESCUER);
     request(&mut s, RESCUER, NEW_KEY);
-    advance(&mut s, business_account::recovery_delay_ms() - 1);
+    // A second before the first request is due (Sui 1.86.1 test transactions
+    // each move the clock 1 ms, so the steps between need room), then the
+    // instant the first request would have been due.
+    advance(&mut s, business_account::recovery_delay_ms() - 1_000);
     name_rescuer(&mut s, RESCUER_2);
     request(&mut s, RESCUER_2, NEW_KEY);
-    advance(&mut s, 1);
+    advance(&mut s, 1_000);
     execute(&mut s, RESCUER_2);
     s.end();
 }

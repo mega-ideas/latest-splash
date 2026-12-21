@@ -29,6 +29,9 @@
 #[allow(implicit_const_copy)]
 module splash_core::fee_settle_tests;
 
+use splash_core::test_clock::advance_ms;
+use fun advance_ms as sui::clock::Clock.advance_ms;
+
 use splash_core::address_registry::{Self, Registry};
 use splash_core::audit_anchor;
 use splash_core::business_account::{Self, BusinessAccount};
@@ -110,7 +113,7 @@ macro fun tx(
 fun advance(s: &mut Scenario, ms: u64) {
     s.next_tx(h::owner_1());
     let mut c = s.take_shared<Clock>();
-    c.increment_for_testing(ms);
+    c.advance_ms(ms);
     ts::return_shared(c);
 }
 

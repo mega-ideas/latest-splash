@@ -20,6 +20,9 @@
 #[allow(implicit_const_copy)]
 module splash_upgrade_delay::upgrade_delay_tests;
 
+use splash_upgrade_delay::test_clock::advance_ms;
+use fun advance_ms as sui::clock::Clock.advance_ms;
+
 use splash_core::v2_harness as h;
 use splash_upgrade_delay::upgrade_delay::{
     Self,
@@ -124,7 +127,7 @@ fun wrap_cap(s: &mut Scenario, cap: UpgradeCap) {
 /// Propose, wait out exactly the notice, authorise, run, commit.
 fun upgrade_once(w: &mut DelayedUpgradeCap, clock: &mut Clock, digest: vector<u8>) {
     upgrade_delay::propose(w, digest, clock);
-    clock.increment_for_testing(DAY_MS);
+    clock.advance_ms(DAY_MS);
     let ticket = upgrade_delay::authorize_upgrade(w, digest, clock);
     upgrade_delay::commit_upgrade(w, package::test_upgrade(ticket));
 }
@@ -439,7 +442,7 @@ fun re_proposing_the_same_digest_is_refused() {
     let (mut s, mut clock) = setup();
     let mut w = s.take_from_sender<DelayedUpgradeCap>();
     upgrade_delay::propose(&mut w, DIGEST, &clock);
-    clock.increment_for_testing(DAY_MS);
+    clock.advance_ms(DAY_MS);
     upgrade_delay::propose(&mut w, DIGEST, &clock);
     s.return_to_sender(w);
     finish(s, clock);
@@ -453,7 +456,7 @@ fun a_lapsed_proposal_must_be_cancelled_before_a_new_one() {
     let (mut s, mut clock) = setup();
     let mut w = s.take_from_sender<DelayedUpgradeCap>();
     upgrade_delay::propose(&mut w, DIGEST, &clock);
-    clock.increment_for_testing(DAY_MS + WEEK_MS);
+    clock.advance_ms(DAY_MS + WEEK_MS);
     upgrade_delay::propose(&mut w, OTHER_DIGEST, &clock);
     s.return_to_sender(w);
     finish(s, clock);
@@ -467,7 +470,7 @@ fun no_proposal_can_be_made_mid_upgrade() {
     let (mut s, mut clock) = setup();
     let mut w = s.take_from_sender<DelayedUpgradeCap>();
     upgrade_delay::propose(&mut w, DIGEST, &clock);
-    clock.increment_for_testing(DAY_MS);
+    clock.advance_ms(DAY_MS);
     let ticket = upgrade_delay::authorize_upgrade(&mut w, DIGEST, &clock);
     upgrade_delay::propose(&mut w, OTHER_DIGEST, &clock);
     upgrade_delay::commit_upgrade(&mut w, package::test_upgrade(ticket));
@@ -496,7 +499,7 @@ fun authorising_one_millisecond_early_aborts() {
     let (mut s, mut clock) = setup();
     let mut w = s.take_from_sender<DelayedUpgradeCap>();
     upgrade_delay::propose(&mut w, DIGEST, &clock);
-    clock.increment_for_testing(DAY_MS - 1);
+    clock.advance_ms(DAY_MS - 1);
     try_authorize(&mut w, DIGEST, &clock);
     s.return_to_sender(w);
     finish(s, clock);
@@ -510,7 +513,7 @@ fun after_exactly_24_hours_the_upgrade_runs_with_the_stored_policy() {
     let (mut s, mut clock) = setup();
     let mut w = s.take_from_sender<DelayedUpgradeCap>();
     upgrade_delay::propose(&mut w, DIGEST, &clock);
-    clock.increment_for_testing(DAY_MS);
+    clock.advance_ms(DAY_MS);
     let ticket = upgrade_delay::authorize_upgrade(&mut w, DIGEST, &clock);
     assert_eq!(package::ticket_policy(&ticket), ADDITIVE);
     assert_eq!(*package::ticket_digest(&ticket), DIGEST);
@@ -536,7 +539,7 @@ fun the_upgrade_runs_in_a_later_transaction() {
     let mut w = s.take_from_sender<DelayedUpgradeCap>();
     upgrade_delay::propose(&mut w, DIGEST, &clock);
     s.return_to_sender(w);
-    clock.increment_for_testing(3 * DAY_MS);
+    clock.advance_ms(3 * DAY_MS);
     s.next_tx(h::wallet());
     let mut w = s.take_from_sender<DelayedUpgradeCap>();
     try_authorize(&mut w, DIGEST, &clock);
@@ -552,7 +555,7 @@ fun the_last_millisecond_of_the_window_still_authorises() {
     let (mut s, mut clock) = setup();
     let mut w = s.take_from_sender<DelayedUpgradeCap>();
     upgrade_delay::propose(&mut w, DIGEST, &clock);
-    clock.increment_for_testing(DAY_MS + WEEK_MS - 1);
+    clock.advance_ms(DAY_MS + WEEK_MS - 1);
     try_authorize(&mut w, DIGEST, &clock);
     assert_eq!(upgrade_delay::version(&w), 2);
     s.return_to_sender(w);
@@ -567,7 +570,7 @@ fun at_seven_days_past_the_notice_the_proposal_has_lapsed() {
     let (mut s, mut clock) = setup();
     let mut w = s.take_from_sender<DelayedUpgradeCap>();
     upgrade_delay::propose(&mut w, DIGEST, &clock);
-    clock.increment_for_testing(DAY_MS + WEEK_MS);
+    clock.advance_ms(DAY_MS + WEEK_MS);
     try_authorize(&mut w, DIGEST, &clock);
     s.return_to_sender(w);
     finish(s, clock);
@@ -580,7 +583,7 @@ fun a_month_later_the_proposal_has_lapsed() {
     let (mut s, mut clock) = setup();
     let mut w = s.take_from_sender<DelayedUpgradeCap>();
     upgrade_delay::propose(&mut w, DIGEST, &clock);
-    clock.increment_for_testing(30 * DAY_MS);
+    clock.advance_ms(30 * DAY_MS);
     try_authorize(&mut w, DIGEST, &clock);
     s.return_to_sender(w);
     finish(s, clock);
@@ -593,7 +596,7 @@ fun only_the_announced_digest_can_be_authorised() {
     let (mut s, mut clock) = setup();
     let mut w = s.take_from_sender<DelayedUpgradeCap>();
     upgrade_delay::propose(&mut w, DIGEST, &clock);
-    clock.increment_for_testing(DAY_MS);
+    clock.advance_ms(DAY_MS);
     try_authorize(&mut w, OTHER_DIGEST, &clock);
     s.return_to_sender(w);
     finish(s, clock);
@@ -632,7 +635,7 @@ fun a_second_upgrade_needs_its_own_full_notice() {
     let mut w = s.take_from_sender<DelayedUpgradeCap>();
     upgrade_once(&mut w, &mut clock, DIGEST);
     upgrade_delay::propose(&mut w, OTHER_DIGEST, &clock);
-    clock.increment_for_testing(DAY_MS - 1);
+    clock.advance_ms(DAY_MS - 1);
     try_authorize(&mut w, OTHER_DIGEST, &clock);
     s.return_to_sender(w);
     finish(s, clock);
@@ -647,7 +650,7 @@ fun two_upgrades_in_sequence_each_with_notice() {
     upgrade_once(&mut w, &mut clock, DIGEST);
     let v2_package = upgrade_delay::latest_package_id(&w);
     upgrade_delay::propose(&mut w, OTHER_DIGEST, &clock);
-    clock.increment_for_testing(DAY_MS);
+    clock.advance_ms(DAY_MS);
     let ticket = upgrade_delay::authorize_upgrade(&mut w, OTHER_DIGEST, &clock);
     assert_eq!(package::ticket_package(&ticket), v2_package);
     assert_eq!(package::ticket_policy(&ticket), ADDITIVE);
@@ -665,7 +668,7 @@ fun authorising_emits_upgrade_authorized() {
     let (mut s, mut clock) = setup();
     let mut w = s.take_from_sender<DelayedUpgradeCap>();
     upgrade_delay::propose(&mut w, DIGEST, &clock);
-    clock.increment_for_testing(DAY_MS);
+    clock.advance_ms(DAY_MS);
     let ticket = upgrade_delay::authorize_upgrade(&mut w, DIGEST, &clock);
     let events = event::events_by_type<UpgradeAuthorized>();
     assert_eq!(events.length(), 1);
@@ -689,7 +692,7 @@ fun committing_emits_upgrade_committed() {
     let (mut s, mut clock) = setup();
     let mut w = s.take_from_sender<DelayedUpgradeCap>();
     upgrade_delay::propose(&mut w, DIGEST, &clock);
-    clock.increment_for_testing(DAY_MS);
+    clock.advance_ms(DAY_MS);
     let ticket = upgrade_delay::authorize_upgrade(&mut w, DIGEST, &clock);
     let receipt = package::test_upgrade(ticket);
     let new_package = package::receipt_package(&receipt);
@@ -791,7 +794,7 @@ fun a_cancelled_proposal_cannot_be_authorised() {
     let mut w = s.take_from_sender<DelayedUpgradeCap>();
     upgrade_delay::propose(&mut w, DIGEST, &clock);
     upgrade_delay::cancel(&mut w);
-    clock.increment_for_testing(DAY_MS);
+    clock.advance_ms(DAY_MS);
     try_authorize(&mut w, DIGEST, &clock);
     s.return_to_sender(w);
     finish(s, clock);
@@ -805,10 +808,10 @@ fun re_proposing_restarts_the_full_delay() {
     let (mut s, mut clock) = setup();
     let mut w = s.take_from_sender<DelayedUpgradeCap>();
     upgrade_delay::propose(&mut w, DIGEST, &clock);
-    clock.increment_for_testing(DAY_MS - 10);
+    clock.advance_ms(DAY_MS - 10);
     upgrade_delay::cancel(&mut w);
     upgrade_delay::propose(&mut w, OTHER_DIGEST, &clock);
-    clock.increment_for_testing(10);
+    clock.advance_ms(10);
     try_authorize(&mut w, OTHER_DIGEST, &clock);
     s.return_to_sender(w);
     finish(s, clock);
@@ -821,11 +824,11 @@ fun a_re_proposal_runs_after_its_own_full_delay() {
     let (mut s, mut clock) = setup();
     let mut w = s.take_from_sender<DelayedUpgradeCap>();
     upgrade_delay::propose(&mut w, DIGEST, &clock);
-    clock.increment_for_testing(DAY_MS - 10);
+    clock.advance_ms(DAY_MS - 10);
     upgrade_delay::cancel(&mut w);
     upgrade_delay::propose(&mut w, OTHER_DIGEST, &clock);
     assert_eq!(upgrade_delay::pending_eta_ms(&w), START_MS + DAY_MS - 10 + DAY_MS);
-    clock.increment_for_testing(DAY_MS);
+    clock.advance_ms(DAY_MS);
     try_authorize(&mut w, OTHER_DIGEST, &clock);
     assert_eq!(upgrade_delay::version(&w), 2);
     s.return_to_sender(w);
@@ -839,14 +842,14 @@ fun a_lapsed_proposal_can_be_cancelled_and_proposed_again() {
     let (mut s, mut clock) = setup();
     let mut w = s.take_from_sender<DelayedUpgradeCap>();
     upgrade_delay::propose(&mut w, DIGEST, &clock);
-    clock.increment_for_testing(DAY_MS + WEEK_MS);
+    clock.advance_ms(DAY_MS + WEEK_MS);
     upgrade_delay::cancel(&mut w);
     assert!(!upgrade_delay::has_pending(&w));
     let relaunch = clock.timestamp_ms();
     upgrade_delay::propose(&mut w, DIGEST, &clock);
     assert_eq!(upgrade_delay::pending_eta_ms(&w), relaunch + DAY_MS);
     assert_eq!(event::events_by_type<UpgradeProposed>().length(), 2);
-    clock.increment_for_testing(DAY_MS);
+    clock.advance_ms(DAY_MS);
     try_authorize(&mut w, DIGEST, &clock);
     assert_eq!(upgrade_delay::version(&w), 2);
     s.return_to_sender(w);
@@ -860,7 +863,7 @@ fun a_re_proposal_after_a_lapse_waits_its_own_notice() {
     let (mut s, mut clock) = setup();
     let mut w = s.take_from_sender<DelayedUpgradeCap>();
     upgrade_delay::propose(&mut w, DIGEST, &clock);
-    clock.increment_for_testing(DAY_MS + WEEK_MS);
+    clock.advance_ms(DAY_MS + WEEK_MS);
     upgrade_delay::cancel(&mut w);
     upgrade_delay::propose(&mut w, DIGEST, &clock);
     try_authorize(&mut w, DIGEST, &clock);
@@ -967,7 +970,7 @@ fun completing_an_owner_change_one_millisecond_early_aborts() {
     let (mut s, mut clock) = setup();
     let mut w = s.take_from_sender<DelayedUpgradeCap>();
     upgrade_delay::propose_owner_change(&mut w, new_keys(), vector[1, 1, 1], 2, &clock);
-    clock.increment_for_testing(DAY_MS - 1);
+    clock.advance_ms(DAY_MS - 1);
     upgrade_delay::complete_owner_change(w, &clock);
     finish(s, clock);
 }
@@ -992,7 +995,7 @@ fun at_24_hours_the_wrapper_moves_to_the_new_owner() {
     let mut w = s.take_from_sender<DelayedUpgradeCap>();
     let wrapper_id = object::id(&w);
     upgrade_delay::propose_owner_change(&mut w, new_keys(), vector[1, 1, 1], 2, &clock);
-    clock.increment_for_testing(DAY_MS);
+    clock.advance_ms(DAY_MS);
     upgrade_delay::complete_owner_change(w, &clock);
     let events = event::events_by_type<OwnerChanged>();
     assert_eq!(events.length(), 1);
@@ -1020,7 +1023,7 @@ fun the_old_owner_cannot_take_the_wrapper_after_the_move() {
     let (mut s, mut clock) = setup();
     let mut w = s.take_from_sender<DelayedUpgradeCap>();
     upgrade_delay::propose_owner_change(&mut w, new_keys(), vector[1, 1, 1], 2, &clock);
-    clock.increment_for_testing(DAY_MS);
+    clock.advance_ms(DAY_MS);
     upgrade_delay::complete_owner_change(w, &clock);
     s.next_tx(h::wallet());
     let w = s.take_from_sender<DelayedUpgradeCap>();
@@ -1035,7 +1038,7 @@ fun the_new_owner_can_upgrade_under_the_same_notice() {
     let (mut s, mut clock) = setup();
     let mut w = s.take_from_sender<DelayedUpgradeCap>();
     upgrade_delay::propose_owner_change(&mut w, new_keys(), vector[1, 1, 1], 2, &clock);
-    clock.increment_for_testing(DAY_MS);
+    clock.advance_ms(DAY_MS);
     upgrade_delay::complete_owner_change(w, &clock);
 
     s.next_tx(NEW_GOVERNANCE);
@@ -1052,7 +1055,7 @@ fun the_last_millisecond_of_the_owner_change_window_still_completes() {
     let (mut s, mut clock) = setup();
     let mut w = s.take_from_sender<DelayedUpgradeCap>();
     upgrade_delay::propose_owner_change(&mut w, new_keys(), vector[1, 1, 1], 2, &clock);
-    clock.increment_for_testing(DAY_MS + WEEK_MS - 1);
+    clock.advance_ms(DAY_MS + WEEK_MS - 1);
     upgrade_delay::complete_owner_change(w, &clock);
     s.next_tx(NEW_GOVERNANCE);
     assert!(ts::has_most_recent_for_sender<DelayedUpgradeCap>(&s));
@@ -1067,7 +1070,7 @@ fun an_owner_change_lapses_seven_days_after_its_notice() {
     let (mut s, mut clock) = setup();
     let mut w = s.take_from_sender<DelayedUpgradeCap>();
     upgrade_delay::propose_owner_change(&mut w, new_keys(), vector[1, 1, 1], 2, &clock);
-    clock.increment_for_testing(DAY_MS + WEEK_MS);
+    clock.advance_ms(DAY_MS + WEEK_MS);
     upgrade_delay::complete_owner_change(w, &clock);
     finish(s, clock);
 }
@@ -1110,7 +1113,7 @@ fun a_cancelled_owner_change_cannot_complete() {
     let mut w = s.take_from_sender<DelayedUpgradeCap>();
     upgrade_delay::propose_owner_change(&mut w, new_keys(), vector[1, 1, 1], 2, &clock);
     upgrade_delay::cancel_owner_change(&mut w);
-    clock.increment_for_testing(DAY_MS);
+    clock.advance_ms(DAY_MS);
     upgrade_delay::complete_owner_change(w, &clock);
     finish(s, clock);
 }
@@ -1134,10 +1137,10 @@ fun re_proposing_an_owner_change_restarts_the_notice() {
     let (mut s, mut clock) = setup();
     let mut w = s.take_from_sender<DelayedUpgradeCap>();
     upgrade_delay::propose_owner_change(&mut w, new_keys(), vector[1, 1, 1], 2, &clock);
-    clock.increment_for_testing(DAY_MS - 10);
+    clock.advance_ms(DAY_MS - 10);
     upgrade_delay::cancel_owner_change(&mut w);
     upgrade_delay::propose_owner_change(&mut w, h::keys(), h::weights(), h::threshold(), &clock);
-    clock.increment_for_testing(10);
+    clock.advance_ms(10);
     upgrade_delay::complete_owner_change(w, &clock);
     finish(s, clock);
 }
@@ -1149,10 +1152,10 @@ fun a_lapsed_owner_change_can_be_cancelled_and_proposed_again() {
     let (mut s, mut clock) = setup();
     let mut w = s.take_from_sender<DelayedUpgradeCap>();
     upgrade_delay::propose_owner_change(&mut w, new_keys(), vector[1, 1, 1], 2, &clock);
-    clock.increment_for_testing(DAY_MS + WEEK_MS);
+    clock.advance_ms(DAY_MS + WEEK_MS);
     upgrade_delay::cancel_owner_change(&mut w);
     upgrade_delay::propose_owner_change(&mut w, new_keys(), vector[1, 1, 1], 2, &clock);
-    clock.increment_for_testing(DAY_MS);
+    clock.advance_ms(DAY_MS);
     upgrade_delay::complete_owner_change(w, &clock);
     s.next_tx(NEW_GOVERNANCE);
     assert!(ts::has_most_recent_for_sender<DelayedUpgradeCap>(&s));
@@ -1194,7 +1197,7 @@ fun the_announced_owner_has_nothing_before_the_move() {
     let mut w = s.take_from_sender<DelayedUpgradeCap>();
     upgrade_delay::propose_owner_change(&mut w, new_keys(), vector[1, 1, 1], 2, &clock);
     s.return_to_sender(w);
-    clock.increment_for_testing(DAY_MS);
+    clock.advance_ms(DAY_MS);
     s.next_tx(NEW_GOVERNANCE);
     let w = s.take_from_sender<DelayedUpgradeCap>();
     s.return_to_sender(w);
@@ -1224,7 +1227,7 @@ fun tightening_after_a_proposal_tightens_its_ticket() {
     let mut w = s.take_from_sender<DelayedUpgradeCap>();
     upgrade_delay::propose(&mut w, DIGEST, &clock);
     upgrade_delay::only_dep_upgrades(&mut w);
-    clock.increment_for_testing(DAY_MS);
+    clock.advance_ms(DAY_MS);
     let ticket = upgrade_delay::authorize_upgrade(&mut w, DIGEST, &clock);
     assert_eq!(package::ticket_policy(&ticket), DEP_ONLY);
     upgrade_delay::commit_upgrade(&mut w, package::test_upgrade(ticket));

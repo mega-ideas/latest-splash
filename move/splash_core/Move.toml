@@ -13,7 +13,7 @@
 #
 # v2 (D11): this package upgrades ADDITIVE-ONLY, through splash_upgrade_delay's
 # 24-hour public notice, by the 2-of-3 governance multisig. Built and tested
-# with Sui CLI mainnet-v1.82.3; Move.lock pins that CLI's framework (719fb296).
+# with Sui CLI mainnet-v1.86.1; Move.lock pins that CLI's framework (2177079a).
 #
 # The question "how do I know Splash cannot hold my money?" is answered by
 # scripts/check-core-no-balance.mjs, run on every build: no struct in

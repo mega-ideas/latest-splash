@@ -17,6 +17,9 @@
 #[allow(implicit_const_copy)]
 module splash_spend::spend_policy_tests;
 
+use splash_spend::test_clock::advance_ms;
+use fun advance_ms as sui::clock::Clock.advance_ms;
+
 use splash_core::address_registry;
 use splash_core::business_account::{Self, BusinessAccount};
 use splash_core::compliance_config::{Self, ComplianceConfig};
@@ -274,7 +277,7 @@ fun register<X>(s: &mut Scenario, registry: u8) {
     s.next_tx(gov);
     {
         let mut c = s.take_shared<Clock>();
-        c.increment_for_testing(h::day());
+        c.advance_ms(h::day());
         let mut config = s.take_shared<ComplianceConfig>();
         let admin = business_account::admin_cap_for_testing(s.ctx());
         compliance_config::activate_addition<X>(

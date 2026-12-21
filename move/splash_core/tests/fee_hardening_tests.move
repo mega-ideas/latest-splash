@@ -9,6 +9,9 @@
 ///   is written in.
 module splash_core::fee_hardening_tests;
 
+use splash_core::test_clock::advance_ms;
+use fun advance_ms as sui::clock::Clock.advance_ms;
+
 use splash_core::address_registry::{Self, Registry};
 use splash_core::audit_anchor;
 use splash_core::business_account::{Self, BusinessAccount};
@@ -233,7 +236,7 @@ fun the_governance_quorum_changes_a_schedule() {
     s.next_tx(h::wallet());
     let mut fees = s.take_shared<FeeConfig>();
     let mut c = s.take_shared<Clock>();
-    c.increment_for_testing(fee_config::fee_notice_ms());
+    c.advance_ms(fee_config::fee_notice_ms());
     let cap = fee_config::fee_admin_cap_for_testing(s.ctx());
     fee_config::apply_schedule(
         &cap, &mut fees, fee_config::kind_wallet(), h::keys(), h::weights(), h::threshold(), &c, s.ctx(),
@@ -263,7 +266,7 @@ fun one_key_cannot_apply_a_schedule() {
     s.next_tx(h::owner_2());
     let mut fees = s.take_shared<FeeConfig>();
     let mut c = s.take_shared<Clock>();
-    c.increment_for_testing(fee_config::fee_notice_ms());
+    c.advance_ms(fee_config::fee_notice_ms());
     let cap = fee_config::fee_admin_cap_for_testing(s.ctx());
     fee_config::apply_schedule(
         &cap, &mut fees, fee_config::kind_wallet(), h::keys(), h::weights(), h::threshold(), &c, s.ctx(),
@@ -291,7 +294,7 @@ fun one_key_cannot_apply_a_fee_recipient() {
     s.next_tx(h::owner_2());
     let mut fees = s.take_shared<FeeConfig>();
     let mut c = s.take_shared<Clock>();
-    c.increment_for_testing(fee_config::fee_notice_ms());
+    c.advance_ms(fee_config::fee_notice_ms());
     let cap = fee_config::fee_admin_cap_for_testing(s.ctx());
     fee_config::apply_fee_recipient(&cap, &mut fees, h::keys(), h::weights(), h::threshold(), &c, s.ctx());
     abort 0
