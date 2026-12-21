@@ -181,7 +181,8 @@ test('the schema declares every key the guard will look for', () => {
 });
 
 test('production: SUI_NETWORK must be named, not left to the testnet default (audit 21 Dec 2026, L-2)', () => {
-  const { SUI_NETWORK: _, ...unset } = PROD_OK;
+  const unset = { ...PROD_OK };
+  delete unset.SUI_NETWORK;
   assert.deepEqual(keysOf(() => parseEnv(unset)), ['SUI_NETWORK']);
   assert.deepEqual(keysOf(() => parseEnv({ ...unset, SUI_NETWORK: '  ' })), ['SUI_NETWORK']);
   assert.equal(parseEnv(PROD_OK).SUI_NETWORK, 'testnet');
