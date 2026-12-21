@@ -271,7 +271,7 @@ test('declining keeps the person on the team and says so in words; they can ask 
   assert.equal(declined.ok, true);
   assert.equal(declined.changed, true);
   assert.equal(await roleOf(db, 'acme', 'u-maker'), 'maker');
-  const status = await leaveStatusOf(db, { orgId: 'acme', userId: 'u-maker' });
+  const status = await leaveStatusOf(db, { orgId: 'acme', userId: 'u-maker', now: () => new Date(T0.getTime() + 5000) });
   assert.equal(status.state, 'declined');
   assert.equal(status.canRequest, true);
   assert.match(status.message, /declined your request to leave/i);
