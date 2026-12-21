@@ -53,6 +53,10 @@ const E_RELAX_NOT_DUE:     u64 = 908;
 const E_INVALID_LIMITS:    u64 = 909;
 const E_ABOVE_BOOTSTRAP:   u64 = 910;
 const E_NOT_PAUSED:        u64 = 911;
+/// Audit 21 Dec 2026, item 1. The id passed is not the id of the object that
+/// owns this meter. A meter records its owner, from the owner's own `UID`,
+/// when it is made; every call naming a meter id is checked against it.
+const E_WRONG_OWNER:       u64 = 912;
 
 // ─── Window shape: CONSTANTS, not parameters ────────────────────────────────
 // Deliberately not configurable at mint. A configurable window is a
@@ -93,6 +97,10 @@ public struct SpendMeter has store {
     bootstrap_window_cap: u64,
     pending: Option<PendingRelax>,
     paused: bool,
+    /// The object that holds this meter, taken from its `&UID` in `new`.
+    /// Only the module that defines an object can lend its `UID`, so no one
+    /// else can make a meter that claims to be another object's.
+    owner: ID,
 }
 
 // ─── Events ─────────────────────────────────────────────────────────────────
@@ -133,11 +141,14 @@ public struct MeterUnpaused has copy, drop { meter_id: ID }
 
 // ─── Lifecycle ──────────────────────────────────────────────────────────────
 
-/// A meter is a `store` field, not an object, so it has no id of its own. Every
-/// mutating call takes the OWNING object's id instead — that is what scopes a
-/// `GuardianCap` to one pool, and it is passed rather than stored so the two can
-/// never drift apart.
-public fun new(per_tx_cap: u64, window_cap: u64, clock: &Clock): SpendMeter {
+/// A meter is a `store` field, not an object, so it has no id of its own. It
+/// takes the OWNING object's id, from `owner`, the owner's own `UID`: that is
+/// what scopes a `GuardianCap` to one pool. Audit 21 Dec 2026, item 1: the id
+/// was once only passed in by the caller, so a meter anyone made with `new`
+/// could mint a guardian for another pool's id and pause that pool. Now it is
+/// stored, from a `UID` only the owner's module can lend, and every call
+/// that names an id must name this one.
+public fun new(per_tx_cap: u64, window_cap: u64, owner: &UID, clock: &Clock): SpendMeter {
     assert!(per_tx_cap > 0 && window_cap > 0, E_INVALID_LIMITS);
     // A per-tx cap above the window cap is not a limit, it is a typo that reads
     // like a limit.
@@ -161,7 +172,15 @@ public fun new(per_tx_cap: u64, window_cap: u64, clock: &Clock): SpendMeter {
         bootstrap_window_cap: window_cap,
         pending: option::none(),
         paused: false,
+        owner: object::uid_to_inner(owner),
     }
+}
+
+/// The object that holds this meter.
+public fun owner(meter: &SpendMeter): ID { meter.owner }
+
+fun assert_owner(meter: &SpendMeter, meter_id: ID) {
+    assert!(meter.owner == meter_id, E_WRONG_OWNER);
 }
 
 /// Explicit teardown. `SpendMeter` has no `drop`, so a struct that holds one
@@ -177,6 +196,7 @@ public fun destroy(meter: SpendMeter) {
         bootstrap_window_cap: _,
         pending: _,
         paused: _,
+        owner: _,
     } = meter;
 }
 
@@ -255,6 +275,7 @@ fun window_spent(meter: &SpendMeter): u64 {
 /// window or censor them. `public(package)` was tried first and does not work at
 /// all: it means "this package only", and the consumer is a DIFFERENT package.
 public fun charge(meter: &mut SpendMeter, meter_id: ID, amount: u64, clock: &Clock) {
+    assert_owner(meter, meter_id);
     assert!(amount > 0, E_ZERO_AMOUNT);
 
     let now = clock::timestamp_ms(clock);
@@ -266,8 +287,10 @@ public fun charge(meter: &mut SpendMeter, meter_id: ID, amount: u64, clock: &Clo
 
     let spent = window_spent(meter);
     // Written as a subtraction rather than `spent + amount <= cap` so a large
-    // amount cannot overflow u64 before the comparison happens.
-    assert!(amount <= meter.window_cap - spent, E_WINDOW_CAP);
+    // amount cannot overflow u64 before the comparison happens. A window
+    // already above the cap (a tighten under what was spent) is a cap
+    // refusal, not an arithmetic abort (audit 21 Dec 2026).
+    assert!(spent <= meter.window_cap && amount <= meter.window_cap - spent, E_WINDOW_CAP);
 
     let head = meter.head;
     *meter.buckets.borrow_mut(head) = *meter.buckets.borrow(head) + amount;
@@ -334,6 +357,7 @@ fun effective_window_cap(meter: &SpendMeter, now_ms: u64): u64 {
 
 /// Reduce a limit. Immediate, and it may not be used to raise either field.
 public fun tighten(meter: &mut SpendMeter, meter_id: ID, per_tx_cap: u64, window_cap: u64) {
+    assert_owner(meter, meter_id);
     assert!(per_tx_cap > 0 && window_cap > 0, E_INVALID_LIMITS);
     assert!(per_tx_cap <= meter.per_tx_cap && window_cap <= meter.window_cap, E_NOT_A_TIGHTEN);
     assert!(per_tx_cap <= window_cap, E_INVALID_LIMITS);
@@ -354,6 +378,7 @@ public fun tighten(meter: &mut SpendMeter, meter_id: ID, per_tx_cap: u64, window
 /// emergency response would cost 48h to undo, which is exactly the pressure
 /// that makes operators avoid tightening at all.
 public fun restore_bootstrap(meter: &mut SpendMeter, meter_id: ID) {
+    assert_owner(meter, meter_id);
     meter.per_tx_cap = meter.bootstrap_per_tx_cap;
     meter.window_cap = meter.bootstrap_window_cap;
     if (meter.pending.is_some()) { let _ = meter.pending.extract(); };
@@ -373,6 +398,7 @@ public fun propose_relax(
     window_cap: u64,
     clock: &Clock,
 ) {
+    assert_owner(meter, meter_id);
     let now = clock::timestamp_ms(clock);
     apply_pending(meter, now);
 
@@ -381,9 +407,11 @@ public fun propose_relax(
     assert!(per_tx_cap >= meter.per_tx_cap && window_cap >= meter.window_cap, E_NOT_A_RELAX);
     // Above bootstrap, the step limit applies. This is what stops a compromised
     // key going from $50k to u64::MAX in one proposal and waiting two days.
+    // In u128, so a cap above u64::MAX / 4 cannot overflow the bound
+    // (audit 21 Dec 2026).
     assert!(
-        per_tx_cap <= meter.per_tx_cap * MAX_RELAX_FACTOR
-            && window_cap <= meter.window_cap * MAX_RELAX_FACTOR,
+        (per_tx_cap as u128) <= (meter.per_tx_cap as u128) * (MAX_RELAX_FACTOR as u128)
+            && (window_cap as u128) <= (meter.window_cap as u128) * (MAX_RELAX_FACTOR as u128),
         E_RELAX_TOO_LARGE,
     );
 
@@ -402,6 +430,7 @@ public fun propose_relax(
 /// Cancel a queued relaxation. The whole point of the 48h notice is that
 /// somebody watching can stop it.
 public fun cancel_relax(meter: &mut SpendMeter, meter_id: ID) {
+    assert_owner(meter, meter_id);
     assert!(meter.pending.is_some(), E_NO_PENDING);
     let _ = meter.pending.extract();
     event::emit(LimitsApplied {
@@ -415,6 +444,7 @@ public fun cancel_relax(meter: &mut SpendMeter, meter_id: ID) {
 /// Force a matured proposal to land without waiting for the next spend. Only
 /// useful for making state legible; `charge_internal` applies it anyway.
 public fun apply_matured(meter: &mut SpendMeter, meter_id: ID, clock: &Clock) {
+    assert_owner(meter, meter_id);
     let now = clock::timestamp_ms(clock);
     assert!(meter.pending.is_some(), E_NO_PENDING);
     assert!(now >= meter.pending.borrow().effective_at_ms, E_RELAX_NOT_DUE);
@@ -441,6 +471,7 @@ public fun assert_within_bootstrap(meter: &SpendMeter, per_tx_cap: u64, window_c
 /// One signature, one machine, immediate. See `guardian.move` for why this is
 /// deliberately available to a host that holds no money authority at all.
 public fun guardian_pause(meter: &mut SpendMeter, meter_id: ID, cap: &GuardianCap) {
+    assert_owner(meter, meter_id);
     guardian::assert_watches(cap, meter_id);
     meter.paused = true;
     event::emit(MeterPaused { meter_id, by_guardian: true });
@@ -448,16 +479,22 @@ public fun guardian_pause(meter: &mut SpendMeter, meter_id: ID, cap: &GuardianCa
 
 /// Mint a guardian for THIS meter.
 ///
-/// The `&SpendMeter` IS the authority. It can only be borrowed out of the
-/// custodial struct that owns it, and Move makes struct fields private to their
-/// defining module — so only `settlement.move` can produce this argument, and it
-/// does so behind `AdminCap`. The gate cannot live in `guardian.move` itself:
-/// that module cannot import this one, because this one already imports it.
-public fun mint_guardian(_meter: &SpendMeter, meter_id: ID, holder: address, ctx: &mut TxContext) {
-    guardian::mint_and_transfer(meter_id, holder, ctx);
+/// A borrowed `&SpendMeter` alone is not the authority: `new` is public, so
+/// anyone can make a meter of their own and borrow it. What makes the
+/// guardian safe is the meter's `owner`, taken from the holding object's
+/// `UID` in `new`: the guardian watches that owner and nothing else, and the
+/// id passed must be it. A custody module lends its meter only behind
+/// `AdminCap`. The gate cannot live in `guardian.move` itself: that module
+/// cannot import this one, because this one already imports it.
+public fun mint_guardian(meter: &SpendMeter, meter_id: ID, holder: address, ctx: &mut TxContext) {
+    // The guardian watches the meter's own owner, never an id the caller
+    // chose (audit 21 Dec 2026, item 1).
+    assert_owner(meter, meter_id);
+    guardian::mint_and_transfer(meter.owner, holder, ctx);
 }
 
 public fun admin_pause(meter: &mut SpendMeter, meter_id: ID) {
+    assert_owner(meter, meter_id);
     meter.paused = true;
     event::emit(MeterPaused { meter_id, by_guardian: false });
 }
@@ -466,6 +503,7 @@ public fun admin_pause(meter: &mut SpendMeter, meter_id: ID) {
 /// cold key. The consuming package gates this on `AdminCap`; reaching the meter
 /// at all requires borrowing it out of the pool, which only that module can do.
 public fun unpause(meter: &mut SpendMeter, meter_id: ID) {
+    assert_owner(meter, meter_id);
     assert!(meter.paused, E_NOT_PAUSED);
     meter.paused = false;
     event::emit(MeterUnpaused { meter_id });

@@ -32,7 +32,8 @@ use splash_upgrade_delay::upgrade_delay::{
     OwnerChangeProposed,
     OwnerChangeCancelled,
     OwnerChanged,
-    MadeImmutable
+    MadeImmutable,
+    UpgradesRestricted
 };
 use std::bcs;
 use std::unit_test::{assert_eq, destroy};
@@ -1135,7 +1136,7 @@ fun re_proposing_an_owner_change_restarts_the_notice() {
     upgrade_delay::propose_owner_change(&mut w, new_keys(), vector[1, 1, 1], 2, &clock);
     clock.increment_for_testing(DAY_MS - 10);
     upgrade_delay::cancel_owner_change(&mut w);
-    upgrade_delay::propose_owner_change(&mut w, new_keys(), vector[1, 1, 1], 3, &clock);
+    upgrade_delay::propose_owner_change(&mut w, h::keys(), h::weights(), h::threshold(), &clock);
     clock.increment_for_testing(10);
     upgrade_delay::complete_owner_change(w, &clock);
     finish(s, clock);
@@ -1292,5 +1293,126 @@ fun a_dependency_only_wrapper_can_still_be_made_immutable() {
     upgrade_delay::make_immutable(w);
     s.next_tx(h::wallet());
     assert!(!ts::has_most_recent_for_sender<DelayedUpgradeCap>(&s));
+    finish(s, clock);
+}
+
+// ─── Audit 21 Dec 2026: the governance shape, and every proposal ends ──────
+
+/// Ten distinct Ed25519 members, for a 2-of-10.
+fun ten_keys(): vector<vector<u8>> {
+    let mut out = vector[];
+    let mut i: u8 = 0;
+    while (i < 10) {
+        let mut key = x"00d04ab232742bb4ab3a1368bd4615e4e6d0224ab71a016baf8520a332c97787";
+        key.push_back(i);
+        out.push_back(key);
+        i = i + 1;
+    };
+    out
+}
+
+#[test]
+#[expected_failure(abort_code = upgrade_delay::E_WRONG_QUORUM_SHAPE)]
+/// A 2-of-2 is not the governance shape: one lost key ends upgrades and owner
+/// changes for good.
+fun a_2_of_2_new_owner_is_refused() {
+    let (mut s, clock) = setup();
+    let mut w = s.take_from_sender<DelayedUpgradeCap>();
+    upgrade_delay::propose_owner_change(&mut w, vector[h::passkey(0), ED25519], vector[1, 1], 2, &clock);
+    s.return_to_sender(w);
+    finish(s, clock);
+}
+
+#[test]
+#[expected_failure(abort_code = upgrade_delay::E_WRONG_QUORUM_SHAPE)]
+/// Nor is a 2-of-10: any two of ten people could upgrade.
+fun a_2_of_10_new_owner_is_refused() {
+    let (mut s, clock) = setup();
+    let mut w = s.take_from_sender<DelayedUpgradeCap>();
+    upgrade_delay::propose_owner_change(
+        &mut w, ten_keys(), vector[1, 1, 1, 1, 1, 1, 1, 1, 1, 1], 2, &clock,
+    );
+    s.return_to_sender(w);
+    finish(s, clock);
+}
+
+#[test]
+#[expected_failure(abort_code = upgrade_delay::E_WRONG_QUORUM_SHAPE)]
+/// Nor a 3-of-3, which one lost key also strands.
+fun a_3_of_3_new_owner_is_refused() {
+    let (mut s, clock) = setup();
+    let mut w = s.take_from_sender<DelayedUpgradeCap>();
+    upgrade_delay::propose_owner_change(&mut w, new_keys(), vector[1, 1, 1], 3, &clock);
+    s.return_to_sender(w);
+    finish(s, clock);
+}
+
+#[test]
+#[expected_failure(abort_code = upgrade_delay::E_WRONG_QUORUM_SHAPE)]
+/// A 3-of-3 multisig that holds the cap and proves itself cannot wrap it.
+fun a_3_of_3_cannot_wrap() {
+    let three_of_three = splash_core::multisig::derive_address(&h::keys(), &vector[1, 1, 1], 3);
+    let (mut s, clock) = begin(PUBLISHER);
+    let cap = package::test_publish(package_id(), s.ctx());
+    transfer::public_transfer(cap, three_of_three);
+    s.next_tx(three_of_three);
+    let cap = s.take_from_sender<UpgradeCap>();
+    upgrade_delay::wrap(cap, h::keys(), vector[1, 1, 1], 3, s.ctx());
+    finish(s, clock);
+}
+
+#[test]
+/// Making the package immutable ends what was pending, on the record: the
+/// upgrade and the owner change each emit their cancellation, so a monitor
+/// that saw them proposed sees them end.
+fun making_immutable_announces_the_pending_proposals_cancelled() {
+    let (mut s, clock) = setup();
+    let mut w = s.take_from_sender<DelayedUpgradeCap>();
+    let wrapper_id = object::id(&w);
+    upgrade_delay::propose(&mut w, DIGEST, &clock);
+    upgrade_delay::propose_owner_change(&mut w, new_keys(), vector[1, 1, 1], 2, &clock);
+    upgrade_delay::make_immutable(w);
+
+    let cancelled = event::events_by_type<UpgradeCancelled>();
+    assert_eq!(cancelled.length(), 1);
+    assert_eq!(
+        bcs::to_bytes(&cancelled[0]),
+        fields(vector[bcs::to_bytes(&wrapper_id), bcs::to_bytes(&package_id()), bcs::to_bytes(&DIGEST)]),
+    );
+    let owner_cancelled = event::events_by_type<OwnerChangeCancelled>();
+    assert_eq!(owner_cancelled.length(), 1);
+    assert_eq!(
+        bcs::to_bytes(&owner_cancelled[0]),
+        fields(vector[bcs::to_bytes(&wrapper_id), bcs::to_bytes(&NEW_GOVERNANCE)]),
+    );
+    assert_eq!(event::events_by_type<MadeImmutable>().length(), 1);
+    finish(s, clock);
+}
+
+#[test]
+/// With nothing pending, making it immutable emits no cancellation.
+fun making_immutable_with_nothing_pending_cancels_nothing() {
+    let (mut s, clock) = setup();
+    let w = s.take_from_sender<DelayedUpgradeCap>();
+    upgrade_delay::make_immutable(w);
+    assert_eq!(event::events_by_type<UpgradeCancelled>().length(), 0);
+    assert_eq!(event::events_by_type<OwnerChangeCancelled>().length(), 0);
+    finish(s, clock);
+}
+
+#[test]
+/// Restricting to dependency upgrades is announced, with the new policy.
+fun restricting_to_dependency_upgrades_is_announced() {
+    let (mut s, clock) = setup();
+    let mut w = s.take_from_sender<DelayedUpgradeCap>();
+    let wrapper_id = object::id(&w);
+    upgrade_delay::only_dep_upgrades(&mut w);
+    let events = event::events_by_type<UpgradesRestricted>();
+    assert_eq!(events.length(), 1);
+    assert_eq!(
+        bcs::to_bytes(&events[0]),
+        fields(vector[bcs::to_bytes(&wrapper_id), bcs::to_bytes(&package_id()), bcs::to_bytes(&DEP_ONLY)]),
+    );
+    s.return_to_sender(w);
     finish(s, clock);
 }

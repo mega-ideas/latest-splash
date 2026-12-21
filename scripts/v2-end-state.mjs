@@ -36,8 +36,9 @@
  * Every check fails closed: what the node does not return counts against the
  * end state, and an id that is not configured is SKIP, never PASS.
  *
- * It does not compare the on-chain modules with the audited build, check
- * splash_spend's linkage, read the ComplianceConfig's registries, or know who
+ * Whether the modules and linkage on chain are the audited build is
+ * scripts/audited-bytecode.mjs (audit 21 Dec 2026, L3). This file does not
+ * read the ComplianceConfig's registries, or know who
  * a multisig's members are: a holder is compared with the address configured
  * for it, and the ceremony checks that address's members.
  */

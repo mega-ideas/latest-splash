@@ -72,14 +72,18 @@ public fun create_buffer<USDT>(
     ctx: &mut TxContext,
 ): UsdtBuffer<USDT> {
     assert!(sweep_recipient != @0x0, E_USDT_INVALID_RECIPIENT);
+    // A meter is bound to the object that holds it, from that object's own
+    // UID (audit 21 Dec 2026, item 1).
+    let owner_uid = object::new(ctx);
+    let meter = spend_meter::new(per_tx_cap, window_cap, &owner_uid, clock);
     UsdtBuffer {
-        id: object::new(ctx),
+        id: owner_uid,
         balance: balance::zero(),
         intake_ms: 0,
         intake_amount: 0,
         sweep_recipient,
         min_kyc_tier,
-        meter: spend_meter::new(per_tx_cap, window_cap, clock),
+        meter,
     }
 }
 

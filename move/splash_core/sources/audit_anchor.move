@@ -107,6 +107,8 @@ public fun anchor_audit_hash(
     // empty string as a "valid" hash.
     assert!(std::string::length(&audit_hash) > 0, E_EMPTY_HASH);
     assert!(std::string::length(&anchor_id) > 0,   E_EMPTY_ANCHOR);
+    // The record the hash stands for must be named (audit 21 Dec 2026).
+    assert!(std::string::length(&backing_blob) > 0, E_EMPTY_BLOB);
 
     let now = clock::timestamp_ms(clock);
     let anchor = AuditAnchor {
@@ -155,6 +157,12 @@ public fun verify_anchor(
 }
 
 /// Consume the settlement receipt produced by payment_intent.
+///
+/// `content_hash` and `walrus_blob_id` are whatever the settling transaction
+/// supplies (audit 21 Dec 2026, info). The chain records them; it does not
+/// check them against any document. An indexer must not read them as
+/// attested by Splash: they are the settler's claim, which a reader proves
+/// by fetching the blob and hashing it.
 public fun anchor(
     receipt: SettleReceipt,
     content_hash: vector<u8>,

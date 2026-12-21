@@ -95,7 +95,7 @@ fun propose_with<T>(
     let mut config = s.take_shared<ComplianceConfig>();
     let c = s.take_shared<Clock>();
     let admin = business_account::admin_cap_for_testing(s.ctx());
-    compliance_config::propose_addition<T>(&admin, &mut config, registry, keys, weights, threshold, &c, s.ctx());
+    compliance_config::propose_addition_for_testing<T>(&admin, &mut config, registry, keys, weights, threshold, &c, s.ctx());
     business_account::destroy_admin_cap_for_testing(admin);
     ts::return_shared(c);
     ts::return_shared(config);

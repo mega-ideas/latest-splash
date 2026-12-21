@@ -15,6 +15,18 @@
 /// bypassed (compromised sponsor key, direct CLI call with a verified
 /// BusinessAccount, etc.), funds cannot leave the settlement pool on a broken
 /// peg.
+///
+/// Audit 21 Dec 2026:
+/// - There is exactly one `PegState`. `init_peg_state` consumes the one
+///   `PegTicket` minted at publish, so no second state exists for a caller
+///   to pass to `assert_pegged` in place of the real one.
+/// - The limit is the stricter of 30 bps and `ComplianceConfig`'s
+///   `max_deviation_ppm`, so the 30 bps promised here holds even when the
+///   config allows up to 1%.
+/// - What this cannot fix: the reading is whatever the `AnchorCap` key
+///   pushes. A stolen key can report a healthy peg. The chain has no price
+///   of its own to check it against; revoking the key (`cap_registry`) and
+///   the off-chain Pyth check are the defence.
 module splash_core::peg_monitor;
 
 // NOTE: `assert_deepbook_liquidity` used to live here. It moved to
@@ -38,6 +50,16 @@ const E_PEG_BROKEN_USDC:         u64 = 300;
 const E_PEG_BROKEN_USDT:         u64 = 301;
 const E_PEG_STALE:               u64 = 302;
 const E_TIMESTAMP_REGRESSION:    u64 = 303;
+
+/// The right to create the one `PegState`. Minted once, at publish, to the
+/// publisher, and consumed by `init_peg_state`.
+public struct PegTicket has key {
+    id: UID,
+}
+
+fun init(ctx: &mut TxContext) {
+    transfer::transfer(PegTicket { id: object::new(ctx) }, ctx.sender());
+}
 
 
 public struct PegState has key {
@@ -69,7 +91,9 @@ public struct PegUpdated has copy, drop {
 /// zero peg data for up to 60 seconds before the operator daemon had ever
 /// pushed a real Pyth reading. Now: the operator MUST push at least one
 /// real reading before settlements can fire.
-public fun init_peg_state(_admin: &AdminCap, clock: &Clock, ctx: &mut TxContext) {
+public fun init_peg_state(_admin: &AdminCap, ticket: PegTicket, clock: &Clock, ctx: &mut TxContext) {
+    let PegTicket { id: ticket_id } = ticket;
+    ticket_id.delete();
     let state = PegState {
         id: object::new(ctx),
         // One ppm above the max — fails `assert_pegged` until first real update.
@@ -129,8 +153,14 @@ public fun assert_pegged(state: &PegState, config: &ComplianceConfig, clock: &Cl
     let now = clock::timestamp_ms(clock);
     let age = if (now > state.last_update_ms) { now - state.last_update_ms } else { 0 };
     assert!(age <= compliance_config::max_staleness_ms(config), E_PEG_STALE);
-    assert!(state.usdc_deviation_ppm <= compliance_config::max_deviation_ppm(config), E_PEG_BROKEN_USDC);
-    assert!(state.usdt_deviation_ppm <= compliance_config::max_deviation_ppm(config), E_PEG_BROKEN_USDT);
+    let limit = max_deviation_ppm(config);
+    assert!(state.usdc_deviation_ppm <= limit, E_PEG_BROKEN_USDC);
+    assert!(state.usdt_deviation_ppm <= limit, E_PEG_BROKEN_USDT);
+}
+
+/// The deviation `assert_pegged` allows: the config's, but never above 30 bps.
+public fun max_deviation_ppm(config: &ComplianceConfig): u64 {
+    compliance_config::max_deviation_ppm(config).min(MAX_DEVIATION_PPM)
 }
 
 // ── views ────────────────────────────────────────────────────────────────
@@ -138,3 +168,6 @@ public fun usdc_deviation_ppm(state: &PegState): u64 { state.usdc_deviation_ppm 
 public fun usdt_deviation_ppm(state: &PegState): u64 { state.usdt_deviation_ppm }
 public fun last_update_ms(state: &PegState):    u64 { state.last_update_ms }
 public fun update_count(state: &PegState):      u64 { state.update_count }
+
+#[test_only]
+public fun init_for_testing(ctx: &mut TxContext) { init(ctx) }

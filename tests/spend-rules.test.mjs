@@ -326,7 +326,7 @@ test("the reader refuses another app, rotate_spender, a plain allowance, another
   await refused(
     await build((tx) => {
       const p = propose(tx, `${SPEND}::splash_spend::SPLASH_SPEND`, allowanceNameFor('0x' + '73'.repeat(32)));
-      tx.moveCall({ target: `${SPEND}::splash_spend::accept`, typeArguments: [USDC], arguments: [p, pol(tx), tx.sharedObjectRef({ objectId: ACCOUNT, initialSharedVersion: 9, mutable: false })] });
+      tx.moveCall({ target: `${SPEND}::splash_spend::accept`, typeArguments: [USDC], arguments: [p, pol(tx), tx.sharedObjectRef({ objectId: ACCOUNT, initialSharedVersion: 9, mutable: false }), tx.object.clock()] });
     }),
     'bad_argument',
   );

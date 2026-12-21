@@ -12,9 +12,10 @@
 /// The arithmetic is deliberately the same shape and the obvious move is to
 /// depend on it rather than restate it. That is the wrong trade here for one
 /// reason: `splash_meter` publishes UPGRADEABLE under the cold multisig, and
-/// `splash_core` burns its `UpgradeCap`. A dependency would make core's payout
-/// ceiling mutable through someone else's upgrade, which is exactly the
-/// property core exists not to have. `splash_core` also keeps a dependency
+/// `splash_core` upgrades only additively, after 24 hours' public notice,
+/// through `splash_upgrade_delay`. A dependency would make core's payout
+/// ceiling changeable through someone else's upgrade with no notice, which
+/// is exactly the property core exists not to have. `splash_core` also keeps a dependency
 /// surface of the Sui framework and nothing else, on the Cetus reasoning in
 /// `Move.toml`.
 ///

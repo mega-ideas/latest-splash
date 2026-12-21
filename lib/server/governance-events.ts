@@ -117,7 +117,15 @@ export type ChainObject = {
 };
 
 /** What one read of the chain returned: null where no object exists. */
-export type GovernanceChainRead = { wrapper: ChainObject | null; config: ChainObject | null; feeConfig: ChainObject | null };
+export type GovernanceChainRead = {
+  wrapper: ChainObject | null;
+  config: ChainObject | null;
+  feeConfig: ChainObject | null;
+  /** The JSON of the upgrade-delay package's `MadeImmutable` events. Read so
+   *  that a wrapper which is gone because governance ended upgrades is told
+   *  apart from a wrong setting (audit 21 Dec 2026). */
+  madeImmutable?: ReadonlyArray<unknown>;
+};
 
 /** 1 accepted asset, 2 settlement app, 3 bridge adapter (compliance_config). */
 export type RegistryKind = 1 | 2 | 3;
@@ -302,7 +310,14 @@ function stringSet(value: unknown, what: string): string[] {
 
 export type ParsedState =
   | { ok: true; state: GovernanceState; /** Only with `feeOptional`: why the fee config was not trusted (state.feeConfig is then null). */ feeRefusal?: { reason: string; objectId: string } }
-  | { ok: false; reason: string; objectId: string };
+  | {
+      ok: false;
+      reason: string;
+      objectId: string;
+      /** The wrapper is gone because splash_core was made immutable: nothing
+       *  it announced can take effect, and no setting is wrong. */
+      final?: true;
+    };
 
 /**
  * Check the two objects are the canonical ones and read every field the
@@ -316,6 +331,14 @@ export function parseGovernanceState(read: GovernanceChainRead, policy: Governan
 
   // ── The wrapper ──
   const w = read.wrapper;
+  if (!w && (read.madeImmutable ?? []).some((e) => canonicalId(record(e)?.wrapper_id) === wrapperId)) {
+    return {
+      ok: false,
+      final: true,
+      objectId: wrapperId,
+      reason: `SPLASH_UPGRADE_WRAPPER_ID (${wrapperId}) was made immutable (MadeImmutable): splash_core can never be upgraded again, and nothing the wrapper announced can take effect. Nothing is wrong; retire the upgrade watch.`,
+    };
+  }
   if (!w) {
     return { ok: false, objectId: wrapperId, reason: `SPLASH_UPGRADE_WRAPPER_ID (${wrapperId}) names no object on chain, so there is no upgrade wrapper to watch. Set it to the DelayedUpgradeCap that wraps splash_core's UpgradeCap.` };
   }

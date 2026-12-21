@@ -68,6 +68,7 @@ import { newSalt, paymentCommitment, paymentRefCommitment, railCommitment, toHex
 import { SUI_USDC_COIN_TYPE } from '../lib/payments/stablecoin-lane.ts';
 import { SUI_NETWORK, SUI_RPC_URL } from '../lib/sui.ts';
 import { SPLASH_CORE_ABI } from './splash-core-abi.mjs';
+import { checkAuditedBytecode, AUDITED_PACKAGES } from './audited-bytecode.mjs';
 import { checkCapHolder, checkFeeRecipient, checkImmutablePackage, checkUpgradeWrapper, isUpgradeCapFor } from './v2-end-state.mjs';
 
 const env = (k) => (process.env[k] ?? '').trim();
@@ -541,6 +542,21 @@ async function checkEndState() {
     }),
     await checkFeeRecipient(client, { feeConfigId: FEE_CONFIG, corePackageId: PACKAGE, finance: FINANCE }),
   ];
+  // Audit 21 Dec 2026, L3: what was published is the reviewed commit, byte
+  // for byte (scripts/audited-bytecode.mjs). SKIP until SPLASH_AUDITED_COMMIT
+  // is set.
+  const ids = { 'move/splash_core': PACKAGE, 'move/splash_spend': SPEND_PACKAGE, 'move/splash_upgrade_delay': DELAY_PACKAGE };
+  for (const p of AUDITED_PACKAGES) {
+    records.push(
+      await checkAuditedBytecode({
+        ...p,
+        packageId: ids[p.packagePath],
+        network: NETWORK,
+        auditedCommit: env('SPLASH_AUDITED_COMMIT'),
+        suiBin: env('SUI_BIN') || 'sui',
+      }),
+    );
+  }
   for (const r of records) record(r.check, r.status, r.detail);
 }
 

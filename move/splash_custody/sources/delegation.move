@@ -123,15 +123,19 @@ public(package) fun grant(
     assert!(ttl_ms > 0 && ttl_ms <= MAX_TTL_MS, E_TTL_TOO_LONG);
 
     let now = clock::timestamp_ms(clock);
+    // A meter is bound to the object that holds it, from that object's own
+    // UID (audit 21 Dec 2026, item 1).
+    let owner_uid = object::new(ctx);
+    let meter = spend_meter::new(per_tx_cap, window_cap, &owner_uid, clock);
     let delegation = PayoutDelegation {
-        id: object::new(ctx),
+        id: owner_uid,
         business_owner: business_account::owner(account),
         pool,
         operator,
         expires_at_ms: now + ttl_ms,
         revoked: false,
         epoch,
-        meter: spend_meter::new(per_tx_cap, window_cap, clock),
+        meter,
     };
 
     event::emit(DelegationGranted {

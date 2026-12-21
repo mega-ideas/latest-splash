@@ -117,8 +117,12 @@ public fun init_treasury<T>(
     // An empty allowlist would make the treasury unwithdrawable, which is a
     // brick rather than a control. Naming the destinations is a ceremony step.
     assert!(!allowed_recipients.is_empty(), E_RECIPIENT_NOT_ALLOWED);
+    // A meter is bound to the object that holds it, from that object's own
+    // UID (audit 21 Dec 2026, item 1).
+    let owner_uid = object::new(ctx);
+    let meter = spend_meter::new(per_tx_cap, window_cap, &owner_uid, clock);
     let treasury = SmartTreasury<T> {
-        id: object::new(ctx),
+        id: owner_uid,
         treasury_id,
         balance: balance::zero<T>(),
         lifetime_deposited: 0,
@@ -127,7 +131,7 @@ public fun init_treasury<T>(
         admin: tx_context::sender(ctx),
         operating_floor,
         allowed_recipients: vec_set::from_keys(allowed_recipients),
-        meter: spend_meter::new(per_tx_cap, window_cap, clock),
+        meter,
     };
     transfer::share_object(treasury);
 }
@@ -365,8 +369,12 @@ public fun treasury_for_testing<T>(
     clock: &Clock,
     ctx: &mut TxContext,
 ): SmartTreasury<T> {
+    // A meter is bound to the object that holds it, from that object's own
+    // UID (audit 21 Dec 2026, item 1).
+    let owner_uid = object::new(ctx);
+    let meter = spend_meter::new(per_tx_cap, window_cap, &owner_uid, clock);
     SmartTreasury<T> {
-        id: object::new(ctx),
+        id: owner_uid,
         treasury_id,
         balance: balance::create_for_testing<T>(amount),
         lifetime_deposited: amount,
@@ -375,7 +383,7 @@ public fun treasury_for_testing<T>(
         admin: tx_context::sender(ctx),
         operating_floor,
         allowed_recipients: vec_set::from_keys(allowed_recipients),
-        meter: spend_meter::new(per_tx_cap, window_cap, clock),
+        meter,
     }
 }
 

@@ -35,7 +35,6 @@ const ED25519: vector<u8> = x"00d04ab232742bb4ab3a1368bd4615e4e6d0224ab71a016baf
 const ED25519_ADDRESS: address = @0x0881c07520943bbf13989b92892093c1b50672156fa5f873c22892701cb2e207;
 
 const RESCUER: address = @0xEC0;
-const GOVERNANCE: address = @0xAD;
 const OBSERVER: address = @0x0B5;
 
 // ─── Helpers ───────────────────────────────────────────────────────────────
@@ -65,11 +64,11 @@ fun freeze_as(s: &mut Scenario, by: address) {
 }
 
 fun admin_freeze(s: &mut Scenario) {
-    s.next_tx(GOVERNANCE);
+    s.next_tx(h::wallet());
     let mut account = s.take_shared<BusinessAccount>();
     let admin = business_account::admin_cap_for_testing(s.ctx());
     let mut areg = s.take_shared<address_registry::Registry>();
-    business_account::admin_freeze(&admin, &mut account, &mut areg, s.ctx());
+    business_account::admin_freeze(&admin, &mut account, &mut areg, h::keys(), h::weights(), h::threshold(), s.ctx());
     ts::return_shared(areg);
     business_account::destroy_admin_cap_for_testing(admin);
     ts::return_shared(account);

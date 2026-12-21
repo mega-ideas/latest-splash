@@ -185,12 +185,49 @@ export function graphqlGovernanceStateReader(fetcher: Fetcher = fetch, endpoint 
     if (!data || typeof data !== 'object' || !('wrapper' in data) || !('config' in data) || !('feeConfig' in data)) {
       throw new Error('the Sui indexer answered without the wrapper, the config and the fee config');
     }
-    return {
+    const read: GovernanceChainRead = {
       wrapper: (data.wrapper ?? null) as GovernanceChainRead['wrapper'],
       config: (data.config ?? null) as GovernanceChainRead['config'],
       feeConfig: (data.feeConfig ?? null) as GovernanceChainRead['feeConfig'],
     };
+    // Only when the wrapper is gone (audit 21 Dec 2026, L-3): was it made
+    // immutable? The event type is the upgrade-delay package's own, which no
+    // other package can emit, and it is asked for only once there is no
+    // wrapper whose pending state it could hide. While the wrapper exists the
+    // event feed is never read (review A7).
+    if (read.wrapper === null) read.madeImmutable = await readMadeImmutable(fetcher, endpoint, policy);
+    return read;
   };
+}
+
+const MADE_IMMUTABLE_QUERY = `query MadeImmutable($type: String!) {
+  events(filter: { type: $type }, last: 50) { nodes { contents { json } } }
+}`;
+
+/** The JSON of the upgrade-delay package's MadeImmutable events. A failed
+ *  read is none: the parser then refuses the missing wrapper as before. */
+async function readMadeImmutable(fetcher: Fetcher, endpoint: string, policy: GovernancePolicy): Promise<unknown[]> {
+  try {
+    const res = await fetcher(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ query: MADE_IMMUTABLE_QUERY, variables: { type: `${policy.upgradeDelayPackageId}::upgrade_delay::MadeImmutable` } }),
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+      cache: 'no-store',
+    });
+    if (!res.ok) return [];
+    const body = (await res.json()) as { data?: { events?: unknown } | null };
+    return madeImmutableJson(body.data?.events);
+  } catch {
+    return [];
+  }
+}
+
+/** The event JSONs of an `events` connection; anything else is none. */
+function madeImmutableJson(conn: unknown): unknown[] {
+  const nodes = (conn as { nodes?: unknown } | null | undefined)?.nodes;
+  if (!Array.isArray(nodes)) return [];
+  return nodes.map((n) => (n as { contents?: { json?: unknown } } | null)?.contents?.json ?? null);
 }
 
 const SUBJECTS: Record<StoredGovernanceAlert['kind'], string> = {
@@ -291,6 +328,7 @@ export async function runGovernanceAlertMonitor(deps: {
   // is paged, and the run still answers as failed (502). Nothing from the
   // fee config is used or stored.
   const parsed = parseGovernanceState(read, config.policy, { feeOptional: true });
+  if (!parsed.ok && parsed.final) return endWrapperWatch(parsed, deps, alertSink, now);
   const refusal = !parsed.ok ? parsed : parsed.feeRefusal ?? null;
   if (refusal && !paged.has(refusal.reason)) {
     paged.add(refusal.reason);
@@ -409,4 +447,38 @@ export async function runGovernanceAlertMonitor(deps: {
   } catch (error) {
     return { ok: false, reason: `the monitor could not record or deliver its alerts: ${error instanceof Error ? error.message : String(error)}` };
   }
+}
+
+/**
+ * The wrapper was made immutable (audit 21 Dec 2026). Whatever it had
+ * announced can no longer take effect, so its proposals stop being shown:
+ * the stored read of the wrapper is replaced by one holding nothing pending,
+ * one version on. A person is told once, as a warning rather than a broken
+ * setting, and the run still answers as failed until the watch is retired.
+ */
+async function endWrapperWatch(
+  parsed: { reason: string; objectId: string },
+  deps: { db?: Db },
+  alertSink: OperatorAlertSink,
+  now: number,
+): Promise<GovernanceMonitorResult> {
+  if (!paged.has(parsed.reason)) {
+    paged.add(parsed.reason);
+    await alertSink({ kind: 'governance_wrapper_immutable', severity: 'warning', objectId: parsed.objectId, reason: parsed.reason });
+  }
+  try {
+    const db = deps.db ?? (await import('../db/client.ts')).getDb();
+    const previous = await readWatchStateForStaff(db, { wrapperId: parsed.objectId, configId: parsed.objectId, feeConfigId: parsed.objectId });
+    if (previous.wrapper && previous.wrapper.pendingKeys.length > 0) {
+      await saveWatchStateForStaff(db, {
+        subjectId: parsed.objectId,
+        subjectKind: 'wrapper',
+        snapshot: { ...previous.wrapper, objectVersion: previous.wrapper.objectVersion + 1, pendingKeys: [] },
+        nowMs: now,
+      });
+    }
+  } catch (error) {
+    return { ok: false, reason: `${parsed.reason} Its announcements could not be withdrawn: ${error instanceof Error ? error.message : String(error)}` };
+  }
+  return { ok: false, reason: parsed.reason };
 }

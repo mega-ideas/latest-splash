@@ -80,6 +80,16 @@ const E_NOTHING_ARMED: u64 = 213;
 const E_ARM_EXPIRED: u64 = 214;
 /// Something is already armed and has not yet expired.
 const E_ALREADY_ARMED: u64 = 215;
+/// This object was migrated past the code being called (see `VERSION`).
+const E_WRONG_VERSION: u64 = 216;
+
+/// The code version this registry was written by. `arm`, `bump`, `disarm`
+/// and `assert_current` check it equals `VERSION`. Upgrades are additive
+/// only, so a bug in published code cannot be edited out; a later upgrade
+/// retires it instead by adding a quorum-run `migrate` that raises the
+/// stored version, after which the old functions abort. Plain reads are not
+/// gated.
+const VERSION: u64 = 1;
 
 /// Capability kinds that can be revoked. Deliberately a closed set of `u8`
 /// rather than a generic map: a registry that can name arbitrary kinds is a
@@ -130,6 +140,8 @@ public struct CapRegistry has key {
     /// At most one at a time. Arming a second while the first is live would
     /// make "what is about to be revoked?" a question with two answers.
     armed: Option<ArmedBreakGlass>,
+    /// See `VERSION`.
+    version: u64,
 }
 
 /// Emitted on every revocation. Security-critical, and the loudest event this
@@ -174,6 +186,7 @@ fun init(ctx: &mut TxContext) {
         anchor_generation: GENESIS,
         compliance_generation: GENESIS,
         armed: option::none(),
+        version: VERSION,
     });
 }
 
@@ -190,6 +203,7 @@ public fun kind_compliance(): u8 { KIND_COMPLIANCE }
 /// The whole module reduces to this call. A capability object is not authority
 /// on its own — possession plus a current generation is.
 public fun assert_current(registry: &CapRegistry, kind: u8, generation: u64) {
+    assert_version(registry);
     assert!(kind == KIND_ANCHOR || kind == KIND_COMPLIANCE, E_UNKNOWN_KIND);
     let live = if (kind == KIND_ANCHOR) registry.anchor_generation
         else registry.compliance_generation;
@@ -228,6 +242,7 @@ public(package) fun arm(
     clock: &Clock,
     ctx: &TxContext,
 ) {
+    assert_version(registry);
     assert!(kind == KIND_ANCHOR || kind == KIND_COMPLIANCE, E_UNKNOWN_KIND);
     assert!(holder != @0x0, E_INVALID_HOLDER);
 
@@ -269,6 +284,7 @@ public(package) fun bump(
     clock: &Clock,
     ctx: &TxContext,
 ): (u64, address) {
+    assert_version(registry);
     assert!(kind == KIND_ANCHOR || kind == KIND_COMPLIANCE, E_UNKNOWN_KIND);
     assert!(registry.armed.is_some(), E_NOTHING_ARMED);
     assert!(registry.armed.borrow().kind == kind, E_NOTHING_ARMED);
@@ -318,6 +334,7 @@ public(package) fun bump(
 
 /// Abandon an arming before it is used or expires.
 public(package) fun disarm(registry: &mut CapRegistry, ctx: &TxContext) {
+    assert_version(registry);
     assert!(registry.armed.is_some(), E_NOTHING_ARMED);
     let dead = registry.armed.extract();
     event::emit(BreakGlassCleared {
@@ -329,6 +346,14 @@ public(package) fun disarm(registry: &mut CapRegistry, ctx: &TxContext) {
 }
 
 // ─── Views on the armed state ───────────────────────────────────────────────
+
+/// The version stored in the registry.
+public fun version(registry: &CapRegistry): u64 { registry.version }
+
+/// Aborts unless the registry is at this code's `VERSION`.
+public(package) fun assert_version(registry: &CapRegistry) {
+    assert!(registry.version == VERSION, E_WRONG_VERSION);
+}
 
 public fun is_armed(registry: &CapRegistry, clock: &Clock): bool {
     registry.armed.is_some() && clock::timestamp_ms(clock) < registry.armed.borrow().expires_at_ms
@@ -347,6 +372,7 @@ public fun new_for_testing(ctx: &mut TxContext): CapRegistry {
         anchor_generation: GENESIS,
         compliance_generation: GENESIS,
         armed: option::none(),
+        version: VERSION,
     }
 }
 
@@ -359,3 +385,7 @@ public fun share_for_testing(registry: CapRegistry) {
 public fun init_for_testing(ctx: &mut TxContext) {
     init(ctx)
 }
+
+#[test_only]
+/// Stands in for a later upgrade's `migrate`: tests that the gate holds.
+public fun set_version_for_testing(registry: &mut CapRegistry, version: u64) { registry.version = version; }

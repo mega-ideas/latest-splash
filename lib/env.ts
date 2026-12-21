@@ -871,6 +871,12 @@ export function parseEnv(raw: NodeJS.ProcessEnv): Env {
   if (mode === 'production' && result.success) {
     issues.push(...productionIssues(result.data));
   }
+  /* Audit 21 Dec 2026 (L-2): the testnet default is for development. A
+     production host names its network, so one missing setting cannot point
+     a mainnet deployment at testnet objects. */
+  if (mode === 'production' && !raw.SUI_NETWORK?.trim()) {
+    issues.push({ key: 'SUI_NETWORK', message: 'must be set explicitly in production (testnet or mainnet); the testnet default is for development only' });
+  }
   if (issues.length) throw new EnvValidationError(issues, mode);
   return result.data as Env;
 }
