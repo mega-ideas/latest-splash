@@ -21,7 +21,7 @@
 import { normalizeSuiAddress } from '@mysten/sui/utils';
 
 import {
-  buildOneClickQuoteRequest, isOriginAddress, ONE_CLICK_ASSETS, ONE_CLICK_BASE_URL, ONE_CLICK_DEPOSIT_WINDOW_MS, ONE_CLICK_ORIGINS, OneClickError,
+  buildOneClickQuoteRequest, closesAt, isOriginAddress, ONE_CLICK_ASSETS, ONE_CLICK_BASE_URL, ONE_CLICK_DEPOSIT_WINDOW_MS, ONE_CLICK_ORIGINS, OneClickError,
   oneClickRefusal, parseOneClickExecution, parseOneClickQuote, routeStage, type OneClickOrigin, type OneClickQuote, type OneClickQuoteRequest, type RouteStage,
 } from '../funding/near-intents.ts';
 import { verifyOneClickQuote } from '../funding/near-intents-signature.ts';
@@ -168,7 +168,8 @@ export type NearDeps = { db: DrizzleDb; orgId: string; network: 'mainnet' | 'tes
 
 const refuse = (status: number, code: string, error: string) => ({ ok: false as const, status, code, error });
 
-type StoredDeposit = { address: string; deadline: string; minOutMinor: string; estimatedOutMinor: string; refundFeeIn: string | null; signature: string; timestamp: string; correlationId: string };
+/** `deadline` is when Splash stops taking money for it; `routeDeadline` is when the route's address goes dead (closesAt). */
+type StoredDeposit = { address: string; deadline: string; routeDeadline?: string; minOutMinor: string; estimatedOutMinor: string; refundFeeIn: string | null; signature: string; timestamp: string; correlationId: string };
 type NearDetail = { route?: string; origin?: string; refundTo?: string; slippageBps?: number; source?: string; receivingAddress?: string; originTxIds?: unknown };
 type StoredMove = { payload?: string; sentAt?: string | null; approvedAt?: string | null; intentHash?: string | null; refunded?: boolean };
 
@@ -230,7 +231,8 @@ export async function openNearDeposit(deps: NearDeps, intentId: string) {
   }
   const deposit: StoredDeposit = {
     address: quote.depositAddress as string,
-    deadline: (quote.deadline as Date).toISOString(),
+    deadline: closesAt(new Date(now.getTime() + ONE_CLICK_DEPOSIT_WINDOW_MS), quote.deadline as Date).toISOString(),
+    routeDeadline: (quote.deadline as Date).toISOString(),
     minOutMinor: quote.minOutMinor.toString(),
     estimatedOutMinor: quote.estimatedOutMinor.toString(),
     refundFeeIn: quote.refundFeeIn === null ? null : quote.refundFeeIn.toString(),
@@ -241,8 +243,8 @@ export async function openNearDeposit(deps: NearDeps, intentId: string) {
   // Another request may have opened it meanwhile: the first address stands.
   const again = await nearIntent(deps, intentId);
   if (again.ok && again.deposit) return { ok: true as const, intentId: row.id, deposit: depositView(again.deposit, origin, row.amountMinor), opened: false };
-  // The route may still be converting after its address closes: the top-up outlives the address by a day.
-  const keepUntil = new Date(Math.max(row.expiresAt?.getTime() ?? 0, new Date(deposit.deadline).getTime() + 24 * 60 * 60 * 1000));
+  // The route may still be converting or refunding after its address goes dead: the top-up outlives the address by a day.
+  const keepUntil = new Date(Math.max(row.expiresAt?.getTime() ?? 0, (quote.deadline as Date).getTime() + 24 * 60 * 60 * 1000));
   await store.patchIntent(deps.db, deps.orgId, row.id, {
     providerRef: `near:${deposit.address}`,
     instructions: { ...((row.instructions as Record<string, unknown> | null) ?? {}), deposit },

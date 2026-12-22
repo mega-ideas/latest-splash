@@ -11,8 +11,11 @@
  * What the route promises, and does not:
  *   amountOut      an estimate. It is not a locked rate.
  *   minAmountOut   the least it will deliver. Below it, it refunds.
- *   deadline       after it the deposit address is closed; the route's own
- *                  docs say money sent later "may be lost".
+ *   deadline       two dates (NEAR's developers, 22 Dec 2026). The one asked
+ *                  for is when refunds start. The one answered is 72 hours
+ *                  later: the address goes dead then, and money sent after
+ *                  "may be lost". Splash closes at the one it asked for
+ *                  (closesAt), and keeps the later one only to follow a refund.
  *   EXACT_INPUT    less than `amount` arrives: refunded after the deadline,
  *                  less `refundFee`. More arrives: the extra is refunded.
  *
@@ -107,6 +110,15 @@ export type OneClickQuoteInput = {
   deadline: Date;
   now: Date;
 };
+
+/**
+ * When Splash stops taking money for a quote: the deadline it asked for, never
+ * the later one the route answers with. Money sent between the two is
+ * refunded instead of converted. An earlier answer from the route wins.
+ */
+export function closesAt(asked: Date, answered: Date): Date {
+  return answered.getTime() < asked.getTime() ? answered : asked;
+}
 
 export type OneClickQuoteRequest = {
   dry: boolean;

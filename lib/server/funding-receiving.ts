@@ -35,7 +35,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import {
   IntentsAccountError, isOwnershipPayload, ownershipPayload, readPasskeyAssertion, webauthnChallenge, type PasskeyAssertion, type SignedWebauthnPayload,
 } from '../funding/intents-account.ts';
-import { ONE_CLICK_ASSETS, ONE_CLICK_BASE_URL, ONE_CLICK_ORIGINS, OneClickError, oneClickRefusal, parseOneClickQuote, type OneClickQuote } from '../funding/near-intents.ts';
+import { closesAt, ONE_CLICK_ASSETS, ONE_CLICK_BASE_URL, ONE_CLICK_ORIGINS, OneClickError, oneClickRefusal, parseOneClickQuote, type OneClickQuote } from '../funding/near-intents.ts';
 import { verifyOneClickQuote } from '../funding/near-intents-signature.ts';
 import {
   buildReceivingMoveQuoteRequest, buildReusableAddressRequest, isReceivingMovePayload, readReceivingAddresses, RECEIVING_MOVE_WINDOW_MS, reusableAddressesOfCreate, reusableAddressesOfList, type ReceivingAddress,
@@ -435,7 +435,8 @@ export async function claimArrivals(deps: FundingDeps, row: store.IntentRow): Pr
 type MoveDetail = { route?: string; source?: string; origin?: string; accountId?: string; slippageBps?: number };
 /** sentAt is written BEFORE the approval is sent: if the answer is lost, the move still counts as sent and keeps its arrivals. */
 type StoredMove = { payload: string; sentAt?: string | null; intentHash?: string | null; approvedAt?: string | null };
-type StoredDeposit = { address: string; deadline: string; minOutMinor: string; estimatedOutMinor: string; refundFeeIn: string | null; signature: string; timestamp: string; correlationId: string };
+/** `deadline` is when Splash stops sending the move; `routeDeadline` is the route's own, which the message it wrote carries (closesAt). */
+type StoredDeposit = { address: string; deadline: string; routeDeadline?: string; minOutMinor: string; estimatedOutMinor: string; refundFeeIn: string | null; signature: string; timestamp: string; correlationId: string };
 
 async function moveOf(deps: FundingDeps, userId: string, intentId: string) {
   const row = await store.getIntent(deps.db, deps.orgId, intentId);
@@ -454,6 +455,9 @@ async function moveOf(deps: FundingDeps, userId: string, intentId: string) {
 
 const signRequest = (payload: string, passkey: Passkey) => ({ payload, challenge: webauthnChallenge(payload), credentialId: passkey.credential.credentialId, rpId: passkey.rpId });
 
+/** A move sent after Splash's own deadline would be refunded, not converted, however long the route's message stays signable. */
+const moveInTime = (deposit: StoredDeposit, now: Date) => new Date(deposit.deadline).getTime() > now.getTime();
+
 /**
  * Ask the route to write the move, and hand it to the passkey only if it is
  * the move the business agreed to. Asked once: a second call returns the
@@ -468,7 +472,7 @@ export async function prepareReceivingMove(deps: FundingDeps, userId: string, in
   if (found.move?.approvedAt) return refuse(409, 'already_approved', 'This move was already approved. It is on its way.');
   if (row.status !== 'awaiting_funds') return refuse(409, 'not_open', 'This move is no longer waiting for approval.');
   if (found.move && found.deposit) {
-    if (isReceivingMovePayload(found.move.payload, { accountId: account.accountId, depositAccount: found.deposit.address, origin: origin.id, amountIn: row.amountMinor, notAfter: new Date(found.deposit.deadline), now })) {
+    if (moveInTime(found.deposit, now) && isReceivingMovePayload(found.move.payload, { accountId: account.accountId, depositAccount: found.deposit.address, origin: origin.id, amountIn: row.amountMinor, notAfter: new Date(found.deposit.routeDeadline ?? found.deposit.deadline), now })) {
       return { ok: true as const, intentId: row.id, sign: signRequest(found.move.payload, passkey), prepared: false };
     }
     return refuse(409, 'move_closed', 'This move ran out of time before it was approved. Start it again.');
@@ -498,7 +502,8 @@ export async function prepareReceivingMove(deps: FundingDeps, userId: string, in
   }
   const deposit: StoredDeposit = {
     address: depositAccount,
-    deadline: (quote.deadline as Date).toISOString(),
+    deadline: closesAt(new Date(now.getTime() + RECEIVING_MOVE_WINDOW_MS), quote.deadline as Date).toISOString(),
+    routeDeadline: (quote.deadline as Date).toISOString(),
     minOutMinor: quote.minOutMinor.toString(),
     estimatedOutMinor: quote.estimatedOutMinor.toString(),
     refundFeeIn: quote.refundFeeIn === null ? null : quote.refundFeeIn.toString(),
@@ -509,7 +514,7 @@ export async function prepareReceivingMove(deps: FundingDeps, userId: string, in
   // Another request may have prepared it meanwhile: the first message stands.
   const again = await moveOf(deps, userId, intentId);
   if (again.ok && again.move) return { ok: true as const, intentId: row.id, sign: signRequest(again.move.payload, passkey), prepared: false };
-  const keepUntil = new Date(Math.max(row.expiresAt?.getTime() ?? 0, new Date(deposit.deadline).getTime() + 24 * 60 * 60 * 1000));
+  const keepUntil = new Date(Math.max(row.expiresAt?.getTime() ?? 0, (quote.deadline as Date).getTime() + 24 * 60 * 60 * 1000));
   const move: StoredMove = { payload };
   const saved = await store.saveMoveOnce(deps.db, deps.orgId, row.id, {
     providerRef: `near:${deposit.address}`,
@@ -539,7 +544,7 @@ export async function approveReceivingMove(deps: FundingDeps, userId: string, in
   if (!move || !deposit) return refuse(409, 'not_prepared', 'This move has not been prepared yet.');
   if (move.approvedAt) return { ok: true as const, intentId: row.id, approved: true, intentHash: move.intentHash ?? null, again: true };
   if (row.status !== 'awaiting_funds') return refuse(409, 'not_open', 'This move is no longer waiting for approval.');
-  if (!isReceivingMovePayload(move.payload, { accountId: account.accountId, depositAccount: deposit.address, origin: origin.id, amountIn: row.amountMinor, notAfter: new Date(deposit.deadline), now })) {
+  if (!moveInTime(deposit, now) || !isReceivingMovePayload(move.payload, { accountId: account.accountId, depositAccount: deposit.address, origin: origin.id, amountIn: row.amountMinor, notAfter: new Date(deposit.routeDeadline ?? deposit.deadline), now })) {
     return refuse(409, 'move_closed', 'This move ran out of time before it was approved. Start it again.');
   }
   let intentHash: string | null = null;
