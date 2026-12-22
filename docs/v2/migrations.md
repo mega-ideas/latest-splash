@@ -202,3 +202,20 @@ When nobody who can approve answers (docs/v2/phase3-team-roles.md, "When nobody 
 - Nothing in it needs the cron to run first: with no rows the ladder simply starts from the next pass. The first pass after it
   is applied tells the approvers of every request that is still collecting (step "asked", then only the latest due step on
   later passes), so a deploy during a busy hour sends one notice per waiting request and not a backlog.
+
+## `0092_batch_rows_every_rail`
+
+`0092` lets a batch carry every recipient type (docs/v2/phase3-batch.md). It adds `rail` (default `batch`, so every row
+already stored stays a row of its batch's one transaction), `linked_id`, `failure`, `beneficiary_id` and
+`accepted_receive_minor` to `wallet_batch_rows`, and `purpose_code` and `source_of_funds` to `wallet_batches`.
+`wallet_batch_rows_payee_kind_check` is dropped and added again with `exchange` and `bank` beside the two kinds it had, by
+name and `IF EXISTS`; a new `wallet_batch_rows_rail_check` ties each kind to its rail. Nothing is dropped otherwise, and it
+can run twice.
+
+## `0093_open_business_account`
+
+`0093` lets a business open its account on Sui from the Wallet page: the founder signs
+`business_account::submit_application` with their own passkey, so the account's on-chain owner is the founder, and Splash
+sponsors the gas and holds no key. `wallet_signing_requests_purpose_check` is dropped and added again **with every value
+`0068` listed plus `open_business_account`**, by name and `IF EXISTS`. Nothing else is dropped or changed, and it can run
+twice.

@@ -16,6 +16,7 @@
 import type { UserRole } from '../agent/types.ts';
 import type { KybLifecycleState } from '../compliance/kyb-state.ts';
 import { formatUsdc, parseUsdcMinor, STABLECOIN_NETWORK, SUI_USDC_COIN_TYPE } from '../payments/stablecoin-lane.ts';
+import { checkTreasuryAcknowledgements } from '../payments/treasury-acknowledgements.ts';
 import { minReceived, treasuryQuote, treasuryRedeemQuote, USDY_COIN_TYPE_SUI } from '../payments/treasury-usdy.ts';
 import {
   FUND_CATEGORY_LABEL,
@@ -248,6 +249,10 @@ export async function handleTreasuryOrder(db: Db, caller: TreasuryCaller, body: 
   if (typeof amount === 'string') return { status: 400, body: { error: amount } };
   const agreedMin = typeof body.minOutMinor === 'string' && /^\d{1,30}$/.test(body.minOutMinor) ? BigInt(body.minOutMinor) : null;
   if (agreedMin === null || agreedMin <= 0n) return { status: 400, body: { error: 'minOutMinor, the least you agreed to receive, is required.' } };
+  // USDC into Tokenized T-bills only after every risk statement was ticked,
+  // against the current version. A redemption needs none.
+  const acks = direction === 'swap' ? checkTreasuryAcknowledgements(body.acknowledgements) : null;
+  if (acks && !acks.ok) return { status: acks.code === 'acknowledgements_invalid' ? 400 : 409, body: { error: acks.error, code: acks.code } };
 
   const resolved = deps.resolveRoute();
   if (!resolved.ok) return { status: resolved.status, body: { error: resolved.error, code: 'swap_route_unavailable' } };
@@ -326,6 +331,7 @@ export async function handleTreasuryOrder(db: Db, caller: TreasuryCaller, body: 
       walletAddress: wallet.address,
       inCoinType: coins.inCoinType,
       outCoinType: coins.outCoinType,
+      acknowledgements: acks?.ok ? { version: acks.version, ids: acks.ids, by: caller.userId, at: (deps.now?.() ?? new Date()).toISOString() } : null,
       now: deps.now?.(),
     },
     (order: TreasuryOrder) => resolved.route.prepare(order),

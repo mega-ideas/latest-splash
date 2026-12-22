@@ -19,35 +19,69 @@ import type { FundsAccessKind } from '@/lib/team/view';
 import { liveWalletContext } from '@/lib/server/wallet-deps';
 import { customerRefusal, refusalLogLine } from '@/lib/server/wallet-refusal';
 import type { WalletContext } from '@/lib/server/business-wallet';
+import type { SigningDeps } from '@/lib/server/wallet-signing';
 import type { DrizzleDb } from '@/lib/server/wallet-signing-store';
 
 export const NO_STORE = { 'Cache-Control': 'no-store' } as const;
 
 export type WalletRoute = { orgId: string; authority: AuthorityContext; ctx: WalletContext; db: DrizzleDb };
 
-export async function walletRoute(request: Request): Promise<{ route: WalletRoute; response: null } | { route: null; response: Response }> {
+/** A signed-in customer, their org from the session and their own membership in it. Nothing about the wallet yet. */
+export async function walletSession(request: Request): Promise<{ session: { orgId: string; authority: AuthorityContext }; response: null } | { session: null; response: Response }> {
   const auth = await requireCustomerRequest(request);
-  if (auth.response) return { route: null, response: auth.response };
+  if (auth.response) return { session: null, response: auth.response };
   const account = await requireSessionAccount(auth.session);
-  if (account.response) return { route: null, response: account.response };
+  if (account.response) return { session: null, response: account.response };
   let authority: AuthorityContext;
   try {
     authority = await resolveAuthorityForSession(auth.session);
   } catch {
-    return { route: null, response: NextResponse.json({ error: 'no membership' }, { status: 403, headers: NO_STORE }) };
+    return { session: null, response: NextResponse.json({ error: 'no membership' }, { status: 403, headers: NO_STORE }) };
   }
   if (authority.orgId !== account.account.orgId) {
-    return { route: null, response: NextResponse.json({ error: 'no membership' }, { status: 403, headers: NO_STORE }) };
+    return { session: null, response: NextResponse.json({ error: 'no membership' }, { status: 403, headers: NO_STORE }) };
   }
-  const live = await liveWalletContext(account.account.orgId);
-  if (!live.ok) {
-    // The reason is the operator's (a missing setting, a network); the customer is told in a sentence.
-    const line = refusalLogLine(account.account.orgId, live.error);
-    if (line) console.warn(line);
-    const said = customerRefusal(live);
-    return { route: null, response: NextResponse.json({ error: said.error }, { status: said.status, headers: NO_STORE }) };
-  }
-  return { route: { orgId: account.account.orgId, authority, ctx: live.ctx, db: live.db }, response: null };
+  return { session: { orgId: account.account.orgId, authority }, response: null };
+}
+
+/** The customer's sentence for a wallet that cannot run, with the operator's reason kept for the log. */
+function refused(orgId: string, live: { ok: false; status: number; error: string }): Response {
+  // The reason is the operator's (a missing setting, a network); the customer is told in a sentence.
+  const line = refusalLogLine(orgId, live.error);
+  if (line) console.warn(line);
+  const said = customerRefusal(live);
+  return NextResponse.json({ error: said.error }, { status: said.status, headers: NO_STORE });
+}
+
+export async function walletRoute(request: Request): Promise<{ route: WalletRoute; response: null } | { route: null; response: Response }> {
+  const gate = await walletSession(request);
+  if (gate.response) return { route: null, response: gate.response };
+  const { orgId, authority } = gate.session;
+  const live = await liveWalletContext(orgId);
+  if (!live.ok) return { route: null, response: refused(orgId, live) };
+  return { route: { orgId, authority, ctx: live.ctx, db: live.db }, response: null };
+}
+
+export type SigningRoute = { orgId: string; authority: AuthorityContext; signing: SigningDeps };
+
+/**
+ * The signing routes (the inbox, one request, a signature): the wallet's own
+ * signing layer, or, for a business that has not opened its account on Sui
+ * yet, the account-opening one (lib/server/business-account-deps.ts), whose
+ * only signable request is the founder's `submit_application`. Every other
+ * refusal is the wallet's, worded as walletRoute words it.
+ */
+export async function walletSigningRoute(request: Request): Promise<{ route: SigningRoute; response: null } | { route: null; response: Response }> {
+  const gate = await walletSession(request);
+  if (gate.response) return { route: null, response: gate.response };
+  const { orgId, authority } = gate.session;
+  const live = await liveWalletContext(orgId);
+  if (live.ok) return { route: { orgId, authority, signing: live.ctx.signing }, response: null };
+  if (live.status !== 409) return { route: null, response: refused(orgId, live) };
+  const { liveAccountOpening } = await import('@/lib/server/business-account-deps');
+  const opening = await liveAccountOpening();
+  if (!opening.ok) return { route: null, response: refused(orgId, opening) };
+  return { route: { orgId, authority, signing: opening.deps.signing }, response: null };
 }
 
 /**

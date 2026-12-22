@@ -9,6 +9,7 @@ import { isProductionRuntime } from '../server/runtime-mode.ts';
 import { cctpWalletAdapter } from './cctp-wallet.ts';
 import { durianpayAdapter } from './durianpay.ts';
 import { hataFiuuAdapter } from './hata-fiuu.ts';
+import { nearBscAdapter, type NearBscPayoutPartner, type NearRouteLike } from './near-bsc.ts';
 import { pdaxAdapter } from './pdax.ts';
 import { PayoutPartnerUnavailable, type PayoutPartner, type PayoutPartnerId } from './partner.ts';
 
@@ -63,4 +64,18 @@ export function payoutPartner(id: PayoutPartnerId, env: NodeJS.ProcessEnv = proc
     default:
       throw new PayoutPartnerUnavailable('This payout route is not on the payout interface.', 'partner_not_built');
   }
+}
+
+/**
+ * Paying a supplier on BNB Chain through NEAR Intents (lib/payouts/near-bsc.ts).
+ * Its own entry, beside the bank and CCTP routes: its quote names the
+ * supplier and the refund wallet, which a bank quote has no room for, and it
+ * is never a sandbox (there is no stand-in for the route's deposit address).
+ * Off unless PAYOUT_NEAR_BSC_ENABLED; in production without
+ * NEAR_INTENTS_API_KEY every verb refuses with partner_not_configured.
+ * `route` is funding's own route (lib/server/funding-near.ts nearRouteFromEnv,
+ * wired in lib/server/bsc-payouts-deps.ts), or null when there is none.
+ */
+export function nearBscPayoutPartner(env: NodeJS.ProcessEnv, route: NearRouteLike | null, options: { signingKey?: string } = {}): NearBscPayoutPartner {
+  return nearBscAdapter(route, env, options);
 }

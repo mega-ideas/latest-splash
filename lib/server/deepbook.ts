@@ -198,3 +198,53 @@ export async function getDeepbookPairBook(pair: string, env: NodeJS.ProcessEnv =
     clearTimeout(timeout);
   }
 }
+
+/** One price level a sell into the pool fills against: `price` in USDC per coin (9 places), `quantityMinor` in the coin's 6-decimal units. */
+export type BookLevel = { priceE9: bigint; quantityMinor: bigint };
+export type PoolBids = { pool: string; bids: BookLevel[]; source: 'deepbook' | 'mock'; asOf: string };
+
+/** A decimal string as an integer at `scale` places, rounded down; null if it is not one. */
+export function decimalScaled(value: unknown, scale: number): bigint | null {
+  const s = typeof value === 'number' && Number.isFinite(value) ? String(value) : typeof value === 'string' ? value.trim() : '';
+  const m = /^(\d{1,20})(?:\.(\d{1,30}))?$/.exec(s);
+  if (!m) return null;
+  const frac = (m[2] ?? '').slice(0, scale).padEnd(scale, '0');
+  return BigInt(m[1]) * 10n ** BigInt(scale) + BigInt(frac || '0');
+}
+
+/**
+ * The bids of one named pool, best first, from the indexer's level-2 book
+ * (`/orderbook/:pool_name?level=2&depth=N`, docs.sui.io DeepBookV3 Indexer).
+ * Only for pools whose base and quote both have 6 decimals (the dollar
+ * stablecoins Splash converts). Never throws: null when there is no reading.
+ */
+export async function getDeepbookBids(pool: string, env: NodeJS.ProcessEnv = process.env, depth = 20): Promise<PoolBids | null> {
+  const wanted = pool.trim().toUpperCase();
+  if (!/^[A-Z0-9]{1,16}_[A-Z0-9]{1,16}$/.test(wanted)) return null;
+  if (env.USE_MOCK_APIS === 'true') {
+    return { pool: wanted, bids: [{ priceE9: 1_000_000_000n, quantityMinor: 1_000_000n * 1_000_000n }], source: 'mock', asOf: new Date().toISOString() };
+  }
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), Number(env.DEEPBOOK_TIMEOUT_MS ?? 2500));
+  try {
+    const res = await fetch(`${indexerUrl(env)}/orderbook/${wanted}?level=2&depth=${Math.max(1, Math.min(100, depth))}`, { headers: { Accept: 'application/json' }, signal: controller.signal, cache: 'no-store' });
+    if (!res.ok) return null;
+    const data = (await res.json()) as { bids?: unknown } | null;
+    if (!data || !Array.isArray(data.bids)) return null;
+    const bids: BookLevel[] = [];
+    for (const level of data.bids as unknown[]) {
+      if (!Array.isArray(level) || level.length < 2) return null;
+      const priceE9 = decimalScaled(level[0], 9);
+      const quantityMinor = decimalScaled(level[1], 6);
+      if (priceE9 === null || quantityMinor === null) return null;
+      if (priceE9 > 0n && quantityMinor > 0n) bids.push({ priceE9, quantityMinor });
+    }
+    // Best first, as the indexer documents; checked, not assumed.
+    for (let i = 1; i < bids.length; i += 1) if (bids[i].priceE9 > bids[i - 1].priceE9) return null;
+    return { pool: wanted, bids, source: 'deepbook', asOf: new Date().toISOString() };
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timeout);
+  }
+}

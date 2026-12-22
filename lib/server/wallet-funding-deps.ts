@@ -19,7 +19,7 @@ import { organizations } from '@/lib/db/schema';
 import { parseSignedPartners } from '@/lib/partners/signed-partners';
 import type { WalletContext } from '@/lib/server/business-wallet';
 import { liveWalletContext, walletUsdcType } from '@/lib/server/wallet-deps';
-import type { FundingChainTx, FundingDeps, Refusal } from '@/lib/server/wallet-funding';
+import { heldStableTypes, type FundingChainTx, type FundingDeps, type Refusal } from '@/lib/server/wallet-funding';
 import type { DrizzleDb } from '@/lib/server/wallet-signing-store';
 
 function flagOn(value: string | undefined, fallback: boolean): boolean {
@@ -119,7 +119,7 @@ export function fundingDepsFor(input: { orgId: string; ctx: WalletContext; db: D
       const [org] = await db.select({ legalName: organizations.legalName, name: organizations.name }).from(organizations).where(eq(organizations.id, orgId)).limit(1);
       return (org?.legalName ?? org?.name ?? '').trim() || null;
     },
-    coinTypes: { USDC: normalizeStructTag(walletUsdcType(env)), USDT: usdt, USDSUI: usdsui },
+    coinTypes: { USDC: normalizeStructTag(walletUsdcType(env)), USDT: usdt, USDSUI: usdsui, held: heldStableTypes((env.SUI_NETWORK ?? '').trim().toLowerCase() === 'mainnet' ? 'mainnet' : 'testnet') },
     splashAddresses: splash,
     signedPartners: parseSignedPartners(env.SIGNED_PARTNERS),
     listWalletDigests: (wallet, after) => listWalletDigests(env, wallet, after),

@@ -1,4 +1,7 @@
 import { validClientKey } from '@/lib/funding/wallet-funding';
+import { nearBscPayoutEnabled } from '@/lib/payouts/near-bsc';
+import { createBscPayout, listBscPayouts, listBscRecipients, requoteBscPayout } from '@/lib/server/bsc-payouts';
+import { bscPayoutDepsFor } from '@/lib/server/bsc-payouts-deps';
 import { readJsonBody } from '@/lib/server/http';
 import { createPartnerPayout, listPartnerPayouts, listPayoutBeneficiaries, SUPPLIER_PAYOUT_PARTNERS } from '@/lib/server/partner-payouts';
 import { makePaymentRecorder } from '@/lib/server/payment-record';
@@ -24,6 +27,17 @@ export const dynamic = 'force-dynamic';
  *       closed in production (lib/server/payment-record.ts): a bundle a client
  *       names is ignored. The partner is instructed first, then the owners are
  *       asked to sign; the answer carries the signing request.
+ *
+ * A supplier on BNB Chain (BSC build spec section 5), when PAYOUT_NEAR_BSC_ENABLED:
+ * GET   also lists `bscPayouts` and `bscRecipients`.
+ * POST  { destination: { type: 'near_intents_bsc', recipientId, token },
+ *       amountMinor, acceptedMinOutUnits, maxFeeMinor } with an
+ *       Idempotency-Key: a fresh screening, the caps, a real quote to Splash's
+ *       deadline, then the owners' signing request for the Sui payment to the
+ *       quote's deposit address. The payout's sealed receipt is made by the
+ *       service, as for any wallet payment.
+ *       { action: 'requote', payoutId }: a price that passed before it was sent
+ *       is priced again, to a new deposit address, and signed again.
  */
 export async function GET(request: Request) {
   const gate = await withdrawalRoute(request);
@@ -35,7 +49,9 @@ export async function GET(request: Request) {
     listPayoutBeneficiaries(gate.deps),
     ...SUPPLIER_PAYOUT_PARTNERS.map((p) => withdrawalDepositAddress(gate.deps, p)),
   ]);
-  return withdrawalResponse({ ok: true, payouts, beneficiaries, depositAddresses: addresses.filter(Boolean) });
+  const bsc = nearBscPayoutEnabled(process.env) ? await bscPayoutDepsFor(gate.route) : null;
+  const [bscPayouts, bscRecipients] = bsc ? await Promise.all([listBscPayouts(bsc), listBscRecipients(bsc)]) : [[], []];
+  return withdrawalResponse({ ok: true, payouts, beneficiaries, depositAddresses: addresses.filter(Boolean), bscPayouts, bscRecipients, bscLane: Boolean(bsc) });
 }
 
 export async function POST(request: Request) {
@@ -46,6 +62,20 @@ export async function POST(request: Request) {
   const limited = await limitWalletRequests(gate.route);
   if (limited) return limited;
   const body = await readJsonBody(request);
+  const destination = body.destination && typeof body.destination === 'object' ? (body.destination as Record<string, unknown>) : null;
+  if (destination?.type === 'near_intents_bsc' || body.action === 'requote') {
+    const deps = await bscPayoutDepsFor(gate.route);
+    if (body.action === 'requote') return withdrawalResponse(await requoteBscPayout(deps, gate.route.authority.userId, String(body.payoutId ?? '')));
+    const result = await createBscPayout(deps, gate.route.authority.userId, {
+      clientKey: String(request.headers.get('idempotency-key') ?? body.clientKey ?? ''),
+      recipientId: destination?.recipientId,
+      token: destination?.token,
+      amountMinor: body.amountMinor,
+      acceptedMinOutUnits: body.acceptedMinOutUnits,
+      maxFeeMinor: body.maxFeeMinor,
+    });
+    return withdrawalResponse(result, result.ok && result.created ? 201 : 200);
+  }
   const clientKey = validClientKey(request.headers.get('idempotency-key') ?? body.clientKey);
   // The bundle is the server's to make. A retry of a payout already made is
   // answered before any bundle is used, so it seals nothing a second time.

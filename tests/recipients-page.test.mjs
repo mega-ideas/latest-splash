@@ -93,7 +93,7 @@ test('a bank account is verified when the bank confirmed the holder’s name; an
   assert.equal(verified.source, 'beneficiary');
   const older = bank.find((e) => e.id === 'r4');
   assert.equal(older.state.step, 'older');
-  assert.match(older.state.detail, /add it again in Transfer/);
+  assert.match(older.state.detail, /add it again in Payments/);
   assert.doesNotMatch(bank.find((e) => e.id === 'r5').state.label, /verified/i, 'an entry that cannot be paid here is not called verified');
   // A bank account number is never shown whole.
   for (const e of bank) assert.doesNotMatch(JSON.stringify(e), /1234567890/);
@@ -245,6 +245,7 @@ test('an exchange is described by its role, never named: the page cannot know th
 
 test('removing and withdrawing ask first, because a payment on Sui cannot be taken back', () => {
   const joined = pageFiles().map(([, t]) => code(t)).join('\n');
-  assert.match(joined, /Remove this recipient\?/);
+  // The Jade design (19 Dec 2026) words it "Delete {name}?", in its own step on the page.
+  assert.match(joined, /Remove this recipient\?|Delete \{entry\.name\}\?/);
   assert.match(joined, /window\.confirm|<Modal|confirming/);
 });

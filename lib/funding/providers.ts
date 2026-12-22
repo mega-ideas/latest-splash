@@ -36,8 +36,9 @@ import { normalizeSuiAddress } from '@mysten/sui/utils';
 
 import { isProductionRuntime } from '../server/runtime-mode.ts';
 import type { PartnerId } from '../partners/signed-partners.ts';
+import { transakAdapter } from './transak.ts';
 
-export const FUNDING_PROVIDER_IDS = ['halliday', 'stripe', 'transfi', 'bridge'] as const;
+export const FUNDING_PROVIDER_IDS = ['halliday', 'stripe', 'transfi', 'bridge', 'transak'] as const;
 export type FundingProviderId = (typeof FUNDING_PROVIDER_IDS)[number];
 export type FundingMethod = 'bank' | 'card';
 
@@ -125,10 +126,12 @@ export interface FundingProviderAdapter {
   partner: PartnerId;
   methods: readonly FundingMethod[];
   mode: 'sandbox' | 'live';
+  /** A live adapter whose partner API is wired (Transak). Absent: a live adapter refuses everything. */
+  connected?: boolean;
   quote(input: { method: FundingMethod; deliverMinor: bigint; walletAddress: string; now: Date }): Promise<ProviderQuote>;
-  createOrder(input: { intentId: string; method: FundingMethod; deliverMinor: bigint; walletAddress: string; quoteRef: string; now: Date }): Promise<ProviderOrder>;
+  createOrder(input: { intentId: string; method: FundingMethod; deliverMinor: bigint; walletAddress: string; quoteRef: string; now: Date; /** The business user's IP, for partners that require it (Transak). */ userIp?: string }): Promise<ProviderOrder>;
   /** Verify a webhook's signature and freshness, then parse it. Throws WebhookRejected. */
-  verifyWebhook(input: { rawBody: string; signature: string | null; now: Date }): ProviderEvent;
+  verifyWebhook(input: { rawBody: string; signature: string | null; now: Date }): ProviderEvent | Promise<ProviderEvent>;
 }
 
 const PROVIDERS: Record<FundingProviderId, { partner: PartnerId; methods: readonly FundingMethod[]; credentials: readonly string[]; enabledFlag: string; enabledByDefault: boolean; sendersEnv: string }> = {
@@ -137,6 +140,8 @@ const PROVIDERS: Record<FundingProviderId, { partner: PartnerId; methods: readon
   transfi: { partner: 'transfi', methods: ['bank', 'card'], credentials: ['TRANSFI_API_KEY', 'TRANSFI_WEBHOOK_SECRET'], enabledFlag: 'FUNDING_PROVIDER_TRANSFI_ENABLED', enabledByDefault: true, sendersEnv: 'FUNDING_PROVIDER_TRANSFI_SUI_SENDERS' },
   // In talks (D7): the adapter exists so the interface is whole; off by default.
   bridge: { partner: 'bridge', methods: ['bank'], credentials: ['BRIDGE_API_KEY', 'BRIDGE_WEBHOOK_SECRET'], enabledFlag: 'FUNDING_PROVIDER_BRIDGE_ENABLED', enabledByDefault: false, sendersEnv: 'FUNDING_PROVIDER_BRIDGE_SUI_SENDERS' },
+  // Wired (lib/funding/transak.ts): Transak staging outside production, production in it. Off until switched on.
+  transak: { partner: 'transak', methods: ['card', 'bank'], credentials: ['TRANSAK_API_KEY', 'TRANSAK_API_SECRET'], enabledFlag: 'FUNDING_PROVIDER_TRANSAK_ENABLED', enabledByDefault: false, sendersEnv: 'FUNDING_PROVIDER_TRANSAK_SUI_SENDERS' },
 };
 
 /**
@@ -343,5 +348,7 @@ function liveAdapter(id: FundingProviderId, env: NodeJS.ProcessEnv): FundingProv
  */
 export function fundingProvider(id: FundingProviderId, env: NodeJS.ProcessEnv = process.env): FundingProviderAdapter {
   if (!providerEnabled(id, env)) throw new FundingProviderUnavailable('This funding partner is switched off on this server.', 'provider_disabled');
+  // Transak has a real staging environment, so it has no Splash sandbox.
+  if (id === 'transak') return transakAdapter(env);
   return isProductionRuntime(env) ? liveAdapter(id, env) : sandboxAdapter(id, env);
 }

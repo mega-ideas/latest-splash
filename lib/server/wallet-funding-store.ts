@@ -10,8 +10,8 @@ import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 
 import { randomUUID } from 'node:crypto';
 
-import { fundingIntents, fundingProviderEvents, fundingSourceChallenges, fundingSourceEvents, fundingSources, memberships, passkeyCredentials, receivingAccountKeys, receivingAccounts, users, walletDepositSync, walletDeposits } from '../db/schema.ts';
-import type { DepositStatus, FundingChannel, FundingSourceKind, HoldReason, IntentStatus, SourceStatus } from '../funding/wallet-funding.ts';
+import { fundingIntents, fundingOriginTransfers, fundingProviderEvents, fundingSourceChallenges, fundingSourceEvents, fundingSources, memberships, passkeyCredentials, receivingAccountKeys, receivingAccounts, users, walletDepositSync, walletDeposits } from '../db/schema.ts';
+import type { ArrivalAsset, DepositStatus, FundingChannel, FundingSourceKind, HoldReason, IntentStatus, SourceStatus } from '../funding/wallet-funding.ts';
 import type { KytScreening } from '../compliance/kyt.ts';
 import type { DrizzleDb } from './wallet-signing-store.ts';
 
@@ -203,7 +203,7 @@ export type NewDeposit = {
   walletAddress: string;
   suiDigest: string;
   coinType: string;
-  asset: 'USDC' | 'USDT' | 'USDSUI';
+  asset: ArrivalAsset;
   amountMinor: bigint;
   channel: FundingChannel;
   intentId: string | null;
@@ -335,6 +335,21 @@ export async function intentUsdcTotals(db: DrizzleDb, input: { orgId: string; in
     else heldMinor += BigInt(r.total);
   }
   return { clearedMinor, heldMinor, count };
+}
+
+/** A top-up's USDC from Sui transactions other than this one, held or cleared (a blocked one counts for nothing). */
+export async function intentUsdcFromOtherTransactions(db: DrizzleDb, input: { orgId: string; intentId: string; usdcType: string; suiDigest: string }): Promise<bigint> {
+  const [row] = await db
+    .select({ total: sql<string>`coalesce(sum(${walletDeposits.amountMinor}), 0)::text` })
+    .from(walletDeposits)
+    .where(and(
+      eq(walletDeposits.orgId, input.orgId),
+      eq(walletDeposits.intentId, input.intentId),
+      eq(walletDeposits.coinType, input.usdcType),
+      inArray(walletDeposits.status, ['held', 'cleared']),
+      sql`${walletDeposits.suiDigest} <> ${input.suiDigest}`,
+    ));
+  return BigInt(row?.total ?? '0');
 }
 
 /** Whether any deposit (of any coin) was recorded for this top-up. */
@@ -531,11 +546,86 @@ export async function liveIntentsNamingArrival(db: DrizzleDb, orgId: string, txI
     .select()
     .from(fundingIntents)
     .where(and(eq(fundingIntents.orgId, orgId), sql`(${fundingIntents.quote} -> 'detail' -> 'originTxIds') ?| ARRAY[${list}]::text[]`));
-  return rows.filter((r) => {
-    const ended = r.status === 'failed' || r.status === 'expired' || r.status === 'cancelled';
-    if (!ended) return true;
-    const move = ((r.instructions as { move?: { sentAt?: string | null; approvedAt?: string | null; refunded?: boolean } } | null)?.move ?? null);
-    const sent = Boolean(move?.sentAt || move?.approvedAt);
-    return sent && move?.refunded !== true;
+  return rows.filter((r) => !originClaimReleased(r));
+}
+
+/**
+ * Whether a top-up or move has let go of the origin transactions it named:
+ * only one that ended without ever being sent to the route, or whose coin
+ * the route returned. One that was sent, or a top-up the route delivered,
+ * keeps them for good.
+ */
+export function originClaimReleased(row: IntentRow): boolean {
+  const ended = row.status === 'failed' || row.status === 'expired' || row.status === 'cancelled';
+  if (!ended) return false;
+  const move = ((row.instructions as { move?: { sentAt?: string | null; approvedAt?: string | null; refunded?: boolean } } | null)?.move ?? null);
+  const sent = Boolean(move?.sentAt || move?.approvedAt);
+  return !(sent && move?.refunded !== true);
+}
+
+// ─── One origin transfer counts once (0097) ───────────────────────────────
+
+export type OriginTransferClaim = { ok: true } | { ok: false; heldBy: { orgId: string; intentId: string } };
+
+class OriginTransferTaken extends Error {
+  readonly heldBy: { orgId: string; intentId: string };
+  constructor(heldBy: { orgId: string; intentId: string }) {
+    super('that origin transfer already counts for another top-up');
+    this.heldBy = heldBy;
+  }
+}
+
+/**
+ * Claim each transfer on the origin chain (chain, transaction hash, log
+ * index) for this top-up or move, all or none, in one database transaction.
+ * The primary key makes it hold under a race. Claiming again for the same
+ * top-up is a no-op. A transfer another top-up or move holds is refused,
+ * whichever business it is, unless that one has let go of it
+ * (originClaimReleased), when it passes to this one.
+ */
+export async function claimOriginTransfers(
+  db: DrizzleDb,
+  input: { orgId: string; intentId: string; chain: string; transfers: Array<{ txHash: string; logIndex: number }>; now: Date },
+): Promise<OriginTransferClaim> {
+  const seen = new Set<string>();
+  const keys = input.transfers.filter((t) => {
+    const k = `${t.txHash}#${t.logIndex}`;
+    if (seen.has(k) || !t.txHash || !Number.isInteger(t.logIndex)) return false;
+    seen.add(k);
+    return true;
   });
+  if (keys.length === 0) return { ok: true };
+  try {
+    await db.transaction(async (tx) => {
+      for (const k of keys) {
+        const at = and(eq(fundingOriginTransfers.chain, input.chain), eq(fundingOriginTransfers.txHash, k.txHash), eq(fundingOriginTransfers.logIndex, k.logIndex));
+        const [inserted] = await tx.insert(fundingOriginTransfers)
+          .values({ chain: input.chain, txHash: k.txHash, logIndex: k.logIndex, orgId: input.orgId, intentId: input.intentId, claimedAt: input.now })
+          .onConflictDoNothing()
+          .returning();
+        if (inserted) continue;
+        const [held] = await tx.select().from(fundingOriginTransfers).where(at).limit(1);
+        if (!held) throw new Error('the origin transfer could not be stored');
+        if (held.intentId === input.intentId && held.orgId === input.orgId) continue;
+        const [holder] = await tx.select().from(fundingIntents).where(eq(fundingIntents.id, held.intentId)).limit(1);
+        if (holder && originClaimReleased(holder)) {
+          const [moved] = await tx.update(fundingOriginTransfers)
+            .set({ orgId: input.orgId, intentId: input.intentId, claimedAt: input.now })
+            .where(and(at, eq(fundingOriginTransfers.intentId, held.intentId)))
+            .returning();
+          if (moved) continue;
+        }
+        throw new OriginTransferTaken({ orgId: held.orgId, intentId: held.intentId });
+      }
+    });
+  } catch (error) {
+    if (error instanceof OriginTransferTaken) return { ok: false, heldBy: error.heldBy };
+    throw error;
+  }
+  return { ok: true };
+}
+
+/** The origin transfers this top-up or move holds. */
+export async function originTransfersOf(db: DrizzleDb, orgId: string, intentId: string) {
+  return db.select().from(fundingOriginTransfers).where(and(eq(fundingOriginTransfers.orgId, orgId), eq(fundingOriginTransfers.intentId, intentId))).orderBy(asc(fundingOriginTransfers.txHash), asc(fundingOriginTransfers.logIndex));
 }

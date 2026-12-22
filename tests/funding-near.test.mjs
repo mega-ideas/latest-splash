@@ -281,5 +281,6 @@ test('the route is off unless the server switches it on, and production needs it
 
   const w = await world();
   assert.deepEqual((await fundingOptions(w.deps('acme', { nearRoute: null }))).channels.near, { enabled: false, origins: [] });
-  assert.deepEqual((await fundingOptions(w.deps())).channels.near.origins.map((o) => o.label), ['USDT on Tron', 'USDC on Solana', 'USDT on Solana']);
+  // Robinhood Chain is offered only once a node for it is set: without one, its payer could not be read.
+  assert.deepEqual((await fundingOptions(w.deps())).channels.near.origins.map((o) => o.label), ['USDT on Tron', 'USDC on Solana', 'USDT on Solana', 'TRX on Tron', 'SOL on Solana', 'USDC on Arbitrum', 'USDT on Arbitrum', 'USDG on Robinhood Chain', 'ETH on Arbitrum', 'WETH on Arbitrum', 'ARB on Arbitrum', 'GMX on Arbitrum', 'SWEAT on Arbitrum', 'ETH on Robinhood Chain', 'WETH on Robinhood Chain']);
 });

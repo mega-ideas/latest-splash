@@ -3,6 +3,10 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 
 import { migratedDb } from './helpers/store-db.mjs';
+import { TREASURY_ACK_VERSION, TREASURY_ACKS } from '../lib/payments/treasury-acknowledgements.ts';
+
+/** Every risk statement, ticked against the current version: what the page sends with a swap. */
+const ACK = { version: TREASURY_ACK_VERSION, ids: TREASURY_ACKS.map((a) => a.id) };
 
 /* v2 brief 5.7, the independent review of Treasury in the business wallet.
 
@@ -97,7 +101,7 @@ test('an order above what the wallet holds is refused, and nothing is recorded',
   const { client, db } = await migratedDb();
   const { handleTreasuryOrder } = await import('../lib/server/treasury-wallet.ts');
   const { deps: d, seen } = await deps();
-  const huge = await handleTreasuryOrder(db, MAKER, { intentId: INTENT, direction: 'swap', amount: '999999999999', minOutMinor: '1' }, d);
+  const huge = await handleTreasuryOrder(db, MAKER, { intentId: INTENT, direction: 'swap', acknowledgements: ACK, amount: '999999999999', minOutMinor: '1' }, d);
   assert.equal(huge.status, 409, JSON.stringify(huge.body));
   assert.equal(huge.body.code, 'over_balance');
   assert.equal(await count(client), 0);
@@ -115,7 +119,7 @@ test('an order above what the wallet holds is refused, and nothing is recorded',
 test('a business with no wallet, or a wallet that cannot be read, places no order', async () => {
   const { client, db } = await migratedDb();
   const { handleTreasuryOrder } = await import('../lib/server/treasury-wallet.ts');
-  const body = { intentId: INTENT, direction: 'swap', amount: '10', minOutMinor: '1' };
+  const body = { intentId: INTENT, direction: 'swap', acknowledgements: ACK, amount: '10', minOutMinor: '1' };
   const none = await deps({ resolveWallet: async () => ({ ok: false, status: 409, code: 'no_wallet', error: 'Your business has no Splash Wallet yet.' }) });
   const refused = await handleTreasuryOrder(db, OWNER, body, none.deps);
   assert.equal(refused.status, 409);
@@ -137,7 +141,7 @@ test('the order records the business wallet as both source and recipient, and bo
   const { deps: d, seen } = await deps();
   // A client that names its own recipient or source is not listened to.
   const made = await handleTreasuryOrder(db, OWNER, {
-    intentId: INTENT, direction: 'swap', amount: '100', minOutMinor: '1', recipient: ATTACKER, recipientAddress: ATTACKER, sourceAddress: ATTACKER,
+    intentId: INTENT, direction: 'swap', acknowledgements: ACK, amount: '100', minOutMinor: '1', recipient: ATTACKER, recipientAddress: ATTACKER, sourceAddress: ATTACKER,
   }, d);
   assert.equal(made.status, 201, JSON.stringify(made.body));
   assert.equal(made.body.order.sourceAddress, WALLET);
@@ -231,7 +235,7 @@ test('the overview says who may order, and a refusal names the caller\'s role', 
   assert.doesNotMatch(page, /role !== 'VIEWER'/);
 
   const { deps: d } = await deps();
-  const body = { intentId: INTENT, direction: 'swap', amount: '10', minOutMinor: '1' };
+  const body = { intentId: INTENT, direction: 'swap', acknowledgements: ACK, amount: '10', minOutMinor: '1' };
   const auditor = await handleTreasuryOrder(null, AUDITOR, body, d);
   assert.equal(auditor.status, 403);
   assert.match(auditor.body.error, /An auditor cannot/);
@@ -448,7 +452,7 @@ test('a request that meets an order still being prepared is told so, not given a
      VALUES ('tro_a', 'acme', '${INTENT}', 'swap', 10000000, 9000000, 9090909, 1100000, '${hash}', 'awaiting_signatures', true, 'u_owner', now() + interval '30 minutes', '${WALLET}', '${WALLET}', '${SUI_USDC_COIN_TYPE[STABLECOIN_NETWORK]}', '${USDY_COIN_TYPE_SUI}')`,
   );
   const { deps: d } = await deps();
-  const b = await handleTreasuryOrder(db, OWNER, { intentId: INTENT, direction: 'swap', amount: '10', minOutMinor: '1' }, d);
+  const b = await handleTreasuryOrder(db, OWNER, { intentId: INTENT, direction: 'swap', acknowledgements: ACK, amount: '10', minOutMinor: '1' }, d);
   assert.equal(b.status, 409);
   assert.equal(b.body.code, 'in_progress');
   await client.close();

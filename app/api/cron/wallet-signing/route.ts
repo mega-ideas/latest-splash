@@ -62,6 +62,13 @@ async function handle(request: Request) {
     // (the next wallet step, the approval ask it answered, the spending
     // rules it changed).
     onExecuted: async (executed) => {
+      // Opening the account runs before the org has one, so it has no wallet context: record the account and verify it.
+      if (executed.purpose === 'open_business_account') {
+        const [{ liveAccountOpening }, { finishAccountOpening }] = await Promise.all([import('@/lib/server/business-account-deps'), import('@/lib/server/business-account-opening')]);
+        const opening = await liveAccountOpening();
+        if (opening.ok) await finishAccountOpening(opening.deps, executed);
+        return;
+      }
       const live = await liveWalletContext(executed.orgId);
       if (live.ok && live.ctx.signing.onExecuted) await live.ctx.signing.onExecuted(executed);
     },

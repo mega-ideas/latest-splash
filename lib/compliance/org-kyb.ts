@@ -1,4 +1,4 @@
-import { and, eq } from 'drizzle-orm';
+import { and, eq, isNull } from 'drizzle-orm';
 import type { PgDatabase } from 'drizzle-orm/pg-core';
 
 import { organizations } from '../db/schema.ts';
@@ -117,6 +117,17 @@ export async function setOrgKybState(
 }
 
 /**
+ * The `risk_score` verify_business records, from the KYB case's risk tier:
+ * TIER_1 → 1, TIER_2 → 2, anything else (TIER_3, UNASSIGNED, no case) → 3,
+ * the most cautious. The one mapping both callers use: the admin's approval
+ * (app/api/admin/kyb/[id]/route.ts) and verifying an account the founder
+ * opened later (lib/server/business-account-opening.ts).
+ */
+export function riskScoreForTier(tier: string | null | undefined): number {
+  return tier === 'TIER_1' ? 1 : tier === 'TIER_2' ? 2 : 3;
+}
+
+/**
  * The full KYB_ADMIN_APPROVED → on-chain verify → ACTIVE sequence (spec §3.3).
  *
  * Ordering matters and is deliberate:
@@ -177,6 +188,23 @@ export async function resolveBusinessAccountId(orgId: string): Promise<string> {
     );
   }
   return fallback;
+}
+
+/**
+ * Record the account the founder just opened on Sui, once: the write lands
+ * only while the org has no account id, so a second account can never
+ * replace the first (and a retry that names the same one is a no-op).
+ * `other` means the org already names a different account: nothing written.
+ */
+export async function claimOrgBusinessAccountId(db: Pick<DrizzleDb, 'select' | 'update'>, orgId: string, objectId: string): Promise<'claimed' | 'same' | 'other'> {
+  const written = await db
+    .update(organizations)
+    .set({ suiBusinessAccountId: objectId, updatedAt: new Date() })
+    .where(and(eq(organizations.id, orgId), isNull(organizations.suiBusinessAccountId)))
+    .returning({ id: organizations.id });
+  if (written.length > 0) return 'claimed';
+  const [row] = await db.select({ id: organizations.suiBusinessAccountId }).from(organizations).where(eq(organizations.id, orgId)).limit(1);
+  return (row?.id ?? '').trim().toLowerCase() === objectId.toLowerCase() ? 'same' : 'other';
 }
 
 /** Record the org's on-chain BusinessAccount object id (wallet spec §2.3). */

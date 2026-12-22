@@ -35,7 +35,10 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   // the wallet that paid. Until that wallet is confirmed the deposit is held.
   if (!status.ok || (status.stage !== 'delivered' && status.stage !== 'checking')) return fundingResponse(status);
   const settled = await settleNearDelivery(f.deps, id, recordDeposit);
-  return fundingResponse(settled.recorded > 0 ? await nearTopUpStatus(deps, id) : status);
+  const shown = settled.recorded > 0 ? await nearTopUpStatus(deps, id) : status;
+  // The origin chain's node failed even after a retry: nothing is credited, and the business is told the chain is slow.
+  const notice = settled.origin?.state === 'pending' && settled.origin.slow ? settled.origin.notice ?? null : null;
+  return fundingResponse(shown.ok && notice ? { ...shown, notice } : shown);
 }
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {

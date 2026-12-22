@@ -22,6 +22,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
+import { eq } from 'drizzle-orm';
 import { fromBase64, normalizeSuiAddress } from '@mysten/sui/utils';
 
 import * as schema from '../lib/db/schema.ts';
@@ -210,8 +211,8 @@ test('review names each row’s own problem, and a row can name only a recipient
   const codes = r.review.rows.map((x) => x.code);
   assert.deepEqual(codes, [
     null, null, null,
-    'use_payout_route',
-    'not_payable_in_a_batch',
+    'bank_payouts_not_open',
+    'travel_rule_details_missing',
     'recipient_not_found',
     'recipient_not_saved',
     'recipient_not_found',
@@ -220,6 +221,10 @@ test('review names each row’s own problem, and a row can name only a recipient
     'duplicate_row',
     'recipient_not_saved',
   ]);
+  // Every type is recognised, never dropped: a bank row waits for bank payouts (Q1 2027), an exchange row for its Travel Rule details.
+  assert.equal(r.review.rows[3].opens, 'Q1 2027');
+  assert.match(r.review.rows[3].error, /Q1 2027/);
+  assert.match(r.review.rows[4].error, /Travel Rule/);
   assert.equal(r.review.okCount, 3);
   assert.equal(r.review.errorCount, 9);
   assert.equal(r.review.ready, false);
@@ -868,4 +873,193 @@ test('a batch\'s sealed record says who started it, when, by which route and who
   assert.equal(trail.rule, null);
   assert.ok(trail.mayApprove.includes('u-founder') && trail.mayApprove.includes('u-two') && trail.mayApprove.includes('u-three'));
   assert.ok(Date.parse(trail.startedAt) > 0);
+});
+
+// ─── Every recipient type (Sky, 20 Dec 2026) ───────────────────────────────
+
+const EXCHANGE_WALLET = normalizeSuiAddress(`0x${'66'.repeat(32)}`);
+const BANK_ACCOUNT = { id: 'dst_bayani', holderName: 'Bayani Foods Inc', label: 'Bayani BDO', country: 'PH', currency: 'PHP', last4: '7890', status: 'verified' };
+
+/** The business's verified KYB and registered address: what the owners' Travel Rule message is made from. */
+async function travelRuleReady(t) {
+  await t.w.db.update(schema.organizations).set({ addressCountry: 'MY', addressLine1: '1 Jalan Ampang', addressCity: 'Kuala Lumpur', kybLifecycle: 'ACTIVE' }).where(eq(schema.organizations.id, 'acme'));
+  await t.w.db.insert(schema.kybCases).values({ id: 'kyb_acme_1', orgId: 'acme', businessName: 'Acme Trading Sdn Bhd', registrationNumber: '202001012345', state: 'APPROVED', sumsubApplicantId: 'applicant-001' });
+}
+
+/** Bank payouts as Transfer makes them, stood in for: open or closed, the partner's quote, and each payout asked for. */
+function bankRail({ open = true, refuse = null } = {}) {
+  const paid = [];
+  return {
+    paid,
+    rail: {
+      open: () => open,
+      accounts: async () => [BANK_ACCOUNT],
+      quote: async (beneficiaryId, amountMinor) => ({ ok: true, feeMinor: feeOf(Number(amountMinor) / 1_000_000, 4), feesOn: true, receiveMinor: amountMinor * 56n, currency: 'PHP' }),
+      pay: async (userId, payout) => {
+        paid.push({ userId, ...payout });
+        return refuse ? { ok: false, status: 409, code: refuse, error: 'The partner’s quote changed since it was shown.' } : { ok: true, payoutId: `wdr_${paid.length}` };
+      },
+      status: async () => ({ status: 'awaiting_signatures', failure: null }),
+    },
+  };
+}
+
+test('an exchange row with its Travel Rule details is cleared to be paid as its own payment; without them it is blocked', async () => {
+  const t = await setup();
+  await saved(t, EXCHANGE_WALLET, 'Luzon Exchange Account', { kind: 'EXCHANGE' });
+  const rows = sheet(row('Luzon Exchange Account', '300', 'INV-9'));
+  const before = await B.reviewBatch(t.deps(), OWNER, rows);
+  assert.equal(before.review.rows[0].ok, false);
+  assert.equal(before.review.rows[0].code, 'travel_rule_details_missing', 'no verified KYB: no Travel Rule message, so the row is not cleared');
+  const refused = await B.createBatch(t.deps(), OWNER, input(rows, { maxFeeMinor: feeOf(300, 2).toString() }));
+  assert.equal(refused.code, 'rows_have_errors');
+
+  await travelRuleReady(t);
+  const after = await B.reviewBatch(t.deps(), OWNER, rows);
+  const r = after.review.rows[0];
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.equal(r.rail, 'single', 'an exchange payment is signed only once its own message is with the provider, so it is its own payment');
+  assert.equal(r.payee.kind, 'exchange');
+  assert.equal(r.feeKind, 2);
+  assert.equal(r.feeMinor, feeOf(300, 2).toString(), 'priced from the schedule as an exchange payment');
+  assert.equal(after.review.singleCount, 1);
+  assert.equal(after.review.batchCount, 0);
+
+  // A business whose registered address is gone cannot be the message's originator either.
+  await t.w.db.update(schema.organizations).set({ addressCountry: null }).where(eq(schema.organizations.id, 'acme'));
+  const noAddress = await B.reviewBatch(t.deps(), OWNER, rows);
+  assert.equal(noAddress.review.rows[0].code, 'travel_rule_details_missing');
+  assert.match(noAddress.review.rows[0].error, /registered address/);
+});
+
+test('a bank row is blocked as Q1 2027 while bank payouts are closed, and is quoted and paid through the payout path when open', async () => {
+  const t = await setup();
+  await t.w.db.insert(schema.suppliers).values({ id: 'rcp_bayani', orgId: 'acme', name: 'Bayani Foods Inc', country: 'PH', payoutMethod: 'BANK', deliveryKind: 'BANK', createdAt: new Date(0) });
+  const rows = sheet(row('Bayani Foods Inc', '1,000', 'INV-7'));
+
+  for (const deps of [t.deps(), t.deps('acme', { bank: bankRail({ open: false }).rail })]) {
+    const closed = await B.reviewBatch(deps, OWNER, rows);
+    assert.equal(closed.review.rows[0].code, 'bank_payouts_not_open');
+    assert.equal(closed.review.rows[0].opens, 'Q1 2027', 'shown with its status word, not dropped');
+    assert.equal(closed.review.ready, false);
+  }
+
+  const bank = bankRail();
+  const open = await B.reviewBatch(t.deps('acme', { bank: bank.rail }), OWNER, rows);
+  const r = open.review.rows[0];
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.equal(r.rail, 'single');
+  assert.equal(r.payee.kind, 'bank');
+  assert.equal(r.payee.beneficiaryId, BANK_ACCOUNT.id);
+  assert.equal(r.feeMinor, feeOf(1_000, 4).toString(), 'the bank-payout fee from the quote');
+  assert.deepEqual(r.receive, { minor: (USDC(1_000) * 56n).toString(), currency: 'PHP' });
+  assert.equal(open.review.bankCount, 1);
+
+  // A bank payout carries its declaration, as in Transfer: without it nothing is made.
+  const noDeclaration = await B.createBatch(t.deps('acme', { bank: bank.rail }), OWNER, input(rows, { maxFeeMinor: open.review.maxFeeMinor }));
+  assert.equal(noDeclaration.code, 'declaration_required');
+  assert.equal((await t.w.db.select().from(schema.walletBatches)).length, 0);
+  const made = await B.createBatch(t.deps('acme', { bank: bank.rail }), OWNER, input(rows, { maxFeeMinor: open.review.maxFeeMinor, purposeCode: 'SUPP', sourceOfFunds: 'business_revenue' }));
+  assert.equal(made.ok, true, JSON.stringify(made));
+  assert.equal(made.signingRequest, null, 'no batch transaction: the row is its own payout');
+  assert.equal(bank.paid.length, 1);
+  assert.deepEqual(
+    { beneficiaryId: bank.paid[0].beneficiaryId, amountMinor: bank.paid[0].amountMinor, acceptedReceiveMinor: bank.paid[0].acceptedReceiveMinor, maxFeeMinor: bank.paid[0].maxFeeMinor, purposeCode: bank.paid[0].purposeCode, sourceOfFunds: bank.paid[0].sourceOfFunds, remittanceInfo: bank.paid[0].remittanceInfo },
+    { beneficiaryId: BANK_ACCOUNT.id, amountMinor: USDC(1_000), acceptedReceiveMinor: USDC(1_000) * 56n, maxFeeMinor: feeOf(1_000, 4), purposeCode: 'SUPP', sourceOfFunds: 'business_revenue', remittanceInfo: 'INV-7' },
+  );
+  assert.equal(made.batch.rows[0].linkedId, 'wdr_1');
+  assert.equal(made.batch.rows[0].status, 'awaiting_signatures');
+  assert.equal(made.batch.status, 'awaiting_signatures');
+  // Starting it again makes nothing twice.
+  const again = await B.startBatchSigning(t.deps('acme', { bank: bank.rail }), OWNER, made.batch.id);
+  assert.equal(again.ok, true);
+  assert.equal(bank.paid.length, 1);
+});
+
+test('USDC to another chain is recognised and blocked with Transfer’s own words; the own wallet and a Splash address are still refused', async () => {
+  const t = await setup();
+  await t.w.db.insert(schema.suppliers).values({ id: 'rcp_base', orgId: 'acme', name: 'Base Supplier', country: 'PH', payoutMethod: 'CROSS_CHAIN', deliveryKind: 'CROSS_CHAIN', destinationChain: 'BASE', destinationDomain: 6, destinationAddress: '0x1111111111111111111111111111111111111111', mintRecipient: `0x${'0'.repeat(24)}${'1'.repeat(40)}`, createdAt: new Date(0) });
+  await saved(t, OPERATOR, 'Looks Like A Supplier');
+  await saved(t, t.wallet.address, 'Our Own Wallet');
+  const r = await B.reviewBatch(t.deps(), OWNER, sheet(row('Base Supplier', '10'), row('0x1111111111111111111111111111111111111111', '11'), row('Looks Like A Supplier', '10'), row('Our Own Wallet', '10')));
+  assert.deepEqual(r.review.rows.map((x) => x.code), ['cross_chain_not_built', 'cross_chain_not_built', 'splash_controlled_address', 'own_wallet']);
+  assert.match(r.review.rows[0].error, /not switched on for your business yet/);
+  assert.equal(r.review.rows[0].opens, 'Soon');
+  assert.equal(r.review.ready, false);
+});
+
+test('a mixed batch: the Sui rows are one transaction, the exchange and bank rows their own payments, and one row that fails does not undo the rest', async () => {
+  const t = await setup();
+  await twoRecipients(t);
+  await saved(t, EXCHANGE_WALLET, 'Luzon Exchange Account', { kind: 'EXCHANGE' });
+  await t.w.db.insert(schema.suppliers).values({ id: 'rcp_bayani', orgId: 'acme', name: 'Bayani Foods Inc', country: 'PH', payoutMethod: 'BANK', deliveryKind: 'BANK', createdAt: new Date(0) });
+  await travelRuleReady(t);
+  const bank = bankRail({ refuse: 'quote_changed' });
+  const told = [];
+  const deps = t.deps('acme', { bank: bank.rail, sendTravelRule: async (m) => (told.push(m), { ok: true }) });
+  const rows = sheet(row('Dela Cruz Trading Corp', '500', 'INV-1'), row('Luzon Exchange Account', '300', 'INV-2'), row('Santos Supplies Inc', '200'), row('Bayani Foods Inc', '1,000', 'INV-4'));
+  const review = await B.reviewBatch(deps, OWNER, rows);
+  assert.equal(review.review.ready, true, JSON.stringify(review.review.rows.map((x) => x.code)));
+  assert.deepEqual(review.review.rows.map((x) => x.rail), ['batch', 'single', 'batch', 'single']);
+  assert.equal(review.review.totalMinor, (USDC(500) + USDC(300) + USDC(200) + USDC(1_000)).toString(), 'the batch total is every row');
+
+  const r = await B.createBatch(deps, OWNER, input(rows, { maxFeeMinor: review.review.maxFeeMinor, purposeCode: 'SUPP', sourceOfFunds: 'business_revenue' }));
+  assert.equal(r.ok, true, JSON.stringify(r));
+  // The owners' one transaction holds the Sui rows only, in order.
+  const opens = r.signingRequest.description.actions.filter((a) => a.type === 'open_intent');
+  assert.deepEqual(opens.map((a) => [a.recipient, a.amountMinor]), [[WALLET_A, USDC(500).toString()], [WALLET_B, USDC(200).toString()]]);
+  assert.equal(t.calls.records[0].amountMinor, (USDC(500) + USDC(200)).toString(), 'the batch transaction’s sealed record is its own two payments');
+
+  // The exchange row is Transfer's own payment for the owners, and its Travel Rule message went for that payment.
+  const [exRow, bankRow] = [r.batch.rows[1], r.batch.rows[3]];
+  assert.equal(exRow.rail, 'single');
+  assert.ok(exRow.linkedId?.startsWith('wtr_'), JSON.stringify(exRow));
+  const [transfer] = await t.w.db.select().from(schema.walletTransfers).where(eq(schema.walletTransfers.id, exRow.linkedId));
+  assert.equal(transfer.payeeKind, 'exchange');
+  assert.equal(transfer.amountMinor, USDC(300));
+  assert.equal(transfer.maxFeeMinor, feeOf(300, 2));
+  assert.equal(transfer.route, 'owners_sign');
+  assert.deepEqual(told, [{ signingRequestId: transfer.signingRequestId, purpose: 'INV-2', createdBy: 'u-founder' }]);
+  assert.equal(exRow.status, 'awaiting_signatures');
+  assert.equal(exRow.failure, null);
+
+  // The bank row was refused by the partner: it says why, nothing was linked, and the rest stands.
+  assert.equal(bank.paid.length, 1);
+  assert.equal(bankRow.linkedId, null);
+  assert.equal(bankRow.status, 'failed');
+  assert.match(bankRow.failure, /quote changed/);
+  assert.equal(r.batch.status, 'awaiting_signatures', 'the batch reads as its transaction');
+  assert.deepEqual(r.batch.rows.map((x) => x.status), ['awaiting_signatures', 'awaiting_signatures', 'awaiting_signatures', 'failed']);
+
+  // Starting again does not pay any row twice, nor retry the refused one behind the person's back.
+  const again = await B.startBatchSigning(deps, OWNER, r.batch.id);
+  assert.equal(again.ok, true);
+  assert.equal(bank.paid.length, 1);
+  assert.equal(told.length, 1);
+  assert.equal((await t.w.db.select().from(schema.walletTransfers)).length, 1);
+
+  // The batch's receipts are its transaction's; the others are listed with their own payment or their reason.
+  const { batchReceiptsFor } = await import('../lib/server/batch-receipts.ts');
+  const receipts = await batchReceiptsFor(receiptDeps(t, 'acme', async () => null), r.batch.id);
+  assert.equal(receipts.ok, true, JSON.stringify(receipts));
+  assert.equal(receipts.batch.rowCount, 2);
+  assert.equal(receipts.batch.totalSentMinor, (USDC(500) + USDC(200)).toString());
+  assert.deepEqual(receipts.batch.separate.map((s) => [s.position, s.linkedId, Boolean(s.failure)]), [[2, exRow.linkedId, false], [4, null, true]]);
+});
+
+test('an exchange row whose Travel Rule message did not go says so, and its payment waits; the other rows are not undone', async () => {
+  const t = await setup();
+  await twoRecipients(t);
+  await saved(t, EXCHANGE_WALLET, 'Luzon Exchange Account', { kind: 'EXCHANGE' });
+  await travelRuleReady(t);
+  const deps = t.deps('acme', { sendTravelRule: async () => ({ ok: false, status: 502, code: 'provider_down', error: 'The provider did not answer.' }) });
+  const rows = sheet(row('Dela Cruz Trading Corp', '500'), row('Luzon Exchange Account', '300'));
+  const review = await B.reviewBatch(deps, OWNER, rows);
+  const r = await B.createBatch(deps, OWNER, input(rows, { maxFeeMinor: review.review.maxFeeMinor }));
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.ok(r.signingRequest, 'the Sui row is still out for signatures');
+  const ex = r.batch.rows[1];
+  assert.ok(ex.linkedId, 'the payment exists for the owners');
+  assert.match(ex.failure, /Travel Rule message has not gone yet/);
+  assert.match(ex.failure, /signed only once it has gone/);
 });

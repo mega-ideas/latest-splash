@@ -128,8 +128,10 @@ test('on a phone Zeke leads with the question and the composer, and the cards co
   assert.ok(sections.folded.includes('memwal-stores') && sections.folded.includes('quick-links'), 'What MemWal stores and the quick links are still there');
   const page = read('app/dashboard/zeke/page.tsx');
   assert.match(page, /usePhone\(\)/);
-  assert.match(page, /<MemWalStores \/>/);
-  assert.match(page, /<ZekeQuickLinks \/>/);
+  assert.match(page, /<PhoneMore\b/);
+  const phone = read('components/oxwal/ZekePhone.tsx');
+  assert.match(phone, /<MemWalStores \/>/);
+  assert.match(phone, /<ZekeQuickLinks \/>/);
 });
 
 test('the starters are a row to swipe on a phone, each a 44px target, and the conversation keeps its composer under the thread above the tab bar', () => {

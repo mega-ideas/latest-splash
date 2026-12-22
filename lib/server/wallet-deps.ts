@@ -39,6 +39,9 @@ import { walletSponsorFromEnv } from '@/lib/server/wallet-sponsor';
 
 export type WalletDepsRefusal = { ok: false; status: number; error: string };
 
+/** The refusal for a business that has not opened its account on Sui yet: the customer's own state, passed on in these words. */
+export const NO_ACCOUNT_YET = 'this business has not opened its account on Sui yet, so it cannot have a business wallet; an owner opens it on the Wallet page';
+
 const initialVersions = new Map<string, string>();
 
 async function sharedRef(objectId: string): Promise<SharedRef> {
@@ -144,7 +147,14 @@ export function parseBusinessAccount(json: Json): AccountState {
     nominatedWallet: isObject(nominated) ? address(nominated.wallet, 'the nominated wallet') : null,
     pendingWallet: isObject(pending) ? address(pending.wallet, 'the pending wallet') : null,
     ...(json.wallet_epoch !== undefined ? { walletEpoch: u64(json.wallet_epoch, 'the wallet generation') } : {}),
+    ...(typeof json.is_verified === 'boolean' ? { verified: json.is_verified } : {}),
   };
+}
+
+/** The org's BusinessAccount, read from the chain: null when there is no object with that id. Throws when it is not a BusinessAccount. */
+export async function readBusinessAccount(objectId: string): Promise<AccountState | null> {
+  const read = await readJsonObject(normalizeSuiAddress(objectId), '::business_account::BusinessAccount');
+  return read ? parseBusinessAccount(read.json) : null;
 }
 
 /** splash_core::payment_intent::PaymentIntent. */
@@ -186,6 +196,9 @@ function withApprovalLadder(base: NonNullable<SigningDeps['notifier']>, db: Driz
 }
 
 /** Everything the wallet flows need for one org, or why it cannot run. */
+/** A shared object's id and initial shared version, read once from the chain (a DeepBook pool for a conversion, say). */
+export const readSharedRef = sharedRef;
+
 export async function liveWalletContext(orgId: string): Promise<{ ok: true; ctx: WalletContext; db: DrizzleDb } | WalletDepsRefusal> {
   if (!process.env.DATABASE_URL) return { ok: false, status: 503, error: 'the business wallet needs the database, and DATABASE_URL is not set' };
   const gate = walletNetworkGate();
@@ -198,7 +211,8 @@ export async function liveWalletContext(orgId: string): Promise<{ ok: true; ctx:
   const [org] = await db.select({ accountId: organizations.suiBusinessAccountId, name: organizations.name }).from(organizations).where(eq(organizations.id, orgId)).limit(1);
   const accountId = (org?.accountId ?? '').trim();
   if (!/^0x[0-9a-fA-F]{64}$/.test(accountId)) {
-    return { ok: false, status: 409, error: 'this business has no on-chain account yet, so it cannot have a business wallet' };
+    // The Wallet page offers the founder "Open your business account on Sui" in its place (lib/server/business-account-opening.ts).
+    return { ok: false, status: 409, error: NO_ACCOUNT_YET };
   }
 
   let account: SharedRef;
@@ -297,6 +311,11 @@ export async function liveWalletContext(orgId: string): Promise<{ ok: true; ctx:
       const { paymentBeforeSign } = await import('@/lib/server/payment-compliance-gate');
       return paymentBeforeSign({ db, now: () => new Date(), kyt, maxAgeMs }, request);
     }
+    if (request.purpose === 'near_bsc_payout') {
+      // A supplier on BNB Chain: the price still stands (Splash's deadline) and the supplier is screened again, before every signature.
+      const [{ bscPayoutBeforeSign }, { bscSigningHookDeps }] = await Promise.all([import('@/lib/server/bsc-payouts'), import('@/lib/server/bsc-payouts-deps')]);
+      return bscPayoutBeforeSign(await bscSigningHookDeps(db), request);
+    }
     if (request.purpose !== 'withdrawal' && request.purpose !== 'partner_payout') return null;
     const { withdrawalBeforeSign } = await import('@/lib/server/withdrawals');
     return withdrawalBeforeSign({ db }, request);
@@ -306,7 +325,10 @@ export async function liveWalletContext(orgId: string): Promise<{ ok: true; ctx:
   signing.onDecision = liveDecisionHook(db);
   signing.onExecuted = async (request) => {
     await settleApprovalAsks(db, request);
-    await continueWalletSteps(ctx, request);
+    // A refusal here leaves the business between wallet steps, so it is logged,
+    // never dropped (20 Dec 2026: a register step was refused unseen).
+    const next = await continueWalletSteps(ctx, request).catch((error: unknown) => ({ ok: false as const, error: error instanceof Error ? error.message : String(error) }));
+    if (next && !next.ok) console.error(`[wallet-steps] the step after ${request.id} (${request.purpose}) was not opened: ${'error' in next ? next.error : 'refused'}`);
     // A spending-rule change that took a removed member off the policy
     // closes that offboarding to-do (Postgres only).
     const { resolveOffboardedSpenders } = await import('@/lib/server/spend-standing');
@@ -318,6 +340,11 @@ export async function liveWalletContext(orgId: string): Promise<{ ok: true; ctx:
       const [{ withdrawalSigningExecuted }, { withdrawalSettlementDeps }] = await Promise.all([import('@/lib/server/withdrawals'), import('@/lib/server/withdrawals-deps')]);
       const settlement = withdrawalSettlementDeps(db);
       if (settlement) await withdrawalSigningExecuted(settlement, request);
+    }
+    if (request.purpose === 'near_bsc_payout') {
+      // The Sui digest is recorded; the payout is paid only once Splash reads the delivery on BNB Chain (the poll).
+      const { bscPayoutExecuted } = await import('@/lib/server/bsc-payouts');
+      await bscPayoutExecuted({ db, now: () => new Date() }, request);
     }
     if (request.purpose === 'wallet_payment' || request.purpose === 'staff_rule_payment') {
       // Pay invoices (v2 brief 5.8): an invoice's payment that just executed tells the invoice it was paid,

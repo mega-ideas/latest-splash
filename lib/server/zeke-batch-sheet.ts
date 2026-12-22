@@ -55,7 +55,7 @@ export type SheetCardRow = {
   currency: string;
   reference: string;
   state: 'ready' | 'confirm' | 'blocked';
-  payee: { name: string; masked: string; kind: 'splash_business' | 'self_custody'; country: string | null } | null;
+  payee: { name: string; masked: string; kind: NonNullable<RowReview['payee']>['kind']; country: string | null } | null;
   feeMinor: string | null;
   flags: SheetFlag[];
 };
@@ -187,7 +187,8 @@ export async function readSheetForZeke(
       if (rv.newPayee && rv.payee) {
         flags.push({ code: 'new_payee', severity: 'confirm', text: SHEET_COPY.new_payee, detail: `${rv.payee.name}${rv.payee.country ? `, ${rv.payee.country}` : ''}` });
       }
-      if (facts && rv.payee) {
+      // A row paid as its own payment (an exchange or a bank account) is the owners' to sign: no staff rule pays it here.
+      if (facts && rv.payee && rv.rail === 'batch') {
         const amountMinor = BigInt(rv.amountMinor as string);
         const feeMinor = BigInt(rv.feeMinor as string);
         const payee: PlanPayee = rv.payee.kind === 'splash_business' ? { kind: 'splash_business', address: rv.payee.address } : { kind: 'wallet', wallet: 'self_custody', address: rv.payee.address };

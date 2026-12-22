@@ -102,9 +102,9 @@ test('Zeke names pages that exist and says "sample", not "demo"', async () => {
   assert.deepEqual(found, [], `\n  ${found.join('\n  ')}\n`);
 });
 
-test('asked how to hold a rate, Zeke points at Transfer’s review step', async () => {
+test('asked how to hold a rate, Zeke points at Payments’ review step', async () => {
   const oxwal = await source('lib/agent/oxwal.ts');
-  assert.match(oxwal, /hold a rate for 48 hours from Transfer/);
+  assert.match(oxwal, /hold a rate for 48 hours from Payments/);
   // The system prompt tells the model what to call non-live data.
   assert.match(oxwal, /say it is sample or modeled data/);
 });

@@ -442,6 +442,8 @@ async function prepareApproval(d: ScheduleDeps, sch: ScheduleRow, run: RunRow, h
   for (let i = 0; i < items.length; i += 1) {
     const r = review.review.rows[i];
     if (!r?.ok) return fail(r?.code ?? 'row_not_payable', `${items[i].name}: ${r?.error ?? 'this payment cannot be prepared.'}`);
+    // A schedule pays in the owners' one transaction only: an exchange or a bank account is paid on its own, from Batch or Transfer.
+    if (r.rail !== 'batch') return fail('not_in_scheduled_batch', `${items[i].name}: an exchange or a bank account is paid on its own, not in a scheduled batch. Pay it from Batch or Transfer.`);
     const want = items[i].payee;
     const same = r.payee && normalizeSuiAddress(r.payee.address) === normalizeSuiAddress(items[i].address) && (want.kind === 'splash_business' ? r.payee.businessId === want.businessId : r.payee.recipientId === want.recipientId);
     if (!same) return fail('recipient_changed', `${items[i].name}: this recipient changed since the schedule was set up. Check the schedule and try again.`);

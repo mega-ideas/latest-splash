@@ -546,6 +546,7 @@ test('every wallet route takes the org from the session, never the request', asy
   const { readFile } = await import('node:fs/promises');
   const front = await readFile(new URL('../lib/server/wallet-route.ts', import.meta.url), 'utf8');
   assert.match(front, /requireSessionAccount\(auth\.session\)/);
+  assert.match(front, /export async function walletSigningRoute[\s\S]*?await walletSession\(request\)/, 'the signing gate is the same session gate');
   for (const route of [
     'app/api/wallet/business/route.ts',
     'app/api/wallet/business/consent/route.ts',
@@ -558,7 +559,9 @@ test('every wallet route takes the org from the session, never the request', asy
     'app/api/wallet/migration/route.ts',
   ]) {
     const source = await readFile(new URL(`../${route}`, import.meta.url), 'utf8');
-    assert.match(source, /walletRoute\(request\)/, `${route} goes through walletRoute`);
+    // The signing routes go through walletSigningRoute: the same session gate, and before the business has an account on Sui, the opening one.
+    const gate = route.includes('signing-requests') ? /walletSigningRoute\(request\)/ : /walletRoute\(request\)/;
+    assert.match(source, gate, `${route} goes through the session gate`);
     assert.doesNotMatch(source, /body\.(orgId|accountId|userId)|searchParams/, `${route} reads no org, account or user from the request`);
   }
   const deps = await readFile(new URL('../lib/server/wallet-deps.ts', import.meta.url), 'utf8');

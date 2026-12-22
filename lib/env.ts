@@ -432,11 +432,28 @@ export const envSchema = z.object({
    *  In production the route refuses without the partner key. */
   FUNDING_NEAR_INTENTS_ENABLED: flag('false'),
   NEAR_INTENTS_API_KEY: optional,
+  /** Emails allowed to use /dev/confidential-check (Phase 0 Part B), comma-separated. Blank: nobody. Never used in production. */
   NEAR_INTENTS_API_URL: httpsUrl,
   /** Where the paying wallet of such a top-up is read (lib/server/funding-near-origin.ts). Public nodes when unset. */
   TRON_API_URL: httpsUrl,
   TRONGRID_API_KEY: optional,
   SOLANA_RPC_URL: httpsUrl,
+  /** Arbitrum's and Robinhood Chain's nodes; each chain's own public node when unset (lib/funding/near-origins.ts). Set a paid provider at volume. */
+  ARBITRUM_RPC_URL: httpsUrl,
+  ROBINHOOD_CHAIN_RPC_URL: httpsUrl,
+  /** BNB Chain (BSC, chain id 56) as a NEAR Intents origin: USDT and USDC only. Off unless true, and only with
+   *  FUNDING_NEAR_INTENTS_ENABLED; offered once the route's token list confirms its asset ids (lib/server/funding-near.ts). */
+  FUNDING_NEAR_BSC_ENABLED: flag('false'),
+  /** BNB Chain's node; its public dataseed node when unset (lib/funding/near-origins.ts). Set a paid provider at volume. */
+  BSC_RPC_URL: httpsUrl,
+  /** How many blocks deep a BNB Chain payment must be, as well as at or below the node's finalized block, before its payer is read. */
+  BSC_CONFIRMATIONS: int(15, 1),
+  /** The same for Arbitrum One (chain id 42161) and Robinhood Chain (4663): blocks deep, beside the node's finalized block. */
+  ARBITRUM_CONFIRMATIONS: int(20, 1),
+  ROBINHOOD_CHAIN_CONFIRMATIONS: int(20, 1),
+  /** NEAR Intents top-ups (lib/server/wallet-funding.ts): one above this many USDC is held for a person to review,
+   *  with the business's source-of-funds declaration. Blank: no hold for size. No default: Sky sets the number. */
+  FUNDING_SOF_REVIEW_THRESHOLD_USDC: opt(str.regex(/^\d{1,12}(\.\d{1,6})?$/, 'must be an amount in USDC, up to six decimals')),
   /** The business's own receiving account at NEAR Intents (lib/server/funding-receiving.ts). Off unless true. */
   FUNDING_RECEIVING_ACCOUNT_ENABLED: flag('false'),
   NEAR_RPC_URL: httpsUrl,
@@ -462,6 +479,14 @@ export const envSchema = z.object({
   TRANSFI_WEBHOOK_SECRET: optional,
   BRIDGE_API_KEY: optional,
   BRIDGE_WEBHOOK_SECRET: optional,
+  /** Transak (lib/funding/transak.ts): buy USDC on Sui by card, bank or local method in
+   *  Transak's widget. Off unless true. Outside production it uses Transak staging; in
+   *  production, Transak production, which also needs both base URLs below. */
+  FUNDING_PROVIDER_TRANSAK_ENABLED: flag('false'),
+  TRANSAK_API_KEY: optional,
+  TRANSAK_API_SECRET: optional,
+  TRANSAK_API_BASE_URL: httpsUrl,
+  TRANSAK_GATEWAY_BASE_URL: httpsUrl,
   /** The sandbox partners' webhook secret, outside production only: random, at
    *  least 32 characters, and only read when FUNDING_SANDBOX_WEBHOOKS_ENABLED
    *  is true. There is no fallback secret. */
@@ -473,6 +498,7 @@ export const envSchema = z.object({
   FUNDING_PROVIDER_STRIPE_SUI_SENDERS: optional,
   FUNDING_PROVIDER_TRANSFI_SUI_SENDERS: optional,
   FUNDING_PROVIDER_BRIDGE_SUI_SENDERS: optional,
+  FUNDING_PROVIDER_TRANSAK_SUI_SENDERS: optional,
   /** The HMAC key for bank-account fingerprints (random, at least 32
    *  characters); without it no bank account can be added. The previous
    *  keys (comma-separated) are still matched after a rotation. */
@@ -514,6 +540,12 @@ export const envSchema = z.object({
   PAYOUT_PARTNER_PDAX_ENABLED: flag('true'),
   PAYOUT_PARTNER_DURIANPAY_ENABLED: flag('true'),
   PAYOUT_PARTNER_CCTP_WALLET_ENABLED: flag('true'),
+  /** Paying a supplier on BNB Chain (chain id 56) through NEAR Intents 1Click (lib/payouts/near-bsc.ts,
+   *  lib/server/bsc-payouts.ts). Off unless true. In production it refuses without NEAR_INTENTS_API_KEY. */
+  PAYOUT_NEAR_BSC_ENABLED: flag('false'),
+  /** How long such a payout's price stands, in minutes: Splash's own deadline, after which nothing is sent and
+   *  the payout is priced again. 5 to 1440; default 1440 (a day, the longest a signing request stays open). */
+  PAYOUT_NEAR_BSC_QUOTE_WINDOW_MINUTES: int(1440, 5),
   HATA_API_KEY: optional,
   HATA_WEBHOOK_SECRET: optional,
   FIUU_MERCHANT_ID: optional,

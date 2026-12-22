@@ -14,6 +14,7 @@ import { normalizeSuiAddress } from '@mysten/sui/utils';
 import { organizations } from '@/lib/db/schema';
 import { parseSignedPartners } from '@/lib/partners/signed-partners';
 import { corePackageOriginalIdFor } from '@/lib/payouts/withdrawal-rules';
+import { stablecoinOnly } from '@/lib/server/launch-scope';
 import { currentWalletMembers } from '@/lib/server/business-wallet';
 import { exchangeAloneOf } from '@/lib/server/exchange-alone';
 import { makePaymentRecorder } from '@/lib/server/payment-record';
@@ -140,6 +141,70 @@ export function batchDepsFor(route: WalletRouteLike, env: NodeJS.ProcessEnv = pr
       const owners = await db.select({ userId: memberships.userId }).from(memberships).where(and(eq(memberships.orgId, orgId), eq(memberships.role, 'admin')));
       const [org] = await db.select({ name: organizations.name }).from(organizations).where(eq(organizations.id, orgId)).limit(1);
       await notifyOwnersOfBatch({ orgId, orgName: org?.name ?? 'Your business', ownerUserIds: owners.map((o) => o.userId).filter((u) => u !== requestedBy), rowCount, totalMinor: totalMinor.toString() });
+    },
+    // A bank row is Transfer's bank payout (lib/server/partner-payouts.ts), with the same wiring as /api/wallet/payouts.
+    // Open only in the full launch scope and with splash_core's original package id named, as the payouts route needs.
+    bank: {
+      open: () => !stablecoinOnly() && Boolean(corePackageOriginalIdFor(env)),
+      accounts: async () => {
+        const { listPayoutBeneficiaries } = await import('@/lib/server/partner-payouts');
+        const { withdrawalDepsFor } = await import('@/lib/server/withdrawals-deps');
+        return (await listPayoutBeneficiaries(withdrawalDepsFor(route as WalletRoute, env))).map((b) => ({ id: b.id, holderName: b.holderName, label: b.label, country: b.country, currency: b.currency, last4: b.last4, status: b.status }));
+      },
+      quote: async (beneficiaryId, amountMinor) => {
+        const { quotePartnerPayout } = await import('@/lib/server/partner-payouts');
+        const { withdrawalDepsFor } = await import('@/lib/server/withdrawals-deps');
+        const q = await quotePartnerPayout(withdrawalDepsFor(route as WalletRoute, env), { beneficiaryId, amountMinor: amountMinor.toString() });
+        if (!q.ok) return { ok: false, status: q.status, code: q.code, error: q.error };
+        return { ok: true, feeMinor: BigInt(q.quote.maxFeeMinor), feesOn: q.quote.splashFee.feesOn, receiveMinor: BigInt(q.quote.receiveMinor), currency: q.quote.currency };
+      },
+      pay: async (userId, input) => {
+        const { createPartnerPayout, listPayoutBeneficiaries } = await import('@/lib/server/partner-payouts');
+        const { withdrawalDepsFor } = await import('@/lib/server/withdrawals-deps');
+        const wd = withdrawalDepsFor(route as WalletRoute, env);
+        // The sealed bundle behind the receipt, made by the server as the payouts route makes it, and failing closed in production.
+        const holder = (await listPayoutBeneficiaries(wd)).find((b) => b.id === input.beneficiaryId)?.holderName ?? null;
+        if (!holder) return { ok: false, status: 404, code: 'not_found', error: 'No such bank account.' };
+        const record = await makePaymentRecorder({ seal: sealAdapter, store: storeEncryptedInvoice, env })({
+          orgId,
+          transferId: input.clientKey,
+          payer: (await wd.companyName()) ?? orgId,
+          payee: holder,
+          amountMinor: input.amountMinor.toString(),
+          maxFeeMinor: input.maxFeeMinor.toString(),
+          reference: input.remittanceInfo,
+        });
+        if (!record.ok) return { ok: false, status: record.status, code: record.code, error: record.error };
+        const made = await createPartnerPayout(wd, userId, {
+          clientKey: input.clientKey,
+          beneficiaryId: input.beneficiaryId,
+          amountMinor: input.amountMinor.toString(),
+          acceptedReceiveMinor: input.acceptedReceiveMinor.toString(),
+          maxFeeMinor: input.maxFeeMinor.toString(),
+          purposeCode: input.purposeCode,
+          sourceOfFunds: input.sourceOfFunds,
+          remittanceInfo: input.remittanceInfo ?? undefined,
+          contentHash: Buffer.from(record.contentHash).toString('hex'),
+          walrusBlobId: Buffer.from(record.walrusBlobId).toString('hex'),
+        });
+        return made.ok ? { ok: true, payoutId: made.payout.id } : { ok: false, status: made.status, code: made.code, error: made.error };
+      },
+      status: async (payoutId) => {
+        const { getPartnerPayout } = await import('@/lib/server/partner-payouts');
+        const { withdrawalDepsFor } = await import('@/lib/server/withdrawals-deps');
+        const read = await getPartnerPayout(withdrawalDepsFor(route as WalletRoute, env), payoutId);
+        return read.ok ? { status: read.payout.status, failure: read.payout.failure } : null;
+      },
+    },
+    // The owners' Travel Rule message for an exchange row's own payment, as /api/wallet/payments/[ref]/travel-rule sends it.
+    sendTravelRule: async ({ signingRequestId, purpose, createdBy }) => {
+      const { travelRuleProviderFor } = await import('@/lib/server/exchange-disclosure');
+      const provider = travelRuleProviderFor({ env });
+      if (!provider.ok) return { ok: false, status: provider.status, code: provider.code, error: provider.error };
+      const { exchangePaymentDepsFor } = await import('@/lib/server/compliance-deps');
+      const { travelRuleForPayment } = await import('@/lib/server/exchange-payment-compliance');
+      const sent = await travelRuleForPayment({ ...exchangePaymentDepsFor(route as WalletRoute, env), provider: provider.provider }, { requestId: signingRequestId, exchange: undefined, purpose, createdBy });
+      return sent.ok ? { ok: true } : { ok: false, status: sent.status, code: sent.code, error: sent.error };
     },
   };
 }

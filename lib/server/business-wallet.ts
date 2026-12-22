@@ -59,7 +59,7 @@ import {
   type V2Chain,
   type WalletPayment,
 } from '@/lib/server/sui-v2-builders';
-import { openSigningRequest, type SigningDeps, type SigningFailure, type RequestView, type WithdrawalSigningDetails } from '@/lib/server/wallet-signing';
+import { openSigningRequest, type SigningDeps, type SigningFailure, type SigningSummaryText, type RequestView, type WithdrawalSigningDetails } from '@/lib/server/wallet-signing';
 import { listSigningRequests, type DrizzleDb, type StoredRequest } from '@/lib/server/wallet-signing-store';
 import type { KytProvider } from '@/lib/compliance/kyt';
 import { recipientScreeningGate } from '@/lib/server/kyt-screenings';
@@ -77,6 +77,8 @@ export type AccountState = {
   nominatedWallet: string | null;
   /** How many times a wallet registered or rotated: each SpendPolicy belongs to one generation (§4.2). */
   walletEpoch?: bigint;
+  /** `is_verified`: Splash's AdminCap marked the account verified (verify_business). Absent when not read. */
+  verified?: boolean;
 };
 
 /** An existing intent, read from the chain (payment_intent::PaymentIntent). */
@@ -183,7 +185,8 @@ export async function recipientPayable(ctx: WalletContext, orgId: string, recipi
   return delivery ? refuse(delivery.status, delivery.code, delivery.error) : null;
 }
 
-function passkeySuiKey(compressed: string): { suiKey: string; address: string } {
+/** A stored passkey's Sui key (flag || key, base64) and address. */
+export function passkeySuiKey(compressed: string): { suiKey: string; address: string } {
   const key = new PasskeyPublicKey(fromBase64(compressed));
   return { suiKey: toBase64(key.toSuiBytes()), address: key.toSuiAddress() };
 }
@@ -654,8 +657,23 @@ export async function requestWalletPayment(
       beneficiaryRef: string;
       details?: WithdrawalSigningDetails;
     };
+    /**
+     * A payout to a supplier on BNB Chain (lib/server/bsc-payouts.ts): the
+     * bytes pay the route's Sui deposit address, kind WALLET. That address is
+     * not a saved recipient and is not screened as one: the supplier's own
+     * BNB Chain address is screened instead, before the quote and before
+     * every signature. The owners see the summary text.
+     */
+    nearBsc?: { depositAddress: string; summaryText: SigningSummaryText };
   },
 ): Promise<Result> {
+  if (input.nearBsc) {
+    if (input.withdrawal) return refuse(400, 'wrong_shape', 'a payout on BNB Chain is not a bank payout');
+    if (input.payment.kind !== V2_KIND.WALLET) return refuse(400, 'wrong_kind', 'a payout on BNB Chain is paid as a wallet payment');
+    if (normalizeSuiAddress(input.payment.recipient) !== normalizeSuiAddress(input.nearBsc.depositAddress)) {
+      return refuse(400, 'wrong_recipient', "a payout on BNB Chain pays the route's deposit address only");
+    }
+  }
   if (input.withdrawal) {
     if (input.payment.kind !== V2_KIND.BANK_PAYOUT) return refuse(400, 'not_a_bank_payout', 'a withdrawal or partner payout is a bank payout');
     if (normalizeSuiAddress(input.payment.recipient) !== normalizeSuiAddress(input.withdrawal.depositAddress)) {
@@ -679,10 +697,24 @@ export async function requestWalletPayment(
     const e = error as { code?: string; message?: string };
     return refuse(400, e.code ?? 'bad_payment', e.message ?? 'the payment could not be built');
   }
-  if (!input.withdrawal) {
+  if (!input.withdrawal && !input.nearBsc) {
     // Nothing is stored for a recipient that is not a fresh CLEAR here.
     const screened = await recipientPayable(ctx, input.orgId, input.payment.recipient, input.payment.kind, input.requestedBy);
     if (screened) return screened;
+  }
+  if (input.nearBsc) {
+    return openSigningRequest(ctx.signing, {
+      orgId: input.orgId,
+      requestedBy: input.requestedBy,
+      purpose: 'near_bsc_payout',
+      dedupeKey: `pay:${Buffer.from(input.payment.paymentRef).toString('hex')}`,
+      transactionBytes: bytes,
+      signer: { kind: 'multisig', ...input.wallet },
+      gasMode: 'sponsored',
+      recipient: input.nearBsc.depositAddress,
+      amountMinor: input.payment.amountMinor,
+      summaryText: input.nearBsc.summaryText,
+    });
   }
   return openSigningRequest(ctx.signing, {
     orgId: input.orgId,

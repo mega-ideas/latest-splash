@@ -53,6 +53,9 @@ export async function POST(request: Request) {
         label: body.label,
         confirmDuplicates: body.confirmDuplicates === true,
         confirmNewPayees: body.confirmNewPayees === true,
+        // A batch with a bank row: the purpose code and source of funds, checked against Transfer's own lists on the server.
+        purposeCode: body.purposeCode,
+        sourceOfFunds: body.sourceOfFunds,
       },
     );
     if (!result.ok) return batchRefusal(result);

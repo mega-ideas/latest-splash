@@ -35,13 +35,16 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import {
   IntentsAccountError, isOwnershipPayload, ownershipPayload, readPasskeyAssertion, webauthnChallenge, type PasskeyAssertion, type SignedWebauthnPayload,
 } from '../funding/intents-account.ts';
-import { ONE_CLICK_ASSETS, ONE_CLICK_BASE_URL, ONE_CLICK_ORIGINS, OneClickError, oneClickRefusal, parseOneClickQuote, type OneClickQuote } from '../funding/near-intents.ts';
+import { ONE_CLICK_ASSETS, ONE_CLICK_BASE_URL, ONE_CLICK_ORIGINS, OneClickError, oneClickRefusal, parseOneClickQuote, priceExposureRefusal, type OneClickQuote } from '../funding/near-intents.ts';
+import { isPriceExposed } from '../funding/near-origins.ts';
 import { verifyOneClickQuote } from '../funding/near-intents-signature.ts';
 import {
   buildReceivingMoveQuoteRequest, buildReusableAddressRequest, isReceivingMovePayload, readReceivingAddresses, RECEIVING_MOVE_WINDOW_MS, reusableAddressesOfCreate, reusableAddressesOfList, type ReceivingAddress,
 } from '../funding/receiving-account.ts';
+import { oneClickOriginOf, originReadable } from '../funding/near-origins.ts';
 import { quoteConversion } from './funding-conversion.ts';
-import { NEAR_ROUTE_ID, NEAR_ROUTE_LABEL, NearRouteUnavailable, nearRouteEnabled } from './funding-near.ts';
+import { NEAR_ROUTE_ID, NEAR_ROUTE_LABEL, NearRouteUnavailable, confirmedLanes, nearRouteEnabled, routeCostMinor, usdcMinorForPeg } from './funding-near.ts';
+import type { OriginTransfer } from './funding-near-origin.ts';
 import { passkeyOf, receivingKeys, recordOpeningKey, signerFor, type Passkey } from './funding-receiving-keys.ts';
 import { intentsRelayFromEnv, type IntentsRelay } from './near-relay.ts';
 import * as store from './wallet-funding-store.ts';
@@ -211,10 +214,11 @@ export async function receivingState(deps: FundingDeps, userId: string) {
   const passkey = await passkeyOf(deps, userId);
   if (!account) return { ok: true as const, enabled: true as const, account: null, passkey: { enrolled: Boolean(passkey) } };
   const keys = await receivingKeys(deps, account, userId);
-  let balances: Array<{ origin: string; label: string; chain: string; token: string; amountIn: string }> | null = null;
+  let balances: Array<{ origin: string; label: string; chain: string; token: string; decimals: number; kind: string; priceExposed: boolean; amountIn: string }> | null = null;
   try {
     const amounts = await deps.receiving.ledger.balances(account.accountId, ONE_CLICK_ORIGINS.map((o) => ONE_CLICK_ASSETS[o.id].assetId));
-    balances = ONE_CLICK_ORIGINS.map((o, i) => ({ origin: o.id, label: o.label, chain: o.chain, token: o.token, amountIn: amounts[i].toString() }));
+    // A coin whose price moves is marked: it stays price-exposed until an owner moves it in as USDC.
+    balances = ONE_CLICK_ORIGINS.map((o, i) => ({ origin: o.id, label: o.label, chain: o.chain, token: o.token, decimals: o.decimals, kind: o.kind, priceExposed: isPriceExposed(o.kind), amountIn: amounts[i].toString() }));
   } catch (error) {
     if (!(error instanceof NearRouteUnavailable)) throw error;
   }
@@ -318,11 +322,14 @@ export async function openReceivingAccount(deps: FundingDeps, userId: string, in
     const signed = readPasskeyAssertion({ payload: input.payload, publicKey: passkey.publicKey, rpId: passkey.rpId, assertion: assertionOf(input.assertion) });
     const session = await deps.receiving.route.authenticate(signed);
     if (!session) return refuse(502, 'proof_refused', 'NEAR Intents did not accept your passkey for this account. Nothing was opened.');
-    addresses = readReceivingAddresses(await permanentAddresses(deps.receiving.route, session, accountId));
+    // Only chains whose payer this server can read: an address on any other could take money that never clears.
+    const confirmed = await confirmedLanes(deps.nearRoute, deps.env);
+    const readable = [...new Set(ONE_CLICK_ORIGINS.filter((o) => originReadable(o.id, deps.env, confirmed)).map((o) => o.chain))];
+    addresses = readReceivingAddresses(await permanentAddresses(deps.receiving.route, session, accountId), readable);
   } catch (error) {
     return refusalOf(error);
   }
-  if (addresses.length === 0) return refuse(502, 'no_addresses', 'NEAR Intents gave no address Splash can use on Tron or Solana. Nothing was opened.');
+  if (addresses.length === 0) return refuse(502, 'no_addresses', 'NEAR Intents gave no address Splash can use on a chain it reads. Nothing was opened.');
   const saved = existing
     ? await store.saveReceivingAccount(deps.db, { ...existing, addresses }, now)
     : await store.saveReceivingAccount(deps.db, {
@@ -351,8 +358,9 @@ export async function receivingMoveQuote(deps: FundingDeps, wallet: string, inpu
   if (!deps.receiving || !deps.nearRoute) return OFF();
   const account = await store.getReceivingAccount(deps.db, deps.orgId);
   if (!account) return refuse(409, 'no_receiving_account', 'Open the receiving account first.');
-  const origin = ONE_CLICK_ORIGINS.find((o) => o.chain === String(input.sourceChain ?? '').trim().toUpperCase() && o.token === String(input.fromToken ?? '').trim().toUpperCase());
+  const origin = oneClickOriginOf(input.sourceChain, input.fromToken);
   if (!origin) return refuse(400, 'bad_request', 'Choose the coin that arrived.');
+  if (!originReadable(origin.id, deps.env, await confirmedLanes(deps.nearRoute, deps.env))) return refuse(400, 'bad_request', `${origin.label} is not taken on this server.`);
   const address = addressesOf(account).find((a) => a.chain === origin.chain)?.address;
   if (!address) return refuse(409, 'no_address', `Your receiving account has no ${origin.chainLabel} address.`);
   const txIds = arrivalIds(input.originTxIds);
@@ -368,7 +376,9 @@ export async function receivingMoveQuote(deps: FundingDeps, wallet: string, inpu
     const amountIn = reading.amountIn < held ? reading.amountIn : held;
     if (amountIn <= 0n) return refuse(409, 'nothing_to_move', 'Nothing from those transactions is in your receiving account. It may still be arriving, or it was already moved.');
     if (origin.token === 'USDT') {
-      const peg = await quoteConversion({ asset: 'USDT', amountInMinor: amountIn, now }, deps.bookReader);
+      // amountIn is in the coin's own units (18 decimals on BNB Chain): the peg guard is asked in USDC's 6.
+      const pegMinor = usdcMinorForPeg(amountIn, origin.decimals);
+      const peg = await quoteConversion({ asset: 'USDT', amountInMinor: pegMinor > 0n ? pegMinor : 1n, now }, deps.bookReader);
       if (!peg.ok) return peg;
     }
     const slippageBps = input.slippageBps === undefined || input.slippageBps === null ? 50 : Number(input.slippageBps);
@@ -376,7 +386,10 @@ export async function receivingMoveQuote(deps: FundingDeps, wallet: string, inpu
     const body = await deps.nearRoute.quote(request);
     const q = parseOneClickQuote(body, request);
     if (!(deps.verifyRouteQuote ?? verifyOneClickQuote)(body)) throw new OneClickError('The route\'s answer did not carry its signature. No price was made.', 'bad_answer');
-    const cost = q.amountIn > q.estimatedOutMinor ? q.amountIn - q.estimatedOutMinor : 0n;
+    // A coin whose price moves: the market must be deep enough. No size cap here; the coin is already the business's.
+    const exposed = priceExposureRefusal(origin.kind, origin.label, q, { cap: false });
+    if (exposed) throw exposed;
+    const cost = isPriceExposed(origin.kind) ? 0n : routeCostMinor(q.amountIn, origin.decimals, q.estimatedOutMinor);
     return {
       ok: true,
       quote: {
@@ -396,11 +409,15 @@ export async function receivingMoveQuote(deps: FundingDeps, wallet: string, inpu
           originLabel: origin.label,
           fromChain: origin.chain,
           fromDecimals: ONE_CLICK_ASSETS[origin.id].decimals,
+          kind: origin.kind,
+          priceExposed: isPriceExposed(origin.kind),
           accountId: account.accountId,
           // If the route cannot convert, the coin goes back to the receiving account.
           refundTo: account.accountId,
           receivingAddress: address,
           originTxIds: reading.txIds,
+          // Each transfer within them (its log index): claimed once, by the move that is made (claimArrivals).
+          originTransfers: originTransfersOf(reading),
           payer: reading.address,
           paidIn: reading.amountIn.toString(),
           estimatedOutMinor: q.estimatedOutMinor.toString(),
@@ -421,13 +438,35 @@ export async function receivingMoveQuote(deps: FundingDeps, wallet: string, inpu
  * one is ended and refused. The earlier one stands.
  */
 export async function claimArrivals(deps: FundingDeps, row: store.IntentRow): Promise<Refusal | null> {
-  const detail = ((row.quote as { detail?: { source?: unknown; originTxIds?: unknown } } | null)?.detail ?? {});
+  const detail = ((row.quote as { detail?: { source?: unknown; originTxIds?: unknown; originTransfers?: unknown; fromChain?: unknown } } | null)?.detail ?? {});
   if (detail.source !== 'receiving' || !Array.isArray(detail.originTxIds)) return null;
   const others = (await store.liveIntentsNamingArrival(deps.db, deps.orgId, detail.originTxIds as string[])).filter((o) => o.id !== row.id);
   const earlier = others.some((o) => o.createdAt.getTime() < row.createdAt.getTime() || (o.createdAt.getTime() === row.createdAt.getTime() && o.id < row.id));
-  if (!earlier) return null;
+  // Each transfer counts once in the database too, whichever business names it (wallet-funding-store.ts claimOriginTransfers).
+  const claimed = earlier ? null : await claimOriginTransfers(deps, row, String(detail.fromChain ?? ''), storedTransfers(detail.originTransfers, detail.originTxIds));
+  if (!earlier && claimed?.ok !== false) return null;
   await store.advanceIntent(deps.db, { orgId: deps.orgId, id: row.id, from: ['awaiting_funds'], to: 'failed', patch: { failure: 'One of these transactions was already in another move.' }, now: deps.now() });
   return refuse(409, 'arrival_already_moved', 'One of those transactions is already in a move. Each arrival is moved once.');
+}
+
+/** The transfers a confirmed reading names; a reading without them (a stand-in reader) counts each whole transaction. */
+export function originTransfersOf(reading: { txIds: string[]; transfers?: OriginTransfer[] }): OriginTransfer[] {
+  return reading.transfers && reading.transfers.length > 0 ? reading.transfers : reading.txIds.map((txId) => ({ txId, logIndex: -1 }));
+}
+
+function storedTransfers(value: unknown, txIds: unknown[]): OriginTransfer[] {
+  const list = Array.isArray(value)
+    ? value.filter((t): t is OriginTransfer => Boolean(t) && typeof (t as OriginTransfer).txId === 'string' && Number.isInteger((t as OriginTransfer).logIndex))
+    : [];
+  return list.length > 0 ? list : originTransfersOf({ txIds: txIds.filter((t): t is string => typeof t === 'string') });
+}
+
+/**
+ * Claim the origin transfers that paid a top-up or a move for it, once and
+ * for good (migration 0097). Refused when another top-up or move holds one.
+ */
+export async function claimOriginTransfers(deps: Pick<FundingDeps, 'db' | 'orgId' | 'now'>, row: Pick<store.IntentRow, 'id'>, chain: string, transfers: OriginTransfer[]) {
+  return store.claimOriginTransfers(deps.db, { orgId: deps.orgId, intentId: row.id, chain, transfers: transfers.map((t) => ({ txHash: t.txId, logIndex: t.logIndex })), now: deps.now() });
 }
 
 // ─── Move: approve ───────────────────────────────────────────────────────
@@ -486,6 +525,8 @@ export async function prepareReceivingMove(deps: FundingDeps, userId: string, in
     if (!(deps.verifyRouteQuote ?? verifyOneClickQuote)(body)) throw new OneClickError('The route\'s answer did not carry its signature. Nothing was made.', 'bad_answer');
     if (!quote.deadline || quote.deadline.getTime() <= now.getTime()) throw new OneClickError('The route\'s offer is already closed. Nothing was made.', 'bad_answer');
     if (quote.minOutMinor < accepted) return refuse(409, 'quote_changed', 'The price moved below the one you accepted. Nothing was made; look at a new price.');
+    const exposed = priceExposureRefusal(origin.kind, origin.label, quote, { cap: false });
+    if (exposed) throw exposed;
     const written = await deps.receiving.route.generateIntent({ type: 'swap_transfer', standard: 'webauthn', signerId: account.accountId, depositAddress: quote.depositAddress });
     const intent = (written as { intent?: { standard?: unknown; payload?: unknown } } | null)?.intent;
     payload = intent?.standard === 'webauthn' ? intent.payload : null;

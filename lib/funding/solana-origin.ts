@@ -87,3 +87,58 @@ export function readSplPayment(tx: unknown, mint: string, recipient: string): So
   }
   return { state: 'success', received, payers: [...paid].map(([owner, amount]) => ({ owner, amount })) };
 }
+
+/**
+ * One native SOL payment. SOL has no token account, so the token balances
+ * above do not show it: the instructions are read instead, and only the
+ * plain case is taken. The transaction must have exactly one signer (which
+ * pays its fee), and the SOL must reach `recipient` by the System Program's
+ * own `transfer` instructions at the top level, each from that signer. SOL
+ * passed on by another program (a smart wallet, an exchange's batch, a
+ * transfer inside another program's call) names no one wallet, and the money
+ * stays held. The node's balance record must agree with what the
+ * instructions say arrived.
+ */
+export type SolTransferReading =
+  | { state: 'not_final' }
+  | { state: 'failed' }
+  | { state: 'not_direct'; reason: string }
+  | { state: 'success'; from: string; received: bigint };
+
+export function readSolTransfer(tx: unknown, recipient: string): SolTransferReading {
+  if (!tx || typeof tx !== 'object') return { state: 'not_final' };
+  const t = tx as {
+    meta?: { err?: unknown; preBalances?: unknown; postBalances?: unknown } | null;
+    transaction?: { message?: { accountKeys?: unknown; instructions?: unknown } };
+  };
+  if (!t.meta || typeof t.meta !== 'object') return { state: 'not_final' };
+  if (t.meta.err !== null && t.meta.err !== undefined) return { state: 'failed' };
+  const keys = Array.isArray(t.transaction?.message?.accountKeys) ? (t.transaction.message.accountKeys as unknown[]) : [];
+  const parsedKeys = keys.map((k) => (k && typeof k === 'object' ? (k as { pubkey?: unknown; signer?: unknown }) : null));
+  if (parsedKeys.length === 0 || parsedKeys.some((k) => !k || typeof k.pubkey !== 'string' || typeof k.signer !== 'boolean')) {
+    return { state: 'not_direct', reason: 'The Solana node did not say who signed that transaction.' };
+  }
+  const signers = parsedKeys.filter((k) => k!.signer === true).map((k) => k!.pubkey as string);
+  if (signers.length !== 1) return { state: 'not_direct', reason: 'More than one key signed that Solana transaction, so it names no one wallet.' };
+  const [signer] = signers;
+  let received = 0n;
+  for (const raw of Array.isArray(t.transaction?.message?.instructions) ? (t.transaction.message.instructions as unknown[]) : []) {
+    const ix = raw as { program?: unknown; parsed?: { type?: unknown; info?: { source?: unknown; destination?: unknown; lamports?: unknown } } } | null;
+    if (!ix || ix.program !== 'system' || ix.parsed?.type !== 'transfer') continue;
+    const info = ix.parsed.info;
+    if (!info || info.destination !== recipient) continue;
+    if (info.source !== signer) return { state: 'not_direct', reason: 'SOL reached this top-up’s address from an account that did not sign.' };
+    const l = info.lamports;
+    const lamports = typeof l === 'number' && Number.isSafeInteger(l) ? BigInt(l) : typeof l === 'string' && /^\d{1,20}$/.test(l) ? BigInt(l) : null;
+    if (lamports === null) return { state: 'not_direct', reason: 'The Solana node gave no amount for that transfer.' };
+    received += lamports;
+  }
+  if (received <= 0n) return { state: 'not_direct', reason: 'That Solana transaction paid no SOL straight to this top-up’s address.' };
+  const at = parsedKeys.findIndex((k) => k!.pubkey === recipient);
+  const pre = Array.isArray(t.meta.preBalances) ? t.meta.preBalances[at] : undefined;
+  const post = Array.isArray(t.meta.postBalances) ? t.meta.postBalances[at] : undefined;
+  if (at < 0 || typeof pre !== 'number' || typeof post !== 'number' || BigInt(post) - BigInt(pre) < received) {
+    return { state: 'not_direct', reason: 'The Solana node’s balances do not agree with that transfer.' };
+  }
+  return { state: 'success', from: signer, received };
+}

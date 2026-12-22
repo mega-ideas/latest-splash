@@ -54,11 +54,31 @@ refused rather than read as a number.
   it, `recipient_changed`; a fee that rose is `fee_changed`).
 - **All or nothing.** The batch is one transaction. One bad row is
   `422 rows_have_errors` with every row's own answer, and nothing is stored.
-- **Who is not in a batch.** A bank account (paid with a bank payout, which tells
-  the partner first, `use_payout_route`), an exchange account (its Travel Rule
-  message is per payment), and USDC on another chain. The builder refuses the
-  kinds too (`bank_payout_not_in_batch`, `cross_chain_not_built`), and so does
-  the shape check and the gate before each signature.
+- **Every recipient type, two rails (Sky, 20 Dec 2026: "add all types to
+  batch"; migration `0092`).** A Splash business or a saved Sui wallet is a
+  `batch` row, in the owners' one transaction as before. An exchange account or
+  a bank account is a `single` row: it cannot be in that transaction (an
+  exchange payment is signed only once its own Travel Rule message is with the
+  provider; a bank payout instructs the partner first and is its own composed
+  transaction), so when an owner starts the batch, after the transaction is
+  opened, each single row is made as its own payment through Transfer's server
+  path (`createTransfer` for an exchange, then the owners' Travel Rule message
+  for its signing request; `createPartnerPayout` for a bank account, with the
+  partner's quote from the review and the batch's one declaration), keyed by
+  the batch and the row's place so a second start makes nothing twice. Each
+  single row keeps its own status, its own receipt (Transfer's or the
+  payout's) and its own failure in words; one that is not made does not undo
+  the others, and is not retried behind the person's back (it is paid from
+  Transfer). Review checks each single row as Transfer would: an exchange row
+  is screened and needs the Travel Rule details (`travel_rule_details_missing`);
+  a bank row is cleared only while bank payouts are open (the launch scope),
+  otherwise it is `bank_payouts_not_open`, shown as Q1 2027. USDC on another
+  chain is recognised and blocked with Transfer's own words
+  (`cross_chain_not_built`, shown as Soon): no bridge adapter is registered.
+  The builder still refuses a bank or cross-chain kind in the transaction
+  (`bank_payout_not_in_batch`, `cross_chain_not_built`), and so do the shape
+  check and the gate before each signature. A scheduled batch pays `batch`
+  rows only (`not_in_scheduled_batch`).
 
 ## The transaction
 
