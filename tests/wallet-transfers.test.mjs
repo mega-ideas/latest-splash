@@ -327,34 +327,34 @@ test('the sealed audit bundle is the server’s to make, and fails closed in pro
   const record = { orgId: 'acme', transferId: 'wtr_1', payer: 'Acme', payee: 'Dela Cruz', amountMinor: '5000000000', maxFeeMinor: '1', reference: 'INV-1' };
 
   const prod = { NODE_ENV: 'production', USE_MOCK_APIS: 'true' };
-  const demoInProd = await makePaymentRecorder({ seal: demoSeal, store: demoStore, env: prod })(record);
+  const demoInProd = await makePaymentRecorder({ keep: async () => {}, seal: demoSeal, store: demoStore, env: prod })(record);
   assert.equal(demoInProd.ok, false);
   assert.equal(demoInProd.status, 503);
   assert.equal(demoInProd.code, 'record_unavailable');
-  const demoStoreOnly = await makePaymentRecorder({ seal: live, store: demoStore, env: prod })(record);
+  const demoStoreOnly = await makePaymentRecorder({ keep: async () => {}, seal: live, store: demoStore, env: prod })(record);
   assert.equal(demoStoreOnly.code, 'record_unavailable', 'a demo blob is refused in production even when the seal is live');
-  const demoSealOnly = await makePaymentRecorder({ seal: demoSeal, store: liveStore, env: prod })(record);
+  const demoSealOnly = await makePaymentRecorder({ keep: async () => {}, seal: demoSeal, store: liveStore, env: prod })(record);
   assert.equal(demoSealOnly.code, 'record_unavailable', 'a demo seal is refused in production even when the store is live');
   assert.equal(stored.length, 1, 'a demo seal never reaches the store, and only ciphertext ever does');
   assert.ok(stored.every((c) => c === 'ct'));
 
-  const ok = await makePaymentRecorder({ seal: live, store: liveStore, env: prod })(record);
+  const ok = await makePaymentRecorder({ keep: async () => {}, seal: live, store: liveStore, env: prod })(record);
   assert.equal(ok.ok, true, JSON.stringify(ok));
   assert.equal(ok.contentHash.length, 32);
   assert.deepEqual(Buffer.from(ok.walrusBlobId).toString('utf8'), 'LiveBlobId123');
   assert.equal(ok.mode, 'live');
   // The hash is of the record, not of the ciphertext or the blob id: the same record gives the same hash.
-  const again = await makePaymentRecorder({ seal: live, store: liveStore, env: prod })(record);
+  const again = await makePaymentRecorder({ keep: async () => {}, seal: live, store: liveStore, env: prod })(record);
   assert.deepEqual(Buffer.from(again.contentHash), Buffer.from(ok.contentHash));
-  const changed = await makePaymentRecorder({ seal: live, store: liveStore, env: prod })({ ...record, amountMinor: '5000000001' });
+  const changed = await makePaymentRecorder({ keep: async () => {}, seal: live, store: liveStore, env: prod })({ ...record, amountMinor: '5000000001' });
   assert.notDeepEqual(Buffer.from(changed.contentHash), Buffer.from(ok.contentHash));
 
   // Outside production the labelled sandbox answers, and says so.
-  const dev = await makePaymentRecorder({ seal: demoSeal, store: demoStore, env: { NODE_ENV: 'development' } })(record);
+  const dev = await makePaymentRecorder({ keep: async () => {}, seal: demoSeal, store: demoStore, env: { NODE_ENV: 'development' } })(record);
   assert.equal(dev.ok, true);
   assert.equal(dev.mode, 'sandbox');
   // A failure in either service is a refusal, not a made-up bundle.
-  const boom = await makePaymentRecorder({ seal: { encrypt: async () => { throw new Error('no key servers'); } }, store: liveStore, env: prod })(record);
+  const boom = await makePaymentRecorder({ keep: async () => {}, seal: { encrypt: async () => { throw new Error('no key servers'); } }, store: liveStore, env: prod })(record);
   assert.equal(boom.ok, false);
   assert.equal(boom.status, 503);
 });

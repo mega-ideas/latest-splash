@@ -2,6 +2,7 @@ import { validClientKey } from '@/lib/funding/wallet-funding';
 import { readJsonBody } from '@/lib/server/http';
 import { makePaymentRecorder } from '@/lib/server/payment-record';
 import { sealAdapter } from '@/lib/server/seal';
+import { keepSealedRecord } from '@/lib/server/sealed-records';
 import { fundsAccessOf } from '@/lib/server/team-admin';
 import { limitWalletRequests, requireFundsAccess } from '@/lib/server/wallet-route';
 import { storeEncryptedInvoice } from '@/lib/server/walrus';
@@ -65,7 +66,7 @@ export async function POST(request: Request) {
     const destination = (await listWithdrawalDestinations(gate.deps)).find((d) => d.id === String(body.destinationId ?? '')) ?? null;
     const deposit = await withdrawalDepositAddress(gate.deps);
     if (!('ok' in parsed) && destination && deposit?.status === 'verified') {
-      const record = await makePaymentRecorder({ seal: sealAdapter, store: storeEncryptedInvoice })({
+      const record = await makePaymentRecorder({ seal: sealAdapter, store: storeEncryptedInvoice, keep: keepSealedRecord(gate.route.db) })({
         orgId: gate.route.orgId,
         transferId: clientKey,
         payer: (await gate.deps.companyName()) ?? gate.route.orgId,

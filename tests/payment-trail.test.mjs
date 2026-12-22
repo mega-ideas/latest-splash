@@ -64,7 +64,7 @@ function sealing(over = {}) {
     ...over.seal,
   };
   const store = over.store ?? (async (ciphertext) => (stored.push(ciphertext), { blobId: `blob${stored.length}`, mode: 'live' }));
-  return { plains, stored, seal, store, sealer: makeRecordSealer({ seal, store, env: { NODE_ENV: 'test' } }) };
+  return { plains, stored, seal, store, sealer: makeRecordSealer({ keep: async () => {}, seal, store, env: { NODE_ENV: 'test' } }) };
 }
 
 async function world() {
@@ -131,7 +131,7 @@ test('with BOTH switches off the sealed record still holds who started the payme
   await setBusinessNameSharing(t.db, { orgId: 'acme', actorUserId: 'u-founder', share: false, now: () => new Date() });
   await setOwnNameSharing(t.db, { orgId: 'acme', actorUserId: 'u-staff', userId: 'u-staff', share: false, now: () => new Date() });
   const s = sealing();
-  const d = t.deps({ paymentRecord: makePaymentRecorder({ seal: s.seal, store: s.store, env: { NODE_ENV: 'test' } }) });
+  const d = t.deps({ paymentRecord: makePaymentRecorder({ keep: async () => {}, seal: s.seal, store: s.store, env: { NODE_ENV: 'test' } }) });
   const paid = await t.confirmedPayment(d);
   assert.equal(paid.ok, true, JSON.stringify(paid));
   // What the exchange was told: the company, no person.
@@ -292,7 +292,7 @@ test('a record that cannot be sealed never stops the decision: it waits, unseale
   assert.equal((await sealPendingDecisions({ db: t.db, seal: up.sealer, now: () => new Date() })).sealed, 0, 'sealed once');
   await assert.rejects(() => t.db.update(schema.paymentTrailEvents).set({ walrusBlobId: 'ff' }).where(eq(schema.paymentTrailEvents.id, row.id)), appendOnly);
   // Fail closed in production.
-  const demo = makeRecordSealer({ seal: { encrypt: async () => ({ ciphertext: 'ct', policy: { policyId: 'DEMO', mode: 'demo' } }) }, store: async () => ({ blobId: 'DEMO_blob', mode: 'demo' }), env: { NODE_ENV: 'production' } });
+  const demo = makeRecordSealer({ keep: async () => {}, seal: { encrypt: async () => ({ ciphertext: 'ct', policy: { policyId: 'DEMO', mode: 'demo' } }) }, store: async () => ({ blobId: 'DEMO_blob', mode: 'demo' }), env: { NODE_ENV: 'production' } });
   assert.deepEqual(await demo('{}'), { ok: false });
   await t.w.client.close();
 });

@@ -2749,6 +2749,30 @@ export const paymentTrailEvents = pgTable('payment_trail_events', {
 ]);
 
 /**
+ * Which key opens which sealed record (migration 0100, lib/server/sealed-records.ts). One row per file written, for a payment or a
+ * decision about one. References only: nothing a record says is here. Added, never changed.
+ */
+export const sealedRecords = pgTable('sealed_records', {
+  id: text('id').primaryKey(),
+  orgId: text('org_id').notNull().references(() => organizations.id),
+  /** payment | decision */
+  subjectKind: text('subject_kind').notNull(),
+  /** The id the record names: a transfer, batch, payout or withdrawal key, or the decision's row. */
+  subjectId: text('subject_id').notNull(),
+  /** sha256 of the plain record (hex), as the payment holds it. */
+  contentHash: text('content_hash').notNull(),
+  /** The Walrus file id (hex of its text), as the payment holds it. */
+  walrusBlobId: text('walrus_blob_id').notNull(),
+  sealPolicyId: text('seal_policy_id').notNull(),
+  /** live | sandbox */
+  mode: text('mode').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  index('sealed_records_org_blob_idx').on(table.orgId, table.walrusBlobId),
+  index('sealed_records_org_subject_idx').on(table.orgId, table.subjectKind, table.subjectId),
+]);
+
+/**
  * The message a staff member read and confirmed before paying an exchange
  * account alone (migration 0077): the exact payload, the exact text it was
  * hashed from, bound to the intent id and the payment. Never rewritten.

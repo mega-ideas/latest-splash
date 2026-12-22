@@ -21,6 +21,7 @@ import { confirmedLanes, nearRouteFromEnv } from '@/lib/server/funding-near';
 import { sendOperatorAlert } from '@/lib/server/operator-alerts';
 import { makePaymentRecorder } from '@/lib/server/payment-record';
 import { sealAdapter } from '@/lib/server/seal';
+import { keepSealedRecord } from '@/lib/server/sealed-records';
 import { walletUsdcType } from '@/lib/server/wallet-deps';
 import { multisigFromBase64 } from '@/lib/wallet/business-multisig';
 import type { WalletRoute } from '@/lib/server/wallet-route';
@@ -88,7 +89,7 @@ export async function bscPayoutDepsFor(route: WalletRoute, env: NodeJS.ProcessEn
       if (!org) return {};
       return { legalName: verifiedLegalName(org), registrationNumber: org.registrationNumber, addressLine1: org.addressLine1, addressCity: org.addressCity, addressCountry: org.addressCountry };
     },
-    paymentRecord: makePaymentRecorder({ seal: sealAdapter, store: storeEncryptedInvoice, env }),
+    paymentRecord: makePaymentRecorder({ seal: sealAdapter, store: storeEncryptedInvoice, keep: keepSealedRecord(db), env }),
     intentIdOf: (paymentRef) => {
       const original = corePackageOriginalIdFor(env);
       if (!original) throw new Error("splash_core's original package id is not configured");

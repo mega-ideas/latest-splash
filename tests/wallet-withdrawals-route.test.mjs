@@ -70,25 +70,25 @@ const liveStore = async () => ({ blobId: 'blob_live', mode: 'live' });
 test('in production a withdrawal’s bundle is never made under a demo Seal policy or a demo Walrus blob, and no hash is invented', async () => {
   const prod = { NODE_ENV: 'production' };
   for (const [seal, store] of [[demoSeal, liveStore], [liveSeal, demoStore], [demoSeal, demoStore]]) {
-    const out = await makePaymentRecorder({ seal, store, env: prod })(record);
+    const out = await makePaymentRecorder({ keep: async () => {}, seal, store, env: prod })(record);
     assert.equal(out.ok, false);
     assert.equal(out.status, 503);
     assert.equal(out.code, 'record_unavailable');
     assert.equal('contentHash' in out, false, 'a refusal carries no hash');
   }
-  const failing = await makePaymentRecorder({ seal: liveSeal, store: async () => { throw new Error('publisher down'); }, env: prod })(record);
+  const failing = await makePaymentRecorder({ keep: async () => {}, seal: liveSeal, store: async () => { throw new Error('publisher down'); }, env: prod })(record);
   assert.equal(failing.ok, false);
   assert.doesNotMatch(JSON.stringify(failing), /publisher down/);
 });
 
 test('with a live policy and blob the bundle is made, and the same payment always has the same hash', async () => {
   const prod = { NODE_ENV: 'production' };
-  const a = await makePaymentRecorder({ seal: liveSeal, store: liveStore, env: prod })(record);
-  const b = await makePaymentRecorder({ seal: liveSeal, store: liveStore, env: prod })(record);
+  const a = await makePaymentRecorder({ keep: async () => {}, seal: liveSeal, store: liveStore, env: prod })(record);
+  const b = await makePaymentRecorder({ keep: async () => {}, seal: liveSeal, store: liveStore, env: prod })(record);
   assert.equal(a.ok, true);
   assert.equal(a.mode, 'live');
   assert.deepEqual(Buffer.from(a.contentHash), Buffer.from(b.contentHash));
-  const other = await makePaymentRecorder({ seal: liveSeal, store: liveStore, env: prod })({ ...record, amountMinor: '5000001' });
+  const other = await makePaymentRecorder({ keep: async () => {}, seal: liveSeal, store: liveStore, env: prod })({ ...record, amountMinor: '5000001' });
   assert.notDeepEqual(Buffer.from(a.contentHash), Buffer.from(other.contentHash), 'another amount is another record');
   assert.match(canonicalRecord(record), /"payee":"Acme Sdn Bhd"/);
 });

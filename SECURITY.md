@@ -2790,7 +2790,8 @@ Design: `docs/v2/phase3-team-roles.md` ("Names sent to exchanges, the network on
   before then is counted as skipped, not invented. The sealed records hold the name and title as stored (they are encrypted evidence);
   the user id is always in them.
 - **Names in evidence records are only as private as the key policy.** Sebastian: A-13 above (one operator key can decrypt every
-  sealed blob) applies to every name now inside an evidence record. Nothing is stored or anchored in plain text with a name.
+  sealed blob) applies to every name now inside an evidence record. Nothing is stored or anchored in plain text with a name. Each record's key id is kept in `sealed_records` (migration 0100), saved
+  where every record is sealed: if it cannot be saved, there is no record and no payment. Records sealed before 0100 have no row.
   Not covered: the decision records are sealed and stored on Walrus, but only the payment's own record is anchored on Sui (in the
   payment transaction). Anchoring each decision record needs an operator-sent `audit_anchor::anchor_audit_hash` per decision or per
   day (an existing AnchorCap function, no Move change), which is not built. If a payment falls back from a staff rule to the

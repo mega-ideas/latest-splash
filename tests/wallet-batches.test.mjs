@@ -578,7 +578,7 @@ test('the batch’s audit bundle fails closed in production: a sandbox seal or s
   const demoSeal = { encrypt: async () => ({ ciphertext: 'ct', policy: { policyId: 'DEMO_SEAL_1', mode: 'demo' } }) };
   const demoStore = async () => ({ blobId: 'DEMO_WALRUS_abc', mode: 'demo', sizeBytes: 2, epochs: 5, createdAt: '2026-10-31T00:00:00Z' });
   const env = { NODE_ENV: 'production', USE_MOCK_APIS: 'true' };
-  const deps = t.deps('acme', { env, paymentRecord: makePaymentRecorder({ seal: demoSeal, store: demoStore, env }) });
+  const deps = t.deps('acme', { env, paymentRecord: makePaymentRecorder({ keep: async () => {}, seal: demoSeal, store: demoStore, env }) });
   const r = await B.createBatch(deps, OWNER, input(sheet(row('Dela Cruz Trading Corp', '100'))));
   assert.deepEqual([r.ok, r.status, r.code], [false, 503, 'record_unavailable']);
   assert.equal((await t.w.db.select().from(schema.walletBatches)).length, 0);

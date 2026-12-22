@@ -6,6 +6,7 @@ import { readJsonBody } from '@/lib/server/http';
 import { createPartnerPayout, listPartnerPayouts, listPayoutBeneficiaries, SUPPLIER_PAYOUT_PARTNERS } from '@/lib/server/partner-payouts';
 import { makePaymentRecorder } from '@/lib/server/payment-record';
 import { sealAdapter } from '@/lib/server/seal';
+import { keepSealedRecord } from '@/lib/server/sealed-records';
 import { bigintField, limitWalletRequests, requirePayoutReader, requireWithdrawalRequester } from '@/lib/server/wallet-route';
 import { storeEncryptedInvoice } from '@/lib/server/walrus';
 import { withdrawalDepositAddress } from '@/lib/server/withdrawals';
@@ -91,7 +92,7 @@ export async function POST(request: Request) {
     const holder = (await listPayoutBeneficiaries(gate.deps)).find((b) => b.id === String(body.beneficiaryId ?? ''))?.holderName ?? null;
     if (holder && amount !== null && amount > 0n && maxFee !== null) {
       const remittance = typeof body.remittanceInfo === 'string' && body.remittanceInfo.trim() ? body.remittanceInfo.trim().slice(0, 60) : null;
-      const record = await makePaymentRecorder({ seal: sealAdapter, store: storeEncryptedInvoice })({
+      const record = await makePaymentRecorder({ seal: sealAdapter, store: storeEncryptedInvoice, keep: keepSealedRecord(gate.route.db) })({
         orgId: gate.route.orgId,
         transferId: clientKey,
         payer: (await gate.deps.companyName()) ?? gate.route.orgId,

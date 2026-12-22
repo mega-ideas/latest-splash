@@ -8,14 +8,15 @@ import 'server-only';
 import { makeRecordSealer } from '@/lib/server/payment-record';
 import { recordPaymentDecision, sweepPaymentTrail, type DecisionInput } from '@/lib/server/payment-trail';
 import { sealAdapter } from '@/lib/server/seal';
+import { keepSealedRecord } from '@/lib/server/sealed-records';
 import type { DrizzleDb } from '@/lib/server/wallet-signing-store';
 import { storeEncryptedInvoice } from '@/lib/server/walrus';
 
-const sealer = () => makeRecordSealer({ seal: sealAdapter, store: storeEncryptedInvoice });
+const sealer = (db: DrizzleDb) => makeRecordSealer({ seal: sealAdapter, store: storeEncryptedInvoice, keep: keepSealedRecord(db) });
 
 /** The hook for signing and asks: records the decision and seals its record. */
 export function liveDecisionHook(db: DrizzleDb) {
-  return (decision: Omit<DecisionInput, 'orgId'> & { orgId: string }) => recordPaymentDecision({ db, seal: sealer() }, decision);
+  return (decision: Omit<DecisionInput, 'orgId'> & { orgId: string }) => recordPaymentDecision({ db, seal: sealer(db) }, decision);
 }
 
 /**
@@ -23,5 +24,5 @@ export function liveDecisionHook(db: DrizzleDb) {
  * what could not be sealed when it was recorded.
  */
 export function sweepDecisionRecords(db: DrizzleDb) {
-  return sweepPaymentTrail({ db, seal: sealer() });
+  return sweepPaymentTrail({ db, seal: sealer(db) });
 }

@@ -58,7 +58,7 @@ function sealing(over = {}) {
     },
   };
   const store = over.store ?? (async (ciphertext) => (stored.push(ciphertext), { blobId: `blob${stored.length}`, mode: 'live' }));
-  return { plains, stored, seal, store, sealer: makeRecordSealer({ seal, store, env: { NODE_ENV: 'test' } }) };
+  return { plains, stored, seal, store, sealer: makeRecordSealer({ keep: async () => {}, seal, store, env: { NODE_ENV: 'test' } }) };
 }
 
 async function world() {

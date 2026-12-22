@@ -154,7 +154,7 @@ async function plainDecision(db: DrizzleDb, row: Pick<TrailRow, 'orgId' | 'trans
 
 async function seal(deps: Required<Pick<DecisionDeps, 'db' | 'seal'>>, row: TrailRow, now: Date): Promise<boolean> {
   try {
-    const sealed = await (deps.seal as RecordSealer)(await plainDecision(deps.db, row), row.orgId);
+    const sealed = await (deps.seal as RecordSealer)(await plainDecision(deps.db, row), row.orgId, { kind: 'decision', id: row.id });
     if (!sealed.ok) return false;
     const done = await deps.db
       .update(paymentTrailEvents)
