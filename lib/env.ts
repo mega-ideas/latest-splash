@@ -432,8 +432,9 @@ export const envSchema = z.object({
    *  In production the route refuses without the partner key. */
   FUNDING_NEAR_INTENTS_ENABLED: flag('false'),
   NEAR_INTENTS_API_KEY: optional,
-  /** Emails allowed to use /dev/confidential-check (Phase 0 Part B), comma-separated. Blank: nobody. Never used in production. */
   NEAR_INTENTS_API_URL: httpsUrl,
+  /** Emails that may open the developer page /dev/confidential-check, comma-separated. Blank: nobody. Production answers 404 whatever is here. */
+  CONFIDENTIAL_CHECK_ALLOWED_EMAILS: optional,
   /** Where the paying wallet of such a top-up is read (lib/server/funding-near-origin.ts). Public nodes when unset. */
   TRON_API_URL: httpsUrl,
   TRONGRID_API_KEY: optional,
