@@ -441,13 +441,18 @@ export const envSchema = z.object({
   /** Arbitrum's and Robinhood Chain's nodes; each chain's own public node when unset (lib/funding/near-origins.ts). Set a paid provider at volume. */
   ARBITRUM_RPC_URL: httpsUrl,
   ROBINHOOD_CHAIN_RPC_URL: httpsUrl,
-  /** BNB Chain (BSC, chain id 56) as a NEAR Intents origin: USDT and USDC only. Off unless true, and only with
+  /** BNB Chain (BSC, chain id 56) as a NEAR Intents origin: USDT, USDC and BNB. Off unless true, and only with
    *  FUNDING_NEAR_INTENTS_ENABLED; offered once the route's token list confirms its asset ids (lib/server/funding-near.ts). */
   FUNDING_NEAR_BSC_ENABLED: flag('false'),
   /** BNB Chain's node; its public dataseed node when unset (lib/funding/near-origins.ts). Set a paid provider at volume. */
   BSC_RPC_URL: httpsUrl,
   /** How many blocks deep a BNB Chain payment must be, as well as at or below the node's finalized block, before its payer is read. */
   BSC_CONFIRMATIONS: int(15, 1),
+  /** Ethereum (chain id 1) as a NEAR Intents origin: ETH only. Off unless true, and only with FUNDING_NEAR_INTENTS_ENABLED;
+   *  offered once the route's token list confirms its asset id. Its node is ETHEREUM_RPC_URL, below. */
+  FUNDING_NEAR_ETHEREUM_ENABLED: flag('false'),
+  /** Blocks deep, beside the node's finalized block, which on Ethereum comes later (about 15 minutes). */
+  ETHEREUM_CONFIRMATIONS: int(32, 1),
   /** The same for Arbitrum One (chain id 42161) and Robinhood Chain (4663): blocks deep, beside the node's finalized block. */
   ARBITRUM_CONFIRMATIONS: int(20, 1),
   ROBINHOOD_CHAIN_CONFIRMATIONS: int(20, 1),

@@ -999,7 +999,7 @@ async function recordTransaction(
     for (const [coinType, { asset, amount }] of positive) {
       parts.push(origin ? {
         part: 'arrival', coinType, asset, amount, channel: 'swap', originChain: origin.chain, originAddress: origin.address,
-        // One proven EVM wallet is the same wallet on every EVM chain: Arbitrum and Robinhood Chain look it up as EVM.
+        // One proven EVM wallet is the same wallet on every EVM chain: Arbitrum, Robinhood Chain, BNB Chain and Ethereum look it up as EVM.
         lookup: () => walletSourceFor(deps, isEvmOriginChain(origin.chain) ? 'EVM' : origin.chain as SourceChain, origin.address),
         originConfirmed: true,
         ...review,
@@ -1208,7 +1208,7 @@ export async function recheckDeposit(deps: FundingDeps, id: string) {
   // A route's delivery whose payer was never confirmed carries the solver's Sui address: nobody's source.
   const routeUnconfirmed = row.channel === 'swap' && (row.originChain ?? 'SUI') === 'SUI';
   if (!source && row.channel !== 'provider' && !routeUnconfirmed) {
-    const chain: SourceChain | null = row.originChain === 'SUI' ? 'SUI' : row.originChain === 'TRON' ? 'TRON' : row.originChain ? sourceChainOf(row.originChain as CctpPeerChain) : null;
+    const chain: SourceChain | null = row.originChain === 'SUI' ? 'SUI' : row.originChain === 'TRON' ? 'TRON' : isEvmOriginChain(row.originChain) ? 'EVM' : row.originChain ? sourceChainOf(row.originChain as CctpPeerChain) : null;
     source = chain ? await walletSourceFor(deps, chain, row.originAddress) : null;
   }
   if (source && !source.firstUseAt) source = await firstUseCheck(deps, source, { originChain: row.originChain, originAddress: row.originAddress });
