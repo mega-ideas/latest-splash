@@ -12,17 +12,19 @@
  * returned, with the user's session and the passkey's signature.
  *
  * It moves no money by itself. R2 is money the person sends from their own
- * wallet; R4 and R5 move only what their own passkey signs. What is held on
+ * wallet; R4, R5 and BACK move only what their own passkey signs. P2 signs a
+ * real payout too, and is offered only while the balance reads zero. What is held on
  * the server, in memory only, is the record of the run and NEAR's 15-minute
  * session for reading the balance.
  *
  * Rules kept here, not only on the page:
- *   - steps run in order, and nothing runs after a failure
+ *   - steps run in order, and nothing runs after a failure, except BACK,
+ *     which sends what is in the balance to the person's own Sui address
  *   - no step may move more than 5 USDT or 5 USDC (CAPS)
  *   - a quote is dry until the person confirms the amount, coin and recipient
  *   - nothing is retried
  */
-import { newStep, shortened, STEP_ORDER, unitsText, type Confirm, type ConfirmShown, type Exchange, type Minimum, type RunView, type StepId } from '../confidential-check/result.ts';
+import { ALL_STEPS, newStep, shortened, STEP_ORDER, unitsText, type Confirm, type ConfirmShown, type Exchange, type Minimum, type Practice, type RunView, type StepId } from '../confidential-check/result.ts';
 import { suiScanTxUrlOn } from '../explorer.ts';
 import { checkBscTokenList } from '../funding/bsc.ts';
 import { confidentialQuoteRequest, isConfidentialMovePayload, type ConfidentialLane, type ConfidentialQuoteRequest } from '../funding/confidential-move.ts';
@@ -38,10 +40,14 @@ export type CheckPasskey = { publicKey: Uint8Array; rpId: string };
 /** What the browser is asked to sign. */
 export type SignRequest = { payload: string; challenge: string; rpId: string };
 
+/** The steps that ask for a real payout quote and a passkey signature. */
+type PayStep = 'P2' | 'R4' | 'R5' | 'BACK';
+
 type Pending =
   | { kind: 'sign-in'; step: 'R3' | 'sign-in'; payload: string; confirm: Confirm }
-  | { kind: 'quote'; step: 'R2' | 'R4' | 'R5'; amount: bigint; confirm: Confirm }
-  | { kind: 'sign'; step: 'R4' | 'R5'; amount: bigint; payload: string; confirm: Confirm };
+  | { kind: 'quote'; step: 'R2' | PayStep; amount: bigint; confirm: Confirm }
+  | { kind: 'sign'; step: PayStep; amount: bigint; payload: string; confirm: Confirm }
+  | { kind: 'accept'; step: 'P2'; confirm: Confirm };
 
 type Run = {
   view: RunView;
@@ -82,7 +88,7 @@ const USDT = ONE_CLICK_ASSETS.BSC_USDT;
 const USDC = ONE_CLICK_ASSETS.SUI_USDC;
 /** The most any step may move, in smallest units. */
 export const CAPS = { USDT: 5_000_000_000_000_000_000n, USDC: 5_000_000n } as const;
-export const DEFAULT_IN = '5000000000000000000';
+export const DEFAULT_IN = '3000000000000000000';
 export const DEFAULT_OUT = '2000000';
 /** "About zero" for R5: under one US cent. */
 const DUST = 10_000n;
@@ -199,6 +205,16 @@ function nearWords(status: number, body: unknown): string {
 
 const ok = (status: number) => status >= 200 && status < 300;
 
+const NOTHING: Confirm = { amount: '0', asset: 'none', recipient: 'none' };
+const aboutBalance = (words: string) => /balance|insufficient|not enough/i.test(words);
+
+/** What NEAR's refusal of a signed payout from an empty balance was about, by its own words. Both, or neither, is unclear. */
+export function practiceOutcome(words: string): Practice {
+  const signature = /signature|webauthn|\bstandard\b|public.?key/i.test(words);
+  if (aboutBalance(words) === signature) return 'unclear';
+  return signature ? 'signature' : 'balance';
+}
+
 const sameConfirm = (a: Confirm, b: unknown): boolean => {
   const v = (b ?? {}) as Partial<Confirm>;
   return v.amount === a.amount && v.asset === a.asset && v.recipient === a.recipient;
@@ -250,7 +266,8 @@ export async function confidentialCheckGet(deps: CheckDeps): Promise<Response> {
  *   start     a new run, which passes R1
  *   sign-in   the empty intent to sign, for NEAR's 15-minute session
  *   begin     the dry part of a step (R3: the empty intent to sign)
- *   confirm   the real quote for R2, R4 or R5, after the person confirmed it
+ *   confirm   the real quote for P2, R2, R4, R5 or BACK, after the person
+ *             confirmed it; or going on from a P2 that gave no clear answer
  *   signed    what the passkey signed, after the person confirmed it
  *   status    look a waiting step up at NEAR
  *   resume    R2 from a deposit address already paid in an earlier run
@@ -322,14 +339,14 @@ class Check {
 
   private answer(run: Run | null, extra: Record<string, unknown> = {}, status = 200): Response {
     const p = run?.pending;
-    const sign: SignRequest | null = p && p.kind !== 'quote' ? { payload: p.payload, challenge: webauthnChallenge(p.payload), rpId: this.passkey.rpId } : null;
+    const sign: SignRequest | null = p && (p.kind === 'sign' || p.kind === 'sign-in') ? { payload: p.payload, challenge: webauthnChallenge(p.payload), rpId: this.passkey.rpId } : null;
     return json(scrub({ ...extra, run: run?.view ?? null, sign }, this.secrets), status);
   }
 
   // ─── The run ───────────────────────────────────────────────────────────
 
   private start(body: Record<string, unknown>, before: Run | null): Run {
-    if (before && body.discard !== true && STEP_ORDER.some((s) => before.view.steps[s].status === 'waiting')) throw new Refused('A step of the last run is still waiting for NEAR, and money may be on its way. Check its status first.', 'still_waiting');
+    if (before && body.discard !== true && ALL_STEPS.some((s) => before.view.steps[s].status === 'waiting')) throw new Refused('A step of the last run is still waiting for NEAR, and money may be on its way. Check its status first.', 'still_waiting');
     // A quick tunnel's name is gone when it closes, and the passkey made for it, with the money, goes too.
     if (/(^|\.)trycloudflare\.com$/i.test(this.passkey.rpId)) throw new Refused('This site address is temporary. A passkey made for it stops working when the address goes, and the money with it. Open the page on localhost.', 'temporary_site');
     const amountIn = amountWithinCap(body.amountIn ?? DEFAULT_IN, 'USDT');
@@ -341,10 +358,10 @@ class Check {
     const suiAddress = typeof body.suiAddress === 'string' ? body.suiAddress.trim().toLowerCase() : '';
     if (!/^0x[0-9a-f]{64}$/.test(suiAddress) || /^0x0{64}$/.test(suiAddress)) throw new Refused('Enter your own Sui address: 0x and 64 hex digits.', 'bad_address', 400);
     const now = this.at();
-    const steps = Object.fromEntries(STEP_ORDER.map((s) => [s, newStep()])) as RunView['steps'];
+    const steps = Object.fromEntries(ALL_STEPS.map((s) => [s, newStep()])) as RunView['steps'];
     steps.R1 = { ...newStep(), status: 'passed', startedAt: now, endedAt: now, notes: [`The account is ${shortened(this.accountId)}, made from your passkey for ${this.passkey.rpId}. Only that passkey can move what is in it.`] };
     const run: Run = {
-      view: { startedAt: now, accountId: this.accountId, bnbAddress, suiAddress, amountIn: amountIn.toString(), amountOut: amountOut.toString(), steps, stoppedAt: null, confirm: null, deposit: null, privateBalance: null, minimums: [], log: [] },
+      view: { startedAt: now, accountId: this.accountId, bnbAddress, suiAddress, amountIn: amountIn.toString(), amountOut: amountOut.toString(), steps, stoppedAt: null, confirm: null, deposit: null, privateBalance: null, practice: null, minimums: [], log: [] },
       pending: null,
       busy: false,
       depositAddress: null,
@@ -356,27 +373,31 @@ class Check {
 
   /** May this step run now? In order, once, and never after a failure. */
   private ready(run: Run, step: StepId): void {
+    const busy = ALL_STEPS.find((s) => run.view.steps[s].status === 'waiting');
+    if (busy) throw new Refused(`${busy} is waiting for NEAR. Check its status instead.`, 'waiting');
+    // The way out: open after a failure too, and as often as it takes.
+    if (step === 'BACK') return;
     if (run.view.stoppedAt) throw new Refused(`The run stopped at ${run.view.stoppedAt}. Nothing after it runs.`, 'stopped');
-    const open = STEP_ORDER.slice(0, STEP_ORDER.indexOf(step)).find((s) => run.view.steps[s].status !== 'passed');
+    const open = STEP_ORDER.slice(0, STEP_ORDER.indexOf(step)).find((s) => !['passed', 'noted'].includes(run.view.steps[s].status));
     if (open) throw new Refused(`${open} has not passed yet.`, 'out_of_order');
     const { status } = run.view.steps[step];
-    if (status === 'passed') throw new Refused(`${step} has already passed.`, 'done');
-    if (status === 'waiting') throw new Refused(`${step} is waiting for NEAR. Check its status instead.`, 'waiting');
+    if (status === 'passed' || status === 'noted') throw new Refused(`${step} is already done.`, 'done');
   }
 
   private async act(run: Run, body: Record<string, unknown>): Promise<void> {
-    const step = STEP_ORDER.find((s) => s === body.step) ?? null;
-    const paying = step === 'R4' || step === 'R5' ? step : null;
+    const step = ALL_STEPS.find((s) => s === body.step) ?? null;
+    const paying = step === 'P2' || step === 'R4' || step === 'R5' || step === 'BACK' ? step : null;
     const real = step === 'R2' ? step : paying;
     if (body.action === 'sign-in') return this.prepareSignIn(run, 'sign-in');
     if (body.action === 'minimum') return this.minimum(run);
     if (body.action === 'resume') return this.inStep(run, 'R2', () => this.resume(run, body.depositAddress));
     if (body.action === 'begin' && step && step !== 'R1') return this.inStep(run, step, () => this.begin(run, step));
+    if (body.action === 'confirm' && step === 'P2' && run.pending?.kind === 'accept') return this.inStep(run, step, async () => this.goOn(run, body.confirm));
     if (body.action === 'confirm' && real) return this.inStep(run, real, () => this.realQuote(run, real, body.confirm));
     if (body.action === 'signed' && body.step === 'sign-in') return this.openSession(run, 'sign-in', body);
     if (body.action === 'signed' && step === 'R3') return this.inStep(run, step, () => this.readBalance(run, body));
     if (body.action === 'signed' && paying) return this.inStep(run, paying, () => this.submit(run, paying, body));
-    if (body.action === 'status' && real) return this.status(run, real);
+    if (body.action === 'status' && real && real !== 'P2') return this.status(run, real);
     throw new Refused('Unknown action.', 'unknown_action', 400);
   }
 
@@ -402,7 +423,7 @@ class Check {
     s.endedAt = this.at();
     s.nearError = why.near === null ? null : scrub(why.near, this.secrets);
     s.notes.push(why.message);
-    run.view.stoppedAt = step;
+    run.view.stoppedAt ??= step;
     run.view.deposit = null;
     this.clear(run);
   }
@@ -418,7 +439,7 @@ class Check {
 
   private askConfirm(run: Run, pending: Pending, shown: Omit<ConfirmShown, keyof Confirm>): void {
     run.pending = pending;
-    run.view.confirm = { ...pending.confirm, ...shown, step: pending.step, action: pending.kind === 'quote' ? 'quote' : 'sign' };
+    run.view.confirm = { ...pending.confirm, ...shown, step: pending.step, action: pending.kind === 'sign-in' ? 'sign' : pending.kind };
     if (pending.step !== 'sign-in') run.view.steps[pending.step].status = 'needs_confirm';
   }
 
@@ -481,10 +502,10 @@ class Check {
     return { ...this.partnerHeaders(true), Authorization: `Bearer ${this.needSession()}` };
   }
 
-  private laneOf(run: Run, step: 'S1' | 'S2' | 'R2' | 'R4' | 'R5'): ConfidentialLane {
+  private laneOf(run: Run, step: 'S1' | 'S2' | 'R2' | PayStep): ConfidentialLane {
     const { accountId } = this;
     if (step === 'S1' || step === 'R2') return { lane: 'in', accountId, bnbAddress: run.view.bnbAddress };
-    if (step === 'R5') return { lane: 'out_sui', accountId, suiAddress: run.view.suiAddress };
+    if (step === 'R5' || step === 'BACK') return { lane: 'out_sui', accountId, suiAddress: run.view.suiAddress };
     return { lane: 'out_bnb', accountId, bnbAddress: run.view.bnbAddress };
   }
 
@@ -515,11 +536,11 @@ class Check {
     }
   }
 
-  private async dry(run: Run, step: 'S1' | 'S2' | 'R2' | 'R4' | 'R5', amount: bigint): Promise<void> {
+  private async dry(run: Run, step: 'S1' | 'S2' | 'R2' | PayStep, amount: bigint): Promise<void> {
     const { status, body, sent } = await this.quote(run, step, 'dry quote', this.laneOf(run, step), amount, true);
     const { read, signed } = this.readQuote(status, body, sent);
     const from = step === 'S1' || step === 'R2' ? USDT : USDC;
-    const to = step === 'S2' || step === 'R4' ? USDT : USDC;
+    const to = step === 'S2' || step === 'P2' || step === 'R4' ? USDT : USDC;
     const text = (n: bigint, coin: { decimals: number; symbol: string }) => `${unitsText(n.toString(), coin.decimals)} ${coin.symbol}`;
     const { notes } = run.view.steps[step];
     notes.push(`Dry quote: ${text(amount, from)} in, about ${text(read.estimatedOutMinor, to)} out, at least ${text(read.minOutMinor, to)}${read.timeEstimateSeconds === null ? '' : `, about ${read.timeEstimateSeconds} s`}. Nothing moved.`);
@@ -530,6 +551,10 @@ class Check {
 
   private async begin(run: Run, step: Exclude<StepId, 'R1'>): Promise<void> {
     if (step === 'R3') return this.prepareSignIn(run, 'R3');
+    if (step === 'P1') {
+      const now = await this.balance(run, 'P1');
+      return this.pass(run, 'P1', `NEAR gave the balance: ${unitsText(now.toString(), USDC.decimals)} USDC.`);
+    }
     if (step === 'S1') return this.beginS1(run);
     if (step === 'S2') {
       await this.dry(run, 'S2', BigInt(run.view.amountOut));
@@ -563,23 +588,32 @@ class Check {
     this.pass(run, 'S1', 'A quote returned.');
   }
 
-  /** R4 pays the amount set at the start. R5 pays what is left, up to the cap. */
-  private async beginPayout(run: Run, step: 'R4' | 'R5'): Promise<void> {
+  /** P2 and R4 pay the amount set at the start. R5 and BACK pay what is left, up to the cap. */
+  private async beginPayout(run: Run, step: PayStep): Promise<void> {
     const balance = await this.balance(run, step);
     let amount = BigInt(run.view.amountOut);
-    if (step === 'R5') {
+    if (step === 'P2') {
+      // With money there, this would be a real payment.
+      if (balance > 0n) return this.note(run, `Not tried: the balance holds ${unitsText(balance.toString(), USDC.decimals)} USDC, so this would send real money. R4 does that.`);
+    } else if (step === 'BACK') {
+      if (balance < DUST) throw new Refused('The private balance reads about zero, so there is nothing to send back. Nothing was sent.', 'nothing_there');
+      const s = run.view.steps.BACK;
+      Object.assign(s, { status: 'not_run', nearError: null, nearStatus: null, seenAt: null, endedAt: null });
+      amount = balance > CAPS.USDC ? CAPS.USDC : balance;
+    } else if (step === 'R5') {
       if (balance < DUST) return this.pass(run, 'R5', 'The private balance already reads about zero. Nothing was sent.');
       amount = balance > CAPS.USDC ? CAPS.USDC : balance;
     } else if (balance < amount) {
       throw new StepFailed(`The private balance is ${unitsText(balance.toString(), USDC.decimals)} USDC, less than the ${unitsText(amount.toString(), USDC.decimals)} USDC to pay. Nothing moved.`);
     }
     await this.dry(run, step, amount);
-    const recipient = step === 'R4' ? run.view.bnbAddress : run.view.suiAddress;
+    const toBnb = step === 'P2' || step === 'R4';
+    const recipient = toBnb ? run.view.bnbAddress : run.view.suiAddress;
     this.askConfirm(run, { kind: 'quote', step, amount, confirm: { amount: amount.toString(), asset: USDC.assetId, recipient } }, {
       heading: 'Ask NEAR for a real quote and the message to sign. This click moves nothing. Your passkey is asked next.',
       amountText: `${unitsText(amount.toString(), USDC.decimals)} USDC`,
       assetLabel: 'USDC in your Confidential balance',
-      recipientLabel: step === 'R4' ? 'Your BNB Chain address, paid in USDT' : 'Your Sui address, paid in USDC',
+      recipientLabel: toBnb ? 'Your BNB Chain address, paid in USDT' : 'Your Sui address, paid in USDC',
       button: 'I confirm: get the real quote',
     });
   }
@@ -587,7 +621,6 @@ class Check {
   // ─── Signing in, and the balance ───────────────────────────────────────
 
   private async prepareSignIn(run: Run, step: 'sign-in' | 'R3'): Promise<void> {
-    if (run.view.stoppedAt) throw new Refused(`The run stopped at ${run.view.stoppedAt}.`, 'stopped');
     const salt = await this.ask(run, step, 'contract salt (view call)', this.deps.rpcUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -603,7 +636,7 @@ class Check {
     // The node is not NEAR Intents: its silence fails no step.
     if (typeof saltHex !== 'string' || !/^[0-9a-f]{8}$/.test(saltHex)) throw new Refused('The contract’s salt could not be read from the NEAR node, so there is nothing to sign yet. Try again in a moment.', 'no_salt', 502);
     const payload = ownershipPayload({ accountId: this.accountId, saltHex, now: this.deps.now(), random: this.deps.random(7) });
-    this.askConfirm(run, { kind: 'sign-in', step, payload, confirm: { amount: '0', asset: 'none', recipient: 'none' } }, {
+    this.askConfirm(run, { kind: 'sign-in', step, payload, confirm: NOTHING }, {
       heading: 'Sign in to NEAR with your passkey. It signs an empty message: no money moves and nothing is approved.',
       amountText: 'Nothing',
       assetLabel: 'None',
@@ -657,11 +690,14 @@ class Check {
 
   // ─── The real quote ────────────────────────────────────────────────────
 
-  private async realQuote(run: Run, step: 'R2' | 'R4' | 'R5', confirm: unknown): Promise<void> {
+  private async realQuote(run: Run, step: 'R2' | PayStep, confirm: unknown): Promise<void> {
     const p = this.take(run, 'quote', step, confirm);
     this.quoteHeaders();
     this.clear(run);
     const { status, body, sent, asked } = await this.quote(run, step, 'real quote', this.laneOf(run, step), p.amount, false);
+    // Refused for the balance before anything was signed: P2 has not reached the signature.
+    const early = (code: number, answer: unknown) => step === 'P2' && code >= 400 && code < 500 && aboutBalance(nearWords(code, answer));
+    if (early(status, body)) return this.unclear(run, nearWords(status, body), 'NEAR looked at the balance before it gave a real quote, so nothing was signed and the signature was not tried.');
     const { signed } = this.readQuote(status, body, sent);
     if (!signed) throw new StepFailed('NEAR’s signature on the real quote could not be checked, so its deposit address is not shown or used. Nothing moved.');
     const q = (body as { quote: Record<string, unknown> }).quote;
@@ -679,6 +715,7 @@ class Check {
     }
     if (!isIntentsAccount(address)) throw new StepFailed('The quote’s deposit account cannot be read. Nothing moved.');
     const written = await this.ask(run, step, 'generate-intent', `${this.base}/v0/generate-intent`, { method: 'POST', headers: this.partnerHeaders(true), body: { type: 'swap_transfer', standard: 'webauthn', signerId: this.accountId, depositAddress: address } });
+    if (early(written.status, written.body)) return this.unclear(run, nearWords(written.status, written.body), 'NEAR looked at the balance before it wrote a message to sign, so the signature was not tried.');
     if (!ok(written.status)) throw new StepFailed('NEAR did not write a message for the passkey to sign. Nothing moved.', nearWords(written.status, written.body));
     const intent = (written.body as { intent?: { standard?: unknown; payload?: unknown } } | null)?.intent;
     const payload = intent?.standard === 'webauthn' ? intent.payload : null;
@@ -687,26 +724,69 @@ class Check {
     }
     run.depositAddress = address;
     this.askConfirm(run, { kind: 'sign', step, amount: p.amount, payload, confirm: p.confirm }, {
-      heading: 'Sign with your passkey. This is the click that moves the money.',
+      heading: step === 'P2' ? 'Practice: sign a real payout while the balance is empty. NEAR should refuse it for the balance. If it ever ran, it would pay your own BNB Chain address.' : 'Sign with your passkey. This is the click that moves the money.',
       amountText: `${unitsText(p.amount.toString(), USDC.decimals)} USDC`,
       assetLabel: 'USDC in your Confidential balance',
-      recipientLabel: step === 'R4' ? 'Your BNB Chain address, paid in USDT' : 'Your Sui address, paid in USDC',
-      button: 'I confirm: sign and send',
+      recipientLabel: step === 'P2' || step === 'R4' ? 'Your BNB Chain address, paid in USDT' : 'Your Sui address, paid in USDC',
+      button: step === 'P2' ? 'I confirm: sign and submit the practice' : 'I confirm: sign and send',
     });
   }
 
-  private async submit(run: Run, step: 'R4' | 'R5', body: Record<string, unknown>): Promise<void> {
+  private async submit(run: Run, step: PayStep, body: Record<string, unknown>): Promise<void> {
     const p = this.take(run, 'sign', step, body.confirm);
     const signed = readPasskeyAssertion({ payload: p.payload, publicKey: this.passkey.publicKey, rpId: this.passkey.rpId, assertion: readAssertion(body.assertion) });
     // Taken before it is sent: a signed message goes out once, whatever the answer.
     this.clear(run);
     const s = run.view.steps[step];
-    s.status = 'waiting';
+    if (step !== 'P2') s.status = 'waiting';
     const answer = await this.ask(run, step, 'submit-intent', `${this.base}/v0/submit-intent`, { method: 'POST', headers: this.partnerHeaders(true), body: { type: 'swap_transfer', signedData: signed } });
+    if (step === 'P2') return this.practice(run, answer);
     if (answer.status >= 400 && answer.status < 500) throw new StepFailed('NEAR did not take the signed message.', nearWords(answer.status, answer.body));
     if (ok(answer.status)) s.notes.push('NEAR took the signed message. Waiting for it to finish.');
     // No clear answer: it may have been taken. Its status decides, and it is not sent again.
     else s.notes.push(`NEAR gave no clear answer to the signed message (${scrub(nearWords(answer.status, answer.body), this.secrets)}). It may still have been taken, so it is not sent again. Check the status.`);
+  }
+
+  // ─── The practice payout ───────────────────────────────────────────────
+
+  /** P2's answer. Only NEAR's words are read; the person sees them exactly as they came. */
+  private practice(run: Run, answer: { status: number; body: unknown }): void {
+    run.depositAddress = null;
+    const words = nearWords(answer.status, answer.body);
+    if (ok(answer.status) && typeof (answer.body as { intentHash?: unknown } | null)?.intentHash === 'string') {
+      run.view.practice = 'accepted';
+      return this.pass(run, 'P2', 'NEAR took the signed message, so it takes a passkey signature. There was no money to move. If NEAR runs it later, after R2, it pays the same amount to your own BNB Chain address, and R4 will show a smaller balance.');
+    }
+    const outcome = answer.status >= 400 && answer.status < 500 && ![401, 403, 429].includes(answer.status) ? practiceOutcome(words) : 'unclear';
+    if (outcome === 'unclear') return this.unclear(run, words, 'NEAR\u2019s answer does not clearly say balance or signature.');
+    run.view.practice = outcome;
+    if (outcome === 'signature') throw new StepFailed('NEAR refused the signature. Do not send money in: R4, R5 and BACK need the same kind of signature.', words);
+    run.view.steps.P2.nearError = scrub(words, this.secrets);
+    this.pass(run, 'P2', 'NEAR refused for the balance, not for the signature. That is what was hoped for. Only R4 proves the signature is taken.');
+  }
+
+  private unclear(run: Run, words: string, why: string): void {
+    run.depositAddress = null;
+    run.view.practice = 'unclear';
+    run.view.steps.P2.nearError = scrub(words, this.secrets);
+    run.view.steps.P2.notes.push(why);
+    this.askConfirm(run, { kind: 'accept', step: 'P2', confirm: NOTHING }, {
+      heading: 'P2 gave no clear answer. Read NEAR\u2019s exact words below. If NEAR does not take this signature, money sent in at R2 cannot be moved out from this page, by BACK either.',
+      amountText: 'Nothing',
+      assetLabel: 'None',
+      recipientLabel: 'Nobody',
+      button: 'I have read it: go on to R2 without an answer',
+    });
+  }
+
+  private goOn(run: Run, confirm: unknown): void {
+    this.take(run, 'accept', 'P2', confirm);
+    this.note(run, 'Gone past by hand, without a clear answer.');
+  }
+
+  private note(run: Run, text: string): void {
+    this.pass(run, 'P2', text);
+    run.view.steps.P2.status = 'noted';
   }
 
   // ─── Status ────────────────────────────────────────────────────────────
@@ -721,7 +801,7 @@ class Check {
     return answer;
   }
 
-  private async status(run: Run, step: 'R2' | 'R4' | 'R5'): Promise<void> {
+  private async status(run: Run, step: 'R2' | Exclude<PayStep, 'P2'>): Promise<void> {
     if (run.view.steps[step].status !== 'waiting' || !run.depositAddress) throw new Refused(`${step} is not waiting for anything.`, 'not_waiting');
     const { status, body } = await this.lookUp(run, step, run.depositAddress);
     try {
@@ -733,7 +813,7 @@ class Check {
   }
 
   /** Move a waiting step on from what NEAR says. Silence, or "not found yet", changes nothing. */
-  private async settle(run: Run, step: 'R2' | 'R4' | 'R5', status: number, body: unknown): Promise<void> {
+  private async settle(run: Run, step: 'R2' | Exclude<PayStep, 'P2'>, status: number, body: unknown): Promise<void> {
     const s = run.view.steps[step];
     const b = (ok(status) ? body : null) as { status?: unknown; swapDetails?: unknown } | null;
     if (typeof b?.status !== 'string') return;
@@ -762,10 +842,12 @@ class Check {
     if (s.txs.length === 0) return;
     if (step === 'R4') return this.pass(run, 'R4', `SUCCESS${delivered === null ? '' : `, ${unitsText(delivered.toString(), USDT.decimals)} USDT`}. Check it on the explorer: your address, token contract ${USDT.contract}, and the amount.`);
     if (!this.session()) throw new Refused('The money arrived. Sign in to NEAR again so the balance can be read once more, then check the status.', 'sign_in_first');
-    const left = await this.balance(run, 'R5');
+    const left = await this.balance(run, step);
     const note = `SUCCESS${delivered === null ? '' : `, ${unitsText(delivered.toString(), USDC.decimals)} USDC`}. The private balance now reads ${unitsText(left.toString(), USDC.decimals)} USDC.`;
-    if (left < DUST) return this.pass(run, 'R5', note);
-    s.notes.push(`${note} That is not about zero yet. Run R5 again for the rest.`);
+    // The money has left: the steps after this point have nothing to run on.
+    if (step === 'BACK') run.view.stoppedAt ??= 'BACK';
+    if (left < DUST) return this.pass(run, step, note);
+    s.notes.push(`${note} That is not about zero yet. Run ${step} again for the rest.`);
     s.status = 'not_run';
     run.depositAddress = null;
   }

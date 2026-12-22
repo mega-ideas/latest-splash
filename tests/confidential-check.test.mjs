@@ -19,7 +19,7 @@ import { intentsAccountOfP256, webauthnChallenge } from '../lib/funding/intents-
 import { buildOneClickQuoteRequest, ONE_CLICK_ASSETS } from '../lib/funding/near-intents.ts';
 import { oneClickSignedText } from '../lib/funding/near-intents-signature.ts';
 import { isHiddenDevPage } from '../lib/security/dev-pages.ts';
-import { allowedEmails, amountWithinCap, checkAllowed, confidentialCheckGet, confidentialCheckPost, newMemory, pageAllowed } from '../lib/server/confidential-check.ts';
+import { allowedEmails, amountWithinCap, checkAllowed, practiceOutcome, confidentialCheckGet, confidentialCheckPost, newMemory, pageAllowed } from '../lib/server/confidential-check.ts';
 
 const API_KEY = 'partner-key-must-never-leak-1234567890';
 const ACCESS = 'user-access-token-must-never-leak-abcdef';
@@ -34,6 +34,7 @@ const DEPOSIT_FAR = 'a'.repeat(64);
 const TREASURY = '51e8f94d77b5e90dc9852ca6113771e11e8382ce69473a75e313e41665de7cbe';
 const TX_BNB = `0x${'44'.repeat(32)}`;
 const TX_SUI = '8BphmDYiRVMuPzcz7yw8tkVDkgh6ShhqodHvpinPCzfS';
+const EMPTY = 'Insufficient balance for transfer';
 const sha = (b) => createHash('sha256').update(b).digest();
 
 const routeKey = generateKeyPairSync('ed25519');
@@ -87,7 +88,7 @@ function fakeNear(accountId, on = {}) {
       const q = state.quotes.get(body.depositAddress);
       return [200, { intent: { standard: 'webauthn', payload: movePayload({ accountId, amount: q.quoteRequest.amount }) }, correlationId: 'c-2' }];
     }
-    if (path === '/v0/submit-intent') return [200, { intentHash: 'hash-1', correlationId: 'c-3' }];
+    if (path === '/v0/submit-intent') return state.balance === 0n ? [400, { message: EMPTY }] : [200, { intentHash: 'hash-1', correlationId: 'c-3' }];
     if (path === '/v0/status') {
       const q = state.quotes.get(u.searchParams.get('depositAddress'));
       if (!q) return [404, { message: 'Deposit address not found' }];
@@ -149,12 +150,14 @@ function setup({ env = {}, email = 'dev@example.com', on } = {}) {
   };
   const confirmOf = (r) => ({ amount: r.run.confirm.amount, asset: r.run.confirm.asset, recipient: r.run.confirm.recipient });
   const signed = (step, r) => post({ action: 'signed', step, confirm: confirmOf(r), assertion: pk.assertion(r.sign.payload) });
-  const start = (more = {}) => post({ action: 'start', bnbAddress: BNB, suiAddress: SUI, ...more });
+  const start = (more = {}) => post({ action: 'start', bnbAddress: BNB, suiAddress: SUI, amountIn: '5000000000000000000', ...more });
   const signIn = async () => signed('sign-in', await post({ action: 'sign-in' }));
   const begin = (step) => post({ action: 'begin', step });
   const at = {
     S2: async () => { await start(); await signIn(); await begin('S1'); return begin('S2'); },
-    R2: async () => { await at.S2(); const d = await begin('R2'); await post({ action: 'confirm', step: 'R2', confirm: confirmOf(d) }); return post({ action: 'status', step: 'R2' }); },
+    // The practice, with the usual answer: refused for the balance.
+    P2: async () => { await at.S2(); await begin('P1'); const q = await post({ action: 'confirm', step: 'P2', confirm: confirmOf(await begin('P2')) }); return q.sign ? signed('P2', q) : q; },
+    R2: async () => { await at.P2(); const d = await begin('R2'); await post({ action: 'confirm', step: 'R2', confirm: confirmOf(d) }); return post({ action: 'status', step: 'R2' }); },
     R3: async () => { await at.R2(); return signed('R3', await begin('R3')); },
   };
   return { pk, near, deps, clock, texts, post, confirmOf, signed, start, signIn, begin, at, get userReads() { return userReads; }, quotes: () => near.calls.filter((c) => c.path === '/v0/quote'), real: () => near.calls.filter((c) => c.path === '/v0/quote' && c.body.dry !== true) };
@@ -295,7 +298,8 @@ test('R5 never sends more than the cap in one go', async () => {
 
 test('a real quote needs the confirm click for exactly this amount, coin and recipient; until then every quote is dry', async () => {
   const t = setup();
-  await t.at.S2();
+  await t.at.P2();
+  const real = t.real().length;
   assert.equal((await t.post({ action: 'confirm', step: 'R2', confirm: {} })).code, 'nothing_pending');
   const d = await t.begin('R2');
   assert.equal(d.run.steps.R2.status, 'needs_confirm');
@@ -303,15 +307,15 @@ test('a real quote needs the confirm click for exactly this amount, coin and rec
   const right = t.confirmOf(d);
   assert.deepEqual(right, { amount: '5000000000000000000', asset: USDT, recipient: t.pk.accountId });
   for (const confirm of [undefined, true, {}, { ...right, amount: '1' }, { ...right, asset: USDC }, { ...right, recipient: BNB }]) assert.equal((await t.post({ action: 'confirm', step: 'R2', confirm })).code, 'not_confirmed');
-  assert.equal(t.real().length, 0);
+  assert.equal(t.real().length, real);
   const r = await t.post({ action: 'confirm', step: 'R2', confirm: right });
-  assert.equal(t.real().length, 1);
+  assert.equal(t.real().length, real + 1);
   assert.equal(r.run.deposit.address, DEPOSIT_BNB);
   // Our own 30 minutes, not the 72 hours later NEAR answers with.
   assert.equal(r.run.deposit.sendBefore, new Date(NOW.getTime() + 30 * 60_000).toISOString());
   // One click, one quote.
   assert.equal((await t.post({ action: 'confirm', step: 'R2', confirm: right })).code, 'waiting');
-  assert.equal(t.real().length, 1);
+  assert.equal(t.real().length, real + 1);
 });
 
 test('the passkey signs R4 only after its own confirm, and the signed message goes out once', async () => {
@@ -326,15 +330,15 @@ test('the passkey signs R4 only after its own confirm, and the signed message go
   const other = passkey().assertion(q.sign.payload);
   assert.equal((await t.post({ action: 'signed', step: 'R4', confirm: t.confirmOf(q), assertion: other })).code, 'bad_assertion');
   const submits = () => t.near.calls.filter((c) => c.path === '/v0/submit-intent').length;
-  assert.equal(submits(), 0);
+  assert.equal(submits(), 1, 'only the practice');
   const s = await t.signed('R4', q);
   assert.equal(s.run.steps.R4.status, 'waiting');
-  const sent = t.near.calls.find((c) => c.path === '/v0/submit-intent').body;
+  const sent = t.near.calls.findLast((c) => c.path === '/v0/submit-intent').body;
   assert.equal(sent.type, 'swap_transfer');
   assert.deepEqual([sent.signedData.standard, sent.signedData.payload, sent.signedData.signature.slice(0, 5)], ['webauthn', q.sign.payload, 'p256:']);
   assert.deepEqual(t.near.calls.find((c) => c.path === '/v0/generate-intent').body, { type: 'swap_transfer', standard: 'webauthn', signerId: t.pk.accountId, depositAddress: DEPOSIT_FAR });
   await t.signed('R4', q);
-  assert.equal(submits(), 1);
+  assert.equal(submits(), 2);
 });
 
 // ─── The whole run ──────────────────────────────────────────────────────────
@@ -352,15 +356,15 @@ test('S1 to R5 pass end to end, and the result file carries the answers and no f
     await t.signed(step, q);
     r = await t.post({ action: 'status', step });
   }
-  assert.deepEqual(statuses(r.run), Array(7).fill('passed'), JSON.stringify(r.run.steps));
+  assert.deepEqual(statuses(r.run), Array(9).fill('passed'), JSON.stringify(r.run.steps));
   assert.equal(r.run.privateBalance, '0');
-  assert.deepEqual(t.real().map((c) => [c.body.amount, c.body.recipient]), [['5000000000000000000', t.pk.accountId], ['2000000', BNB], ['2980000', SUI]]);
+  assert.deepEqual(t.real().map((c) => [c.body.amount, c.body.recipient]), [['2000000', BNB], ['5000000000000000000', t.pk.accountId], ['2000000', BNB], ['2980000', SUI]]);
   assert.equal(r.run.steps.R4.txs[0].url, `https://bscscan.com/tx/${TX_BNB}`);
   assert.equal(r.run.steps.R5.txs[0].hash, TX_SUI);
   const m = await t.post({ action: 'minimum' });
   assert.equal(m.run.minimums.length, 2);
 
-  const text = resultMarkdown(m.run, { R4: true, R5: false });
+  const text = resultMarkdown(m.run, { R4: true, R5: false, BACK: false });
   for (const whole of [t.pk.accountId, BNB, SUI, API_KEY, ACCESS, REFRESH, 'dev@example.com']) assert.ok(!text.includes(whole), whole);
   for (const has of ['| R4 |', 'U1.', 'U2.', 'U3.', 'U4.', TX_BNB, TX_SUI, 'No step failed.', 'R4 checked on the explorer by eye: yes', 'R5 checked on the explorer by eye: no', '0.02 USDT was quoted']) assert.ok(text.includes(has), has);
 });
@@ -382,6 +386,125 @@ test('R4 does not pass on SUCCESS alone: it waits for the BNB Chain transaction'
   assert.equal((await t.post({ action: 'status', step: 'R4' })).run.steps.R4.status, 'passed');
 });
 
+// ─── The practice, before any money ─────────────────────────────────────────
+
+test('the default is 3 USDT in and 2 USDC out, under the same 5 USDT cap', async () => {
+  const t = setup();
+  const r = await t.start({ amountIn: undefined });
+  assert.deepEqual([r.run.amountIn, r.run.amountOut], ['3000000000000000000', '2000000']);
+  assert.deepEqual((await (await confidentialCheckGet(t.deps)).json()).defaults, { amountIn: '3000000000000000000', amountOut: '2000000' });
+});
+
+test('P1 reads the empty balance and P2 submits a signed payout from it: a refusal for the balance opens R2', async () => {
+  const t = setup();
+  await t.at.S2();
+  assert.equal((await t.begin('R2')).code, 'out_of_order');
+  const p1 = await t.begin('P1');
+  assert.deepEqual([p1.run.steps.P1.status, p1.run.privateBalance], ['passed', '0']);
+  const d = await t.begin('P2');
+  assert.deepEqual([d.sign, t.real().length], [null, 0], 'still dry before the click');
+  const q = await t.post({ action: 'confirm', step: 'P2', confirm: t.confirmOf(d) });
+  assert.match(q.run.confirm.heading, /^Practice/);
+  const r = await t.signed('P2', q);
+  assert.deepEqual([r.run.steps.P2.status, r.run.practice, r.run.steps.P2.nearError, r.run.stoppedAt], ['passed', 'balance', `HTTP 400: ${EMPTY}`, null]);
+  assert.equal(t.near.calls.filter((c) => c.path === '/v0/submit-intent').length, 1);
+  assert.equal((await t.begin('R2')).run.steps.R2.status, 'needs_confirm');
+  const text = resultMarkdown(r.run, { R4: false, R5: false, BACK: false });
+  assert.ok(text.includes(EMPTY) && text.includes('Only R4 proves it'));
+});
+
+test('a refusal for the signature in P2 stops the run before any deposit address exists', async () => {
+  const t = setup({ on: { '/v0/submit-intent': () => [400, { message: 'Invalid signature: webauthn standard is not supported' }] } });
+  const r = await t.at.P2();
+  assert.deepEqual([r.run.stoppedAt, r.run.practice, r.run.steps.P2.nearError], ['P2', 'signature', 'HTTP 400: Invalid signature: webauthn standard is not supported']);
+  assert.equal((await t.begin('R2')).code, 'stopped');
+  assert.deepEqual([r.run.deposit, t.real().filter((c) => c.body.depositType === 'ORIGIN_CHAIN').length], [null, 0]);
+});
+
+test('NEAR taking the practice message shows the signature is taken', async () => {
+  const t = setup({ on: { '/v0/submit-intent': () => [200, { intentHash: 'h', correlationId: 'c' }] } });
+  const r = await t.at.P2();
+  assert.deepEqual([r.run.steps.P2.status, r.run.practice], ['passed', 'accepted']);
+});
+
+test('an unclear P2 waits for a click, and is never written down as a pass', async () => {
+  const refuse = { message: 'Balance is too low' };
+  const cases = {
+    'other words': { '/v0/submit-intent': () => [400, { message: 'Bad request' }] },
+    'both words': { '/v0/submit-intent': () => [400, { message: 'signature or balance invalid' }] },
+    'no answer': { '/v0/submit-intent': () => [502, { message: 'balance service down' }] },
+    'not signed in': { '/v0/submit-intent': () => [401, { message: 'Invalid signature on token' }] },
+    'taken without a hash': { '/v0/submit-intent': () => [200, {}] },
+    'refused at the real quote': { '/v0/quote': ({ body, normal }) => (body.dry || body.depositType === 'ORIGIN_CHAIN' ? normal() : [400, refuse]) },
+    'refused before the message': { '/v0/generate-intent': () => [400, refuse] },
+  };
+  for (const [name, on] of Object.entries(cases)) {
+    const t = setup({ on });
+    const r = await t.at.P2();
+    assert.deepEqual([r.run.steps.P2.status, r.run.practice, r.run.confirm?.action, r.sign, r.run.stoppedAt], ['needs_confirm', 'unclear', 'accept', null, null], name);
+    assert.ok(r.run.steps.P2.nearError.startsWith('HTTP '), name);
+    assert.equal((await t.begin('R2')).code, 'out_of_order', name);
+    assert.equal((await t.post({ action: 'confirm', step: 'P2', confirm: { amount: '1' } })).code, 'not_confirmed', name);
+    const on2 = await t.post({ action: 'confirm', step: 'P2', confirm: t.confirmOf(r) });
+    assert.equal(on2.run.steps.P2.status, 'noted', name);
+    assert.ok(resultMarkdown(on2.run, { R4: false, R5: false, BACK: false }).includes('| no answer |'), name);
+    assert.equal((await t.begin('R2')).run.steps.R2.status, 'needs_confirm', name);
+  }
+  assert.deepEqual(['insufficient funds', 'not enough tokens', 'invalid signature', 'unknown standard', 'verifying_contract mismatch'].map(practiceOutcome), ['balance', 'balance', 'signature', 'signature', 'unclear']);
+});
+
+// ─── Sending it back ────────────────────────────────────────────────────────
+
+test('after R4 fails, the money can be sent back to the Sui address, with the same confirms and checks', async () => {
+  let refuse = true;
+  const t = setup({ on: { '/v0/submit-intent': ({ normal, state }) => (state.balance > 0n && refuse ? [400, { message: 'Route is closed' }] : normal()) } });
+  await t.at.R3();
+  const stopped = await t.signed('R4', await t.post({ action: 'confirm', step: 'R4', confirm: t.confirmOf(await t.begin('R4')) }));
+  assert.equal(stopped.run.stoppedAt, 'R4');
+  assert.equal((await t.begin('R5')).code, 'stopped');
+
+  // It can fail too, and be tried again by hand.
+  const back = async () => {
+    const d = await t.begin('BACK');
+    assert.deepEqual(t.confirmOf(d), { amount: '4980000', asset: USDC, recipient: SUI });
+    assert.equal((await t.post({ action: 'confirm', step: 'BACK', confirm: { ...t.confirmOf(d), recipient: BNB } })).code, 'not_confirmed');
+    return t.signed('BACK', await t.post({ action: 'confirm', step: 'BACK', confirm: t.confirmOf(d) }));
+  };
+  assert.deepEqual([(await back()).run.steps.BACK.status], ['failed']);
+  refuse = false;
+  // The session may have ended by now: signing in again is open after a stop.
+  t.clock.now = new Date(NOW.getTime() + 60 * 60_000);
+  assert.equal((await t.begin('BACK')).code, 'sign_in_first');
+  t.clock.now = NOW;
+  await t.signIn();
+  assert.equal((await back()).run.steps.BACK.status, 'waiting');
+  assert.equal((await t.begin('BACK')).code, 'waiting');
+  const r = await t.post({ action: 'status', step: 'BACK' });
+  assert.deepEqual([r.run.steps.BACK.status, r.run.stoppedAt, r.run.privateBalance, r.run.steps.BACK.txs[0].hash], ['passed', 'R4', '0', TX_SUI]);
+  assert.equal(t.real().at(-1).body.recipient, SUI);
+  assert.ok(resultMarkdown(r.run, { R4: false, R5: false, BACK: true }).includes('BACK checked on the explorer by eye: yes'));
+});
+
+test('sending back works from a new run too, asks for nothing when the balance is empty, keeps the cap, and waits for a step in flight', async () => {
+  const t = setup();
+  await t.start();
+  await t.signIn();
+  assert.equal((await t.begin('BACK')).code, 'nothing_there');
+  assert.equal(t.quotes().length, 0);
+  t.near.state.balance = 9_000_000n;
+  const d = await t.begin('BACK');
+  assert.equal(d.run.confirm.amount, '5000000');
+  await t.signed('BACK', await t.post({ action: 'confirm', step: 'BACK', confirm: t.confirmOf(d) }));
+  const part = await t.post({ action: 'status', step: 'BACK' });
+  assert.deepEqual([part.run.steps.BACK.status, part.run.privateBalance, part.run.stoppedAt], ['not_run', '4000000', 'BACK']);
+  assert.equal((await t.begin('BACK')).run.confirm.amount, '4000000');
+
+  const busy = setup();
+  await busy.at.P2();
+  await busy.post({ action: 'confirm', step: 'R2', confirm: busy.confirmOf(await busy.begin('R2')) });
+  assert.equal((await busy.begin('BACK')).code, 'waiting');
+});
+
 // ─── Stopping ───────────────────────────────────────────────────────────────
 
 test('the run stops at the first failure, keeps NEAR\'s exact words, and sends nothing after it', async () => {
@@ -392,22 +515,22 @@ test('the run stops at the first failure, keeps NEAR\'s exact words, and sends n
   assert.equal(r.run.steps.S2.nearError, `HTTP 400: ${words}`);
   const before = t.near.calls.length;
   for (const step of ['S2', 'R2', 'R3', 'R4', 'R5']) assert.equal((await t.begin(step)).code, 'stopped');
-  for (const action of ['sign-in', 'resume']) assert.equal((await t.post({ action, depositAddress: DEPOSIT_BNB })).code, 'stopped');
+  assert.equal((await t.post({ action: 'resume', depositAddress: DEPOSIT_BNB })).code, 'stopped');
   assert.equal(t.near.calls.length, before);
-  assert.ok(resultMarkdown(r.run, { R4: false, R5: false }).includes(words));
+  assert.ok(resultMarkdown(r.run, { R4: false, R5: false, BACK: false }).includes(words));
 });
 
 test('no step runs before the one above it has passed', async () => {
   const t = setup();
   await t.start();
   await t.signIn();
-  for (const step of ['S2', 'R2', 'R3', 'R4', 'R5']) assert.equal((await t.begin(step)).code, 'out_of_order');
+  for (const step of ['S2', 'P1', 'P2', 'R2', 'R3', 'R4', 'R5']) assert.equal((await t.begin(step)).code, 'out_of_order');
   assert.equal(t.quotes().length, 0);
 });
 
 test('a refund, a refused sign-in at R3, and a refused webauthn submit each stop the run', async () => {
   const refund = setup();
-  await refund.at.S2();
+  await refund.at.P2();
   refund.near.state.status = 'REFUNDED';
   await refund.post({ action: 'confirm', step: 'R2', confirm: refund.confirmOf(await refund.begin('R2')) });
   assert.equal((await refund.post({ action: 'status', step: 'R2' })).run.stoppedAt, 'R2');
@@ -417,7 +540,7 @@ test('a refund, a refused sign-in at R3, and a refused webauthn submit each stop
   const r3 = await closed.at.R3();
   assert.deepEqual([r3.run.stoppedAt, r3.run.steps.R3.nearError], ['R3', 'HTTP 401: Signature verification failed']);
 
-  const refused = setup({ on: { '/v0/submit-intent': () => [400, { message: 'webauthn is not accepted' }] } });
+  const refused = setup({ on: { '/v0/submit-intent': ({ normal, state }) => (state.balance > 0n ? [400, { message: 'webauthn is not accepted' }] : normal()) } });
   await refused.at.R3();
   const q = await refused.post({ action: 'confirm', step: 'R4', confirm: refused.confirmOf(await refused.begin('R4')) });
   const r4 = await refused.signed('R4', q);
@@ -425,19 +548,19 @@ test('a refund, a refused sign-in at R3, and a refused webauthn submit each stop
 });
 
 test('no clear answer to a signed message is not a failure and is not sent again: its status decides', async () => {
-  const t = setup({ on: { '/v0/submit-intent': () => [502, { message: 'bad gateway' }] } });
+  const t = setup({ on: { '/v0/submit-intent': ({ normal, state }) => (state.balance > 0n ? [502, { message: 'bad gateway' }] : normal()) } });
   await t.at.R3();
   const q = await t.post({ action: 'confirm', step: 'R4', confirm: t.confirmOf(await t.begin('R4')) });
   const r = await t.signed('R4', q);
   assert.equal(r.run.steps.R4.status, 'waiting');
   assert.match(r.run.steps.R4.notes.at(-1), /not sent again/);
   assert.equal((await t.post({ action: 'status', step: 'R4' })).run.steps.R4.status, 'passed');
-  assert.equal(t.near.calls.filter((c) => c.path === '/v0/submit-intent').length, 1);
+  assert.equal(t.near.calls.filter((c) => c.path === '/v0/submit-intent').length, 2, 'the practice, and this one once');
 });
 
 test('a real quote whose signature does not check gives no deposit address', async () => {
-  const t = setup({ on: { '/v0/quote': ({ body, normal }) => { const [s, b] = normal(); return body.dry ? [s, b] : [s, { ...b, quote: { ...b.quote, depositAddress: `0x${'66'.repeat(20)}` } }]; } } });
-  await t.at.S2();
+  const t = setup({ on: { '/v0/quote': ({ body, normal }) => { const [s, b] = normal(); return body.dry || body.depositType === 'CONFIDENTIAL_INTENTS' ? [s, b] : [s, { ...b, quote: { ...b.quote, depositAddress: `0x${'66'.repeat(20)}` } }]; } } });
+  await t.at.P2();
   const r = await t.post({ action: 'confirm', step: 'R2', confirm: t.confirmOf(await t.begin('R2')) });
   assert.deepEqual([r.run.stoppedAt, r.run.deposit], ['R2', null]);
 });
@@ -447,7 +570,11 @@ test('money already sent in a forgotten run is picked up, only for this account,
   await t.at.R2();
   t.near.state.quotes.get(DEPOSIT_BNB).done = true;
   t.deps.memory.runs.clear();
+  // The balance is not empty now, so the practice is not tried: it would be a real payment.
   await t.at.S2();
+  await t.begin('P1');
+  const p2 = await t.begin('P2');
+  assert.deepEqual([p2.run.steps.P2.status, p2.run.confirm, p2.run.practice], ['noted', null, null]);
   const real = t.real().length;
   const r = await t.post({ action: 'resume', depositAddress: DEPOSIT_BNB });
   assert.equal(r.run.steps.R2.status, 'passed');
@@ -455,13 +582,13 @@ test('money already sent in a forgotten run is picked up, only for this account,
 
   const other = setup();
   other.near.state.quotes.set(DEPOSIT_BNB, t.near.state.quotes.get(DEPOSIT_BNB));
-  await other.at.S2();
+  await other.at.P2();
   assert.equal((await other.post({ action: 'resume', depositAddress: DEPOSIT_BNB })).code, 'other_account');
 });
 
 test('a new run is refused while money may be on its way, and on a temporary site address', async () => {
   const t = setup();
-  await t.at.S2();
+  await t.at.P2();
   await t.post({ action: 'confirm', step: 'R2', confirm: t.confirmOf(await t.begin('R2')) });
   assert.equal((await t.start()).code, 'still_waiting');
   assert.equal((await t.start({ discard: true })).status, 200);
@@ -485,7 +612,7 @@ test('only one transfer of this amount to the quote\'s account on intents.far is
   for (const [name, change] of Object.entries(bad)) assert.equal(isConfidentialMovePayload(movePayload({ ...good, ...change }), expect), false, name);
   assert.equal(isConfidentialMovePayload(movePayload(good).replace('"signer_id"', '"signer_id":"x","signer_id"'), expect), false, 'a repeated key');
 
-  const t = setup({ on: { '/v0/generate-intent': () => [200, { intent: { standard: 'webauthn', payload: movePayload({ accountId: 'x', amount: '9' }) } }] } });
+  const t = setup({ on: { '/v0/generate-intent': ({ normal, state }) => state.balance === 0n ? normal() : [200, { intent: { standard: 'webauthn', payload: movePayload({ accountId: 'x', amount: '9' }) } }] } });
   await t.at.R3();
   const r = await t.post({ action: 'confirm', step: 'R4', confirm: t.confirmOf(await t.begin('R4')) });
   assert.deepEqual([r.run.stoppedAt, r.sign], ['R4', null]);
@@ -526,7 +653,7 @@ test('the key and the session never appear in an answer, an error, a log line or
       t.texts.push(JSON.stringify(broken));
       t.deps.now = () => NOW;
       t.texts.push(await (await confidentialCheckGet(t.deps)).text());
-      for (const run of t.deps.memory.runs.values()) t.texts.push(JSON.stringify(run.view), resultMarkdown(run.view, { R4: false, R5: false }));
+      for (const run of t.deps.memory.runs.values()) t.texts.push(JSON.stringify(run.view), resultMarkdown(run.view, { R4: false, R5: false, BACK: false }));
       assert.ok(t.near.calls.length > 0);
       for (const text of [...t.texts, ...lines]) for (const secret of [API_KEY, ACCESS, REFRESH]) assert.ok(!text.includes(secret), `${secret} in ${text.slice(0, 200)}`);
     }
