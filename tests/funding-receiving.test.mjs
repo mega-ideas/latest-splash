@@ -510,6 +510,18 @@ test('a move left unapproved runs out of time', async () => {
   assert.equal(w.seen.submitted.length, 0);
 });
 
+test('a move is not sent after the deadline asked for, though the route keeps its message signable for 72 hours more', async () => {
+  const w = await world();
+  await w.open();
+  const made = await w.start();
+  const prepared = await prepareReceivingMove(w.deps, 'u', made.intent.id);
+  assert.equal(prepared.ok, true, JSON.stringify(prepared));
+  w.state.clock = new Date(w.state.clock.getTime() + 21 * 60_000);
+  assert.equal((await prepareReceivingMove(w.deps, 'u', made.intent.id)).code, 'move_closed');
+  assert.equal((await approveReceivingMove(w.deps, 'u', made.intent.id, w.owner.assertion(prepared.sign.payload))).code, 'move_closed');
+  assert.equal(w.seen.submitted.length, 0);
+});
+
 // ─── Owners' passkeys (Sky, 19 Dec 2026) ─────────────────────────────────
 
 /** Give a person a Splash passkey on this site, the way enrolment stores it. */

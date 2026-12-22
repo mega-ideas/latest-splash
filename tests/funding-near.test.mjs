@@ -264,6 +264,26 @@ test('after the address closes it is not handed out again', async () => {
   assert.deepEqual([again.status, again.code], [409, 'address_closed']);
 });
 
+test('an address closes at the deadline asked for, not 72 hours later when the route says it goes dead', async () => {
+  const w = await world();
+  const asked = new Date(FIRM_TRON.quoteRequest.deadline);
+  const answered = new Date(FIRM_TRON.quote.deadline);
+  assert.equal(answered.getTime() - asked.getTime(), 72 * 3600_000, 'the route answers with its own, later date');
+  w.at(new Date(asked.getTime() - 30 * 60 * 1000));
+  const intent = await w.topUp();
+  const opened = await openNearDeposit(w.near(), intent.id);
+  assert.equal(opened.deposit.deadline, asked.toISOString(), 'the time shown to the payer');
+  const row = await store.getIntent(w.db, 'acme', intent.id);
+  assert.equal(row.instructions.deposit.routeDeadline, answered.toISOString());
+  assert.ok(row.expiresAt.getTime() > answered.getTime(), 'the top-up is still followed while a refund can come');
+
+  w.at(new Date(asked.getTime() - 1000));
+  assert.equal((await nearTopUpStatus(w.near(), intent.id)).stage, 'waiting');
+  w.at(new Date(asked.getTime() + 1000));
+  assert.equal((await nearTopUpStatus(w.near(), intent.id)).stage, 'closed');
+  assert.equal((await openNearDeposit(w.near(), intent.id)).code, 'address_closed');
+});
+
 test('the route is off unless the server switches it on, and production needs its key', async () => {
   assert.equal(nearRouteEnabled({}), false);
   assert.equal(nearRouteFromEnv({}), null);
