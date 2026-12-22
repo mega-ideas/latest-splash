@@ -180,8 +180,8 @@ function kinds(actions: WalletAction[]): string {
 }
 
 export type ShapeContext = {
-  /** Opening the business account: exactly the registration number and KYB reference the server read for the org. */
-  application?: { ssmNumber: string; kybCid: string };
+  /** Opening the business account: exactly the company commitment and random reference the server made for the org. */
+  application?: { registrationRef: string; kybRef: string };
   /** The wallet's member addresses (register, nominate). */
   members?: string[];
   /** The address a transfer must pay (migration, rotation transfer). */
@@ -251,13 +251,13 @@ export function assertPurposeShape(purpose: SigningPurpose, d: WalletTxDescripti
   switch (purpose) {
     case 'open_business_account': {
       // One command, nothing else: the sender opens an account it will own,
-      // carrying exactly the registration number and KYB reference the server
-      // read for this business. No money, no existing object.
+      // carrying exactly the company commitment and random reference the server
+      // made for this business. No money, no existing object.
       if (shape !== 'submit_application') bad(shape);
       const a = d.actions[0] as Extract<WalletAction, { type: 'submit_application' }>;
-      const expected = context.application ?? bad('no registration number and KYB reference were named');
-      if (a.ssmNumber !== expected.ssmNumber) bad('the registration number is not the business’s');
-      if (a.kybCid !== expected.kybCid) bad('the KYB reference is not the business’s');
+      const expected = context.application ?? bad('no company reference and KYB reference were named');
+      if (a.registrationRef !== expected.registrationRef) bad('the company reference is not the business’s');
+      if (a.kybRef !== expected.kybRef) bad('the KYB reference is not the business’s');
       return;
     }
     case 'nominate_wallet': {

@@ -18,7 +18,7 @@
  *            and the sponsor as gas owner, and opens a signing request for
  *            it (purpose `open_business_account`, dedupe key `account:open`,
  *            so one is open at a time). The bytes are checked to carry
- *            exactly the registration number and reference read here.
+ *            exactly the two references made here.
  *   execute  The founder signs on their device (the ordinary signing
  *            routes); the server submits. Its follow-up
  *            (`finishAccountOpening`) reads the new account's id from the
@@ -44,25 +44,30 @@
  * → ACTIVE, once (a compare-and-set; ACTIVE is never set again, and from no
  * other state). Money opens only then, after is_verified.
  *
- * What goes on chain. `ssm_number` is the org's registration number (or, if
- * the org row has none, the one on its approved KYB case), never invented.
- * `kyb_cid` is a reference to the business's KYB record: `splash-kyb-case:<id>`
- * for its approved case, or `splash-kyb:<orgId>` when there is no case on
- * file. Splash keeps no content id for KYB documents (they stay encrypted
- * behind private storage keys, lib/db/schema.ts kybCases), and a storage key
- * is never put on chain, so the reference names the record, labelled as
- * Splash's own, and nothing else.
+ * What goes on chain. The account shows the business's wallet address to
+ * anyone, so nothing beside it may name the company. `ssm_number` carries a
+ * salted commitment to the org's registration number (or, if the org row has
+ * none, the one on its approved KYB case) and its KYB record; `kyb_cid`
+ * carries a random reference. An org id can hold the company's e-mail domain
+ * (lib/auth/signup-org.ts), so it is not written either. The number, the
+ * record and the salt stay in `business_account_references`, where Splash can
+ * prove which company an account belongs to. Move only asks that neither field
+ * is empty, so this is the app's choice. An account opened before this keeps
+ * what it was opened with: no Move function changes either field.
  *
  * Founder before there is an account. With no account on chain there is no
  * on-chain `owner` to read yet, so the founder is the business's first owner:
  * the admin whose membership nobody granted, earliest first, then by id.
  */
+import { randomBytes } from 'node:crypto';
+
 import { and, desc, eq, isNull } from 'drizzle-orm';
 import { normalizeSuiAddress } from '@mysten/sui/utils';
 
 import { kybGateReason, type KybLifecycleState } from '@/lib/compliance/kyb-state';
 import { claimOrgBusinessAccountId, riskScoreForTier } from '@/lib/compliance/org-kyb';
-import { kybCases, memberships, organizations, passkeyCredentials, users } from '@/lib/db/schema';
+import { businessAccountReferences, kybCases, memberships, organizations, passkeyCredentials, users } from '@/lib/db/schema';
+import { newSalt, registrationCommitment, toHex } from '@/lib/evidence/commitment';
 import { passkeySuiKey } from '@/lib/server/business-wallet';
 import { submitApplicationTx, V2BuildError } from '@/lib/server/sui-v2-builders';
 import { openSigningRequest, readRequestForSigner, settleInFlightRequest, type RequestView, type SigningDeps, type SigningFailure } from '@/lib/server/wallet-signing';
@@ -182,6 +187,36 @@ export async function firstOwner(db: DrizzleDb, orgId: string, rpId: string): Pr
   return { userId: first.userId, name: first.name, passkey: key ? { publicKey: key.publicKey } : null };
 }
 
+/**
+ * The two references this business's account carries, made once and kept. The
+ * same company gets the same pair on every retry; a corrected number or a new
+ * KYB case (before the account exists) gets a fresh pair with a fresh salt.
+ */
+async function accountReferences(db: DrizzleDb, facts: { orgId: string; registrationNumber: string; kybRecord: string }): Promise<{ registrationRef: string; kybRef: string }> {
+  const salt = newSalt();
+  const fresh = {
+    registrationNumber: facts.registrationNumber,
+    kybRecord: facts.kybRecord,
+    salt: toHex(salt),
+    registrationRef: `splash-registration:${toHex(registrationCommitment(facts, salt))}`,
+    kybRef: `splash-ref:${randomBytes(16).toString('hex')}`,
+  };
+  await db.insert(businessAccountReferences).values({ orgId: facts.orgId, ...fresh }).onConflictDoNothing({ target: businessAccountReferences.orgId });
+  const read = async () => (await db.select().from(businessAccountReferences).where(eq(businessAccountReferences.orgId, facts.orgId)).limit(1))[0];
+  const same = (row: Awaited<ReturnType<typeof read>>) => row?.registrationNumber === facts.registrationNumber && row.kybRecord === facts.kybRecord;
+  let row = await read();
+  if (row && !same(row)) {
+    // Only from the pair just read, so two calls at once end on one pair.
+    await db
+      .update(businessAccountReferences)
+      .set({ ...fresh, updatedAt: new Date() })
+      .where(and(eq(businessAccountReferences.orgId, facts.orgId), eq(businessAccountReferences.kybRef, row.kybRef)));
+    row = await read();
+  }
+  if (!row || !same(row)) throw new Error('the business account references could not be kept');
+  return { registrationRef: row.registrationRef, kybRef: row.kybRef };
+}
+
 async function openingRequests(db: DrizzleDb, orgId: string) {
   return (await listSigningRequests(db, orgId)).filter((r) => r.purpose === 'open_business_account');
 }
@@ -265,15 +300,16 @@ export async function openBusinessAccount(deps: OpeningDeps, input: { orgId: str
   if (!founder.passkey) return refuse(409, 'no_founder_passkey', 'Add a passkey in Settings first. It becomes the owner of your business account on Sui.');
 
   const caseRow = await approvedCase(deps.db, input.orgId);
-  const ssmNumber = facts.registrationNumber ?? caseRow?.registrationNumber?.trim() ?? '';
-  if (!ssmNumber) return refuse(409, 'no_registration_number', 'Splash has no registration number for your business yet. Add it to your business details, then open the account.');
-  const kybCid = caseRow ? `splash-kyb-case:${caseRow.id}` : `splash-kyb:${input.orgId}`;
+  const registrationNumber = facts.registrationNumber ?? caseRow?.registrationNumber?.trim() ?? '';
+  if (!registrationNumber) return refuse(409, 'no_registration_number', 'Splash has no registration number for your business yet. Add it to your business details, then open the account.');
+  const kybRecord = caseRow ? `kyb-case:${caseRow.id}` : `org:${input.orgId}`;
 
   if (!deps.signing.sponsor) return refuse(503, 'no_sponsor', 'Opening the business account needs Splash to pay the network fee, and that is not switched on here yet. Nothing was changed.');
   const key = passkeySuiKey(founder.passkey.publicKey);
+  const application = await accountReferences(deps.db, { orgId: input.orgId, registrationNumber, kybRecord });
   let bytes: Uint8Array;
   try {
-    bytes = await submitApplicationTx({ corePackageId: deps.corePackageId }, { founder: key.address, ssmNumber, kybCid, gas: await deps.signing.sponsor.gasFor() });
+    bytes = await submitApplicationTx({ corePackageId: deps.corePackageId }, { founder: key.address, ...application, gas: await deps.signing.sponsor.gasFor() });
   } catch (error) {
     if (error instanceof V2BuildError) return refuse(400, error.code, `The business account could not be prepared: ${error.message}.`);
     throw error;
@@ -286,7 +322,7 @@ export async function openBusinessAccount(deps: OpeningDeps, input: { orgId: str
     transactionBytes: bytes,
     signer: { kind: 'single', userId: founder.userId, publicKey: key.suiKey },
     gasMode: 'sponsored',
-    application: { ssmNumber: ssmNumber.trim(), kybCid },
+    application,
   });
   if (!opened.ok) {
     if (opened.code === 'request_open') {

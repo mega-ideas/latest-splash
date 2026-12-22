@@ -1590,7 +1590,9 @@ under the four-gate decision below.
    `recipient`, `beneficiary_ref`, `amount_usd`, `currency`, `corridor`,
    `target_currency` and `fx_rate_usd_local`; `ReceiptV2` (shared) stores
    the counterparties and both amounts; `BusinessAccount` stores the
-   registration number, the KYB pointer and the risk score. Anyone who reads
+   registration number, the KYB pointer and the risk score (since migration
+   0099 the app writes a salted commitment and a random reference in the first
+   two; accounts opened before it keep the real number). Anyone who reads
    the object learns what the event no longer says. The amount and the
    recipient must stay on the intent (`settle` splits the coin by them), but
    the beneficiary reference, the corridor, the target currency and the rate
