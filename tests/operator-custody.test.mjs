@@ -21,6 +21,7 @@ const KMS_KEY = 'arn:aws:kms:ap-southeast-1:111122223333:key/0b5e7f8a-1c2d-4e3f-
 
 const PROD_OK = {
   NODE_ENV: 'production',
+  SUI_NETWORK: 'testnet',
   CUSTOMER_SESSION_SECRET: 's'.repeat(32),
   ADMIN_SESSION_SECRET: 'a'.repeat(32),
   CRON_SECRET: 'c'.repeat(32),
