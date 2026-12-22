@@ -247,6 +247,27 @@ test('support member routes pass the session org first to every store call', asy
   }
 });
 
+test('the seal access route answers for the caller’s own business only', async () => {
+  const text = await source('app/api/seal/access/route.ts');
+  assert.match(text, /requireSessionAccount\(auth\.session\)/);
+  assert.match(text, /businessMayOpen\(sealAdapter, accountCheck\.account\.orgId, parsed\.data\)/);
+  assert.doesNotMatch(text, /canDecrypt\(/, 'nothing goes round the check');
+
+  const { businessMayOpen } = await import('../lib/server/seal-access.ts');
+  const lists = { 'SEAL:a': [ORG_A.toLowerCase(), 'auditor'], 'SEAL:b': [ORG_B.toLowerCase(), 'auditor'] };
+  const asked = [];
+  const seal = { canDecrypt: async (id, who) => (asked.push(who), lists[id]?.includes(who) ?? false) };
+  assert.equal(await businessMayOpen(seal, ORG_A, { policyId: 'SEAL:a' }), true, 'its own file');
+  assert.equal(await businessMayOpen(seal, ORG_A, { policyId: 'SEAL:a', identity: ` ${ORG_A.toUpperCase()} ` }), true, 'naming itself');
+  assert.equal(await businessMayOpen(seal, ORG_A, { policyId: 'SEAL:b' }), false, 'another business’s file');
+  asked.length = 0;
+  for (const identity of [ORG_B, 'auditor', 'splash-operator', '']) {
+    for (const policyId of ['SEAL:a', 'SEAL:b']) assert.equal(await businessMayOpen(seal, ORG_A, { policyId, identity }), false, `${identity} on ${policyId}`);
+  }
+  assert.deepEqual(asked, [], 'and the question is never passed on');
+  assert.equal(await businessMayOpen(seal, '', { policyId: 'SEAL:a' }), false, 'no business opens nothing');
+});
+
 test('the walrus route checks ownership before it touches the blob, answers 404 otherwise, and is never cached', async () => {
   const text = await source('app/api/walrus/[blobId]/route.ts');
   const owns = text.indexOf('orgReferencesBlob(accountCheck.account.orgId');
