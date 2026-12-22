@@ -58,5 +58,32 @@
     "priceUpdatedAt": "2026-12-21T23:36:01.268Z",
     "contractAddress": "0x5382555840ef9f54ef6d3ee5da60f12bcabf4b87",
     "coingeckoId": "tether"
+  },
+  {
+    "assetId": "nep245:v2_1.omni.hot.tg:56_11111111111111111111",
+    "decimals": 18,
+    "blockchain": "bsc",
+    "symbol": "BNB(DEPRECATED)",
+    "price": 455.29,
+    "priceUpdatedAt": "2026-12-22T20:58:01.182Z",
+    "coingeckoId": "binancecoin"
+  },
+  {
+    "assetId": "nep141:bnb.omdep.near",
+    "decimals": 18,
+    "blockchain": "bsc",
+    "symbol": "BNB",
+    "price": 455.29,
+    "priceUpdatedAt": "2026-12-22T20:58:01.182Z",
+    "coingeckoId": "binancecoin"
+  },
+  {
+    "assetId": "nep141:eth.omft.near",
+    "decimals": 18,
+    "blockchain": "eth",
+    "symbol": "ETH",
+    "price": 1522.38,
+    "priceUpdatedAt": "2026-12-22T20:58:01.182Z",
+    "coingeckoId": "ethereum"
   }
 ]

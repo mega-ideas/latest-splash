@@ -50,7 +50,7 @@ test('the lane takes Arbitrum USDC and USDT0 and Robinhood Chain USDG as stablec
   assert.equal(ONE_CLICK_ASSETS.ARB_USDT0.assetId, 'nep141:arb-0xfd086bc7cd5c481dcc9c85ebe478a1c0b69fcbb9.omft.near');
   assert.equal(ONE_CLICK_ASSETS.HOOD_USDG.assetId, 'nep141:hood-0x5fc5360d0400a0fd4f2af552add042d716f1d168.omft.near');
   // BNB Chain's ids start nep141:bnb- (and end .omdep.near), though the route names the chain bsc.
-  for (const o of ONE_CLICK_ORIGINS) assert.ok(ONE_CLICK_ASSETS[o.id].assetId.startsWith(`nep141:${{ TRON: 'tron', SOLANA: 'sol', ARBITRUM: 'arb', ROBINHOOD: 'hood', BSC: 'bnb' }[o.chain]}`), o.id);
+  for (const o of ONE_CLICK_ORIGINS) assert.ok(ONE_CLICK_ASSETS[o.id].assetId.startsWith(`nep141:${{ TRON: 'tron', SOLANA: 'sol', ARBITRUM: 'arb', ROBINHOOD: 'hood', BSC: 'bnb', ETHEREUM: 'eth' }[o.chain]}`), o.id);
   // Refused: USDe, USDG where the route does not carry it, and chains not in the lane.
   for (const [chain, token] of [['ROBINHOOD', 'USDe'], ['ARBITRUM', 'USDE'], ['SOLANA', 'USDG'], ['ARBITRUM', 'USDG'], ['BASE', 'USDC'], ['ROBINHOOD', 'USDC'], ['HOOD', 'USDG']]) {
     assert.equal(oneClickOriginOf(chain, token), null, `${token} on ${chain}`);

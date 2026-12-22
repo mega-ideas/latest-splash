@@ -9,40 +9,22 @@
  * here: the check that the route's live token list still names the coins
  * Splash takes there, and its 18 decimals against USDC's 6 on Sui.
  */
-import { ONE_CLICK_ASSETS, ROUTE_CHAIN } from './near-origins.ts';
+import { ONE_CLICK_ASSETS } from './near-origins.ts';
+import { checkRouteTokens, type TokenListCheck } from './route-tokens.ts';
 
 export const BSC_CHAIN_ID = 56;
 /** USDT and USDC on BNB Chain both have 18 decimals. USDC on Sui has 6. */
 export const BSC_STABLE_DECIMALS = 18;
 
-/** The route assets Splash takes on BNB Chain. Both must pass the token list check, or neither is offered. */
+/** The dollar coins Splash takes on BNB Chain. Both must pass the token list check, or neither is offered. */
 export const BSC_ROUTE_ASSETS = [ONE_CLICK_ASSETS.BSC_USDT, ONE_CLICK_ASSETS.BSC_USDC] as const;
-
-export type BscTokenListCheck = { ok: true; assetIds: string[] } | { ok: false; reason: string };
-
-type TokenEntry = { assetId?: unknown; blockchain?: unknown; symbol?: unknown; decimals?: unknown; contractAddress?: unknown };
 
 /**
  * Whether the route's token list (the parsed body of GET /v0/tokens) still
- * names each BNB Chain coin Splash takes: its exact asset id, once, on
- * `bsc`, not marked DEPRECATED, with 18 decimals and the expected token
- * contract. Any difference refuses the lane, with the reason.
+ * names BNB Chain's USDT and USDC as Splash takes them (route-tokens.ts).
  */
-export function checkBscTokenList(body: unknown): BscTokenListCheck {
-  if (!Array.isArray(body)) return { ok: false, reason: 'The route\'s token list could not be read.' };
-  for (const want of BSC_ROUTE_ASSETS) {
-    const name = `${want.symbol} on BNB Chain (${want.assetId})`;
-    const found = body.filter((t): t is TokenEntry => Boolean(t) && typeof t === 'object' && (t as TokenEntry).assetId === want.assetId);
-    if (found.length === 0) return { ok: false, reason: `${name} is not on the route's token list.` };
-    if (found.length > 1) return { ok: false, reason: `${name} is on the route's token list more than once.` };
-    const [t] = found;
-    if (t.blockchain !== ROUTE_CHAIN.BSC) return { ok: false, reason: `${name} is listed on another chain than ${ROUTE_CHAIN.BSC}.` };
-    if (typeof t.symbol !== 'string' || /deprecated/i.test(t.symbol)) return { ok: false, reason: `${name} is marked DEPRECATED on the route's token list.` };
-    if (t.symbol.trim().toUpperCase() !== want.symbol) return { ok: false, reason: `${name} is listed as ${t.symbol.slice(0, 40)}, not ${want.symbol}.` };
-    if (t.decimals !== BSC_STABLE_DECIMALS) return { ok: false, reason: `${name} is listed with ${String(t.decimals).slice(0, 10)} decimals, not ${BSC_STABLE_DECIMALS}.` };
-    if (typeof t.contractAddress !== 'string' || t.contractAddress.toLowerCase() !== want.contract) return { ok: false, reason: `${name} is listed with another token contract than ${want.contract}.` };
-  }
-  return { ok: true, assetIds: BSC_ROUTE_ASSETS.map((a) => a.assetId) };
+export function checkBscTokenList(body: unknown): TokenListCheck {
+  return checkRouteTokens(body, 'BSC', BSC_ROUTE_ASSETS);
 }
 
 /**
