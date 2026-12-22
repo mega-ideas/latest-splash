@@ -204,6 +204,8 @@ function nearWords(status: number, body: unknown): string {
 }
 
 const ok = (status: number) => status >= 200 && status < 300;
+/** Answers that mean "not shown to you", which is not the same as "nothing there". */
+const hidden = (status: number): boolean => [401, 403, 404].includes(status);
 
 const NOTHING: Confirm = { amount: '0', asset: 'none', recipient: 'none' };
 const aboutBalance = (words: string) => /balance|insufficient|not enough/i.test(words);
@@ -791,28 +793,71 @@ class Check {
 
   // ─── Status ────────────────────────────────────────────────────────────
 
+  /**
+   * With the person's session when there is one. The quote was asked with it,
+   * and with the partner key alone NEAR answered "not found" for a deposit it
+   * had already collected (23 Dec 2026).
+   */
   private async lookUp(run: Run, step: StepId, address: string): Promise<{ status: number; body: unknown }> {
-    const answer = await this.ask(run, step, 'status', `${this.base}/v0/status?depositAddress=${encodeURIComponent(address)}`, { method: 'GET', headers: this.partnerHeaders(false) });
-    // Repeated looks with the same answer keep only the last one, so the log stays readable.
-    const { log } = run.view;
-    const [before, last] = log.slice(-2);
-    const said = (e: Exchange) => ('status' in e.response ? `${e.response.status} ${String((e.response.body as { status?: unknown } | null)?.status)}` : 'none');
-    if (last && before.label === 'status' && before.step === step && said(before) === said(last)) log.splice(-2, 1);
+    const session = this.session();
+    const headers = { ...this.partnerHeaders(false), ...(session ? { Authorization: `Bearer ${session}` } : {}) };
+    const answer = await this.ask(run, step, 'status', `${this.base}/v0/status?depositAddress=${encodeURIComponent(address)}`, { method: 'GET', headers });
+    if (hidden(answer.status) && !session) throw new Refused('NEAR does not show this payment without your sign-in. Sign in to NEAR again and it is looked up again. Do not send anything twice.', 'sign_in_first');
     return answer;
+  }
+
+  /** Repeated looks with the same answers keep only the last one, so the log stays readable. */
+  private tidy(run: Run, added: number): void {
+    const { log } = run.view;
+    const said = (e: Exchange) => {
+      if (!('status' in e.response)) return `${e.step} ${e.label} none`;
+      const { status, body } = e.response;
+      return `${e.step} ${e.label} ${status} ${e.label === 'status' ? String((body as { status?: unknown } | null)?.status) : JSON.stringify(body)}`;
+    };
+    if (added === 0 || log.length < added * 2) return;
+    const now = log.slice(-added).map(said);
+    if (log.slice(-added * 2, -added).every((e, i) => said(e) === now[i])) log.splice(-added * 2, added);
+  }
+
+  /**
+   * Signed in, and NEAR still does not show the payment. That is said on the
+   * page. For R2 the private balance can answer instead: more there than at
+   * the last look means the money arrived.
+   */
+  private async unseen(run: Run, step: 'R2' | Exclude<PayStep, 'P2'>, status: number): Promise<void> {
+    const s = run.view.steps[step];
+    s.nearStatus = `HTTP ${status}`;
+    if (step !== 'R2' || run.view.privateBalance === null) return;
+    const before = BigInt(run.view.privateBalance);
+    let now: bigint;
+    try {
+      now = await this.balance(run, 'R2');
+    } catch (error) {
+      // A balance that cannot be read says nothing about the deposit.
+      if (error instanceof StepFailed) return;
+      throw error;
+    }
+    if (now <= before) return;
+    const text = (n: bigint) => unitsText(n.toString(), USDC.decimals);
+    this.pass(run, 'R2', `NEAR\u2019s status does not show this deposit, but the private balance went from ${text(before)} to ${text(now)} USDC, so the money arrived.`);
+    s.status = 'noted';
   }
 
   private async status(run: Run, step: 'R2' | Exclude<PayStep, 'P2'>): Promise<void> {
     if (run.view.steps[step].status !== 'waiting' || !run.depositAddress) throw new Refused(`${step} is not waiting for anything.`, 'not_waiting');
-    const { status, body } = await this.lookUp(run, step, run.depositAddress);
+    const logged = run.view.log.length;
     try {
-      await this.settle(run, step, status, body);
+      const { status, body } = await this.lookUp(run, step, run.depositAddress);
+      await (hidden(status) ? this.unseen(run, step, status) : this.settle(run, step, status, body));
     } catch (error) {
       if (!(error instanceof StepFailed)) throw error;
       this.fail(run, step, error);
+    } finally {
+      this.tidy(run, run.view.log.length - logged);
     }
   }
 
-  /** Move a waiting step on from what NEAR says. Silence, or "not found yet", changes nothing. */
+  /** Move a waiting step on from what NEAR says. Silence changes nothing. */
   private async settle(run: Run, step: 'R2' | Exclude<PayStep, 'P2'>, status: number, body: unknown): Promise<void> {
     const s = run.view.steps[step];
     const b = (ok(status) ? body : null) as { status?: unknown; swapDetails?: unknown } | null;

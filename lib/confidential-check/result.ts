@@ -36,7 +36,7 @@ export const STEPS: Readonly<Record<StepId, { title: string; pass: string }>> = 
 export type Confirm = { amount: string; asset: string; recipient: string };
 export type ConfirmShown = Confirm & { heading: string; amountText: string; assetLabel: string; recipientLabel: string; button: string };
 
-/** `noted`: gone past without an answer, on the person's own click or because it could not be tried. */
+/** `noted`: gone past without NEAR's own answer: on the person's click, because it could not be tried, or (R2) because the balance showed it instead. */
 export type StepStatus = 'not_run' | 'needs_confirm' | 'waiting' | 'passed' | 'noted' | 'failed';
 /** What P2 showed about a passkey signature at submit-intent. */
 export type Practice = 'balance' | 'accepted' | 'signature' | 'unclear';
@@ -113,7 +113,7 @@ export function answers(run: RunView): Array<{ id: string; question: string; ans
   };
   return [
     { id: 'P2', question: 'Does submit-intent take a passkey signature?', answer: s.R4.status === 'passed' ? 'Yes. R4 was signed by the passkey and paid.' : run.practice ? signature[run.practice] : 'Not answered by this run.' },
-    { id: 'U1', question: 'Can a passkey account hold a private balance?', answer: s.R2.status === 'passed' && s.R3.status === 'passed' ? 'Yes. R2 delivered to it and R3 read it.' : s.R2.status === 'passed' ? 'Probably. R2 reached SUCCESS, but R3 has not shown the balance.' : s.S1.status === 'failed' ? of('S1', '', 'Not shown: the dry quote failed.') : of('R2', '', 'Not shown: R2 failed.') },
+    { id: 'U1', question: 'Can a passkey account hold a private balance?', answer: (s.R2.status === 'passed' || s.R2.status === 'noted') && s.R3.status === 'passed' ? 'Yes. R2 delivered to it and R3 read it.' : s.R2.status === 'passed' ? 'Probably. R2 reached SUCCESS, but R3 has not shown the balance.' : s.S1.status === 'failed' ? of('S1', '', 'Not shown: the dry quote failed.') : of('R2', '', 'Not shown: R2 failed.') },
     { id: 'U2', question: 'Can the passkey read the private balance?', answer: of('R3', 'Yes.', 'Not shown: R3 failed.') },
     { id: 'U3', question: 'Can the private balance pay out to BNB Chain?', answer: of('R4', 'Yes, by NEAR\u2019s status and the transaction above. Check that transaction on the explorer.', 'Not shown: R4 failed.') },
     { id: 'U4', question: 'What is the minimum?', answer: run.minimums.length ? run.minimums.map((m) => `${m.lane}: ${m.lowestAccepted ? `${m.lowestAccepted} was quoted` : 'nothing was quoted'}${m.firstRefused ? `, ${m.firstRefused} was refused (${m.nearError ?? 'no reason given'})` : ', and nothing smaller was refused'}`).join('. ') + '.' : 'Not answered by this run.' },
@@ -130,7 +130,7 @@ export function resultMarkdown(run: RunView, checkedByEye: { R4: boolean; R5: bo
   for (const id of used) {
     const st = run.steps[id];
     const seen = seconds(st.seenAt, st.endedAt);
-    out.push(`| ${id} | ${STEPS[id].title} | ${WORD[st.status]} | ${st.nearStatus ?? ''} | ${seconds(st.startedAt, st.endedAt)}${seen ? ` (${seen} after NEAR saw the money)` : ''} |`);
+    out.push(`| ${id} | ${STEPS[id].title} | ${id === 'R2' && st.status === 'noted' ? 'arrived, by the balance' : WORD[st.status]} | ${st.nearStatus ?? ''} | ${seconds(st.startedAt, st.endedAt)}${seen ? ` (${seen} after NEAR saw the money)` : ''} |`);
   }
   const failed = used.filter((id) => run.steps[id].status === 'failed');
   out.push('', '## NEAR\u2019s exact words on each failure', '');

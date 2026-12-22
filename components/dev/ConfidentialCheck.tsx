@@ -250,7 +250,7 @@ export default function ConfidentialCheck() {
           <section key={id} className={CARD} aria-labelledby={`cc-${id}`}>
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <h2 id={`cc-${id}`} className="text-lg font-bold text-slate-900">{id === 'BACK' ? '' : `${id}. `}{STEPS[id].title}</h2>
-              <span className={`text-sm font-semibold ${STATUS_CLASS[s.status]}`} aria-live="polite">{STATUS_TEXT[s.status]}{s.nearStatus ? ` (${s.nearStatus})` : ''}</span>
+              <span className={`text-sm font-semibold ${STATUS_CLASS[s.status]}`} aria-live="polite">{id === 'R2' && s.status === 'noted' ? 'Arrived, by the balance' : STATUS_TEXT[s.status]}{s.nearStatus ? ` (${s.nearStatus})` : ''}</span>
             </div>
             <p className="text-sm">Passes when: {STEPS[id].pass}</p>
             {id === 'BACK' ? <p className="text-sm">The way out. It works at any point while no other step is waiting, also after the run has stopped. It sends everything in your Confidential balance, up to 5 USDC at a time, to <span className="break-all font-mono">{run.suiAddress}</span>. It needs the same passkey signature as R4, so if NEAR refuses that signature, this cannot work either. That is what P2 is for.</p> : null}

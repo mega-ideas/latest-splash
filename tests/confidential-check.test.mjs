@@ -111,7 +111,7 @@ function fakeNear(accountId, on = {}) {
     const path = u.hostname === 'rpc.test' ? 'rpc' : u.pathname;
     calls.push({ path, url: String(url), headers: init.headers ?? {}, body });
     const normal = () => usual(path, u, body);
-    const [status, value] = on[path]?.({ body, normal, state }) ?? normal();
+    const [status, value] = on[path]?.({ body, normal, state, headers: init.headers ?? {} }) ?? normal();
     return answer(status, value);
   };
   return { fetcher, calls, state };
@@ -586,6 +586,53 @@ test('money already sent in a forgotten run is picked up, only for this account,
   assert.equal((await other.post({ action: 'resume', depositAddress: DEPOSIT_BNB })).code, 'other_account');
 });
 
+// ─── A deposit NEAR does not show ───────────────────────────────────────────
+
+const NOT_FOUND = [404, { message: `Deposit address ${DEPOSIT_BNB} not found` }];
+const deposit = async (t) => { await t.at.P2(); return t.post({ action: 'confirm', step: 'R2', confirm: t.confirmOf(await t.begin('R2')) }); };
+
+test('the status is asked with the session the quote was asked with, and a sign-in that ran out is asked for again', async () => {
+  const t = setup({ on: { '/v0/status': ({ headers, normal }) => (headers.Authorization === `Bearer ${ACCESS}` ? normal() : NOT_FOUND) } });
+  await deposit(t);
+  t.clock.now = new Date(NOW.getTime() + 16 * 60_000);
+  const out = await t.post({ action: 'status', step: 'R2' });
+  assert.deepEqual([out.code, out.run.steps.R2.status, out.run.stoppedAt], ['sign_in_first', 'waiting', null]);
+  assert.match(out.error, /Do not send anything twice/);
+  await t.signIn();
+  assert.equal((await t.post({ action: 'status', step: 'R2' })).run.steps.R2.status, 'passed');
+});
+
+test('when NEAR never shows the deposit, only a private balance that grew moves R2 on', async () => {
+  const t = setup({ on: { '/v0/status': () => NOT_FOUND } });
+  await deposit(t);
+  const look = () => t.post({ action: 'status', step: 'R2' });
+  const first = await look();
+  assert.deepEqual([first.run.steps.R2.status, first.run.steps.R2.nearStatus, first.run.stoppedAt], ['waiting', 'HTTP 404', null]);
+  await look();
+  assert.equal((await look()).run.log.length, first.run.log.length, 'the same answers are kept once');
+  t.near.state.balance = 2_996_340n;
+  const r = await look();
+  assert.deepEqual([r.run.steps.R2.status, r.run.deposit, r.run.stoppedAt], ['noted', null, null]);
+  assert.match(r.run.steps.R2.notes.at(-1), /from 0 to 2\.99634 USDC/);
+  const read = await t.signed('R3', await t.begin('R3'));
+  assert.equal(read.run.steps.R3.status, 'passed');
+  assert.match(resultMarkdown(read.run, { R4: false, R5: false, BACK: false }), /U1\. .*Yes\. R2 delivered/);
+});
+
+test('a balance that cannot be read, or was there before, does not move R2 on or stop the run', async () => {
+  let broken = false;
+  const t = setup({ on: { '/v0/status': () => NOT_FOUND, '/v0/account/balances': ({ normal }) => (broken ? [500, { message: 'down' }] : normal()) } });
+  t.near.state.balance = 1_000_000n;
+  await t.at.S2();
+  await t.begin('P1');
+  await t.begin('P2');
+  await t.post({ action: 'confirm', step: 'R2', confirm: t.confirmOf(await t.begin('R2')) });
+  const look = async () => { const { run } = await t.post({ action: 'status', step: 'R2' }); return [run.steps.R2.status, run.stoppedAt]; };
+  assert.deepEqual(await look(), ['waiting', null]);
+  broken = true;
+  assert.deepEqual(await look(), ['waiting', null]);
+});
+
 test('a new run is refused while money may be on its way, and on a temporary site address', async () => {
   const t = setup();
   await t.at.P2();
@@ -634,6 +681,7 @@ test('the key and the session never appear in an answer, an error, a log line or
       setup({ on: { '/v0/submit-intent': () => [502, echo] } }),
       setup({ on: { '/v0/submit-intent': () => [400, echo] } }),
       setup({ on: { '/v0/account/balances': () => [403, echo] } }),
+      setup({ on: { '/v0/status': () => [401, echo] } }),
       // No session was given here, so only the key can be repeated.
       setup({ on: { '/v0/auth/authenticate': () => [400, { message: `bad key ${API_KEY}` }] } }),
       setup({ on: { '/v0/quote': () => { throw new Error(`socket ${API_KEY}`); } } }),
