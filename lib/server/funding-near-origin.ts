@@ -6,10 +6,10 @@
  * funded the deposit address on the origin chain. Splash does not take the
  * route's word for the payer: it reads that transaction from the origin
  * chain itself (a Tron node's solidity endpoint, a Solana node at commitment
- * `finalized`, an Arbitrum, Robinhood Chain or BNB Chain node's receipt at or
+ * `finalized`, an Arbitrum, Robinhood Chain, BNB Chain or Ethereum node's receipt at or
  * below its `finalized` block, from a node that answers that chain's id
- * (42161, 4663, 56), and also a number of blocks deep: 20, 20 and 15 by
- * default), checks that it is final, that it succeeded, and that it paid
+ * (42161, 4663, 56, 1), and also a number of blocks deep: 20, 20, 15 and 32
+ * by default), checks that it is final, that it succeeded, and that it paid
  * the origin token to the deposit address this top-up was given, and takes
  * the sender from the chain's own record.
  *
@@ -25,7 +25,7 @@ import { isEvmAddress, ONE_CLICK_ORIGINS, type OneClickOrigin, type OriginChain 
 import { CHAIN_LABEL, EVM_CHAIN_ID, evmConfirmations, evmRpcUrl, isEvmOriginChain, originContract } from '../funding/near-origins.ts';
 import { SOLANA_MINTS, readSolTransfer, readSplPayment } from '../funding/solana-origin.ts';
 import { TRON_USDT_CONTRACT, normalizeTronAddress, readTrc20Transfers, readTrxTransfer } from '../funding/tron.ts';
-import { nearDelivery } from './funding-near.ts';
+import { NEAR_ROUTE_ID, nearDelivery } from './funding-near.ts';
 import * as store from './wallet-funding-store.ts';
 import type { FundingDeps, RecordDepositInput } from './wallet-funding.ts';
 
@@ -190,8 +190,8 @@ const WORD = /^0x[0-9a-fA-F]{64}$/;
 const ADDRESS_WORD = /^0x0{24}([0-9a-fA-F]{40})$/;
 
 /**
- * One ERC-20 payment on an EVM chain (Arbitrum, Robinhood Chain, BNB Chain),
- * read from a node: the receipt must be for the transaction asked about, have
+ * One ERC-20 payment on an EVM chain (Arbitrum, Robinhood Chain, BNB Chain,
+ * Ethereum), read from a node: the receipt must be for the transaction asked about, have
  * succeeded, and sit in a block at or below the chain's `finalized` block.
  * Where the chain has a chain id set (EVM_CHAIN_ID), the node must answer it
  * first; where it has a block count (evmConfirmations), the block must also be
@@ -200,12 +200,12 @@ const ADDRESS_WORD = /^0x0{24}([0-9a-fA-F]{40})$/;
  * events from the coin's own contract (from the route's token list) to this
  * deposit address count, and they must name exactly one sender.
  *
- * The chain's own coin (ETH, `contract` null) has no Transfer event: the
+ * The chain's own coin (ETH or BNB, `contract` null) has no Transfer event: the
  * transaction itself must be to this deposit address with a value, and its
- * signer is the payer. ETH passed on by a contract (a smart wallet, an
+ * signer is the payer. A coin passed on by a contract (a smart wallet, an
  * exchange's batch) shows no such transaction and stays held.
  */
-async function evmPayment(rpc: string, fetcher: Fetcher, chainLabel: string, contract: string | null, depositAddress: string, txHash: string, depth: { chainId?: number; confirmations: number } = { confirmations: 0 }): Promise<OnePayment> {
+async function evmPayment(rpc: string, fetcher: Fetcher, chainLabel: string, token: string, contract: string | null, depositAddress: string, txHash: string, depth: { chainId?: number; confirmations: number } = { confirmations: 0 }): Promise<OnePayment> {
   if (!EVM_TX.test(txHash)) return { state: 'unconfirmed', reason: `The route named something that is not a ${chainLabel} transaction.` };
   if (!isEvmAddress(depositAddress)) return { state: 'unconfirmed', reason: `This top-up's address is not a ${chainLabel} address.` };
   const call = async (method: string, params: unknown[]): Promise<{ ok: true; result: unknown } | { ok: false; reason: string }> => {
@@ -253,7 +253,7 @@ async function evmPayment(rpc: string, fetcher: Fetcher, chainLabel: string, con
     const tx = txAnswer.result as { hash?: unknown; from?: unknown; to?: unknown; value?: unknown } | null;
     if (!tx || typeof tx.hash !== 'string' || tx.hash.toLowerCase() !== txHash.toLowerCase()) return { state: 'unconfirmed', reason: `The ${chainLabel} node answered about another transaction.` };
     if (typeof tx.to !== 'string' || tx.to.toLowerCase() !== to) return { state: 'unconfirmed', reason: `That ${chainLabel} transaction did not pay this top-up’s address directly.` };
-    if (typeof tx.value !== 'string' || !/^0x[0-9a-fA-F]{1,64}$/.test(tx.value) || BigInt(tx.value) <= 0n) return { state: 'unconfirmed', reason: `That ${chainLabel} transaction sent no ETH.` };
+    if (typeof tx.value !== 'string' || !/^0x[0-9a-fA-F]{1,64}$/.test(tx.value) || BigInt(tx.value) <= 0n) return { state: 'unconfirmed', reason: `That ${chainLabel} transaction sent no ${token}.` };
     if (typeof tx.from !== 'string' || !isEvmAddress(tx.from.toLowerCase())) return { state: 'unconfirmed', reason: `That ${chainLabel} transaction names no wallet that paid.` };
     return { state: 'paid', from: tx.from.toLowerCase(), amount: BigInt(tx.value), transfers: [{ txId: txHash.toLowerCase(), logIndex: -1 }] };
   }
@@ -357,7 +357,7 @@ async function readOrigin(env: NodeJS.ProcessEnv, fetcher: Fetcher, def: (typeof
   const transfers: OriginTransfer[] = [];
   for (const id of ids) {
     const one = evm
-      ? await evmPayment(evm.rpc as string, fetcher, CHAIN_LABEL[def.chain], evm.contract, depositAddress, id, evm.depth)
+      ? await evmPayment(evm.rpc as string, fetcher, CHAIN_LABEL[def.chain], def.token, evm.contract, depositAddress, id, evm.depth)
       : def.id === 'TRON_TRX'
         ? await trxPayment(env, fetcher, depositAddress, id)
         : def.chain === 'TRON'
@@ -409,3 +409,38 @@ export async function settleNearDelivery(deps: FundingDeps, intentId: string, re
   }
   return { recorded, origin };
 }
+
+/**
+ * Read the origin chain again for one held deposit, before it is looked at
+ * again ("Check again" in the funding history). A chain that takes longer to
+ * make a payment final than a person keeps the page open (Ethereum, about 15
+ * minutes) would otherwise leave the deposit held with nothing to read it.
+ *
+ * If the page was closed before the USDC landed, the wallet's watcher recorded
+ * it as a plain transfer from a stranger, tied to no top-up. The business's
+ * newest NEAR Intents top-ups that have not arrived (a cancelled one too: money
+ * can still be sent to its address) are then asked about: only the one
+ * whose route names this very Sui transaction takes the deposit.
+ *
+ * Does nothing for any other deposit. It clears nothing by itself: the
+ * deposit is decided by the recorder, as ever.
+ */
+export async function settleHeldNearDeposit(deps: FundingDeps, depositId: string, record: DepositRecorder): Promise<void> {
+  const row = await store.getDeposit(deps.db, deps.orgId, depositId);
+  if (!deps.nearRoute || !row || row.status !== 'held' || row.originChain !== 'SUI') return;
+  if (row.intentId) {
+    if (row.channel === 'swap') await settleNearDelivery(deps, row.intentId, record);
+    return;
+  }
+  if (row.channel !== 'wallet') return;
+  const open = (await store.listIntents(deps.db, deps.orgId))
+    .filter((i) => i.provider === NEAR_ROUTE_ID && i.status !== 'arrived' && i.walletAddress === row.walletAddress)
+    .slice(0, UNTIED_LOOKUPS);
+  for (const intent of open) {
+    await settleNearDelivery(deps, intent.id, record);
+    if ((await store.getDeposit(deps.db, deps.orgId, depositId))?.intentId) return;
+  }
+}
+
+/** How many unfinished top-ups one "Check again" asks the route about. */
+const UNTIED_LOOKUPS = 10;

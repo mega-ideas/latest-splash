@@ -239,9 +239,11 @@ test('the live route\'s own answers: a move is priced, signed, and written as on
 
 test('only a real Tron or Solana address without a memo is shown, one per chain', () => {
   const list = [{ blockchain: 'eth', address: '0x76b4c56085ED136a8744D52bE956396624a730E8' }, { blockchain: 'tron', address: PERMANENT_TRON }, { blockchain: 'sol', address: PERMANENT_SOL }, { blockchain: 'stellar', address: 'G', memo: '1' }];
-  assert.deepEqual(readReceivingAddresses(list).map((a) => [a.chain, a.address, a.coins.join('+')]), [['TRON', PERMANENT_TRON, 'USDT+TRX'], ['SOLANA', PERMANENT_SOL, 'USDC+USDT+SOL']]);
+  // Ethereum's is shown only where the server offers Ethereum, for ETH.
+  assert.deepEqual(readReceivingAddresses(list, ['TRON', 'SOLANA']).map((a) => [a.chain, a.address, a.coins.join('+')]), [['TRON', PERMANENT_TRON, 'USDT+TRX'], ['SOLANA', PERMANENT_SOL, 'USDC+USDT+SOL']]);
+  assert.deepEqual(readReceivingAddresses(list).find((a) => a.chain === 'ETHEREUM')?.coins, ['ETH']);
   // No Tron entry: Tron is simply not offered.
-  assert.deepEqual(readReceivingAddresses(list.filter((e) => e.blockchain !== 'tron')).map((a) => a.chain), ['SOLANA']);
+  assert.deepEqual(readReceivingAddresses(list.filter((e) => e.blockchain !== 'tron'), ['TRON', 'SOLANA']).map((a) => a.chain), ['SOLANA']);
   // A memo, a wrong-chain address, or two answers for one chain: not shown.
   assert.deepEqual(readReceivingAddresses([{ blockchain: 'tron', address: PERMANENT_TRON, memo: '7' }]), []);
   assert.deepEqual(readReceivingAddresses([{ blockchain: 'tron', address: PERMANENT_SOL }]), []);

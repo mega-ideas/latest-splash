@@ -32,6 +32,8 @@ test('the price-exposed coins are the route\'s own ids, kinds and decimals', () 
     ['ARB_SWEAT', 'volatile', 'nep141:arb-0xca7dec8550f43a5e46e3dfb95801f64280e75b27.omft.near'],
     ['HOOD_ETH', 'volatile', 'nep141:hood.omft.near'],
     ['HOOD_WETH', 'volatile', 'nep141:hood-0x0bd7d308f8e1639fab988df18a8011f41eacad73.omft.near'],
+    ['BSC_BNB', 'volatile', 'nep141:bnb.omdep.near'],
+    ['ETH_ETH', 'volatile', 'nep141:eth.omft.near'],
   ]);
   // Memecoins are not taken: none on the list, and none by name.
   assert.equal(ONE_CLICK_ORIGINS.some((o) => o.kind === 'meme'), false);

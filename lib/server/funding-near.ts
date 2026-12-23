@@ -24,8 +24,9 @@ import {
   buildOneClickQuoteRequest, closesAt, isOriginAddress, ONE_CLICK_ASSETS, ONE_CLICK_BASE_URL, ONE_CLICK_DEPOSIT_WINDOW_MS, ONE_CLICK_ORIGINS, OneClickError,
   oneClickRefusal, parseOneClickExecution, parseOneClickQuote, priceExposureRefusal, routeStage, type OneClickOrigin, type OneClickQuote, type OneClickQuoteRequest, type RouteStage,
 } from '../funding/near-intents.ts';
-import { checkBscTokenList, exactSixDecimals } from '../funding/bsc.ts';
+import { exactSixDecimals } from '../funding/bsc.ts';
 import { CHECKED_LANES, isPriceExposed, laneSwitchedOn, oneClickOriginOf, originReadable, type OriginChain } from '../funding/near-origins.ts';
+import { checkLaneTokenList } from '../funding/route-tokens.ts';
 import { verifyOneClickQuote } from '../funding/near-intents-signature.ts';
 import { isProductionRuntime } from './runtime-mode.ts';
 import type { DrizzleDb } from './wallet-signing-store.ts';
@@ -118,7 +119,7 @@ export function resetLaneChecks(): void {
 }
 
 /**
- * The lanes in CHECKED_LANES (BNB Chain) whose asset ids this server has
+ * The lanes in CHECKED_LANES (BNB Chain, Ethereum) whose asset ids this server has
  * confirmed against the route's live token list. Checked at first use, once
  * per server while it passes; a failed or unreadable list keeps the lane off
  * and is tried again after LANE_RECHECK_MS. A lane switched off is never
@@ -137,7 +138,7 @@ export async function confirmedLanes(route: NearRoute | null | undefined, env: R
     let ok = false;
     try {
       const body = route?.tokens ? await route.tokens() : null;
-      const check = chain === 'BSC' ? checkBscTokenList(body) : { ok: false as const, reason: 'No token list check is written for this chain.' };
+      const check = checkLaneTokenList(chain, body);
       ok = check.ok;
       if (check.ok) console.info(`[funding-near] ${chain} lane on: route asset ids ${check.assetIds.join(', ')}`);
       else console.warn(`[funding-near] ${chain} lane off: ${route?.tokens ? check.reason : 'the route gives no token list.'}`);

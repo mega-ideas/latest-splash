@@ -44,18 +44,19 @@ const ONE = 10n ** 18n;
 
 // ─── The coins ─────────────────────────────────────────────────────────────
 
-test('BNB Chain takes USDT and USDC only, as stablecoins with 18 decimals, by the route\'s nep141 ids', () => {
+test('BNB Chain takes USDT and USDC as stablecoins, and its own BNB, all with 18 decimals, by the route\'s nep141 ids', () => {
   const bsc = ONE_CLICK_ORIGINS.filter((o) => o.chain === 'BSC');
-  assert.deepEqual(bsc.map((o) => [o.id, o.token, o.decimals, o.kind, o.chainLabel]), [['BSC_USDT', 'USDT', 18, 'stable', 'BNB Chain'], ['BSC_USDC', 'USDC', 18, 'stable', 'BNB Chain']]);
+  assert.deepEqual(bsc.map((o) => [o.id, o.token, o.decimals, o.kind, o.chainLabel]), [['BSC_USDT', 'USDT', 18, 'stable', 'BNB Chain'], ['BSC_USDC', 'USDC', 18, 'stable', 'BNB Chain'], ['BSC_BNB', 'BNB', 18, 'volatile', 'BNB Chain']]);
+  assert.equal(ONE_CLICK_ASSETS.BSC_BNB.assetId, 'nep141:bnb.omdep.near');
   assert.equal(ONE_CLICK_ASSETS.BSC_USDT.assetId, 'nep141:bnb-0x55d398326f99059ff775485246999027b3197955.omdep.near');
   assert.equal(ONE_CLICK_ASSETS.BSC_USDC.assetId, 'nep141:bnb-0x8ac76a51cc950d9822d68b83fe1ad97b32cd580d.omdep.near');
   assert.equal(ONE_CLICK_ASSETS.BSC_USDT.contract, '0x55d398326f99059ff775485246999027b3197955');
   assert.equal(ONE_CLICK_ASSETS.BSC_USDC.contract, '0x8ac76a51cc950d9822d68b83fe1ad97b32cd580d');
-  // Never the DEPRECATED twins, and no BNB.
+  // Never the DEPRECATED twins.
   assert.equal(Object.values(ONE_CLICK_ASSETS).some((a) => a.assetId.startsWith('nep245:')), false);
   assert.equal(oneClickOriginOf('bsc', 'usdt'), 'BSC_USDT');
   assert.equal(oneClickOriginOf('BSC', 'USDC'), 'BSC_USDC');
-  for (const token of ['BNB', 'WBNB', 'nrUsdt', 'USDG']) assert.equal(oneClickOriginOf('BSC', token), null, token);
+  for (const token of ['WBNB', 'nrUsdt', 'USDG']) assert.equal(oneClickOriginOf('BSC', token), null, token);
   assert.equal(BSC_CHAIN_ID, 56);
   assert.equal(EVM_CHAIN_ID.BSC, 56);
 });
@@ -113,7 +114,7 @@ test('the lane stays off until both switches are on and the token list check has
   assert.equal(originReadable('BSC_USDT', ON, CONFIRMED), true);
   assert.equal(nearOrigins({}).some((o) => o.chain === 'BSC'), false);
   assert.equal(nearOrigins(ON).some((o) => o.chain === 'BSC'), false);
-  assert.deepEqual(nearOrigins(ON, CONFIRMED).filter((o) => o.chain === 'BSC').map((o) => [o.id, o.decimals]), [['BSC_USDT', 18], ['BSC_USDC', 18]]);
+  assert.deepEqual(nearOrigins(ON, CONFIRMED).filter((o) => o.chain === 'BSC').map((o) => [o.id, o.decimals]), [['BSC_USDT', 18], ['BSC_USDC', 18], ['BSC_BNB', 18]]);
   // Arbitrum is not changed by any of this.
   assert.equal(originReadable('ARB_USDC', {}), true);
 
@@ -405,7 +406,7 @@ test('a BNB Chain price: refused while the lane is off, refused for an amount th
     assert.equal((await fundingOptions(off.deps)).channels.near.origins.some((o) => o.chain === 'BSC'), false, 'lane hidden');
 
     const on = counted(await world({ env: ON }));
-    assert.deepEqual((await fundingOptions(on.deps)).channels.near.origins.filter((o) => o.chain === 'BSC').map((o) => o.id), ['BSC_USDT', 'BSC_USDC']);
+    assert.deepEqual((await fundingOptions(on.deps)).channels.near.origins.filter((o) => o.chain === 'BSC').map((o) => o.id), ['BSC_USDT', 'BSC_USDC', 'BSC_BNB']);
     for (const amountIn of [(2_000n * ONE + 10n ** 11n).toString(), (5n * ONE + 1n).toString()]) {
       const r = await quoteFunding(on.deps, { ...ask, amountIn });
       assert.equal(r.code, 'bad_request', amountIn);
