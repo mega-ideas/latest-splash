@@ -36,7 +36,7 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 const enrolSchema = z.object({
-  /** WebAuthn credential id, base64url, as returned by the authenticator. */
+  /** The passkey's own name here: its Sui address, as the enrolment screen sends it. Not the browser's passkey id. */
   credentialId: z.string().trim().min(1).max(512),
   /** 33-byte compressed secp256r1 point, base64. Validated in lib/auth/passkey. */
   publicKey: z.string().trim().min(1).max(256),

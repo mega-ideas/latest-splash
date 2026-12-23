@@ -121,6 +121,10 @@ export async function suiAddressForPasskey(publicKeyB64: string): Promise<string
  * nothing and is refused, because "which key approved this" must have exactly
  * one answer. Enrolling on a different origin is a different credential and is
  * allowed.
+ *
+ * A passkey this person removed and now restores is the same key, so its own
+ * row is made active again: everything recorded against it (an approval, the
+ * receiving account it opened) still names it.
  */
 export async function enrolPasskey(
   db: DrizzleDb,
@@ -141,6 +145,19 @@ export async function enrolPasskey(
     .limit(1);
   if (existing.length > 0) {
     throw new PasskeyError('this account already has a passkey for this origin', 'already_enrolled');
+  }
+
+  const [known] = await db
+    .select()
+    .from(passkeyCredentials)
+    .where(eq(passkeyCredentials.credentialId, input.credentialId))
+    .limit(1);
+  if (known) {
+    if (known.userId !== input.userId || known.rpId !== input.rpId || known.publicKey !== input.publicKey) {
+      throw new PasskeyError('That passkey is already used by another Splash account. Pick another one, or set up a new passkey.', 'passkey_in_use');
+    }
+    await db.update(passkeyCredentials).set({ revokedAt: null, updatedAt: new Date() }).where(eq(passkeyCredentials.id, known.id));
+    return { id: known.id, userId: known.userId, credentialId: known.credentialId, publicKey: known.publicKey, suiAddress: known.suiAddress, rpId: known.rpId };
   }
 
   // Unique per enrolment, not per (user, origin). Revocation is a tombstone,

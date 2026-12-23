@@ -46,13 +46,17 @@ test('every call goes to a wallet route that takes the business from the session
 });
 
 test('the one passkey request on the Wallet page is the receiving account\'s: opening it, approving a move into the wallet, and adding or removing an owner\'s passkey on it', () => {
-  const users = all.filter(([, text]) => /navigator\.credentials\.get\(/.test(code(text))).map(([path]) => path);
+  const users = all.filter(([, text]) => /navigator\.credentials|\baskPasskey\(/.test(code(text))).map(([path]) => path);
   assert.deepEqual(users, ['components/wallet/ReceivingAccount.tsx']);
   const r = code(read('components/wallet/ReceivingAccount.tsx'));
   const posts = [...r.matchAll(/call(?:<[^(]*>)?\(\s*[`'"]([^`'"]+)[`'"][^)]*\bassertion\b/g)].map((m) => m[1]);
   assert.deepEqual(posts.sort(), ['/api/wallet/funding/intents/${encodeURIComponent(id)}/near/move', '/api/wallet/funding/receiving', '/api/wallet/funding/receiving/keys/${encodeURIComponent(id)}'].sort());
-  assert.match(r, /userVerification: 'required'/);
-  assert.match(r, /allowCredentials: \[\{ type: 'public-key'/, 'only the passkey that controls the account is asked');
+  assert.doesNotMatch(r, /navigator\.credentials/, 'asked through the one shared helper');
+  const helper = code(read('lib/auth/ask-passkey.ts'));
+  assert.match(helper, /userVerification: 'required'/);
+  // Splash holds no browser id for a passkey, and naming a wrong one makes the browser offer none. That only the
+  // account's own passkey counts is the server's check (tests/funding-receiving.test.mjs, 'bad_assertion').
+  assert.doesNotMatch(helper, /allowCredentials/);
 });
 
 test('a withdrawal binds what was shown to what is sent, and a retry is the same withdrawal', () => {

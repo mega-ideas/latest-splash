@@ -265,8 +265,9 @@ export const memberships = pgTable('memberships', {
 export const passkeyCredentials = pgTable('passkey_credentials', {
   id: text('id').primaryKey(),
   userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
-  /** WebAuthn credential id, base64url. Returned on every assertion, so it is
-   *  how an incoming signature is matched to a stored key. */
+  /** What enrolment sends to name the passkey: its Sui address, one to one with
+   *  its key. NOT the browser's own passkey id, so never pass it to WebAuthn's
+   *  allowCredentials: the browser would find no passkey (lib/auth/ask-passkey.ts). */
   credentialId: text('credential_id').notNull(),
   /** 33-byte compressed secp256r1 point, base64. Captured at creation because
    *  the authenticator will never send it again. */

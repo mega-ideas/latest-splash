@@ -5,6 +5,7 @@ import { Check, Clock3, KeyRound } from 'lucide-react';
 
 import { call, errorText } from '@/components/transfer/api';
 import { Field, PrimaryButton, QuietButton, TextInput } from '@/components/transfer/ui';
+import { askPasskey, type PasskeySignRequest } from '@/lib/auth/ask-passkey';
 import { formatUsdc } from '@/lib/fees/copy';
 import { DeclarationFields, EMPTY_DECLARATION, declarationBody, declarationReady } from './FundingDeclaration';
 import { Address, CopyButton, Note, newKey } from './parts';
@@ -26,7 +27,6 @@ const PROBLEM: Record<KeyProblem, string> = {
   left_team: 'has left the business',
   passkey_replaced: 'has replaced this passkey (lost or changed)',
 };
-type SignRequest = { payload: string; challenge: string; credentialId: string; rpId: string };
 type Quote = { amountMinor: string; arrivesMinMinor: string; lines: Array<{ label: string; amountMinor: string }>; detail?: { estimatedOutMinor?: string; timeEstimateSeconds?: number | null; payer?: string } };
 type Stage = 'not_opened' | 'waiting' | 'seen' | 'short' | 'converting' | 'delivered' | 'refunded' | 'failed' | 'closed' | 'checking' | 'arrived';
 type Status = { stage?: Stage; deliveredOutMinor?: string | null; move?: { approved: boolean } | null };
@@ -34,39 +34,6 @@ type Status = { stage?: Stage; deliveredOutMinor?: string | null; move?: { appro
 const ENDED: Stage[] = ['arrived', 'refunded', 'failed'];
 const TX = /^[0-9A-Za-z]{43,128}$/;
 const coin = (minor: string | bigint, token: string) => `${formatUsdc(BigInt(minor))} ${token}`;
-
-const b64u = (buf: ArrayBuffer) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-function fromB64u(text: string): Uint8Array<ArrayBuffer> {
-  const plain = text.replace(/-/g, '+').replace(/_/g, '/');
-  const bytes = atob(plain + '='.repeat((4 - (plain.length % 4)) % 4));
-  const out = new Uint8Array(new ArrayBuffer(bytes.length));
-  for (let i = 0; i < bytes.length; i += 1) out[i] = bytes.charCodeAt(i);
-  return out;
-}
-
-/**
- * Ask this device's passkey to sign what Splash prepared. The challenge is
- * the hash of the exact message; the server checks the answer before
- * anything is sent on. Returns null when the person cancels.
- */
-async function askPasskey(sign: SignRequest) {
-  if (typeof window === 'undefined' || !window.PublicKeyCredential) throw new Error('This browser cannot use a passkey.');
-  // The passkey signs only the message shown: the challenge must be this message's own hash, worked out here.
-  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(sign.payload)));
-  if (b64u(digest.buffer) !== sign.challenge) throw new Error('The message to sign did not match what was shown. Nothing was signed.');
-  const credential = (await navigator.credentials.get({
-    publicKey: {
-      challenge: fromB64u(sign.challenge),
-      rpId: sign.rpId,
-      allowCredentials: [{ type: 'public-key', id: fromB64u(sign.credentialId) }],
-      userVerification: 'required',
-      timeout: 120_000,
-    },
-  }).catch(() => null)) as PublicKeyCredential | null;
-  if (!credential) return null;
-  const r = credential.response as AuthenticatorAssertionResponse;
-  return { clientDataJSON: b64u(r.clientDataJSON), authenticatorData: b64u(r.authenticatorData), signature: b64u(r.signature) };
-}
 
 /**
  * The business's receiving account at NEAR Intents: permanent addresses on
@@ -142,7 +109,7 @@ export default function ReceivingAccount({ origins, onChanged }: { origins: Near
   async function changeKey(id: string, action: 'add' | 'remove' | 'withdraw') {
     setBusy(true);
     setError(null);
-    const prepared = await call<{ sign?: SignRequest; withdrawn?: boolean }>(`/api/wallet/funding/receiving/keys/${encodeURIComponent(id)}`, { body: { action } });
+    const prepared = await call<{ sign?: PasskeySignRequest; withdrawn?: boolean }>(`/api/wallet/funding/receiving/keys/${encodeURIComponent(id)}`, { body: { action } });
     if (!prepared.ok || (!prepared.body?.sign && !prepared.body?.withdrawn)) {
       setBusy(false);
       setError(errorText(prepared, 'That could not be prepared. Nothing was changed.'));
@@ -172,7 +139,7 @@ export default function ReceivingAccount({ origins, onChanged }: { origins: Near
   async function open() {
     setBusy(true);
     setError(null);
-    const proof = await call<SignRequest>('/api/wallet/funding/receiving/proof', { body: {} });
+    const proof = await call<PasskeySignRequest>('/api/wallet/funding/receiving/proof', { body: {} });
     if (!proof.ok || !proof.body?.payload) {
       setBusy(false);
       setError(errorText(proof, 'Your passkey could not be asked just now. Nothing was opened.'));
@@ -233,7 +200,7 @@ export default function ReceivingAccount({ origins, onChanged }: { origins: Near
       id = made.body.intent.id;
       setIntentId(id);
     }
-    const prepared = await call<{ sign?: SignRequest }>(`/api/wallet/funding/intents/${encodeURIComponent(id)}/near/move`, { body: {} });
+    const prepared = await call<{ sign?: PasskeySignRequest }>(`/api/wallet/funding/intents/${encodeURIComponent(id)}/near/move`, { body: {} });
     if (!prepared.ok || !prepared.body?.sign) {
       setBusy(false);
       setError(errorText(prepared, 'The move could not be prepared. Nothing left your receiving account.'));

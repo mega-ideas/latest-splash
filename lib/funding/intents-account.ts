@@ -293,7 +293,7 @@ export function readPasskeyAssertion(input: { payload: string; publicKey: Uint8A
   } catch {
     valid = false;
   }
-  if (!valid) throw bad('That signature is not from the passkey that owns this account.');
+  if (!valid) throw bad('That was a different passkey from the one Splash expects here. Try again and pick the one you set up for this account.');
   return {
     standard: 'webauthn',
     payload: input.payload,

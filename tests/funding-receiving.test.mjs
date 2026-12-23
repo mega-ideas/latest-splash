@@ -26,7 +26,7 @@ import { kytProviderFromEnv } from '../lib/compliance/kyt.ts';
 import { SUI_CCTP_MAINNET } from '../lib/funding/cctp-sui-mint.ts';
 import { intentsAccountOfP256, p256KeyText, webauthnChallenge } from '../lib/funding/intents-account.ts';
 import { NearTxError } from '../lib/funding/near-tx.ts';
-import { revokePasskey } from '../lib/auth/passkey.ts';
+import { enrolPasskey, revokePasskey } from '../lib/auth/passkey.ts';
 import { ONE_CLICK_ASSETS, parseOneClickQuote } from '../lib/funding/near-intents.ts';
 import { verifyOneClickQuote } from '../lib/funding/near-intents-signature.ts';
 import { isReceivingMovePayload, readReceivingAddresses, reusableAddressesOfList } from '../lib/funding/receiving-account.ts';
@@ -303,7 +303,8 @@ test('opening: the passkey proves the account, the route agrees, and only then a
   assert.equal(proof.ok, true, JSON.stringify(proof));
   assert.deepEqual(JSON.parse(proof.payload).intents, []);
   assert.equal(JSON.parse(proof.payload).signer_id, w.owner.accountId);
-  assert.equal(proof.credentialId, 'cred-owner');
+  // No passkey id: what is stored under that name is a Sui address, and a browser given it offers no passkey.
+  assert.deepEqual(Object.keys(proof).sort(), ['challenge', 'ok', 'payload', 'rpId']);
 
   // A message that carries an action is not a proof, whoever signed it.
   const withAction = JSON.stringify({ ...JSON.parse(proof.payload), intents: [{ intent: 'transfer', receiver_id: 'thief.near', tokens: { [TRON_USDT]: '1' } }] });
@@ -606,6 +607,22 @@ test('an owner who loses their passkey is added back by the other owner, the los
   assert.equal(w.state.held, heldBefore);
   assert.equal((await receivingState(w.deps, 'v')).account.accountId, w.owner.accountId);
   assert.equal((await receivingProof(w.deps, 'v')).ok, true, 'v signs with the new passkey');
+});
+
+test('an owner who removes their passkey and restores the same one can move the money again', async () => {
+  const w = await world();
+  await w.open();
+  await revokePasskey(w.db, 'pk_owner');
+  assert.equal((await receivingState(w.deps, 'u')).account.yours, false);
+  assert.equal((await receivingProof(w.deps, 'u')).code, 'passkey_required');
+  const back = await enrolPasskey(w.db, { userId: 'u', credentialId: 'cred-owner', publicKey: w.owner.compressed, rpId: 'localhost' });
+  assert.equal(back.id, 'pk_owner', 'the same row, so the account it opened still names it');
+  assert.equal((await receivingState(w.deps, 'u')).account.yours, true);
+  assert.deepEqual((await keyRows(w)).map((k) => [k.name, k.problem, k.signer]), [['Owner', null, true]]);
+  const made = await w.start();
+  const move = await prepareReceivingMove(w.deps, 'u', made.intent.id);
+  assert.equal(move.ok, true, JSON.stringify(move));
+  assert.deepEqual(Object.keys(move.sign).sort(), ['challenge', 'payload', 'rpId']);
 });
 
 test('an owner made an employee keeps a key that can move the money until it is removed; the last working key is never removed', async () => {
