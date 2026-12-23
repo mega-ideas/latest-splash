@@ -19,6 +19,7 @@ import { currentWalletMembers } from '@/lib/server/business-wallet';
 import { exchangeAloneOf } from '@/lib/server/exchange-alone';
 import { makePaymentRecorder } from '@/lib/server/payment-record';
 import { sealAdapter } from '@/lib/server/seal';
+import { keepSealedRecord } from '@/lib/server/sealed-records';
 import { splashControlledAddresses } from '@/lib/payouts/withdrawal-rules';
 import type { TransferDeps } from '@/lib/server/wallet-transfers';
 import type { BatchDeps } from '@/lib/server/wallet-batches';
@@ -86,7 +87,7 @@ export function transferDepsFor(route: WalletRouteLike, env: NodeJS.ProcessEnv =
       const fee = await currentSplashFee({ businessId: normalizeSuiAddress(ctx.account.objectId), kind: kind as 0 | 1 | 2 | 3 | 4, principalMinor });
       return { feeMinor: fee.feeMinor, feesOn: fee.feesOn };
     },
-    paymentRecord: makePaymentRecorder({ seal: sealAdapter, store: storeEncryptedInvoice, env }),
+    paymentRecord: makePaymentRecorder({ seal: sealAdapter, store: storeEncryptedInvoice, keep: keepSealedRecord(db), env }),
     requesterAddresses: async (userId) => (await orgMemberWalletAddresses(db, orgId)).filter((a) => a.userId === userId).map((a) => a.address),
     askPolicy: async () => {
       const { liveSpendContext } = await import('@/lib/server/spend-rules-deps');
@@ -165,7 +166,7 @@ export function batchDepsFor(route: WalletRouteLike, env: NodeJS.ProcessEnv = pr
         // The sealed bundle behind the receipt, made by the server as the payouts route makes it, and failing closed in production.
         const holder = (await listPayoutBeneficiaries(wd)).find((b) => b.id === input.beneficiaryId)?.holderName ?? null;
         if (!holder) return { ok: false, status: 404, code: 'not_found', error: 'No such bank account.' };
-        const record = await makePaymentRecorder({ seal: sealAdapter, store: storeEncryptedInvoice, env })({
+        const record = await makePaymentRecorder({ seal: sealAdapter, store: storeEncryptedInvoice, keep: keepSealedRecord(db), env })({
           orgId,
           transferId: input.clientKey,
           payer: (await wd.companyName()) ?? orgId,
