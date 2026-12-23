@@ -3250,6 +3250,7 @@ export const bscPayouts = pgTable('bsc_payouts', {
   refundDigest: text('refund_digest'),
   refundedMinor: bigint('refunded_minor', { mode: 'bigint' }),
   refundedAt: timestamp('refunded_at', { withTimezone: true }),
+  /** The last alert to ops. What each one said is an `alerted` event. */
   alertedAt: timestamp('alerted_at', { withTimezone: true }),
   /** lib/compliance/travel-rule.ts travelRuleSnapshot, written when the payout is prepared. */
   travelRule: jsonb('travel_rule').notNull(),

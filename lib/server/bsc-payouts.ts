@@ -803,13 +803,33 @@ export type BscPollDeps = {
   alert: (alert: BscPayoutAlert) => Promise<void>;
 };
 
-async function alertOnce(deps: BscPollDeps, row: BscPayoutRow, reason: BscPayoutAlert['reason'], detail: string, deliveryTxHash: string | null = null): Promise<void> {
-  const now = deps.now();
-  const [claimed] = await deps.db.update(bscPayouts).set({ alertedAt: now }).where(and(eq(bscPayouts.id, row.id), sql`${bscPayouts.alertedAt} is null`)).returning({ id: bscPayouts.id });
-  if (!claimed) return;
+async function sendAlert(deps: BscPollDeps, row: BscPayoutRow, reason: BscPayoutAlert['reason'], detail: string, deliveryTxHash: string | null = null): Promise<void> {
   await deps.alert({ kind: 'bsc_payout_review', severity: reason === 'delivery_mismatch' ? 'critical' : 'warning', orgId: row.orgId, payoutId: row.id, intentId: row.intentId, reason, detail, suiDigest: row.suiDigest, deliveryTxHash }).catch((error: unknown) => {
     console.error('[bsc-payouts] alert delivery failed:', error instanceof Error ? error.message : error);
   });
+}
+
+/**
+ * For what every poll finds again: each thing is said once per payout, and
+ * never silences a different one ("late" does not silence "the swap failed").
+ * What was said is kept in the payout's events; its row is locked while that
+ * is read, so two runs at once cannot both say it.
+ */
+async function alertOnce(deps: BscPollDeps, row: BscPayoutRow, reason: BscPayoutAlert['reason'], detail: string): Promise<void> {
+  const now = deps.now();
+  const first = await deps.db.transaction(async (tx) => {
+    await tx.select({ id: bscPayouts.id }).from(bscPayouts).where(eq(bscPayouts.id, row.id)).for('update');
+    const [said] = await tx
+      .select({ id: bscPayoutEvents.id })
+      .from(bscPayoutEvents)
+      .where(and(eq(bscPayoutEvents.orgId, row.orgId), eq(bscPayoutEvents.payoutId, row.id), eq(bscPayoutEvents.action, 'alerted'), sql`${bscPayoutEvents.detail}->>'reason' = ${reason}`, sql`${bscPayoutEvents.detail}->>'detail' = ${detail}`))
+      .limit(1);
+    if (said) return false;
+    await event(tx, { orgId: row.orgId, payoutId: row.id, actor: 'system', action: 'alerted', detail: { reason, detail }, at: now });
+    await tx.update(bscPayouts).set({ alertedAt: now }).where(eq(bscPayouts.id, row.id));
+    return true;
+  });
+  if (first) await sendAlert(deps, row, reason, detail);
 }
 
 async function move(deps: BscPollDeps, row: BscPayoutRow, to: BscPayoutStatus, set: Partial<typeof bscPayouts.$inferInsert>, action: string, detail: Record<string, unknown>): Promise<BscPayoutRow | null> {
@@ -887,8 +907,9 @@ export async function pollBscPayout(deps: BscPollDeps, row: BscPayoutRow): Promi
         return paid ? 'paid' : (row.status as BscPayoutStatus);
       }
       if (reading.state === 'mismatch') {
-        const held = await move(deps, row, 'under_review', { deliveryTxHash: reading.txHash, reviewReason: reading.reason }, 'delivery_mismatch', { deliveryTxHash: reading.txHash, reason: reading.reason });
-        if (held) await alertOnce(deps, held, 'delivery_mismatch', reading.reason, reading.txHash);
+        const held = await move(deps, row, 'under_review', { deliveryTxHash: reading.txHash, reviewReason: reading.reason, alertedAt: now }, 'delivery_mismatch', { deliveryTxHash: reading.txHash, reason: reading.reason });
+        // Only one poll can make that move, and no poll reads the payout after it: always sent, whatever was alerted before.
+        if (held) await sendAlert(deps, held, 'delivery_mismatch', reading.reason, reading.txHash);
         return held ? 'under_review' : (row.status as BscPayoutStatus);
       }
     }

@@ -31,6 +31,7 @@ import {
   confirmBscRefund,
   createBscPayout,
   pollBscPayout,
+  pollBscPayouts,
   previewBscPayout,
   proveBscRecipient,
   requoteBscPayout,
@@ -421,6 +422,32 @@ test("NEAR never delivers by Splash's deadline: delayed, alerted once", async ()
   assert.equal(await pollBscPayout(w.poll, await row(w, p.id)), 'delayed');
   assert.equal(w.alerts.filter((a) => a.reason === 'delayed').length, 1);
   assert.equal(bscPayoutLine(await row(w, p.id)).state, 'Delayed, we are checking');
+});
+
+test('an earlier alert never silences a later, different one: late, then failed, then a refund not seen, then a wrong delivery', async () => {
+  const w = await world({ reader: { delivery: async () => ({ state: 'mismatch', txHash: TX, reason: 'another token' }) } });
+  const r = await supplier(w);
+  const made = await payout(w, r.id);
+  const p = await row(w, made.payout.id);
+  await bscPayoutExecuted(w.deps, storedRequest(p, { executedDigest: 'digest_payment' }));
+  const says = async (answer) => {
+    w.route.statuses.set(p.depositAddress, answer);
+    const before = w.alerts.length;
+    // Two runs at once, then a third: each thing is said one time.
+    await Promise.all([pollBscPayouts(w.poll), pollBscPayouts(w.poll)]);
+    await pollBscPayouts(w.poll);
+    return w.alerts.slice(before).map((x) => [x.severity, x.reason]);
+  };
+  w.setNow(new Date(p.quoteDeadline.getTime() + 1));
+  assert.deepEqual(await says({ status: 'PROCESSING', swapDetails: {} }), [['warning', 'delayed']]);
+  assert.deepEqual(await says({ status: 'FAILED', swapDetails: {} }), [['warning', 'delayed']]);
+  assert.match(w.alerts.at(-1).detail, /swap failed/);
+  assert.deepEqual(await says({ status: 'REFUNDED', swapDetails: { originChainTxHashes: [{ hash: 'digest_unseen' }], destinationChainTxHashes: [] } }), [['warning', 'refund_unseen']]);
+  // Going back to something already said is not said again.
+  assert.deepEqual(await says({ status: 'PROCESSING', swapDetails: {} }), []);
+  assert.deepEqual(await says({ status: 'SUCCESS', swapDetails: { originChainTxHashes: [], destinationChainTxHashes: [{ hash: TX }] } }), [['critical', 'delivery_mismatch']]);
+  assert.deepEqual([w.alerts.at(-1).payoutId, w.alerts.at(-1).deliveryTxHash], [p.id, TX]);
+  assert.equal((await row(w, p.id)).status, 'under_review');
 });
 
 test('a supplier contract is paid only once proven or confirmed as an exchange deposit address; the proof is the address signing', async () => {
