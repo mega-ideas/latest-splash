@@ -120,6 +120,18 @@ const ALLOWED = {
       { pattern: /\bE_LAST_ASSET\b/g, label: 'E_LAST_ASSET' },
     ],
   },
+  // Audit 21 Dec 2026, item 6. The one addition a ComplianceCap may make:
+  // putting a payee on the DENIED list stops money moving, so it is a
+  // tightening. It writes only that table (`denied_recipients.add`), which
+  // no NEVER pattern matches; taking an address off is `admin_allow_recipient`
+  // (AdminCap and a quorum), which does not take this cap.
+  deny_recipient: {
+    why: 'puts a payee on the denied-recipients list, which only stops payments',
+    require: [
+      { pattern: /\bdenied_recipients\s*\.\s*add\s*\(/g, label: 'denied_recipients.add(' },
+      { pattern: /\bE_ALREADY_DENIED\b/g, label: 'E_ALREADY_DENIED' },
+    ],
+  },
   cancel_registry_addition: {
     why: 'withdraws an announced registry addition before it takes effect',
     require: [{ pattern: /\bpending_additions\s*\.\s*remove\s*\(/g, label: 'pending_additions.remove(' }],
@@ -140,6 +152,7 @@ const HELPERS = new Set(['assert_compliance_cap', 'find_pending', 'registry_set'
 const NEVER = [
   { pattern: /\binsert\s*\(/, why: 'adding a venue or a registry entry is a loosening — admin_allow_pool, or the 24-hour activate_addition' },
   { pattern: /\bpush_back\s*\(/, why: 'adding to a list is a loosening' },
+  { pattern: /\bdenied_recipients\s*\.\s*remove\s*\(/, why: 'taking a payee off the denied list is a loosening: use admin_allow_recipient' },
   { pattern: /\bpaused\s*=(?!=)(?!\s*true\s*;)/, why: 'anything but `true` written to paused can resume settlement — use admin_set_paused' },
   { pattern: /&\s*mut\s+[\w.]*\bpaused\b/, why: 'a mutable borrow of paused can resume settlement' },
 ];

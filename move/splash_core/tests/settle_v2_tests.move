@@ -18,6 +18,9 @@
 #[allow(implicit_const_copy)]
 module splash_core::settle_v2_tests;
 
+use splash_core::test_clock::advance_ms;
+use fun advance_ms as sui::clock::Clock.advance_ms;
+
 use splash_core::audit_anchor;
 use splash_core::address_registry;
 use splash_core::business_account::{Self, BusinessAccount};
@@ -128,7 +131,7 @@ macro fun with_intent(
 fun advance(s: &mut Scenario, ms: u64) {
     s.next_tx(h::owner_1());
     let mut c = s.take_shared<Clock>();
-    c.increment_for_testing(ms);
+    c.advance_ms(ms);
     ts::return_shared(c);
 }
 
@@ -305,7 +308,7 @@ fun register<T>(s: &mut Scenario, registry: u8) {
         let mut config = s.take_shared<ComplianceConfig>();
         let c = s.take_shared<Clock>();
         let admin = business_account::admin_cap_for_testing(s.ctx());
-        compliance_config::propose_addition<T>(&admin, &mut config, registry, gov_keys(), gov_weights(), 2, &c, s.ctx());
+        compliance_config::propose_addition_for_testing<T>(&admin, &mut config, registry, gov_keys(), gov_weights(), 2, &c, s.ctx());
         business_account::destroy_admin_cap_for_testing(admin);
         ts::return_shared(c);
         ts::return_shared(config);
@@ -388,7 +391,7 @@ fun the_wallet_pays_its_own_intent_by_coin() {
         assert_eq!(payment_intent::status(&intent), payment_intent::status_confirmed());
         assert_eq!(business_account::daily_spent(account, c), h::amount());
         assert_eq!(business_account::monthly_spent(account, c), h::amount());
-        payment_intent::delete_finalized(intent);
+        payment_intent::delete_finalized(intent, s.ctx());
     });
     assert_coin_at(&mut s, h::recipient(), h::amount());
     s.end();
@@ -419,7 +422,7 @@ fun the_wallet_pays_from_a_redeemed_withdrawal() {
         audit_anchor::anchor(receipt, HASH, BLOB, c, ctx);
         assert_eq!(payment_intent::status(&intent), payment_intent::status_confirmed());
         assert_eq!(business_account::daily_spent(account, c), h::amount());
-        payment_intent::delete_finalized(intent);
+        payment_intent::delete_finalized(intent, s.ctx());
     });
     assert_coin_at(&mut s, h::recipient(), h::amount());
     assert_eq!(ts::settled_balance<USDC>(h::wallet()), 7);
@@ -478,7 +481,7 @@ fun the_wallet_pays_an_intent_an_app_opened() {
         assert_eq!(id, object::id(&intent));
         assert_eq!(status, payment_intent::status_confirmed());
         assert_eq!(path, payment_intent::path_business_wallet());
-        payment_intent::delete_finalized(intent);
+        payment_intent::delete_finalized_by_wallet(intent, account, ctx);
     });
     assert_coin_at(&mut s, SUPPLIER_WALLET, h::amount());
     s.end();
@@ -604,8 +607,7 @@ fun the_same_wallet_cannot_charge_another_account() {
     s.next_tx(h::founder());
     {
         let ctx = s.ctx();
-        let mut c = clock::create_for_testing(ctx);
-        c.set_for_testing(h::day());
+        let c = splash_core::test_clock::new_at(h::day(), ctx);
         business_account::submit_application(b"SSM-202409099999".to_string(), b"bafy-kyb-b".to_string(), &c, ctx);
         c.destroy_for_testing();
     };
@@ -642,7 +644,7 @@ fun the_same_wallet_cannot_charge_another_account() {
         let ctx = s.ctx();
         let mut intent = h::wallet_intent(&mut account_a, &config, 1, h::amount(), &c, ctx);
         pay(&mut intent, &mut account_b, &config, h::amount(), h::settle_by(&c), &c, ctx);
-        payment_intent::delete_finalized(intent);
+        payment_intent::delete_finalized(intent, s.ctx());
         ts::return_shared(c);
         ts::return_shared(config);
         ts::return_shared(account_b);
@@ -662,10 +664,10 @@ fun one_ms_before_settle_by_pays() {
         let settle_by = c.timestamp_ms() + 1;
         let mut intent = h::wallet_intent(account, config, 1, h::amount(), c, ctx);
         pay(&mut intent, account, config, h::amount(), settle_by, c, ctx);
-        payment_intent::delete_finalized(intent);
+        payment_intent::delete_finalized(intent, ctx);
         let mut second = h::wallet_intent(account, config, 2, h::amount(), c, ctx);
         pay_balance(&mut second, account, config, h::amount(), settle_by, c, ctx);
-        payment_intent::delete_finalized(second);
+        payment_intent::delete_finalized(second, s.ctx());
     });
     s.end();
 }
@@ -681,7 +683,7 @@ fun at_settle_by_the_coin_path_aborts() {
         let settle_by = c.timestamp_ms() + 1_000;
         c.set_for_testing(settle_by);
         pay(&mut intent, account, config, h::amount(), settle_by, c, ctx);
-        payment_intent::delete_finalized(intent);
+        payment_intent::delete_finalized(intent, s.ctx());
     });
     s.end();
 }
@@ -695,7 +697,7 @@ fun at_settle_by_the_balance_path_aborts() {
         let mut intent = h::wallet_intent(account, config, 1, h::amount(), c, ctx);
         let settle_by = c.timestamp_ms();
         pay_balance(&mut intent, account, config, h::amount(), settle_by, c, ctx);
-        payment_intent::delete_finalized(intent);
+        payment_intent::delete_finalized(intent, s.ctx());
     });
     s.end();
 }
@@ -710,7 +712,7 @@ fun at_settle_by_the_cross_chain_path_aborts() {
         let settle_by = c.timestamp_ms();
         let (coin, obligation) = release(&mut intent, account, config, h::amount(), settle_by, c, ctx);
         burn(coin, obligation);
-        payment_intent::delete_finalized(intent);
+        payment_intent::delete_finalized(intent, s.ctx());
     });
     s.end();
 }
@@ -727,7 +729,7 @@ fun a_paid_intent_cannot_be_paid_again() {
         let mut intent = h::wallet_intent(account, config, 1, h::amount(), c, ctx);
         pay(&mut intent, account, config, h::amount(), h::settle_by(c), c, ctx);
         pay_balance(&mut intent, account, config, h::amount(), h::settle_by(c), c, ctx);
-        payment_intent::delete_finalized(intent);
+        payment_intent::delete_finalized(intent, s.ctx());
     });
     s.end();
 }
@@ -755,7 +757,7 @@ fun at_expiry_the_intent_cannot_be_paid() {
         let expires_at = payment_intent::expires_at(&intent);
         c.set_for_testing(expires_at);
         pay(&mut intent, account, config, h::amount(), expires_at + QUOTE_MS, c, ctx);
-        payment_intent::delete_finalized(intent);
+        payment_intent::delete_finalized(intent, s.ctx());
     });
     s.end();
 }
@@ -770,7 +772,7 @@ fun one_ms_before_expiry_the_intent_pays() {
         c.set_for_testing(expires_at - 1);
         pay(&mut intent, account, config, h::amount(), expires_at, c, ctx);
         assert_eq!(payment_intent::status(&intent), payment_intent::status_confirmed());
-        payment_intent::delete_finalized(intent);
+        payment_intent::delete_finalized(intent, s.ctx());
     });
     s.end();
 }
@@ -884,7 +886,7 @@ fun a_coin_of_another_type_cannot_pay() {
     tx!(&mut s, h::wallet(), |account, config, c, ctx| {
         let mut intent = h::wallet_intent(account, config, 1, h::amount(), c, ctx);
         pay_in<SCAM>(&mut intent, account, config, 1_000 * h::amount(), h::settle_by(c), c, ctx);
-        payment_intent::delete_finalized(intent);
+        payment_intent::delete_finalized(intent, s.ctx());
     });
     s.end();
 }
@@ -899,7 +901,7 @@ fun another_accepted_asset_cannot_pay_a_usdc_intent() {
     tx!(&mut s, h::wallet(), |account, config, c, ctx| {
         let mut intent = h::wallet_intent(account, config, 1, h::amount(), c, ctx);
         pay_balance_in<USDC_V2>(&mut intent, account, config, h::amount(), h::settle_by(c), c, ctx);
-        payment_intent::delete_finalized(intent);
+        payment_intent::delete_finalized(intent, s.ctx());
     });
     s.end();
 }
@@ -927,12 +929,12 @@ fun an_owner_freeze_stops_the_wallet_path() {
 fun an_admin_freeze_stops_the_balance_path() {
     let mut s = h::setup();
     open_shared(&mut s, 1, payment_intent::kind_bank_payout(), h::recipient(), h::amount());
-    s.next_tx(h::owner_1());
+    s.next_tx(h::wallet());
     {
         let mut account = s.take_shared<BusinessAccount>();
         let mut areg = s.take_shared<address_registry::Registry>();
         let admin = business_account::admin_cap_for_testing(s.ctx());
-        business_account::admin_freeze(&admin, &mut account, &mut areg, s.ctx());
+        business_account::admin_freeze(&admin, &mut account, &mut areg, h::keys(), h::weights(), h::threshold(), s.ctx());
         business_account::destroy_admin_cap_for_testing(admin);
         ts::return_shared(areg);
         ts::return_shared(account);
@@ -989,7 +991,7 @@ fun underpay_by_one_unit_aborts_on_the_coin_path() {
     tx!(&mut s, h::wallet(), |account, config, c, ctx| {
         let mut intent = h::wallet_intent(account, config, 1, h::amount(), c, ctx);
         pay(&mut intent, account, config, h::amount() - 1, h::settle_by(c), c, ctx);
-        payment_intent::delete_finalized(intent);
+        payment_intent::delete_finalized(intent, s.ctx());
     });
     s.end();
 }
@@ -1001,7 +1003,7 @@ fun underpay_by_one_unit_aborts_on_the_balance_path() {
     tx!(&mut s, h::wallet(), |account, config, c, ctx| {
         let mut intent = h::wallet_intent(account, config, 1, h::amount(), c, ctx);
         pay_balance(&mut intent, account, config, h::amount() - 1, h::settle_by(c), c, ctx);
-        payment_intent::delete_finalized(intent);
+        payment_intent::delete_finalized(intent, s.ctx());
     });
     s.end();
 }
@@ -1015,7 +1017,7 @@ fun overpay_by_coin_refunds_the_wallet_address_balance() {
     tx!(&mut s, h::wallet(), |account, config, c, ctx| {
         let mut intent = h::wallet_intent(account, config, 1, h::amount(), c, ctx);
         pay(&mut intent, account, config, h::amount() + 12_345, h::settle_by(c), c, ctx);
-        payment_intent::delete_finalized(intent);
+        payment_intent::delete_finalized(intent, s.ctx());
     });
     s.next_tx(h::wallet());
     assert_eq!(ts::settled_balance<USDC>(h::wallet()), 12_345);
@@ -1030,7 +1032,7 @@ fun overpay_from_balance_refunds_the_wallet_address_balance() {
     tx!(&mut s, h::wallet(), |account, config, c, ctx| {
         let mut intent = h::wallet_intent(account, config, 1, h::amount(), c, ctx);
         pay_balance(&mut intent, account, config, h::amount() + 9, h::settle_by(c), c, ctx);
-        payment_intent::delete_finalized(intent);
+        payment_intent::delete_finalized(intent, s.ctx());
     });
     s.next_tx(h::wallet());
     assert_eq!(ts::settled_balance<USDC>(h::wallet()), 9);
@@ -1046,7 +1048,7 @@ fun an_exact_payment_from_balance_leaves_no_change() {
     tx!(&mut s, h::wallet(), |account, config, c, ctx| {
         let mut intent = h::wallet_intent(account, config, 1, h::amount(), c, ctx);
         pay_balance(&mut intent, account, config, h::amount(), h::settle_by(c), c, ctx);
-        payment_intent::delete_finalized(intent);
+        payment_intent::delete_finalized(intent, s.ctx());
     });
     s.next_tx(h::wallet());
     assert_eq!(ts::settled_balance<USDC>(h::wallet()), 0);
@@ -1062,7 +1064,7 @@ fun deliver(s: &mut Scenario, kind: u8, to: address, from_balance: bool) {
         let mut intent = h::wallet_intent_of_kind(account, config, 1, kind, to, h::amount(), c, ctx);
         if (from_balance) pay_balance(&mut intent, account, config, h::amount(), h::settle_by(c), c, ctx)
         else pay(&mut intent, account, config, h::amount(), h::settle_by(c), c, ctx);
-        payment_intent::delete_finalized(intent);
+        payment_intent::delete_finalized(intent, s.ctx());
     });
 }
 
@@ -1173,8 +1175,8 @@ fun intent_confirmed_reports_the_wallet_path_on_both_paths() {
         assert_eq!(commitment, h::commitment());
         assert_eq!(status, payment_intent::status_confirmed());
 
-        payment_intent::delete_finalized(first);
-        payment_intent::delete_finalized(second);
+        payment_intent::delete_finalized(first, ctx);
+        payment_intent::delete_finalized(second, ctx);
     });
     s.end();
 }
@@ -1191,7 +1193,7 @@ fun exactly_the_tier_3_per_transfer_cap_settles() {
         pay(&mut intent, account, config, TIER_3_CAP, h::settle_by(c), c, ctx);
         assert_eq!(business_account::daily_spent(account, c), TIER_3_CAP);
         assert_eq!(business_account::daily_remaining(account, c), 0);
-        payment_intent::delete_finalized(intent);
+        payment_intent::delete_finalized(intent, ctx);
     });
     s.end();
 }
@@ -1204,7 +1206,7 @@ fun one_unit_over_the_tier_3_per_transfer_cap_aborts() {
     tx!(&mut s, h::wallet(), |account, config, c, ctx| {
         let mut intent = h::wallet_intent_of_kind(account, config, 1, payment_intent::kind_wallet(), SUPPLIER_WALLET, TIER_3_CAP + 1, c, ctx);
         pay_balance(&mut intent, account, config, TIER_3_CAP + 1, h::settle_by(c), c, ctx);
-        payment_intent::delete_finalized(intent);
+        payment_intent::delete_finalized(intent, ctx);
     });
     s.end();
 }
@@ -1224,7 +1226,7 @@ fun the_same_payment_settles_a_tier_up() {
         let mut intent = h::wallet_intent_of_kind(account, config, 1, payment_intent::kind_wallet(), SUPPLIER_WALLET, TIER_3_CAP + 1, c, ctx);
         pay_balance(&mut intent, account, config, TIER_3_CAP + 1, h::settle_by(c), c, ctx);
         assert_eq!(business_account::daily_spent(account, c), TIER_3_CAP + 1);
-        payment_intent::delete_finalized(intent);
+        payment_intent::delete_finalized(intent, ctx);
     });
     s.end();
 }
@@ -1238,7 +1240,7 @@ fun one_unit_over_the_per_transfer_cap_aborts_cross_chain() {
         let mut intent = cross_chain_intent(account, config, 1, TIER_3_CAP + 1, c, ctx);
         let (coin, obligation) = release(&mut intent, account, config, TIER_3_CAP + 1, h::settle_by(c), c, ctx);
         burn(coin, obligation);
-        payment_intent::delete_finalized(intent);
+        payment_intent::delete_finalized(intent, ctx);
     });
     s.end();
 }
@@ -1255,14 +1257,14 @@ fun the_daily_window_counts_both_wallet_paths() {
         let mut second = h::wallet_intent_of_kind(account, config, 2, payment_intent::kind_splash_business(), OTHER_BUSINESS, 5_000 * USD, c, ctx);
         pay_balance(&mut second, account, config, 5_000 * USD, h::settle_by(c), c, ctx);
         assert_eq!(business_account::daily_spent(account, c), TIER_3_CAP);
-        payment_intent::delete_finalized(first);
-        payment_intent::delete_finalized(second);
+        payment_intent::delete_finalized(first, ctx);
+        payment_intent::delete_finalized(second, ctx);
     });
     advance(&mut s, HOUR);
     tx!(&mut s, h::wallet(), |account, config, c, ctx| {
         let mut third = h::wallet_intent_of_kind(account, config, 3, payment_intent::kind_wallet(), SUPPLIER_WALLET, USD, c, ctx);
         pay(&mut third, account, config, USD, h::settle_by(c), c, ctx);
-        payment_intent::delete_finalized(third);
+        payment_intent::delete_finalized(third, ctx);
     });
     s.end();
 }
@@ -1278,8 +1280,8 @@ fun the_daily_window_counts_cross_chain_releases() {
         let mut second = cross_chain_intent(account, config, 2, USD, c, ctx);
         let (coin, obligation) = release(&mut second, account, config, USD, h::settle_by(c), c, ctx);
         burn(coin, obligation);
-        payment_intent::delete_finalized(first);
-        payment_intent::delete_finalized(second);
+        payment_intent::delete_finalized(first, ctx);
+        payment_intent::delete_finalized(second, ctx);
     });
     s.end();
 }
@@ -1291,7 +1293,7 @@ fun the_daily_window_returns_after_a_day() {
     tx!(&mut s, h::wallet(), |account, config, c, ctx| {
         let mut first = h::wallet_intent_of_kind(account, config, 1, payment_intent::kind_wallet(), SUPPLIER_WALLET, TIER_3_CAP, c, ctx);
         pay(&mut first, account, config, TIER_3_CAP, h::settle_by(c), c, ctx);
-        payment_intent::delete_finalized(first);
+        payment_intent::delete_finalized(first, ctx);
     });
     advance(&mut s, h::day());
     tx!(&mut s, h::wallet(), |account, config, c, ctx| {
@@ -1299,7 +1301,7 @@ fun the_daily_window_returns_after_a_day() {
         pay_balance(&mut second, account, config, TIER_3_CAP, h::settle_by(c), c, ctx);
         assert_eq!(business_account::daily_spent(account, c), TIER_3_CAP);
         assert_eq!(business_account::monthly_spent(account, c), 2 * TIER_3_CAP);
-        payment_intent::delete_finalized(second);
+        payment_intent::delete_finalized(second, ctx);
     });
     s.end();
 }
@@ -1314,7 +1316,7 @@ fun a_1_usdc_wallet_transfer_settles() {
     tx!(&mut s, h::wallet(), |account, config, c, ctx| {
         let mut intent = h::wallet_intent_of_kind(account, config, 1, payment_intent::kind_wallet(), SUPPLIER_WALLET, USD, c, ctx);
         pay(&mut intent, account, config, USD, h::settle_by(c), c, ctx);
-        payment_intent::delete_finalized(intent);
+        payment_intent::delete_finalized(intent, ctx);
     });
     assert_coin_at(&mut s, SUPPLIER_WALLET, USD);
     s.end();
@@ -1327,7 +1329,7 @@ fun a_1_usdc_splash_business_payment_settles() {
     tx!(&mut s, h::wallet(), |account, config, c, ctx| {
         let mut intent = h::wallet_intent_of_kind(account, config, 1, payment_intent::kind_splash_business(), OTHER_BUSINESS, USD, c, ctx);
         pay_balance(&mut intent, account, config, USD, h::settle_by(c), c, ctx);
-        payment_intent::delete_finalized(intent);
+        payment_intent::delete_finalized(intent, ctx);
     });
     s.next_tx(OTHER_BUSINESS);
     assert_eq!(ts::settled_balance<USDC>(OTHER_BUSINESS), USD);
@@ -1343,7 +1345,7 @@ fun a_1_usdc_cross_chain_payment_releases() {
         let (coin, obligation) = release(&mut intent, account, config, USD, h::settle_by(c), c, ctx);
         assert_eq!(coin.value(), USD);
         burn(coin, obligation);
-        payment_intent::delete_finalized(intent);
+        payment_intent::delete_finalized(intent, ctx);
     });
     s.end();
 }
@@ -1404,7 +1406,7 @@ fun a_bank_payout_at_a_raised_compliance_floor_settles() {
     tx!(&mut s, h::wallet(), |account, config, c, ctx| {
         let mut intent = h::wallet_intent(account, config, 1, 150 * USD, c, ctx);
         pay(&mut intent, account, config, 150 * USD, h::settle_by(c), c, ctx);
-        payment_intent::delete_finalized(intent);
+        payment_intent::delete_finalized(intent, ctx);
     });
     assert_coin_at(&mut s, h::recipient(), 150 * USD);
     s.end();
@@ -1476,7 +1478,7 @@ fun a_raised_compliance_floor_does_not_apply_to_a_wallet_transfer() {
     tx!(&mut s, h::wallet(), |account, config, c, ctx| {
         let mut intent = h::wallet_intent_of_kind(account, config, 1, payment_intent::kind_wallet(), SUPPLIER_WALLET, USD, c, ctx);
         pay(&mut intent, account, config, USD, h::settle_by(c), c, ctx);
-        payment_intent::delete_finalized(intent);
+        payment_intent::delete_finalized(intent, ctx);
     });
     assert_coin_at(&mut s, SUPPLIER_WALLET, USD);
     s.end();
@@ -1517,7 +1519,7 @@ fun a_bank_payout_at_the_tier_ceiling_settles() {
     tx!(&mut s, h::wallet(), |account, config, c, ctx| {
         let mut intent = h::wallet_intent(account, config, 1, TIER_3_CAP, c, ctx);
         pay(&mut intent, account, config, TIER_3_CAP, h::settle_by(c), c, ctx);
-        payment_intent::delete_finalized(intent);
+        payment_intent::delete_finalized(intent, ctx);
     });
     assert_coin_at(&mut s, h::recipient(), TIER_3_CAP);
     s.end();
@@ -1530,7 +1532,7 @@ fun a_bank_payout_of_exactly_99_usdc_settles() {
     tx!(&mut s, h::wallet(), |account, config, c, ctx| {
         let mut intent = h::wallet_intent(account, config, 1, 99 * USD, c, ctx);
         pay_balance(&mut intent, account, config, 99 * USD, h::settle_by(c), c, ctx);
-        payment_intent::delete_finalized(intent);
+        payment_intent::delete_finalized(intent, ctx);
     });
     assert_coin_at(&mut s, h::recipient(), 99 * USD);
     s.end();
@@ -1547,7 +1549,7 @@ fun a_cross_chain_intent_cannot_take_the_coin_path() {
     tx!(&mut s, h::wallet(), |account, config, c, ctx| {
         let mut intent = cross_chain_intent(account, config, 1, h::amount(), c, ctx);
         pay(&mut intent, account, config, h::amount(), h::settle_by(c), c, ctx);
-        payment_intent::delete_finalized(intent);
+        payment_intent::delete_finalized(intent, ctx);
     });
     s.end();
 }
@@ -1559,7 +1561,7 @@ fun a_cross_chain_intent_cannot_take_the_balance_path() {
     tx!(&mut s, h::wallet(), |account, config, c, ctx| {
         let mut intent = cross_chain_intent(account, config, 1, h::amount(), c, ctx);
         pay_balance(&mut intent, account, config, h::amount(), h::settle_by(c), c, ctx);
-        payment_intent::delete_finalized(intent);
+        payment_intent::delete_finalized(intent, ctx);
     });
     s.end();
 }
@@ -1607,7 +1609,7 @@ fun cross_chain_release_returns_the_coin_and_a_matching_obligation() {
         assert_eq!(path, payment_intent::path_business_wallet());
 
         coin::burn_for_testing(coin);
-        payment_intent::delete_finalized(intent);
+        payment_intent::delete_finalized(intent, ctx);
     });
     // Nothing reached the mint recipient's Sui address.
     s.next_tx(MINT_RECIPIENT);
@@ -1626,7 +1628,7 @@ fun cross_chain_overpay_refunds_the_wallet_address_balance() {
         let (coin, obligation) = release(&mut intent, account, config, h::amount() + 4 * USD, h::settle_by(c), c, ctx);
         assert_eq!(coin.value(), h::amount());
         burn(coin, obligation);
-        payment_intent::delete_finalized(intent);
+        payment_intent::delete_finalized(intent, ctx);
     });
     s.next_tx(h::wallet());
     assert_eq!(ts::settled_balance<USDC>(h::wallet()), 4 * USD);
@@ -1642,7 +1644,7 @@ fun cross_chain_underpay_aborts() {
         let mut intent = cross_chain_intent(account, config, 1, h::amount(), c, ctx);
         let (coin, obligation) = release(&mut intent, account, config, h::amount() - 1, h::settle_by(c), c, ctx);
         burn(coin, obligation);
-        payment_intent::delete_finalized(intent);
+        payment_intent::delete_finalized(intent, ctx);
     });
     s.end();
 }
@@ -1668,7 +1670,7 @@ fun cross_chain_in_another_coin_aborts() {
         audit_anchor::anchor(receipt, HASH, BLOB, c, ctx);
         let (_, _, _, _, _, _, _, _) = payment_intent::unpack_bridge_obligation_for_testing(obligation);
         coin::burn_for_testing(coin);
-        payment_intent::delete_finalized(intent);
+        payment_intent::delete_finalized(intent, ctx);
     });
     s.end();
 }
@@ -1698,7 +1700,7 @@ fun a_wallet_kind_intent_cannot_take_the_cross_chain_path() {
         let mut intent = h::wallet_intent_of_kind(account, config, 1, payment_intent::kind_wallet(), SUPPLIER_WALLET, h::amount(), c, ctx);
         let (coin, obligation) = release(&mut intent, account, config, h::amount(), h::settle_by(c), c, ctx);
         burn(coin, obligation);
-        payment_intent::delete_finalized(intent);
+        payment_intent::delete_finalized(intent, ctx);
     });
     s.end();
 }
@@ -1712,7 +1714,7 @@ fun a_bank_payout_cannot_take_the_cross_chain_path() {
         let mut intent = h::wallet_intent(account, config, 1, h::amount(), c, ctx);
         let (coin, obligation) = release(&mut intent, account, config, h::amount(), h::settle_by(c), c, ctx);
         burn(coin, obligation);
-        payment_intent::delete_finalized(intent);
+        payment_intent::delete_finalized(intent, ctx);
     });
     s.end();
 }
@@ -1728,14 +1730,14 @@ fun with_no_adapter_registered_the_obligation_cannot_be_discharged() {
     tx!(&mut s, h::wallet(), |account, config, c, ctx| {
         let mut intent = cross_chain_intent(account, config, 1, h::amount(), c, ctx);
         let (coin, obligation) = release(&mut intent, account, config, h::amount(), h::settle_by(c), c, ctx);
-        let (_, _, _, _, _, _) = payment_intent::discharge_bridge_obligation<TestBridge, USDC>(
+        let (coin, _, _, _, _, _, _) = payment_intent::discharge_bridge_obligation<TestBridge, USDC>(
             TestBridge {},
             config,
             obligation,
-            &coin,
+            coin,
         );
         coin::burn_for_testing(coin);
-        payment_intent::delete_finalized(intent);
+        payment_intent::delete_finalized(intent, ctx);
     });
     s.end();
 }
@@ -1752,7 +1754,7 @@ macro fun with_release(
         let mut intent = cross_chain_intent(account, config, 1, h::amount(), c, ctx);
         let (coin, obligation) = release(&mut intent, account, config, h::amount(), h::settle_by(c), c, ctx);
         $body(&mut intent, config, coin, obligation, ctx);
-        payment_intent::delete_finalized(intent);
+        payment_intent::delete_finalized(intent, ctx);
     });
 }
 
@@ -1764,8 +1766,8 @@ macro fun with_release(
 fun a_registered_adapter_discharges_with_the_released_coin() {
     let mut s = h::setup();
     with_release!(&mut s, |intent, config, coin, obligation, _ctx| {
-        let (intent_id, amount, domain, mint_recipient, max_fee, min_finality) =
-            payment_intent::discharge_bridge_obligation<TestBridge, USDC>(TestBridge {}, config, obligation, &coin);
+        let (coin, intent_id, amount, domain, mint_recipient, max_fee, min_finality) =
+            payment_intent::discharge_bridge_obligation<TestBridge, USDC>(TestBridge {}, config, obligation, coin);
         assert_eq!(intent_id, object::id(intent));
         assert_eq!(amount, payment_intent::amount_usd(intent));
         assert_eq!(amount, coin.value());
@@ -1788,8 +1790,8 @@ fun a_different_coin_of_equal_value_cannot_discharge() {
     let mut s = h::setup();
     with_release!(&mut s, |_intent, config, coin, obligation, ctx| {
         let decoy = h::usdc(h::amount(), ctx);
-        let (_, _, _, _, _, _) =
-            payment_intent::discharge_bridge_obligation<TestBridge, USDC>(TestBridge {}, config, obligation, &decoy);
+        let (decoy, _, _, _, _, _, _) =
+            payment_intent::discharge_bridge_obligation<TestBridge, USDC>(TestBridge {}, config, obligation, decoy);
         coin::burn_for_testing(decoy);
         coin::burn_for_testing(coin);
     });
@@ -1803,8 +1805,8 @@ fun a_coin_of_a_different_amount_cannot_discharge() {
     let mut s = h::setup();
     with_release!(&mut s, |_intent, config, coin, obligation, ctx| {
         let decoy = h::usdc(h::amount() - 1, ctx);
-        let (_, _, _, _, _, _) =
-            payment_intent::discharge_bridge_obligation<TestBridge, USDC>(TestBridge {}, config, obligation, &decoy);
+        let (decoy, _, _, _, _, _, _) =
+            payment_intent::discharge_bridge_obligation<TestBridge, USDC>(TestBridge {}, config, obligation, decoy);
         coin::burn_for_testing(decoy);
         coin::burn_for_testing(coin);
     });
@@ -1820,8 +1822,8 @@ fun the_released_coin_with_part_split_off_cannot_discharge() {
     with_release!(&mut s, |_intent, config, coin, obligation, ctx| {
         let mut coin = coin;
         let skimmed = coin.split(1, ctx);
-        let (_, _, _, _, _, _) =
-            payment_intent::discharge_bridge_obligation<TestBridge, USDC>(TestBridge {}, config, obligation, &coin);
+        let (coin, _, _, _, _, _, _) =
+            payment_intent::discharge_bridge_obligation<TestBridge, USDC>(TestBridge {}, config, obligation, coin);
         coin::burn_for_testing(skimmed);
         coin::burn_for_testing(coin);
     });
@@ -1836,8 +1838,8 @@ fun the_released_coin_topped_up_cannot_discharge() {
     with_release!(&mut s, |_intent, config, coin, obligation, ctx| {
         let mut coin = coin;
         coin.join(h::usdc(1, ctx));
-        let (_, _, _, _, _, _) =
-            payment_intent::discharge_bridge_obligation<TestBridge, USDC>(TestBridge {}, config, obligation, &coin);
+        let (coin, _, _, _, _, _, _) =
+            payment_intent::discharge_bridge_obligation<TestBridge, USDC>(TestBridge {}, config, obligation, coin);
         coin::burn_for_testing(coin);
     });
     s.end();
@@ -1856,14 +1858,14 @@ fun two_released_coins_cannot_be_swapped_between_obligations() {
         let mut second = cross_chain_intent(account, config, 2, h::amount(), c, ctx);
         let (coin_1, obligation_1) = release(&mut first, account, config, h::amount(), h::settle_by(c), c, ctx);
         let (coin_2, obligation_2) = release(&mut second, account, config, h::amount(), h::settle_by(c), c, ctx);
-        let (_, _, _, _, _, _) =
-            payment_intent::discharge_bridge_obligation<TestBridge, USDC>(TestBridge {}, config, obligation_1, &coin_2);
-        let (_, _, _, _, _, _) =
-            payment_intent::discharge_bridge_obligation<TestBridge, USDC>(TestBridge {}, config, obligation_2, &coin_1);
+        let (coin_2, _, _, _, _, _, _) =
+            payment_intent::discharge_bridge_obligation<TestBridge, USDC>(TestBridge {}, config, obligation_1, coin_2);
+        let (coin_1, _, _, _, _, _, _) =
+            payment_intent::discharge_bridge_obligation<TestBridge, USDC>(TestBridge {}, config, obligation_2, coin_1);
         coin::burn_for_testing(coin_1);
         coin::burn_for_testing(coin_2);
-        payment_intent::delete_finalized(first);
-        payment_intent::delete_finalized(second);
+        payment_intent::delete_finalized(first, ctx);
+        payment_intent::delete_finalized(second, ctx);
     });
     s.end();
 }
@@ -1875,8 +1877,8 @@ fun two_released_coins_cannot_be_swapped_between_obligations() {
 fun an_unregistered_adapter_cannot_discharge_beside_a_registered_one() {
     let mut s = h::setup();
     with_release!(&mut s, |_intent, config, coin, obligation, _ctx| {
-        let (_, _, _, _, _, _) =
-            payment_intent::discharge_bridge_obligation<RogueBridge, USDC>(RogueBridge {}, config, obligation, &coin);
+        let (coin, _, _, _, _, _, _) =
+            payment_intent::discharge_bridge_obligation<RogueBridge, USDC>(RogueBridge {}, config, obligation, coin);
         coin::burn_for_testing(coin);
     });
     s.end();
@@ -1892,10 +1894,10 @@ fun a_removed_adapter_cannot_discharge() {
     tx!(&mut s, h::wallet(), |account, config, c, ctx| {
         let mut intent = cross_chain_intent(account, config, 1, h::amount(), c, ctx);
         let (coin, obligation) = release(&mut intent, account, config, h::amount(), h::settle_by(c), c, ctx);
-        let (_, _, _, _, _, _) =
-            payment_intent::discharge_bridge_obligation<TestBridge, USDC>(TestBridge {}, config, obligation, &coin);
+        let (coin, _, _, _, _, _, _) =
+            payment_intent::discharge_bridge_obligation<TestBridge, USDC>(TestBridge {}, config, obligation, coin);
         coin::burn_for_testing(coin);
-        payment_intent::delete_finalized(intent);
+        payment_intent::delete_finalized(intent, ctx);
     });
     s.end();
 }

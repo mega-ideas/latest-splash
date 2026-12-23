@@ -616,7 +616,7 @@ export function describeWalletTransaction(input: Uint8Array | string, expect: Wa
         return;
       }
       case 'splash_spend::accept': {
-        needN(target, a, 3);
+        needN(target, a, 4);
         usdcOnly();
         const proposal = a[0];
         if (proposal.kind !== 'result' || actions[proposal.command]?.type !== 'propose_allowance' || consumed.has(proposal.command)) {
@@ -626,6 +626,7 @@ export function describeWalletTransaction(input: Uint8Array | string, expect: Wa
         consumed.add(p.command);
         const policy = policyArg(a[1]);
         accountRef(a[2]);
+        clock(a[3]);
         const proposed = actions[p.command] as Extract<WalletAction, { type: 'propose_allowance' }>;
         // `pay_intent` spends an allowance only under the policy its name
         // names; checked here too, so a mismatch is never signed.

@@ -68,6 +68,7 @@ import { newSalt, paymentCommitment, paymentRefCommitment, railCommitment, toHex
 import { SUI_USDC_COIN_TYPE } from '../lib/payments/stablecoin-lane.ts';
 import { SUI_NETWORK, SUI_RPC_URL } from '../lib/sui.ts';
 import { SPLASH_CORE_ABI } from './splash-core-abi.mjs';
+import { checkAuditedBytecode, AUDITED_PACKAGES } from './audited-bytecode.mjs';
 import { checkCapHolder, checkFeeRecipient, checkImmutablePackage, checkUpgradeWrapper, isUpgradeCapFor } from './v2-end-state.mjs';
 
 const env = (k) => (process.env[k] ?? '').trim();
@@ -541,6 +542,21 @@ async function checkEndState() {
     }),
     await checkFeeRecipient(client, { feeConfigId: FEE_CONFIG, corePackageId: PACKAGE, finance: FINANCE }),
   ];
+  // Audit 21 Dec 2026, L3: what was published is the reviewed commit, byte
+  // for byte (scripts/audited-bytecode.mjs). SKIP until SPLASH_AUDITED_COMMIT
+  // is set.
+  const ids = { 'move/splash_core': PACKAGE, 'move/splash_spend': SPEND_PACKAGE, 'move/splash_upgrade_delay': DELAY_PACKAGE };
+  for (const p of AUDITED_PACKAGES) {
+    records.push(
+      await checkAuditedBytecode({
+        ...p,
+        packageId: ids[p.packagePath],
+        network: NETWORK,
+        auditedCommit: env('SPLASH_AUDITED_COMMIT'),
+        suiBin: env('SUI_BIN') || 'sui',
+      }),
+    );
+  }
   for (const r of records) record(r.check, r.status, r.detail);
 }
 
@@ -596,6 +612,8 @@ async function checkPeg() {
   record('Peg refresh (simulated)', 'PASS', 'PegUpdated, on the AnchorCap and CapRegistry.');
 }
 
+/** A sha256 as hex text, an anchor id and a blob id (36 bytes, inside
+ *  audit_anchor::anchor's 64). */
 function auditValues(seed) {
   const auditHash = createHash('sha256').update(`e2e:${toHex(seed)}`).digest('hex');
   return { auditHash, anchorId: `e2e:${Date.now().toString(36)}`, blobId: `e2e-no-blob:${auditHash.slice(0, 24)}` };
@@ -734,11 +752,14 @@ async function checkWalletPaymentSimulated() {
       tx.object(CLOCK),
     ],
   });
+  // The content hash is the 32 raw bytes of the digest, as the app anchors it
+  // (lib/server/payment-record.ts): audit_anchor::anchor refuses any other
+  // length (E_BAD_HASH_LENGTH). anchor_audit_hash above takes the hex text.
   tx.moveCall({
     target: `${PACKAGE}::audit_anchor::anchor`,
     arguments: [
       receipt,
-      tx.pure.vector('u8', Array.from(Buffer.from(auditHash, 'utf8'))),
+      tx.pure.vector('u8', Array.from(Buffer.from(auditHash, 'hex'))),
       tx.pure.vector('u8', Array.from(Buffer.from(blobId, 'utf8'))),
       tx.object(CLOCK),
     ],

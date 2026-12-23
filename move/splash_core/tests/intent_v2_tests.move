@@ -22,6 +22,9 @@
 #[allow(implicit_const_copy)]
 module splash_core::intent_v2_tests;
 
+use splash_core::test_clock::advance_ms;
+use fun advance_ms as sui::clock::Clock.advance_ms;
+
 use splash_core::audit_anchor;
 use splash_core::address_registry;
 use splash_core::business_account::{Self, BusinessAccount};
@@ -197,7 +200,7 @@ fun give(account: BusinessAccount, config: ComplianceConfig, c: Clock) {
 fun advance(s: &mut Scenario, by_ms: u64) {
     s.next_tx(h::founder());
     let mut c = s.take_shared<Clock>();
-    c.increment_for_testing(by_ms);
+    c.advance_ms(by_ms);
     ts::return_shared(c);
 }
 
@@ -246,7 +249,7 @@ fun register<X>(s: &mut Scenario, registry: u8) {
         let mut config = s.take_shared<ComplianceConfig>();
         let c = s.take_shared<Clock>();
         let admin = business_account::admin_cap_for_testing(s.ctx());
-        compliance_config::propose_addition<X>(
+        compliance_config::propose_addition_for_testing<X>(
             &admin, &mut config, registry, h::keys(), h::weights(), h::threshold(), &c, s.ctx(),
         );
         business_account::destroy_admin_cap_for_testing(admin);
@@ -662,19 +665,14 @@ fun anyone_can_expire_an_intent_at_exactly_expires_at() {
     let mut s = h::setup();
     let id = wallet_opens(&mut s, 1);
     advance(&mut s, FIVE_MINUTES - 1);
-    s.next_tx(STRANGER);
-    {
-        let intent = s.take_shared_by_id<PaymentIntent>(id);
-        let c = s.take_shared<Clock>();
-        assert!(!payment_intent::is_expired(&intent, &c));
-        ts::return_shared(c);
-        ts::return_shared(intent);
-    };
-    advance(&mut s, 1);
+    // Both instants in one transaction: each Sui 1.86.1 test transaction
+    // moves the clock 1 ms, so two transactions cannot be 1 ms apart.
     s.next_tx(STRANGER);
     {
         let mut intent = s.take_shared_by_id<PaymentIntent>(id);
-        let c = s.take_shared<Clock>();
+        let mut c = s.take_shared<Clock>();
+        assert!(!payment_intent::is_expired(&intent, &c));
+        c.advance_ms(1);
         assert_eq!(c.timestamp_ms(), payment_intent::expires_at(&intent));
         assert!(payment_intent::is_expired(&intent, &c));
         payment_intent::cancel_payment_intent(&mut intent, &c, s.ctx());
@@ -1050,7 +1048,7 @@ fun a_payment_ref_stays_used_after_settle_and_delete() {
         &mut intent, &mut account, &config, payment, h::settle_by(&c), &c, s.ctx(),
     );
     audit_anchor::anchor(receipt, HASH, BLOB, &c, s.ctx());
-    payment_intent::delete_finalized(intent);
+    payment_intent::delete_finalized(intent, s.ctx());
     assert!(payment_intent::payment_ref_used(&account, h::payment_ref(1)));
     assert!(!payment_intent::payment_ref_used(&account, h::payment_ref(2)));
     give(account, config, c);
@@ -1116,7 +1114,7 @@ fun a_payment_ref_cannot_reopen_after_settle_and_delete() {
             &mut intent, &mut account, &config, payment, h::settle_by(&c), &c, s.ctx(),
         );
         audit_anchor::anchor(receipt, HASH, BLOB, &c, s.ctx());
-        payment_intent::delete_finalized(intent);
+        payment_intent::delete_finalized(intent, s.ctx());
         give(account, config, c);
     };
     wallet_opens(&mut s, 1);
@@ -1155,12 +1153,125 @@ fun a_payment_ref_cannot_reopen_after_expiry_and_delete() {
         ts::return_shared(c);
         ts::return_shared(intent);
     };
-    s.next_tx(STRANGER);
+    s.next_tx(h::wallet());
     {
         let intent = s.take_shared_by_id<PaymentIntent>(id);
-        payment_intent::delete_finalized(intent);
+        payment_intent::delete_finalized(intent, s.ctx());
     };
     wallet_opens(&mut s, 1);
+    s.end();
+}
+
+// ─── Who may delete a finished intent ──────────────────────────────────────
+//
+// A shared object can be passed by value to be deleted. Before this check
+// anyone could delete a finished shared intent, keep its storage rebate, and
+// remove the record before the business's indexer read it.
+
+#[test]
+#[expected_failure(abort_code = payment_intent::E_UNAUTHORIZED)]
+/// A stranger cannot delete a paid, shared intent.
+fun a_stranger_cannot_delete_a_finished_shared_intent() {
+    let mut s = h::setup();
+    let id = wallet_opens(&mut s, 1);
+    wallet_pays(&mut s, id);
+    s.next_tx(STRANGER);
+    let intent = s.take_shared_by_id<PaymentIntent>(id);
+    payment_intent::delete_finalized(intent, s.ctx());
+    s.end();
+}
+
+#[test]
+#[expected_failure(abort_code = payment_intent::E_UNAUTHORIZED)]
+/// Nor one that expired: anyone may mark it expired, not delete it.
+fun a_stranger_cannot_delete_an_expired_shared_intent() {
+    let mut s = h::setup();
+    let id = wallet_opens(&mut s, 1);
+    advance(&mut s, FIVE_MINUTES);
+    s.next_tx(STRANGER);
+    {
+        let mut intent = s.take_shared_by_id<PaymentIntent>(id);
+        let c = s.take_shared<Clock>();
+        payment_intent::cancel_payment_intent(&mut intent, &c, s.ctx());
+        ts::return_shared(c);
+        ts::return_shared(intent);
+    };
+    s.next_tx(STRANGER);
+    let intent = s.take_shared_by_id<PaymentIntent>(id);
+    payment_intent::delete_finalized(intent, s.ctx());
+    s.end();
+}
+
+#[test]
+#[expected_failure(abort_code = payment_intent::E_UNAUTHORIZED)]
+/// The maker check is the maker, not the account: the wallet cannot use the
+/// maker's path for an intent a staff member opened.
+fun the_wallet_cannot_delete_a_staff_intent_as_its_maker() {
+    let mut s = h::setup();
+    register_app(&mut s);
+    let id = staff_opens(&mut s, 1);
+    wallet_pays(&mut s, id);
+    s.next_tx(h::wallet());
+    let intent = s.take_shared_by_id<PaymentIntent>(id);
+    payment_intent::delete_finalized(intent, s.ctx());
+    s.end();
+}
+
+#[test]
+/// The maker deletes their own finished shared intent.
+fun the_maker_deletes_a_finished_shared_intent() {
+    let mut s = h::setup();
+    register_app(&mut s);
+    let id = staff_opens(&mut s, 1);
+    wallet_pays(&mut s, id);
+    s.next_tx(STAFF);
+    let intent = s.take_shared_by_id<PaymentIntent>(id);
+    payment_intent::delete_finalized(intent, s.ctx());
+    s.end();
+}
+
+#[test]
+/// The wallet clears a finished intent a staff member opened.
+fun the_wallet_deletes_a_finished_staff_intent() {
+    let mut s = h::setup();
+    register_app(&mut s);
+    let id = staff_opens(&mut s, 1);
+    wallet_pays(&mut s, id);
+    s.next_tx(h::wallet());
+    let (account, config, c) = take(&s);
+    let intent = s.take_shared_by_id<PaymentIntent>(id);
+    payment_intent::delete_finalized_by_wallet(intent, &account, s.ctx());
+    give(account, config, c);
+    s.end();
+}
+
+#[test]
+#[expected_failure(abort_code = business_account::E_NOT_THE_WALLET)]
+/// Only the wallet uses the wallet's path: the staff maker cannot.
+fun only_the_wallet_uses_the_wallet_delete() {
+    let mut s = h::setup();
+    register_app(&mut s);
+    let id = staff_opens(&mut s, 1);
+    wallet_pays(&mut s, id);
+    s.next_tx(STAFF);
+    let (account, config, c) = take(&s);
+    let intent = s.take_shared_by_id<PaymentIntent>(id);
+    payment_intent::delete_finalized_by_wallet(intent, &account, s.ctx());
+    give(account, config, c);
+    s.end();
+}
+
+#[test]
+#[expected_failure(abort_code = payment_intent::E_STILL_PENDING)]
+/// The wallet cannot delete a pending intent: it cancels it first.
+fun the_wallet_cannot_delete_a_pending_intent() {
+    let mut s = h::setup();
+    let id = wallet_opens(&mut s, 1);
+    s.next_tx(h::wallet());
+    let (account, config, c) = take(&s);
+    let intent = s.take_shared_by_id<PaymentIntent>(id);
+    payment_intent::delete_finalized_by_wallet(intent, &account, s.ctx());
+    give(account, config, c);
     s.end();
 }
 
@@ -1296,12 +1407,12 @@ fun an_owner_frozen_account_is_refused_at_create() {
 /// A compliance freeze stops intent creation too.
 fun an_admin_frozen_account_is_refused_at_create() {
     let mut s = h::setup();
-    s.next_tx(h::founder());
+    s.next_tx(h::wallet());
     {
         let mut account = s.take_shared<BusinessAccount>();
         let admin = business_account::admin_cap_for_testing(s.ctx());
         let mut areg = s.take_shared<address_registry::Registry>();
-        business_account::admin_freeze(&admin, &mut account, &mut areg, s.ctx());
+        business_account::admin_freeze(&admin, &mut account, &mut areg, h::keys(), h::weights(), h::threshold(), s.ctx());
         ts::return_shared(areg);
         business_account::destroy_admin_cap_for_testing(admin);
         ts::return_shared(account);
@@ -1500,7 +1611,7 @@ fun a_proposed_but_unactivated_app_is_refused() {
         let mut config = s.take_shared<ComplianceConfig>();
         let c = s.take_shared<Clock>();
         let admin = business_account::admin_cap_for_testing(s.ctx());
-        compliance_config::propose_addition<TestApp>(
+        compliance_config::propose_addition_for_testing<TestApp>(
             &admin, &mut config, compliance_config::registry_settlement_app(),
             h::keys(), h::weights(), h::threshold(), &c, s.ctx(),
         );
@@ -1680,8 +1791,12 @@ fun cancel_by_wallet_refuses_a_settled_intent() {
 }
 
 #[test]
-/// The maker can withdraw their own intent before it expires.
-fun the_maker_cancels_by_sender() {
+#[expected_failure(abort_code = payment_intent::E_ACCOUNT_BOUND_CANCEL)]
+/// Audit 21 Dec 2026: a staff maker cannot cancel a shared account intent
+/// alone. Once removed from the business they could otherwise kill the
+/// intents they opened and leave each payment reference claimed for good.
+/// The wallet cancels it (`cancel_by_wallet`), or it expires.
+fun a_staff_maker_cannot_cancel_a_shared_account_intent() {
     let mut s = h::setup();
     register_app(&mut s);
     let id = staff_opens(&mut s, 1);

@@ -13,11 +13,15 @@
 #
 # v2 (D11): this package upgrades ADDITIVE-ONLY, through splash_upgrade_delay's
 # 24-hour public notice, by the 2-of-3 governance multisig. Built and tested
-# with Sui CLI mainnet-v1.82.3; Move.lock pins that CLI's framework (719fb296).
+# with Sui CLI mainnet-v1.86.1; Move.lock pins that CLI's framework (2177079a).
 #
 # The question "how do I know Splash cannot hold my money?" is answered by
-# `grep -rn 'Balance<' move/splash_core/sources/` returning nothing, which
-# scripts/check-core-no-balance.mjs enforces on every build.
+# scripts/check-core-no-balance.mjs, run on every build: no struct in
+# splash_core holds a Balance or a Coin, directly or through a generic,
+# a Bag, a dynamic field or a wrapper, cross-checked against the bytecode.
+# A plain grep for `Balance<` is not the test: it finds Balance parameters
+# that pass value through in the same call (fee_config, payment_intent),
+# which hold nothing.
 #
 # Custody lives in ../splash_custody, which v2 retires from mainnet for good
 # (D11): allowances and address balances replace it. It stays for testnet.

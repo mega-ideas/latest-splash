@@ -30,8 +30,11 @@ fun fresh(ctx: &mut TxContext): (SpendMeter, Clock, object::ID) {
     let mut c = clock::create_for_testing(ctx);
     // Start at an exact bucket boundary so the arithmetic is unambiguous.
     c.set_for_testing(1_000 * DAY);
-    let meter = spend_meter::new(PER_TX, WINDOW, &c);
-    let id = object::id_from_address(@0xF00D);
+    // The meter takes its owner from a real UID, as a custody object lends it.
+    let owner = object::new(ctx);
+    let meter = spend_meter::new(PER_TX, WINDOW, &owner, &c);
+    let id = owner.to_inner();
+    owner.delete();
     (meter, c, id)
 }
 
@@ -456,7 +459,88 @@ fun a_per_tx_cap_above_the_window_cap_is_rejected_at_mint() {
     let ctx = scenario.ctx();
     let mut c = clock::create_for_testing(ctx);
     c.set_for_testing(1_000 * DAY);
-    let meter = spend_meter::new(WINDOW + 1, WINDOW, &c);
+    let owner = object::new(ctx);
+    let meter = spend_meter::new(WINDOW + 1, WINDOW, &owner, &c);
+    owner.delete();
+    cleanup(meter, c);
+    scenario.end();
+}
+
+// ─── Audit 21 Dec 2026, item 1 ─────────────────────────────────────────────
+
+#[test]
+#[expected_failure(abort_code = 912, location = splash_meter::spend_meter)]
+/// A meter anyone makes with `new` cannot mint a guardian for another
+/// object: it is bound to its own owner, and names only that one.
+fun a_meter_cannot_mint_a_guardian_for_another_owner() {
+    let mut scenario = test_scenario::begin(OPERATOR);
+    let ctx = scenario.ctx();
+    let (meter, c, _own) = fresh(ctx);
+    let victim = object::id_from_address(@0xF00D);
+    spend_meter::mint_guardian(&meter, victim, OPERATOR, ctx);
+    cleanup(meter, c);
+    scenario.end();
+}
+
+#[test]
+/// Minted for its own owner, the guardian watches exactly that owner.
+fun a_meter_mints_a_guardian_for_its_own_owner() {
+    let mut scenario = test_scenario::begin(OPERATOR);
+    let (meter, c, id) = fresh(scenario.ctx());
+    assert_eq!(spend_meter::owner(&meter), id);
+    spend_meter::mint_guardian(&meter, id, OPERATOR, scenario.ctx());
+    scenario.next_tx(OPERATOR);
+    let cap = scenario.take_from_sender<guardian::GuardianCap>();
+    guardian::assert_watches(&cap, id);
+    guardian::destroy(cap);
+    cleanup(meter, c);
+    scenario.end();
+}
+
+#[test]
+#[expected_failure(abort_code = 912, location = splash_meter::spend_meter)]
+/// Every call naming a meter id is checked against the owner: a caller
+/// cannot pause or charge a meter under another object's id.
+fun a_meter_refuses_another_owners_id() {
+    let mut scenario = test_scenario::begin(OPERATOR);
+    let (mut meter, c, _id) = fresh(scenario.ctx());
+    spend_meter::admin_pause(&mut meter, object::id_from_address(@0xBEEF));
+    cleanup(meter, c);
+    scenario.end();
+}
+
+// ── Audit 21 Dec 2026: arithmetic that refuses rather than aborts ───────────
+
+#[test]
+#[expected_failure(abort_code = 902, location = splash_meter::spend_meter)]
+/// A tighten below what the window has already spent leaves the window over
+/// its cap. The next charge is a cap refusal (E_WINDOW_CAP), not an
+/// arithmetic abort from `cap - spent`.
+fun a_charge_after_a_tighten_below_the_spend_is_a_cap_refusal() {
+    let mut scenario = test_scenario::begin(OPERATOR);
+    let (mut meter, c, id) = fresh(scenario.ctx());
+    spend_meter::charge(&mut meter, id, 30_000_000_000, &c);
+    spend_meter::tighten(&mut meter, id, 10_000_000_000, 20_000_000_000);
+    spend_meter::charge(&mut meter, id, 1, &c);
+    cleanup(meter, c);
+    scenario.end();
+}
+
+#[test]
+/// The 4x bound is computed in u128, so a meter whose caps are above a
+/// quarter of u64::MAX can still propose a relaxation instead of aborting on
+/// the multiplication.
+fun the_relax_bound_does_not_overflow_on_large_caps() {
+    let mut scenario = test_scenario::begin(OPERATOR);
+    let mut c = clock::create_for_testing(scenario.ctx());
+    c.set_for_testing(1_000 * DAY);
+    let half = std::u64::max_value!() / 2;
+    let owner = object::new(scenario.ctx());
+    let mut meter = spend_meter::new(half, half, &owner, &c);
+    let id = owner.to_inner();
+    owner.delete();
+    spend_meter::propose_relax(&mut meter, id, std::u64::max_value!(), std::u64::max_value!(), &c);
+    assert!(spend_meter::has_pending(&meter), 0);
     cleanup(meter, c);
     scenario.end();
 }

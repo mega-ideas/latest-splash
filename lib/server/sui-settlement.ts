@@ -274,6 +274,7 @@ const ABORT_CODES: Record<number, string> = {
   909: 'E_INVALID_LIMITS — limits must be non-zero and per-tx must not exceed the window cap.',
   910: 'E_ABOVE_BOOTSTRAP — cannot restore above the limits fixed at the key ceremony.',
   911: 'E_NOT_PAUSED — unpause called on a meter that is not paused.',
+  912: 'E_WRONG_OWNER — the id passed is not the object that holds this spend meter. A meter answers only to its own pool, treasury, buffer or delegation.',
   920: 'E_WRONG_METER — this GuardianCap watches a different pool.',
   921: 'E_INVALID_HOLDER — guardian holder cannot be the zero address.',
 
@@ -303,9 +304,11 @@ const ABORT_CODES: Record<number, string> = {
   412: 'E_STILL_PENDING — payment_intent::delete_finalized called on a pending intent; confirm or cancel it first.',
 
   // ── audit_anchor ─────────────────────────────────────────────────────────
-  500: 'E_EMPTY_HASH — audit_anchor::anchor_audit_hash called with an empty audit_hash string.',
+  500: 'E_EMPTY_HASH — an empty hash: audit_anchor::anchor_audit_hash called with an empty audit_hash string, or audit_anchor::anchor with an empty content hash.',
   501: 'E_EMPTY_ANCHOR — audit_anchor::anchor_audit_hash called with an empty anchor_id.',
-  502: 'E_EMPTY_BLOB — audit_anchor::anchor called with an empty Walrus blob id.',
+  502: 'E_EMPTY_BLOB — audit_anchor::anchor or anchor_audit_hash called with an empty Walrus blob id or backing blob.',
+  503: 'E_BAD_HASH_LENGTH — audit_anchor::anchor called with a content hash that is not 32 bytes. It takes the raw digest, not its hex text.',
+  504: 'E_BLOB_TOO_LONG — audit_anchor::anchor called with a Walrus blob id longer than 64 bytes.',
 
   // ── dual_treasury ────────────────────────────────────────────────────────
   600: 'E_USDT_TTL_EXCEEDED — USDT settlement attempted past USDT_MAX_HOLD_MS (30 minutes). Sweep expected.',
@@ -370,6 +373,7 @@ const ABORT_CODES: Record<number, string> = {
   213: 'E_NOTHING_ARMED — break-glass execute called with nothing armed, or armed for a different capability. Revocation is two transactions: arm, then execute within ninety seconds.',
   214: 'E_ARM_EXPIRED — the ninety-second commit window closed before the second transaction landed. Nothing was revoked; arm again. The window is deliberately short — it makes revocation two deliberate steps without giving a thief a useful cancellation period.',
   215: 'E_ALREADY_ARMED — a break-glass is already armed and has not yet expired. Execute it, cancel it, or wait ninety seconds.',
+  216: 'E_WRONG_VERSION — the capability registry was moved to a newer Splash contract version. Use the current one.',
 
   // ── daily_limit (per-account 24h ceiling) ────────────────────────────────
   200: 'E_ZERO_AMOUNT — daily_limit::charge called with a zero payout.',
@@ -400,6 +404,7 @@ const ABORT_CODES: Record<number, string> = {
   58: 'E_WALLET_MUST_UNFREEZE — this account has a business wallet, so only the wallet (the owners quorum) can lift an owner freeze.',
   59: 'E_OWNER_IS_A_SIGNER — this owner is a member of the business wallet, or of the wallet a pending rotation names. Rotate them out of the wallet first, then remove them as an owner.',
   60: 'E_APPROVERS_CLOSED (earlier v2 testnet package only) — the legacy approver set was closed for an account with a business wallet. v2 core has no approver set: the wallet signature is the approval, and staff pay under spending rules.',
+  61: 'E_WRONG_VERSION — this business account was moved to a newer Splash contract version. The app is calling the old one; refresh and try again.',
 
   // ── compliance_config: v2 registries (24-hour additions) ─────────────────
   357: 'E_ASSET_NOT_ACCEPTED — the payment asset is not on the accepted-asset registry. Native USDC is the one payment asset; anything else is refused, and a removed asset stops intents already open.',
@@ -415,6 +420,11 @@ const ABORT_CODES: Record<number, string> = {
   367: 'E_ADDITION_LAPSED — the addition window closed seven days after its 24-hour notice ran. Propose it again, so owners are alerted again.',
   368: 'E_LAST_ASSET — refused to remove the last accepted asset, which would stop every payment for at least 24 hours. Use pause to halt settlement.',
   369: 'E_LEGACY_DISABLED (earlier v2 testnet package only) — the legacy per-person approval path had been switched off. v2 core does not contain that path: pay from the business wallet or under a spending rule.',
+  370: 'E_RECIPIENT_DENIED — Splash has stopped payments to this recipient (sanctions or fraud). The payment cannot be made. Contact Splash support if you think this is wrong.',
+  371: 'E_ALREADY_DENIED — that recipient is already on the denied list.',
+  372: 'E_NOT_DENIED — that recipient is not on the denied list, so there is nothing to allow.',
+  373: 'E_WRONG_DECIMALS — only coins with 6 decimals, like USDC, can be accepted: Splash fees are set in those units.',
+  374: 'E_ASSET_NEEDS_CURRENCY — an accepted coin is proposed with propose_asset, which reads its decimals from the coin registry.',
 
   // ── payment_intent: v2 ───────────────────────────────────────────────────
   421: 'E_BAD_EXPIRY — expires_at must be in the future and no more than 30 days away.',
@@ -432,6 +442,7 @@ const ABORT_CODES: Record<number, string> = {
   433: 'E_BAD_BRIDGE_FEE — the cross-chain fee ceiling would take the whole payment.',
   434: 'E_BELOW_SETTLEMENT_FLOOR — this bank payout is below its floor: the larger of the 99 USDC platform minimum and ComplianceConfig.min_settlement_amount. It is checked when the intent opens and again when it settles, so an intent opened before compliance raised the floor no longer settles. Wallet, Splash-business and cross-chain payments have no floor.',
   435: 'E_FEE_ABOVE_MAX — Splash’s fee on this payment is above max_fee, the fee you were shown and signed for. The fee schedule may have changed since the quote: get a fresh quote and approve again.',
+  436: 'E_ACCOUNT_BOUND_CANCEL — a shared payment request bound to a business account is cancelled by the business wallet (cancel_by_wallet), not by the staff member who opened it, or it expires.',
 
   // ── splash_spend (spending rules) ────────────────────────────────────────
   1000: 'E_WRONG_FUNDER — the allowance is not funded by this spending rule wallet.',
@@ -471,6 +482,9 @@ const ABORT_CODES: Record<number, string> = {
   1035: 'E_WRONG_FEE_CONFIG — the fee config passed is not Splash’s, the one this spending rule recorded when it was created. Pass the rule fee config (spend_policy::fee_config).',
   1036: 'E_WRONG_ADDRESS_REGISTRY — the address registry passed is not Splash’s, the one this spending rule recorded when it was created. Pass the rule registry (spend_policy::address_registry).',
   1037: 'E_MAX_FEE_ABOVE_CEILING — max_fee, the most this payment may pay Splash, is above 1% of the amount, more than Splash’s fee can ever be. The allowance would count that headroom against the rule’s limits. Send the fee the quote showed, at most 1% of the amount.',
+  1038: 'E_RULE_EXPIRY — a spending rule must end, in the future and within 366 days. Set an end date and try again.',
+  1039: 'E_RULE_NEEDS_A_CAP — a spending rule needs a daily or monthly limit, not only a lifetime one.',
+  1040: 'E_APPROVAL_TERMS_CHANGED — the payment no longer matches what the owner approved (the recipient, kind or payment record differs). Ask for a new approval.',
   1050: 'E_NOT_THE_WALLET — only the business wallet that made this spending rule can change it.',
   1051: 'E_WALLET_MISMATCH — the members do not derive the sender, or the sender is not the account registered business wallet.',
   1052: 'E_TOO_MANY_SPENDERS — this spending rule is at its limit of 64 spenders.',
@@ -500,6 +514,7 @@ const ABORT_CODES: Record<number, string> = {
   1105: 'E_INVALID_OWNER — the new governance owner would be a multisig one member can sign for alone. The upgrade cap moves only to a real quorum.',
   1107: 'E_PROPOSAL_LAPSED — the proposal window closed seven days after its 24-hour notice ran. Propose it again, so owners are alerted again.',
   1108: 'E_CAP_ALREADY_USED — this upgrade cap was already used for an upgrade outside the delay wrapper, so the wrapper cannot vouch for the package history. Wrap a cap at version 1.',
+  1109: 'E_WRONG_QUORUM_SHAPE — the governance multisig must be three members of weight one with a threshold of two, both to wrap the upgrade cap and to take it over.',
   1106: 'E_UPGRADE_IN_PROGRESS — the upgrade cap is between authorise and commit. Finish the upgrade in the same transaction.',
 
   // ── multisig (splash_core, business wallet address derivation) ────────────
@@ -524,10 +539,13 @@ const ABORT_CODES: Record<number, string> = {
   1306: 'E_FEE_PROPOSAL_LAPSED — this fee change was not applied within seven days of its 24-hour notice running, so it has lapsed. Propose it again, so owners are alerted again.',
 
   // ── address_registry (splash_core, how a payment is classified, A1 §2.3) ─
-  1400: 'E_KIND_MISMATCH — the kind this payment declares does not fit where it goes: a bank payout must go to a payout partner deposit address and a payment to one must be opened as a bank payout, a Splash business payment to a registered business wallet, a cross-chain payment through CCTP, and anything else is declared a wallet or an exchange. Open it as the kind its recipient is.',
+  1400: 'E_KIND_MISMATCH — the kind this payment declares does not fit where it goes: a bank payout must go to a payout partner deposit address and a payment to one must be opened as a bank payout, a Splash business payment to a registered business wallet, a cross-chain payment through CCTP, a known exchange deposit address as an exchange, and anything else is declared a wallet or an exchange. Open it as the kind its recipient is.',
   1401: 'E_ALREADY_A_PARTNER_ADDRESS — that address is already registered as a payout partner deposit address.',
   1402: 'E_NOT_A_PARTNER_ADDRESS — that address is not a registered payout partner deposit address, so there is nothing to remove.',
   1403: 'E_INVALID_ADDRESS — the zero address cannot be a payout partner deposit address.',
+  1404: 'E_WRONG_VERSION — the address registry was moved to a newer Splash contract version. Use the current one.',
+  1405: 'E_ALREADY_AN_EXCHANGE_ADDRESS — that address is already listed as an exchange deposit address.',
+  1406: 'E_NOT_AN_EXCHANGE_ADDRESS — that address is not listed as an exchange deposit address, so there is nothing to remove.',
 };
 
 /**

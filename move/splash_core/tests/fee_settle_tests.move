@@ -29,6 +29,9 @@
 #[allow(implicit_const_copy)]
 module splash_core::fee_settle_tests;
 
+use splash_core::test_clock::advance_ms;
+use fun advance_ms as sui::clock::Clock.advance_ms;
+
 use splash_core::address_registry::{Self, Registry};
 use splash_core::audit_anchor;
 use splash_core::business_account::{Self, BusinessAccount};
@@ -110,7 +113,7 @@ macro fun tx(
 fun advance(s: &mut Scenario, ms: u64) {
     s.next_tx(h::owner_1());
     let mut c = s.take_shared<Clock>();
-    c.increment_for_testing(ms);
+    c.advance_ms(ms);
     ts::return_shared(c);
 }
 
@@ -170,7 +173,7 @@ fun open_and_pay(s: &mut Scenario, n: u8, kind: u8, to: address, amount: u64, pa
     tx!(s, h::wallet(), |account, config, fees, reg, c, ctx| {
         let mut intent = open(account, config, n, kind, to, amount, c, ctx);
         pay(&mut intent, account, config, fees, reg, paid, max_fee, c, ctx);
-        payment_intent::delete_finalized(intent);
+        payment_intent::delete_finalized(intent, s.ctx());
     });
 }
 
@@ -215,7 +218,7 @@ fun the_fee_leg_goes_to_the_fee_recipient_and_the_principal_to_the_recipient() {
         assert_eq!(kind, bank());
         assert_eq!(fee, BANK_FEE);
         assert_eq!(to, h::fee_recipient());
-        payment_intent::delete_finalized(intent);
+        payment_intent::delete_finalized(intent, s.ctx());
     });
     s.next_tx(h::owner_1());
     assert_eq!(ts::settled_balance<USDC>(h::fee_recipient()), BANK_FEE);
@@ -265,7 +268,7 @@ fun the_balance_path_pays_the_fee_leg() {
         let (_, _, kind, fee, _) = charged();
         assert_eq!(kind, bank());
         assert_eq!(fee, BANK_FEE);
-        payment_intent::delete_finalized(intent);
+        payment_intent::delete_finalized(intent, s.ctx());
     });
     s.next_tx(h::owner_1());
     assert_eq!(ts::settled_balance<USDC>(h::fee_recipient()), BANK_FEE);
@@ -281,7 +284,7 @@ fun the_balance_path_refuses_a_fee_above_max_fee() {
     tx!(&mut s, h::wallet(), |account, config, fees, reg, c, ctx| {
         let mut intent = open(account, config, 1, bank(), PARTNER, PRINCIPAL, c, ctx);
         pay_balance(&mut intent, account, config, fees, reg, PRINCIPAL + BANK_FEE, BANK_FEE - 1, c, ctx);
-        payment_intent::delete_finalized(intent);
+        payment_intent::delete_finalized(intent, s.ctx());
     });
     s.end();
 }
@@ -314,7 +317,7 @@ fun the_balance_path_refuses_a_partner_address_declared_as_a_wallet() {
     tx!(&mut s, h::wallet(), |account, config, fees, reg, c, ctx| {
         let mut intent = open(account, config, 1, wallet_kind(), PARTNER, PRINCIPAL, c, ctx);
         pay_balance(&mut intent, account, config, fees, reg, PRINCIPAL + BANK_FEE, BANK_FEE, c, ctx);
-        payment_intent::delete_finalized(intent);
+        payment_intent::delete_finalized(intent, s.ctx());
     });
     s.end();
 }
@@ -400,7 +403,7 @@ fun no_fee_leg_when_the_fee_is_zero() {
         let mut intent = open(account, config, 1, wallet_kind(), other, PRINCIPAL, c, ctx);
         pay(&mut intent, account, config, fees, reg, PRINCIPAL, 0, c, ctx);
         assert_eq!(event::events_by_type<FeeCharged>().length(), 0);
-        payment_intent::delete_finalized(intent);
+        payment_intent::delete_finalized(intent, ctx);
     });
     s.next_tx(h::owner_1());
     assert_eq!(ts::settled_balance<USDC>(h::fee_recipient()), 0);
@@ -461,7 +464,7 @@ fun with_fees_off_the_owners_path_charges_nothing() {
         let mut intent = open(account, config, 1, bank(), PARTNER, PRINCIPAL, c, ctx);
         pay(&mut intent, account, config, fees, reg, PRINCIPAL + BANK_FEE, 0, c, ctx);
         assert_eq!(event::events_by_type<FeeCharged>().length(), 0);
-        payment_intent::delete_finalized(intent);
+        payment_intent::delete_finalized(intent, ctx);
     });
     s.next_tx(h::owner_1());
     assert_eq!(ts::settled_balance<USDC>(h::fee_recipient()), 0);
@@ -479,7 +482,7 @@ fun with_fees_off_the_balance_and_cross_chain_paths_charge_nothing() {
     tx!(&mut s, h::wallet(), |account, config, fees, reg, c, ctx| {
         let mut intent = open(account, config, 1, bank(), PARTNER, PRINCIPAL, c, ctx);
         pay_balance(&mut intent, account, config, fees, reg, PRINCIPAL, 0, c, ctx);
-        payment_intent::delete_finalized(intent);
+        payment_intent::delete_finalized(intent, ctx);
         let mut intent = payment_intent::create_cross_chain_for_wallet<USDC>(
             account, config, h::payment_ref(2), SOLANA, MINT_RECIPIENT, PRINCIPAL, h::commitment(), h::rail(),
             50_000, 1_000, c.timestamp_ms() + QUOTE_MS, c, ctx,
@@ -493,7 +496,7 @@ fun with_fees_off_the_balance_and_cross_chain_paths_charge_nothing() {
         let (_, _, _, _, _, _, _, _) = payment_intent::unpack_bridge_obligation_for_testing(obligation);
         coin::burn_for_testing(to_bridge);
         assert_eq!(event::events_by_type<FeeCharged>().length(), 0);
-        payment_intent::delete_finalized(intent);
+        payment_intent::delete_finalized(intent, ctx);
     });
     s.next_tx(h::owner_1());
     assert_eq!(ts::settled_balance<USDC>(h::fee_recipient()), 0);
@@ -557,7 +560,7 @@ fun the_cross_chain_fee_is_paid_on_sui_before_the_burn() {
         let (_, _, kind, fee, _) = charged();
         assert_eq!(kind, payment_intent::kind_cross_chain());
         assert_eq!(fee, BANK_FEE);
-        payment_intent::delete_finalized(intent);
+        payment_intent::delete_finalized(intent, ctx);
     });
     s.next_tx(h::owner_1());
     assert_eq!(ts::settled_balance<USDC>(h::fee_recipient()), BANK_FEE);
@@ -581,7 +584,7 @@ fun the_cross_chain_path_refuses_a_fee_above_max_fee() {
         audit_anchor::anchor(receipt, HASH, BLOB, c, ctx);
         let (_, _, _, _, _, _, _, _) = payment_intent::unpack_bridge_obligation_for_testing(obligation);
         coin::burn_for_testing(to_bridge);
-        payment_intent::delete_finalized(intent);
+        payment_intent::delete_finalized(intent, ctx);
     });
     s.end();
 }
@@ -596,7 +599,7 @@ fun register_app(s: &mut Scenario) {
         let mut config = s.take_shared<ComplianceConfig>();
         let c = s.take_shared<Clock>();
         let admin = business_account::admin_cap_for_testing(s.ctx());
-        compliance_config::propose_addition<TestApp>(&admin, &mut config, registry, gov_keys(), gov_weights(), 2, &c, s.ctx());
+        compliance_config::propose_addition_for_testing<TestApp>(&admin, &mut config, registry, gov_keys(), gov_weights(), 2, &c, s.ctx());
         business_account::destroy_admin_cap_for_testing(admin);
         ts::return_shared(c);
         ts::return_shared(config);
@@ -632,7 +635,7 @@ fun app_pays(s: &mut Scenario, drawn: u64, max_fee: u64, declared: u8): (u8, u64
         TestApp {}, &mut intent, &mut account, &config, &fees, &reg, declared, funds, max_fee, h::settle_by(&c), &c, s.ctx(),
     );
     audit_anchor::anchor(receipt, HASH, BLOB, &c, s.ctx());
-    payment_intent::delete_finalized(intent);
+    payment_intent::delete_finalized(intent, s.ctx());
     ts::return_shared(c);
     ts::return_shared(reg);
     ts::return_shared(fees);
@@ -712,7 +715,7 @@ fun app_pays_kind(s: &mut Scenario, kind: u8, to: address, declared: u8) {
         TestApp {}, &mut intent, &mut account, &config, &fees, &reg, declared, funds, BANK_FEE, h::settle_by(&c), &c, s.ctx(),
     );
     audit_anchor::anchor(receipt, HASH, BLOB, &c, s.ctx());
-    payment_intent::delete_finalized(intent);
+    payment_intent::delete_finalized(intent, s.ctx());
     ts::return_shared(c);
     ts::return_shared(reg);
     ts::return_shared(fees);

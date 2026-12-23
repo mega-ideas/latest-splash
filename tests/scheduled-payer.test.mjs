@@ -132,6 +132,7 @@ test('the boot refuses a production environment that gives the payer the operato
   const OBJ = '0x' + 'ab'.repeat(32);
   const base = {
     NODE_ENV: 'production',
+    SUI_NETWORK: 'testnet',
     CUSTOMER_SESSION_SECRET: 's'.repeat(32),
     ADMIN_SESSION_SECRET: 'a'.repeat(32),
     CRON_SECRET: 'c'.repeat(32),

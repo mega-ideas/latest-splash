@@ -55,7 +55,7 @@ test('it installs the official Sui release for the tag the packages are built wi
   const yaml = read(WORKFLOW);
   const tag = /\n\s+SUI_TAG:\s*(\S+)/.exec(yaml)?.[1];
   assert.ok(tag, 'the workflow pins SUI_TAG');
-  assert.equal(tag, 'mainnet-v1.82.3');
+  assert.equal(tag, 'mainnet-v1.86.1');
   // The tag every package names as the CLI it is built and tested with.
   for (const pkg of ['splash_core', 'splash_spend', 'splash_upgrade_delay']) {
     assert.match(read(`move/${pkg}/Move.toml`), new RegExp(`Sui CLI ${tag.replace(/\./g, '\\.')}`), `move/${pkg}/Move.toml names ${tag}`);

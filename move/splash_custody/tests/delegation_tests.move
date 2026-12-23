@@ -11,6 +11,8 @@
 #[test_only]
 module splash_custody::delegation_tests;
 
+use splash_custody::test_clock;
+
 use splash_core::address_registry;
 use splash_core::business_account;
 use splash_custody::delegation;
@@ -41,8 +43,7 @@ fun credits_are_segregated_per_tenant() {
     let mut scenario = test_scenario::begin(OPERATOR);
     {
         let ctx = scenario.ctx();
-        let mut c = clock::create_for_testing(ctx);
-        c.set_for_testing(1_000 * DAY);
+        let c = test_clock::new_at(1_000 * DAY, ctx);
         let admin = business_account::admin_cap_for_testing(ctx);
         settlement::create_pool<SUI>(&admin, FEE_SINK, PER_TX, WINDOW, PER_TX, WINDOW, &c, ctx);
         sui::test_utils::destroy(admin);
@@ -53,8 +54,7 @@ fun credits_are_segregated_per_tenant() {
     {
         let mut pool = scenario.take_shared<settlement::SettlementPool<SUI>>();
         let ctx = scenario.ctx();
-        let mut c = clock::create_for_testing(ctx);
-        c.set_for_testing(1_000 * DAY);
+        let c = test_clock::new_at(1_000 * DAY, ctx);
         let admin = business_account::admin_cap_for_testing(ctx);
 
         let funding = coin::mint_for_testing<SUI>(10_000_000_000, ctx);
@@ -99,8 +99,7 @@ fun grant_for(scenario: &mut test_scenario::Scenario, tenant: address, ttl_ms: u
         let pool = scenario.take_shared<settlement::SettlementPool<SUI>>();
         let account = scenario.take_shared<business_account::BusinessAccount>();
         let ctx = scenario.ctx();
-        let mut c = clock::create_for_testing(ctx);
-        c.set_for_testing(1_000 * DAY);
+        let c = test_clock::new_at(1_000 * DAY, ctx);
         settlement::grant_delegation(&pool, &account, OPERATOR, ttl_ms, PER_TX, WINDOW, &c, ctx);
         c.destroy_for_testing();
         test_scenario::return_shared(account);
@@ -117,8 +116,7 @@ fun a_stolen_delegation_is_useless_from_another_address() {
     let mut scenario = test_scenario::begin(OPERATOR);
     {
         let ctx = scenario.ctx();
-        let mut c = clock::create_for_testing(ctx);
-        c.set_for_testing(1_000 * DAY);
+        let c = test_clock::new_at(1_000 * DAY, ctx);
         let admin = business_account::admin_cap_for_testing(ctx);
         settlement::create_pool<SUI>(&admin, FEE_SINK, PER_TX, WINDOW, PER_TX, WINDOW, &c, ctx);
         sui::test_utils::destroy(admin);
@@ -132,8 +130,7 @@ fun a_stolen_delegation_is_useless_from_another_address() {
         let pool = scenario.take_shared<settlement::SettlementPool<SUI>>();
         let mut d = scenario.take_from_address<delegation::PayoutDelegation>(OPERATOR);
         let ctx = scenario.ctx();
-        let mut c = clock::create_for_testing(ctx);
-        c.set_for_testing(1_000 * DAY);
+        let c = test_clock::new_at(1_000 * DAY, ctx);
         delegation::authorize(&mut d, object::id(&pool), 0, 1_000, &c, ctx);
         c.destroy_for_testing();
         test_scenario::return_to_address(OPERATOR, d);
@@ -154,8 +151,7 @@ fun an_epoch_bump_kills_a_delegation_the_admin_cannot_reach() {
     let mut scenario = test_scenario::begin(OPERATOR);
     {
         let ctx = scenario.ctx();
-        let mut c = clock::create_for_testing(ctx);
-        c.set_for_testing(1_000 * DAY);
+        let c = test_clock::new_at(1_000 * DAY, ctx);
         let admin = business_account::admin_cap_for_testing(ctx);
         settlement::create_pool<SUI>(&admin, FEE_SINK, PER_TX, WINDOW, PER_TX, WINDOW, &c, ctx);
         sui::test_utils::destroy(admin);
@@ -172,8 +168,7 @@ fun an_epoch_bump_kills_a_delegation_the_admin_cannot_reach() {
         settlement::revoke_all_delegations(&admin, &mut pool);
         sui::test_utils::destroy(admin);
 
-        let mut c = clock::create_for_testing(ctx);
-        c.set_for_testing(1_000 * DAY);
+        let c = test_clock::new_at(1_000 * DAY, ctx);
         // Epoch 1 on the pool, epoch 0 on the delegation.
         delegation::authorize(&mut d, object::id(&pool), settlement::delegation_epoch(&pool), 1_000, &c, ctx);
         c.destroy_for_testing();
@@ -191,8 +186,7 @@ fun an_expired_delegation_cannot_authorize() {
     let mut scenario = test_scenario::begin(OPERATOR);
     {
         let ctx = scenario.ctx();
-        let mut c = clock::create_for_testing(ctx);
-        c.set_for_testing(1_000 * DAY);
+        let c = test_clock::new_at(1_000 * DAY, ctx);
         let admin = business_account::admin_cap_for_testing(ctx);
         settlement::create_pool<SUI>(&admin, FEE_SINK, PER_TX, WINDOW, PER_TX, WINDOW, &c, ctx);
         sui::test_utils::destroy(admin);
@@ -224,8 +218,7 @@ fun a_delegation_cannot_outlive_thirty_days() {
     let mut scenario = test_scenario::begin(OPERATOR);
     {
         let ctx = scenario.ctx();
-        let mut c = clock::create_for_testing(ctx);
-        c.set_for_testing(1_000 * DAY);
+        let c = test_clock::new_at(1_000 * DAY, ctx);
         let admin = business_account::admin_cap_for_testing(ctx);
         settlement::create_pool<SUI>(&admin, FEE_SINK, PER_TX, WINDOW, PER_TX, WINDOW, &c, ctx);
         sui::test_utils::destroy(admin);
@@ -247,8 +240,7 @@ fun revoking_all_delegations_bumps_the_pool_epoch() {
     let mut scenario = test_scenario::begin(OPERATOR);
     {
         let ctx = scenario.ctx();
-        let mut c = clock::create_for_testing(ctx);
-        c.set_for_testing(1_000 * DAY);
+        let c = test_clock::new_at(1_000 * DAY, ctx);
         let admin = business_account::admin_cap_for_testing(ctx);
         settlement::create_pool<SUI>(&admin, FEE_SINK, PER_TX, WINDOW, PER_TX, WINDOW, &c, ctx);
         sui::test_utils::destroy(admin);
@@ -283,8 +275,7 @@ fun the_fee_recipient_is_fixed_at_creation() {
     let mut scenario = test_scenario::begin(OPERATOR);
     {
         let ctx = scenario.ctx();
-        let mut c = clock::create_for_testing(ctx);
-        c.set_for_testing(1_000 * DAY);
+        let c = test_clock::new_at(1_000 * DAY, ctx);
         let admin = business_account::admin_cap_for_testing(ctx);
         settlement::create_pool<SUI>(&admin, FEE_SINK, PER_TX, WINDOW, PER_TX, WINDOW, &c, ctx);
         sui::test_utils::destroy(admin);
@@ -309,8 +300,7 @@ fun repointing_the_fee_recipient_requires_a_pause() {
     let mut scenario = test_scenario::begin(OPERATOR);
     {
         let ctx = scenario.ctx();
-        let mut c = clock::create_for_testing(ctx);
-        c.set_for_testing(1_000 * DAY);
+        let c = test_clock::new_at(1_000 * DAY, ctx);
         let admin = business_account::admin_cap_for_testing(ctx);
         settlement::create_pool<SUI>(&admin, FEE_SINK, PER_TX, WINDOW, PER_TX, WINDOW, &c, ctx);
         sui::test_utils::destroy(admin);
@@ -338,8 +328,7 @@ fun the_pool_meter_is_independent_of_delegation_meters() {
     let mut scenario = test_scenario::begin(OPERATOR);
     {
         let ctx = scenario.ctx();
-        let mut c = clock::create_for_testing(ctx);
-        c.set_for_testing(1_000 * DAY);
+        let c = test_clock::new_at(1_000 * DAY, ctx);
         let admin = business_account::admin_cap_for_testing(ctx);
         settlement::create_pool<SUI>(&admin, FEE_SINK, PER_TX, WINDOW, PER_TX, WINDOW, &c, ctx);
         sui::test_utils::destroy(admin);

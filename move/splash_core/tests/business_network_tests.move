@@ -120,7 +120,7 @@ fun a_wallet_payment_to_an_unverified_accounts_wallet_pays_the_wallet_schedule()
             WALLET_FEE, h::settle_by(&c), &c, s.ctx(),
         );
         audit_anchor::anchor(receipt, HASH, BLOB, &c, s.ctx());
-        payment_intent::delete_finalized(intent);
+        payment_intent::delete_finalized(intent, s.ctx());
         ts::return_shared(c);
         ts::return_shared(reg);
         ts::return_shared(fees);
@@ -159,23 +159,23 @@ fun revoking_kyb_takes_the_wallet_out() {
 /// A compliance freeze takes the wallet out; lifting it puts it back.
 fun an_admin_freeze_takes_the_wallet_out_and_unfreezing_puts_it_back() {
     let mut s = h::setup();
-    s.next_tx(h::owner_1());
+    s.next_tx(h::wallet());
     {
         let mut account = s.take_shared<BusinessAccount>();
         let admin = business_account::admin_cap_for_testing(s.ctx());
         let mut reg = s.take_shared<Registry>();
-        business_account::admin_freeze(&admin, &mut account, &mut reg, s.ctx());
+        business_account::admin_freeze(&admin, &mut account, &mut reg, h::keys(), h::weights(), h::threshold(), s.ctx());
         business_account::destroy_admin_cap_for_testing(admin);
         ts::return_shared(reg);
         ts::return_shared(account);
     };
     assert_eq!(is_business_wallet(&mut s, h::wallet()), false);
-    s.next_tx(h::owner_1());
+    s.next_tx(h::wallet());
     {
         let mut account = s.take_shared<BusinessAccount>();
         let admin = business_account::admin_cap_for_testing(s.ctx());
         let mut reg = s.take_shared<Registry>();
-        business_account::admin_unfreeze(&admin, &mut account, &mut reg, s.ctx());
+        business_account::admin_unfreeze(&admin, &mut account, &mut reg, h::keys(), h::weights(), h::threshold(), s.ctx());
         business_account::destroy_admin_cap_for_testing(admin);
         ts::return_shared(reg);
         ts::return_shared(account);
@@ -186,14 +186,14 @@ fun an_admin_freeze_takes_the_wallet_out_and_unfreezing_puts_it_back() {
 
 /// AdminCap, as governance, on the account `id`.
 fun as_admin(s: &mut Scenario, id: ID, f: u8) {
-    s.next_tx(h::owner_1());
+    s.next_tx(h::wallet());
     let mut account = s.take_shared_by_id<BusinessAccount>(id);
     let mut reg = s.take_shared<Registry>();
     let admin = business_account::admin_cap_for_testing(s.ctx());
     if (f == 0) business_account::verify_business(&admin, &mut account, &mut reg, 20)
     else if (f == 1) business_account::revoke_verification(&admin, &mut account, &mut reg, s.ctx())
-    else if (f == 2) business_account::admin_freeze(&admin, &mut account, &mut reg, s.ctx())
-    else business_account::admin_unfreeze(&admin, &mut account, &mut reg, s.ctx());
+    else if (f == 2) business_account::admin_freeze(&admin, &mut account, &mut reg, h::keys(), h::weights(), h::threshold(), s.ctx())
+    else business_account::admin_unfreeze(&admin, &mut account, &mut reg, h::keys(), h::weights(), h::threshold(), s.ctx());
     business_account::destroy_admin_cap_for_testing(admin);
     ts::return_shared(reg);
     ts::return_shared(account);
@@ -225,7 +225,7 @@ fun verifying_after_registration_enters_the_wallet() {
             &mut intent, &mut account, &config, &fees, &reg, h::usdc(PRINCIPAL, s.ctx()), 0, h::settle_by(&c), &c, s.ctx(),
         );
         audit_anchor::anchor(receipt, HASH, BLOB, &c, s.ctx());
-        payment_intent::delete_finalized(intent);
+        payment_intent::delete_finalized(intent, s.ctx());
         ts::return_shared(c);
         ts::return_shared(reg);
         ts::return_shared(fees);

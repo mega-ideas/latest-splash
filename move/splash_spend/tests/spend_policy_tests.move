@@ -17,6 +17,9 @@
 #[allow(implicit_const_copy)]
 module splash_spend::spend_policy_tests;
 
+use splash_spend::test_clock::advance_ms;
+use fun advance_ms as sui::clock::Clock.advance_ms;
+
 use splash_core::address_registry;
 use splash_core::business_account::{Self, BusinessAccount};
 use splash_core::compliance_config::{Self, ComplianceConfig};
@@ -257,7 +260,7 @@ fun register<X>(s: &mut Scenario, registry: u8) {
         let mut config = s.take_shared<ComplianceConfig>();
         let c = s.take_shared<Clock>();
         let admin = business_account::admin_cap_for_testing(s.ctx());
-        compliance_config::propose_addition<X>(
+        compliance_config::propose_addition_for_testing<X>(
             &admin,
             &mut config,
             registry,
@@ -274,7 +277,7 @@ fun register<X>(s: &mut Scenario, registry: u8) {
     s.next_tx(gov);
     {
         let mut c = s.take_shared<Clock>();
-        c.increment_for_testing(h::day());
+        c.advance_ms(h::day());
         let mut config = s.take_shared<ComplianceConfig>();
         let admin = business_account::admin_cap_for_testing(s.ctx());
         compliance_config::activate_addition<X>(
@@ -390,7 +393,7 @@ fun propose<T>(spender: address, name: std::string::String, ctx: &TxContext): Al
         option::some(RULE_CAP),
         option::none(),
         option::some(RULE_EXPIRY_MS),
-        option::none(),
+        option::some(allowance::monthly_rate_limit(std::u64::max_value!() as u256)),
         ctx,
     )
 }
@@ -402,7 +405,9 @@ fun accept_as(s: &mut Scenario, id: ID, funder: address, spender: address) {
     let policy = s.take_shared_by_id<SpendPolicy>(id);
     let account = s.take_shared_by_id<BusinessAccount>(spend_policy::account(&policy));
     let proposal = propose<USDC>(spender, splash_spend::allowance_name(&policy), s.ctx());
-    splash_spend::accept(proposal, &policy, &account, s.ctx());
+    let rule_clock = s.take_shared<Clock>();
+    splash_spend::accept(proposal, &policy, &account, &rule_clock, s.ctx());
+    ts::return_shared(rule_clock);
     ts::return_shared(account);
     ts::return_shared(policy);
 }
@@ -942,11 +947,11 @@ fun new_policy_refuses_a_rule_funded_by_the_old_wallet() {
 
 /// Splash's compliance desk freezes the account (AdminCap).
 fun admin_freezes(s: &mut Scenario) {
-    s.next_tx(STRANGER);
+    s.next_tx(h::wallet());
     let mut account = s.take_shared<BusinessAccount>();
     let admin = business_account::admin_cap_for_testing(s.ctx());
     let mut areg = s.take_shared<address_registry::Registry>();
-    business_account::admin_freeze(&admin, &mut account, &mut areg, s.ctx());
+    business_account::admin_freeze(&admin, &mut account, &mut areg, h::keys(), h::weights(), h::threshold(), s.ctx());
     ts::return_shared(areg);
     business_account::destroy_admin_cap_for_testing(admin);
     ts::return_shared(account);
@@ -1079,12 +1084,12 @@ fun a_frozen_account_can_cut_back_its_policy_and_grow_it_after_the_thaw() {
     admin_freezes(&mut s);
     remove_spender_as(&mut s, id, h::wallet(), STAFF);
     set_limits_as(&mut s, id, h::wallet(), STAFF_MAX, 0);
-    s.next_tx(STRANGER);
+    s.next_tx(h::wallet());
     {
         let mut account = s.take_shared<BusinessAccount>();
         let admin = business_account::admin_cap_for_testing(s.ctx());
         let mut areg = s.take_shared<address_registry::Registry>();
-        business_account::admin_unfreeze(&admin, &mut account, &mut areg, s.ctx());
+        business_account::admin_unfreeze(&admin, &mut account, &mut areg, h::keys(), h::weights(), h::threshold(), s.ctx());
         ts::return_shared(areg);
         business_account::destroy_admin_cap_for_testing(admin);
         ts::return_shared(account);
@@ -1858,7 +1863,9 @@ fun accept_issues_a_rule_funded_by_the_wallet_for_a_listed_spender() {
         let account = s.take_shared_by_id<BusinessAccount>(spend_policy::account(&policy));
         let before = event::events_by_type<SpendingRuleAccepted>().length();
         let proposal = propose<USDC>(STAFF, splash_spend::allowance_name(&policy), s.ctx());
-        splash_spend::accept(proposal, &policy, &account, s.ctx());
+        let rule_clock = s.take_shared<Clock>();
+        splash_spend::accept(proposal, &policy, &account, &rule_clock, s.ctx());
+        ts::return_shared(rule_clock);
         assert_eq!(event::events_by_type<SpendingRuleAccepted>().length(), before + 1);
         ts::return_shared(account);
         ts::return_shared(policy);
@@ -1964,7 +1971,9 @@ fun accept_a_proposal_in_another_coin_type_aborts() {
     let policy = s.take_shared_by_id<SpendPolicy>(id);
     let account = s.take_shared_by_id<BusinessAccount>(spend_policy::account(&policy));
     let proposal = propose<USDT>(STAFF, splash_spend::allowance_name(&policy), s.ctx());
-    splash_spend::accept(proposal, &policy, &account, s.ctx());
+    let rule_clock = s.take_shared<Clock>();
+    splash_spend::accept(proposal, &policy, &account, &rule_clock, s.ctx());
+    ts::return_shared(rule_clock);
     ts::return_shared(account);
     ts::return_shared(policy);
     s.end();
@@ -1987,10 +1996,12 @@ fun accept_a_proposal_bound_to_another_app_aborts() {
         option::some(RULE_CAP),
         option::none(),
         option::some(RULE_EXPIRY_MS),
-        option::none(),
+        option::some(allowance::monthly_rate_limit(std::u64::max_value!() as u256)),
         s.ctx(),
     );
-    splash_spend::accept(proposal, &policy, &account, s.ctx());
+    let rule_clock = s.take_shared<Clock>();
+    splash_spend::accept(proposal, &policy, &account, &rule_clock, s.ctx());
+    ts::return_shared(rule_clock);
     ts::return_shared(account);
     ts::return_shared(policy);
     s.end();

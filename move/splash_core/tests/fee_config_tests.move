@@ -56,7 +56,7 @@ fun finance_weights(): vector<u8> { vector[1, 1, 1] }
 
 /// Propose the finance multisig, 2-of-3, as the fee recipient.
 fun propose_finance(cap: &FeeAdminCap, cfg: &mut FeeConfig, c: &Clock) {
-    fee_config::propose_fee_recipient(cap, cfg, finance_keys(), finance_weights(), 2, c);
+    fee_config::propose_fee_recipient_for_testing(cap, cfg, finance_keys(), finance_weights(), 2, c);
 }
 
 fun business(): ID { object::id_from_address(@0xB12) }
@@ -320,7 +320,7 @@ fun mul_div_floor_rounds_down_in_u128() {
 fun a_schedule_applies_after_24_hours() {
     let mut s = published_fees_on();
     gov!(&mut s, |cap, cfg, c| {
-        fee_config::propose_schedule(cap, cfg, bank(), vector[U64_MAX], vector[25], 0, U64_MAX, c);
+        fee_config::propose_schedule_for_testing(cap, cfg, bank(), vector[U64_MAX], vector[25], 0, U64_MAX, c);
         assert_eq!(fee_config::has_pending_schedule(cfg, bank()), true);
         assert_eq!(fee_config::pending_schedule_eta_ms(cfg, bank()), 2 * DAY);
         // Nothing has changed yet.
@@ -339,7 +339,7 @@ fun a_schedule_applies_after_24_hours() {
     };
     gov!(&mut s, |cap, cfg, c| {
         c.set_for_testing(2 * DAY);
-        fee_config::apply_schedule(cap, cfg, bank(), c);
+        fee_config::apply_schedule_for_testing(cap, cfg, bank(), c);
         assert_eq!(fee_config::has_pending_schedule(cfg, bank()), false);
         assert_eq!(fee_config::tier_count(cfg, bank()), 1);
         assert_eq!(fee(cfg, bank(), 5_000 * USD), 12_500_000);
@@ -359,9 +359,9 @@ fun a_schedule_applies_after_24_hours() {
 fun applying_a_schedule_before_24_hours_aborts() {
     let mut s = published();
     gov!(&mut s, |cap, cfg, c| {
-        fee_config::propose_schedule(cap, cfg, bank(), vector[U64_MAX], vector[25], 0, U64_MAX, c);
+        fee_config::propose_schedule_for_testing(cap, cfg, bank(), vector[U64_MAX], vector[25], 0, U64_MAX, c);
         c.set_for_testing(2 * DAY - 1);
-        fee_config::apply_schedule(cap, cfg, bank(), c);
+        fee_config::apply_schedule_for_testing(cap, cfg, bank(), c);
     });
     s.end();
 }
@@ -372,7 +372,7 @@ fun applying_a_schedule_with_nothing_proposed_aborts() {
     let mut s = published();
     gov!(&mut s, |cap, cfg, c| {
         c.set_for_testing(10 * DAY);
-        fee_config::apply_schedule(cap, cfg, wallet(), c);
+        fee_config::apply_schedule_for_testing(cap, cfg, wallet(), c);
     });
     s.end();
 }
@@ -383,12 +383,12 @@ fun applying_a_schedule_with_nothing_proposed_aborts() {
 fun a_new_proposal_replaces_the_pending_one_and_restarts_the_notice() {
     let mut s = published_fees_on();
     gov!(&mut s, |cap, cfg, c| {
-        fee_config::propose_schedule(cap, cfg, bank(), vector[U64_MAX], vector[25], 0, U64_MAX, c);
+        fee_config::propose_schedule_for_testing(cap, cfg, bank(), vector[U64_MAX], vector[25], 0, U64_MAX, c);
         c.set_for_testing(DAY + DAY / 2);
-        fee_config::propose_schedule(cap, cfg, bank(), vector[U64_MAX], vector[40], 0, U64_MAX, c);
+        fee_config::propose_schedule_for_testing(cap, cfg, bank(), vector[U64_MAX], vector[40], 0, U64_MAX, c);
         assert_eq!(fee_config::pending_schedule_eta_ms(cfg, bank()), DAY + DAY / 2 + DAY);
         c.set_for_testing(DAY + DAY / 2 + DAY);
-        fee_config::apply_schedule(cap, cfg, bank(), c);
+        fee_config::apply_schedule_for_testing(cap, cfg, bank(), c);
         assert_eq!(fee(cfg, bank(), 5_000 * USD), 20_000_000);
     });
     s.end();
@@ -399,11 +399,11 @@ fun a_new_proposal_replaces_the_pending_one_and_restarts_the_notice() {
 fun a_replaced_proposal_cannot_apply_at_the_first_eta() {
     let mut s = published();
     gov!(&mut s, |cap, cfg, c| {
-        fee_config::propose_schedule(cap, cfg, bank(), vector[U64_MAX], vector[25], 0, U64_MAX, c);
+        fee_config::propose_schedule_for_testing(cap, cfg, bank(), vector[U64_MAX], vector[25], 0, U64_MAX, c);
         c.set_for_testing(DAY + DAY / 2);
-        fee_config::propose_schedule(cap, cfg, bank(), vector[U64_MAX], vector[40], 0, U64_MAX, c);
+        fee_config::propose_schedule_for_testing(cap, cfg, bank(), vector[U64_MAX], vector[40], 0, U64_MAX, c);
         c.set_for_testing(2 * DAY);
-        fee_config::apply_schedule(cap, cfg, bank(), c);
+        fee_config::apply_schedule_for_testing(cap, cfg, bank(), c);
     });
     s.end();
 }
@@ -426,9 +426,9 @@ fun the_apply_window_is_seven_days() {
 fun a_year_old_schedule_proposal_cannot_apply() {
     let mut s = published_fees_on();
     gov!(&mut s, |cap, cfg, c| {
-        fee_config::propose_schedule(cap, cfg, wallet(), vector[U64_MAX], vector[100], 0, U64_MAX, c);
+        fee_config::propose_schedule_for_testing(cap, cfg, wallet(), vector[U64_MAX], vector[100], 0, U64_MAX, c);
         c.set_for_testing(DAY + 365 * DAY);
-        fee_config::apply_schedule(cap, cfg, wallet(), c);
+        fee_config::apply_schedule_for_testing(cap, cfg, wallet(), c);
     });
     s.end();
 }
@@ -439,9 +439,9 @@ fun a_year_old_schedule_proposal_cannot_apply() {
 fun a_schedule_proposal_lapses_seven_days_after_its_eta() {
     let mut s = published_fees_on();
     gov!(&mut s, |cap, cfg, c| {
-        fee_config::propose_schedule(cap, cfg, bank(), vector[U64_MAX], vector[25], 0, U64_MAX, c);
+        fee_config::propose_schedule_for_testing(cap, cfg, bank(), vector[U64_MAX], vector[25], 0, U64_MAX, c);
         c.set_for_testing(2 * DAY + 7 * DAY);
-        fee_config::apply_schedule(cap, cfg, bank(), c);
+        fee_config::apply_schedule_for_testing(cap, cfg, bank(), c);
     });
     s.end();
 }
@@ -451,9 +451,9 @@ fun a_schedule_proposal_lapses_seven_days_after_its_eta() {
 fun a_schedule_proposal_applies_in_the_last_millisecond_of_its_window() {
     let mut s = published_fees_on();
     gov!(&mut s, |cap, cfg, c| {
-        fee_config::propose_schedule(cap, cfg, bank(), vector[U64_MAX], vector[25], 0, U64_MAX, c);
+        fee_config::propose_schedule_for_testing(cap, cfg, bank(), vector[U64_MAX], vector[25], 0, U64_MAX, c);
         c.set_for_testing(2 * DAY + 7 * DAY - 1);
-        fee_config::apply_schedule(cap, cfg, bank(), c);
+        fee_config::apply_schedule_for_testing(cap, cfg, bank(), c);
         assert_eq!(fee(cfg, bank(), 5_000 * USD), 12_500_000);
     });
     s.end();
@@ -465,13 +465,13 @@ fun a_schedule_proposal_applies_in_the_last_millisecond_of_its_window() {
 fun a_lapsed_schedule_is_proposed_again_and_then_applies() {
     let mut s = published_fees_on();
     gov!(&mut s, |cap, cfg, c| {
-        fee_config::propose_schedule(cap, cfg, bank(), vector[U64_MAX], vector[25], 0, U64_MAX, c);
+        fee_config::propose_schedule_for_testing(cap, cfg, bank(), vector[U64_MAX], vector[25], 0, U64_MAX, c);
         c.set_for_testing(30 * DAY);
         assert_eq!(fee(cfg, bank(), 5_000 * USD), 10_000_000);
-        fee_config::propose_schedule(cap, cfg, bank(), vector[U64_MAX], vector[25], 0, U64_MAX, c);
+        fee_config::propose_schedule_for_testing(cap, cfg, bank(), vector[U64_MAX], vector[25], 0, U64_MAX, c);
         assert_eq!(fee_config::pending_schedule_eta_ms(cfg, bank()), 31 * DAY);
         c.set_for_testing(31 * DAY);
-        fee_config::apply_schedule(cap, cfg, bank(), c);
+        fee_config::apply_schedule_for_testing(cap, cfg, bank(), c);
         assert_eq!(fee(cfg, bank(), 5_000 * USD), 12_500_000);
     });
     s.end();
@@ -484,7 +484,7 @@ fun the_ceiling_rate_and_eight_tiers_are_allowed() {
     let mut cfg = fresh(&mut ctx);
     let cap = fee_config::fee_admin_cap_for_testing(&mut ctx);
     let c = clock::create_for_testing(&mut ctx);
-    fee_config::propose_schedule(
+    fee_config::propose_schedule_for_testing(
         &cap,
         &mut cfg,
         exchange(),
@@ -506,7 +506,7 @@ fun try_propose(kind: u8, uppers: vector<u64>, rates: vector<u64>, min: u64, max
     let mut cfg = fresh(&mut ctx);
     let cap = fee_config::fee_admin_cap_for_testing(&mut ctx);
     let c = clock::create_for_testing(&mut ctx);
-    fee_config::propose_schedule(&cap, &mut cfg, kind, uppers, rates, min, max, &c);
+    fee_config::propose_schedule_for_testing(&cap, &mut cfg, kind, uppers, rates, min, max, &c);
     clock::destroy_for_testing(c);
     fee_config::destroy_fee_admin_cap_for_testing(cap);
     fee_config::destroy_for_testing(cfg);
@@ -594,17 +594,17 @@ fun fees_are_off_until_the_first_recipient_change_is_applied() {
         };
         // A schedule change still waits its 24 hours, and still charges
         // nothing while there is no recipient.
-        fee_config::propose_schedule(cap, cfg, bank(), vector[U64_MAX], vector[25], 0, U64_MAX, c);
+        fee_config::propose_schedule_for_testing(cap, cfg, bank(), vector[U64_MAX], vector[25], 0, U64_MAX, c);
         propose_finance(cap, cfg, c);
         assert_eq!(fee_config::fees_on(cfg), false);
         assert_eq!(fee(cfg, bank(), 5_000 * USD), 0);
         c.set_for_testing(2 * DAY - 1);
         assert_eq!(fee(cfg, bank(), 5_000 * USD), 0);
         c.set_for_testing(2 * DAY);
-        fee_config::apply_schedule(cap, cfg, bank(), c);
+        fee_config::apply_schedule_for_testing(cap, cfg, bank(), c);
         // Applied schedule, still no recipient: still nothing.
         assert_eq!(fee(cfg, bank(), 5_000 * USD), 0);
-        fee_config::apply_fee_recipient(cap, cfg, c);
+        fee_config::apply_fee_recipient_for_testing(cap, cfg, c);
         assert_eq!(fee_config::fees_on(cfg), true);
         assert_eq!(fee(cfg, bank(), 5_000 * USD), 12_500_000);
         assert_eq!(fee(cfg, wallet(), 10_000 * USD), 2_000_000);
@@ -647,7 +647,7 @@ fun the_fee_recipient_changes_after_24_hours() {
     };
     gov!(&mut s, |cap, cfg, c| {
         c.set_for_testing(2 * DAY);
-        fee_config::apply_fee_recipient(cap, cfg, c);
+        fee_config::apply_fee_recipient_for_testing(cap, cfg, c);
         assert_eq!(fee_config::fee_recipient(cfg), option::some(FINANCE));
         assert_eq!(fee_config::has_pending_recipient(cfg), false);
     });
@@ -666,7 +666,7 @@ fun applying_the_fee_recipient_before_24_hours_aborts() {
     gov!(&mut s, |cap, cfg, c| {
         propose_finance(cap, cfg, c);
         c.set_for_testing(2 * DAY - 1);
-        fee_config::apply_fee_recipient(cap, cfg, c);
+        fee_config::apply_fee_recipient_for_testing(cap, cfg, c);
     });
     s.end();
 }
@@ -680,7 +680,7 @@ fun a_fee_recipient_proposal_lapses_seven_days_after_its_eta() {
     gov!(&mut s, |cap, cfg, c| {
         propose_finance(cap, cfg, c);
         c.set_for_testing(2 * DAY + 7 * DAY);
-        fee_config::apply_fee_recipient(cap, cfg, c);
+        fee_config::apply_fee_recipient_for_testing(cap, cfg, c);
     });
     s.end();
 }
@@ -694,7 +694,7 @@ fun a_year_old_fee_recipient_proposal_cannot_apply() {
     gov!(&mut s, |cap, cfg, c| {
         propose_finance(cap, cfg, c);
         c.set_for_testing(DAY + 365 * DAY);
-        fee_config::apply_fee_recipient(cap, cfg, c);
+        fee_config::apply_fee_recipient_for_testing(cap, cfg, c);
     });
     s.end();
 }
@@ -707,16 +707,16 @@ fun a_fee_recipient_applies_within_its_window_or_after_proposing_again() {
     gov!(&mut s, |cap, cfg, c| {
         propose_finance(cap, cfg, c);
         c.set_for_testing(2 * DAY + 7 * DAY - 1);
-        fee_config::apply_fee_recipient(cap, cfg, c);
+        fee_config::apply_fee_recipient_for_testing(cap, cfg, c);
         assert_eq!(fee_config::fee_recipient(cfg), option::some(FINANCE));
     });
     let three_of_three = multisig::derive_address(&finance_keys(), &finance_weights(), 3);
     gov!(&mut s, |cap, cfg, c| {
-        fee_config::propose_fee_recipient(cap, cfg, finance_keys(), finance_weights(), 3, c);
+        fee_config::propose_fee_recipient_for_testing(cap, cfg, finance_keys(), finance_weights(), 3, c);
         c.set_for_testing(60 * DAY);
-        fee_config::propose_fee_recipient(cap, cfg, finance_keys(), finance_weights(), 3, c);
+        fee_config::propose_fee_recipient_for_testing(cap, cfg, finance_keys(), finance_weights(), 3, c);
         c.set_for_testing(61 * DAY);
-        fee_config::apply_fee_recipient(cap, cfg, c);
+        fee_config::apply_fee_recipient_for_testing(cap, cfg, c);
         assert_eq!(fee_config::fee_recipient(cfg), option::some(three_of_three));
     });
     s.end();
@@ -728,7 +728,7 @@ fun applying_a_fee_recipient_with_nothing_proposed_aborts() {
     let mut s = published();
     gov!(&mut s, |cap, cfg, c| {
         c.set_for_testing(10 * DAY);
-        fee_config::apply_fee_recipient(cap, cfg, c);
+        fee_config::apply_fee_recipient_for_testing(cap, cfg, c);
     });
     s.end();
 }
@@ -746,8 +746,8 @@ fun applying_a_fee_recipient_with_nothing_proposed_aborts() {
 fun a_schedule_proposal_is_withdrawn_with_its_own_event() {
     let mut s = published_fees_on();
     gov!(&mut s, |cap, cfg, c| {
-        fee_config::propose_schedule(cap, cfg, bank(), vector[U64_MAX], vector[25], 0, U64_MAX, c);
-        fee_config::propose_schedule(cap, cfg, wallet(), vector[U64_MAX], vector[5], 0, U64_MAX, c);
+        fee_config::propose_schedule_for_testing(cap, cfg, bank(), vector[U64_MAX], vector[25], 0, U64_MAX, c);
+        fee_config::propose_schedule_for_testing(cap, cfg, wallet(), vector[U64_MAX], vector[5], 0, U64_MAX, c);
         c.set_for_testing(DAY + DAY / 2);
         fee_config::cancel_schedule_proposal(cap, cfg, bank());
         assert_eq!(fee_config::has_pending_schedule(cfg, bank()), false);
@@ -771,10 +771,10 @@ fun a_schedule_proposal_is_withdrawn_with_its_own_event() {
 fun a_withdrawn_schedule_proposal_cannot_apply() {
     let mut s = published_fees_on();
     gov!(&mut s, |cap, cfg, c| {
-        fee_config::propose_schedule(cap, cfg, bank(), vector[U64_MAX], vector[25], 0, U64_MAX, c);
+        fee_config::propose_schedule_for_testing(cap, cfg, bank(), vector[U64_MAX], vector[25], 0, U64_MAX, c);
         fee_config::cancel_schedule_proposal(cap, cfg, bank());
         c.set_for_testing(2 * DAY);
-        fee_config::apply_schedule(cap, cfg, bank(), c);
+        fee_config::apply_schedule_for_testing(cap, cfg, bank(), c);
     });
     s.end();
 }
@@ -784,7 +784,7 @@ fun a_withdrawn_schedule_proposal_cannot_apply() {
 fun a_lapsed_schedule_proposal_can_be_withdrawn() {
     let mut s = published_fees_on();
     gov!(&mut s, |cap, cfg, c| {
-        fee_config::propose_schedule(cap, cfg, bank(), vector[U64_MAX], vector[25], 0, U64_MAX, c);
+        fee_config::propose_schedule_for_testing(cap, cfg, bank(), vector[U64_MAX], vector[25], 0, U64_MAX, c);
         c.set_for_testing(30 * DAY);
         fee_config::cancel_schedule_proposal(cap, cfg, bank());
         assert_eq!(fee_config::has_pending_schedule(cfg, bank()), false);
@@ -841,7 +841,7 @@ fun a_withdrawn_fee_recipient_proposal_cannot_apply() {
         propose_finance(cap, cfg, c);
         fee_config::cancel_fee_recipient_proposal(cap, cfg);
         c.set_for_testing(2 * DAY);
-        fee_config::apply_fee_recipient(cap, cfg, c);
+        fee_config::apply_fee_recipient_for_testing(cap, cfg, c);
     });
     s.end();
 }
@@ -854,8 +854,8 @@ fun withdrawing_a_recipient_change_keeps_the_recipient_in_force() {
     gov!(&mut s, |cap, cfg, c| {
         propose_finance(cap, cfg, c);
         c.set_for_testing(2 * DAY);
-        fee_config::apply_fee_recipient(cap, cfg, c);
-        fee_config::propose_fee_recipient(cap, cfg, finance_keys(), finance_weights(), 3, c);
+        fee_config::apply_fee_recipient_for_testing(cap, cfg, c);
+        fee_config::propose_fee_recipient_for_testing(cap, cfg, finance_keys(), finance_weights(), 3, c);
         fee_config::cancel_fee_recipient_proposal(cap, cfg);
         assert_eq!(fee_config::fee_recipient(cfg), option::some(FINANCE));
         assert_eq!(fee_config::fees_on(cfg), true);
@@ -881,7 +881,7 @@ fun try_propose_recipient(keys: vector<vector<u8>>, weights: vector<u8>, thresho
     let mut cfg = fresh(&mut ctx);
     let cap = fee_config::fee_admin_cap_for_testing(&mut ctx);
     let c = clock::create_for_testing(&mut ctx);
-    fee_config::propose_fee_recipient(&cap, &mut cfg, keys, weights, threshold, &c);
+    fee_config::propose_fee_recipient_for_testing(&cap, &mut cfg, keys, weights, threshold, &c);
     let pending = fee_config::pending_recipient(&cfg);
     clock::destroy_for_testing(c);
     fee_config::destroy_fee_admin_cap_for_testing(cap);
@@ -967,7 +967,7 @@ fun the_cap_works_from_the_governance_multisig() {
         let cap = s.take_from_sender<FeeAdminCap>();
         let mut cfg = s.take_shared<FeeConfig>();
         let c = s.take_shared<Clock>();
-        fee_config::propose_fee_recipient(&cap, &mut cfg, finance_keys(), finance_weights(), 2, &c);
+        fee_config::propose_fee_recipient_for_testing(&cap, &mut cfg, finance_keys(), finance_weights(), 2, &c);
         assert_eq!(fee_config::pending_recipient(&cfg), FINANCE);
         ts::return_shared(c);
         ts::return_shared(cfg);
