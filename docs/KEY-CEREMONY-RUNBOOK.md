@@ -260,7 +260,9 @@ and record ids for:
 `peg_monitor::init_peg_state` (`AdminCap`, clock `0x6`) → `PegState`. It fails
   `assert_pegged` until the first real `update_peg`;
 `business_account::submit_application` (`ssm_number`, `kyb_cid`, clock `0x6`)
-  → shared `BusinessAccount`, then `verify_business` (`AdminCap`, the account,
+  → shared `BusinessAccount`. Open it from the app, never by hand: both fields
+  are public beside the wallet address, and the app writes references there in
+  place of the registration number (`docs/commitments.md`). Then `verify_business` (`AdminCap`, the account,
   the address `Registry`, `risk_score`). The `Registry` comes after the
   account: verification enters a registered business wallet in it, so a
   payment to that wallet from another business is a free Splash-business

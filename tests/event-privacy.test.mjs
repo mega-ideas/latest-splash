@@ -427,6 +427,7 @@ test('docs/commitments.md carries the field order and test vectors the library r
     'splash:rail:v1': [c.railCommitment, c.encodeRailPayload],
     'splash:beneficiary:v1': [c.beneficiaryCommitment, c.encodeBeneficiaryPayload],
     'splash:payment-ref:v1': [c.paymentRefCommitment, c.encodePaymentRefPayload],
+    'splash:registration:v1': [c.registrationCommitment, c.encodeRegistrationPayload],
   };
   assert.deepEqual(Object.keys(byTag).sort(), Object.values(c.DOMAIN_TAGS).sort(), 'one reproducer per domain tag');
   const covered = new Set();
@@ -439,7 +440,7 @@ test('docs/commitments.md carries the field order and test vectors the library r
     assert.equal(c.toHex(commit(v.payload, c.fromHex(v.saltHex))), v.commitmentHex, `${v.name} reproduces`);
   }
   assert.deepEqual([...covered].sort(), Object.keys(byTag).sort(), 'every tag has at least one vector');
-  for (const tag of ['splash:rail:v1', 'splash:beneficiary:v1', 'splash:payment-ref:v1']) {
+  for (const tag of ['splash:rail:v1', 'splash:beneficiary:v1', 'splash:payment-ref:v1', 'splash:registration:v1']) {
     assert.match(doc, new RegExp(tag.replace(/[-:]/g, (m) => `\\${m}`)), `the doc specifies ${tag}`);
   }
 });

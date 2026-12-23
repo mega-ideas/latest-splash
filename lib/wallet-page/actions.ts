@@ -70,8 +70,8 @@ const plain = (line: string): ShownAction => ({ line, fields: [] });
 
 const RENDER: Renderers = {
   submit_application: (a) => ({
-    line: 'Open your business account on Sui, with your passkey as its owner. It holds no money and moves none. Splash then marks it verified, and you create your business wallet next.',
-    fields: [{ label: 'Registration number', value: a.ssmNumber }, { label: 'Business check reference', value: a.kybCid }],
+    line: 'Open your business account on Sui, with your passkey as its owner. It holds no money and moves none. Your registration number is not published: a scrambled reference stands for it. Splash then marks the account verified, and you create your business wallet next.',
+    fields: [{ label: 'Company reference', value: a.registrationRef }, { label: 'Business check reference', value: a.kybRef }],
   }),
   nominate_wallet: (a) => ({ line: a.singleSigner ? 'Name the new business wallet on your business account. One signer controls it.' : 'Name the new business wallet on your business account.', fields: [addr('Wallet', a.wallet)] }),
   register_wallet: (a) => ({ line: `Create your business wallet: ${a.threshold} of ${a.members.length} owners sign every payment.${a.singleSignerAck ? ' One signer controls it.' : ''}`, fields: [addr('Wallet', a.wallet), ...members(a.members)] }),

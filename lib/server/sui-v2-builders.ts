@@ -116,31 +116,33 @@ async function build(tx: Transaction): Promise<Uint8Array> {
   return tx.build();
 }
 
-/** The most a registration number or KYB reference may be here: plenty for either, and a bound on what goes into the object. */
-export const MAX_APPLICATION_FIELD_BYTES = 128;
+/**
+ * The only two shapes an account application may carry. Anyone can read both
+ * fields next to the business's wallet address, so neither may name the
+ * company: the first is a salted commitment (lib/evidence/commitment.ts), the
+ * second a random reference that means something only in Splash's database.
+ */
+export const REGISTRATION_REF = /^splash-registration:[0-9a-f]{64}$/;
+export const KYB_REF = /^splash-ref:[0-9a-f]{32}$/;
 
 /**
  * The business opens its account on Sui: `business_account::submit_application`
  * (ssm_number, kyb_cid, clock), which shares a new BusinessAccount whose
  * `owner` is the SENDER. Sender: the founder's own passkey address, so the
  * founder, and nobody at Splash, owns the account from its first moment.
- * Sponsored like every wallet transaction. Neither string may be empty (Move
- * aborts E_EMPTY_SSM_NUMBER / E_EMPTY_KYB_CID; refused here first).
+ * Sponsored like every wallet transaction. Anything but the two shapes above
+ * is refused here, a real registration number first of all.
  */
 export function submitApplicationTx(
   chain: Pick<V2Chain, 'corePackageId'>,
-  input: { founder: string; ssmNumber: string; kybCid: string; gas: SponsoredGas },
+  input: { founder: string; registrationRef: string; kybRef: string; gas: SponsoredGas },
 ): Promise<Uint8Array> {
-  const field = (value: string, what: string) => {
-    const v = value.trim();
-    if (!v) throw new V2BuildError(`${what} must not be empty`, 'bad_application');
-    if (new TextEncoder().encode(v).length > MAX_APPLICATION_FIELD_BYTES) throw new V2BuildError(`${what} is too long`, 'bad_application');
-    return v;
-  };
+  if (!REGISTRATION_REF.test(input.registrationRef)) throw new V2BuildError('the company reference must be a salted commitment, never the registration number', 'bad_application');
+  if (!KYB_REF.test(input.kybRef)) throw new V2BuildError('the business check reference must be a random reference', 'bad_application');
   const tx = new Transaction();
   tx.moveCall({
     target: fn(chain as V2Chain, 'business_account::submit_application'),
-    arguments: [tx.pure.string(field(input.ssmNumber, 'the registration number')), tx.pure.string(field(input.kybCid, 'the KYB reference')), tx.object.clock()],
+    arguments: [tx.pure.string(input.registrationRef), tx.pure.string(input.kybRef), tx.object.clock()],
   });
   applyGas(tx, input.founder, input.gas);
   return build(tx);

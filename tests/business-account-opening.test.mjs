@@ -13,6 +13,7 @@
  * reaches a network, and nothing is signed for any network.
  */
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 
 import { Transaction, TransactionDataBuilder } from '@mysten/sui/transactions';
@@ -29,6 +30,7 @@ import {
   VERIFY_PENDING,
   verifyOpenedAccount,
 } from '../lib/server/business-account-opening.ts';
+import { fromHex, registrationCommitment, toHex } from '../lib/evidence/commitment.ts';
 import { nominateWalletTx, submitApplicationTx } from '../lib/server/sui-v2-builders.ts';
 import { buildWalletOverview, overviewWithoutAccount } from '../lib/server/wallet-overview.ts';
 import { openSigningRequest, submitPartialSignature } from '../lib/server/wallet-signing.ts';
@@ -41,6 +43,8 @@ import { passkeySuiKey } from '../lib/server/business-wallet.ts';
 const OPENED = '0x' + 'ab'.repeat(32);
 const OTHER = '0x' + 'ba'.repeat(32);
 const REG = '202301234567 (1234567-X)';
+const REF = `splash-registration:${'a1'.repeat(32)}`;
+const KYB = `splash-ref:${'b2'.repeat(16)}`;
 const openingExpect = { ...expect, accountId: NO_ACCOUNT_ID };
 
 async function sign(passkey, view) {
@@ -113,37 +117,113 @@ const founder = { orgId: 'acme', userId: 'u-founder', role: 'OWNER' };
 
 /* ── The bytes ────────────────────────────────────────────────────────── */
 
-test('the builder calls submit_application with the registration number, the KYB reference and the clock, sent by the founder, gas by the sponsor', async () => {
+test('the builder calls submit_application with the company commitment, the random reference and the clock, sent by the founder, gas by the sponsor', async () => {
   const { w } = await opening();
   const gas = await w.sponsor.gasFor();
-  const bytes = await submitApplicationTx({ corePackageId: CORE }, { founder: w.keys.founder.address, ssmNumber: REG, kybCid: 'splash-kyb-case:kyb-acme', gas });
+  const bytes = await submitApplicationTx({ corePackageId: CORE }, { founder: w.keys.founder.address, registrationRef: REF, kybRef: KYB, gas });
   const d = describeWalletTransaction(bytes, openingExpect);
   assert.equal(d.sender, normalizeSuiAddress(w.keys.founder.address), 'the founder sends it, so the founder becomes the owner');
-  assert.deepEqual(d.actions, [{ type: 'submit_application', ssmNumber: REG, kybCid: 'splash-kyb-case:kyb-acme' }]);
+  assert.deepEqual(d.actions, [{ type: 'submit_application', registrationRef: REF, kybRef: KYB }]);
   const data = Transaction.from(bytes).getData();
   assert.equal(normalizeSuiAddress(data.gasData.owner), normalizeSuiAddress(w.sponsor.address), 'Splash pays the gas from its own balance');
   const call = data.commands[0].MoveCall;
   assert.equal(`${normalizeSuiAddress(call.package)}::${call.module}::${call.function}`, `${normalizeSuiAddress(CORE)}::business_account::submit_application`);
   assert.equal(call.arguments.length, 3);
-  await assert.rejects(async () => submitApplicationTx({ corePackageId: CORE }, { founder: w.keys.founder.address, ssmNumber: '  ', kybCid: 'x', gas }), /must not be empty/);
-  await assert.rejects(async () => submitApplicationTx({ corePackageId: CORE }, { founder: w.keys.founder.address, ssmNumber: 'x'.repeat(129), kybCid: 'x', gas }), /too long/);
+  for (const registrationRef of ['', '  ', REG, `splash-registration:${REG}`, `${REF}0`]) {
+    await assert.rejects(async () => submitApplicationTx({ corePackageId: CORE }, { founder: w.keys.founder.address, registrationRef, kybRef: KYB, gas }), /never the registration number/, registrationRef);
+  }
+  for (const kybRef of ['', 'splash-kyb:org-acme-com', 'splash-kyb-case:kyb-acme', `${KYB}0`]) {
+    await assert.rejects(async () => submitApplicationTx({ corePackageId: CORE }, { founder: w.keys.founder.address, registrationRef: REF, kybRef, gas }), /random reference/, kybRef);
+  }
   await w.client.close();
 });
 
-test('a request to open an account carries exactly the business’s registration number and reference, and nothing else', async () => {
+test('a request to open an account carries exactly the business’s two references, and nothing else', async () => {
   const { w } = await opening();
   const signing = { ...w.signing, expect: openingExpect };
-  const bytes = await submitApplicationTx({ corePackageId: CORE }, { founder: w.keys.founder.address, ssmNumber: 'SOMEONE-ELSE', kybCid: 'splash-kyb-case:kyb-acme', gas: await w.sponsor.gasFor() });
+  const bytes = await submitApplicationTx({ corePackageId: CORE }, { founder: w.keys.founder.address, registrationRef: `splash-registration:${'cc'.repeat(32)}`, kybRef: KYB, gas: await w.sponsor.gasFor() });
   const refused = await openSigningRequest(signing, {
     orgId: 'acme', requestedBy: 'u-founder', purpose: 'open_business_account', dedupeKey: 'account:open', transactionBytes: bytes,
     signer: { kind: 'single', userId: 'u-founder', publicKey: passkeySuiKey(w.keys.founder.publicKey).suiKey },
-    gasMode: 'sponsored', application: { ssmNumber: REG, kybCid: 'splash-kyb-case:kyb-acme' },
+    gasMode: 'sponsored', application: { registrationRef: REF, kybRef: KYB },
   });
   assert.equal(refused.ok, false);
-  assert.match(refused.error, /registration number/);
+  assert.match(refused.error, /company reference/);
   // A wallet command built for a real account cannot be read through the opening path: it names an account the opening deps do not.
   const nominate = await nominateWalletTx(chainCfg, { founder: w.keys.founder.address, account: { objectId: ACCOUNT, initialSharedVersion: 9 }, wallet: w.keys.two.address, singleSigner: false, gas: await w.sponsor.gasFor() });
   assert.throws(() => describeWalletTransaction(nominate, openingExpect));
+  await w.client.close();
+});
+
+/* ── Nothing on chain names the company ───────────────────────────────── */
+
+const references = async (w) => (await w.db.select().from(schema.businessAccountReferences))[0];
+
+test('the transaction never holds the registration number, the business id or the case id; Splash can still prove which company it is', async () => {
+  const { w, deps } = await opening();
+  const opened = await openBusinessAccount(deps, founder);
+  assert.equal(opened.ok, true, JSON.stringify(opened));
+  const bytes = fromBase64(opened.request.transactionBytes);
+  const text = Buffer.from(bytes).toString('latin1').toLowerCase();
+  for (const secret of [REG, '202301234567', '1234567-x', 'acme', 'kyb-case', 'kyb-acme']) assert.ok(!text.includes(secret.toLowerCase()), secret);
+  // Nor does what the founder is shown, or what the request keeps.
+  const stored = (await listSigningRequests(w.db, 'acme'))[0];
+  assert.ok(!JSON.stringify(stored.summary).includes('202301234567'));
+
+  const [action] = describeWalletTransaction(bytes, openingExpect).actions;
+  const kept = await references(w);
+  assert.equal(action.registrationRef, kept.registrationRef);
+  assert.equal(action.kybRef, kept.kybRef);
+  const again = registrationCommitment({ orgId: 'acme', registrationNumber: REG, kybRecord: 'kyb-case:kyb-acme' }, fromHex(kept.salt));
+  assert.equal(action.registrationRef, `splash-registration:${toHex(again)}`, 'the kept salt and number reproduce it');
+  assert.notEqual(toHex(registrationCommitment({ orgId: 'acme', registrationNumber: '202301234568', kybRecord: 'kyb-case:kyb-acme' }, fromHex(kept.salt))), toHex(again), 'another number does not');
+  assert.ok(!text.includes(kept.salt), 'the salt stays with Splash');
+  await w.client.close();
+});
+
+test('a retry carries the same references; a corrected number before the account exists gets a fresh pair and salt', async () => {
+  const { w, deps } = await opening();
+  const execute = deps.signing.chain.execute;
+  deps.signing.chain = { ...deps.signing.chain, execute: async () => { throw new Error('Transaction validator signing failed: Invalid user signature'); } };
+  const failOnce = async () => {
+    const opened = await openBusinessAccount(deps, founder);
+    assert.equal(opened.ok, true, JSON.stringify(opened));
+    await submitPartialSignature(deps.signing, { orgId: 'acme', userId: 'u-founder', id: opened.request.id, signature: await sign(w.keys.founder, opened.request), digest: opened.request.digest });
+    return references(w);
+  };
+  const first = await failOnce();
+  const second = await failOnce();
+  assert.deepEqual([second.registrationRef, second.kybRef, second.salt], [first.registrationRef, first.kybRef, first.salt]);
+  await w.db.update(schema.organizations).set({ registrationNumber: '202309999999' }).where(eq(schema.organizations.id, 'acme'));
+  const third = await failOnce();
+  assert.equal(third.registrationNumber, '202309999999');
+  for (const k of ['registrationRef', 'kybRef', 'salt']) assert.notEqual(third[k], first[k], k);
+  deps.signing.chain = { ...deps.signing.chain, execute };
+  await w.client.close();
+});
+
+test('two opens at once end on one pair of references', async () => {
+  const { w, deps } = await opening();
+  const [a, b] = await Promise.all([openBusinessAccount(deps, founder), openBusinessAccount(deps, founder)]);
+  assert.equal(a.ok && b.ok, true, JSON.stringify([a, b]));
+  assert.equal(a.request.id, b.request.id);
+  const [action] = describeWalletTransaction(fromBase64(a.request.transactionBytes), openingExpect).actions;
+  assert.equal(action.registrationRef, (await references(w)).registrationRef);
+  await w.client.close();
+});
+
+test('migration 0099 closes a request that still waits with the real number in it, and touches no other', async () => {
+  const { w, deps } = await opening();
+  const opened = await openBusinessAccount(deps, founder);
+  const [row] = await w.db.select().from(schema.walletSigningRequests);
+  await w.db.insert(schema.walletSigningRequests).values({ ...row, id: 'other', purpose: 'wallet_payment', dedupeKey: 'other', txDigest: 'other' });
+  const sql = await readFile(new URL('../drizzle/0099_business_account_references.sql', import.meta.url), 'utf8');
+  await w.client.exec(sql.split('--> statement-breakpoint').at(-1));
+  const after = Object.fromEntries((await w.db.select().from(schema.walletSigningRequests)).map((r) => [r.id, r.status]));
+  assert.deepEqual(after, { [opened.request.id]: 'expired', other: 'collecting' });
+  const again = await openBusinessAccount(deps, founder);
+  assert.equal(again.ok, true, JSON.stringify(again));
+  assert.notEqual(again.request.id, opened.request.id);
   await w.client.close();
 });
 

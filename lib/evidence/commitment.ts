@@ -49,6 +49,8 @@ export const DOMAIN_TAGS = {
   beneficiary: 'splash:beneficiary:v1',
   /** v2: the business's own id for a payment (`payment_ref`, the intent's idempotency key). */
   paymentRef: 'splash:payment-ref:v1',
+  /** v2: which company a BusinessAccount belongs to (its `ssm_number` field, which anyone can read). */
+  registration: 'splash:registration:v1',
 } as const;
 export type DomainTag = (typeof DOMAIN_TAGS)[keyof typeof DOMAIN_TAGS];
 
@@ -84,6 +86,23 @@ export const BENEFICIARY_PAYLOAD_FIELDS = ['partner', 'country', 'bank_code', 'a
 
 /** The documented BCS field order of a payment-reference commitment. */
 export const PAYMENT_REF_PAYLOAD_FIELDS = ['business_account_id', 'payment_id'] as const;
+
+/** The documented BCS field order of a registration commitment. */
+export const REGISTRATION_PAYLOAD_FIELDS = ['org_id', 'registration_number', 'kyb_record'] as const;
+
+/**
+ * Which company opened a BusinessAccount. The account names the business's
+ * wallet beside this field, so a registration number written there in the
+ * clear names the company behind every payment of that wallet. Numbers are
+ * short and public registers list them all: without the salt the hash could be
+ * looked up. The salt is drawn once per account and kept by Splash.
+ */
+export type RegistrationCommitmentPayload = {
+  orgId: string;
+  registrationNumber: string;
+  /** Splash's own KYB record, e.g. `kyb-case:<id>`; it never goes on chain. */
+  kybRecord: string;
+};
 
 /**
  * What a payment's `rail_commitment` commits to: the rail it settles over and
@@ -197,6 +216,12 @@ const PaymentRefLayout = bcs.struct('PaymentRefCommitmentPayload', {
   payment_id: bcs.string(),
 });
 
+const RegistrationLayout = bcs.struct('RegistrationCommitmentPayload', {
+  org_id: bcs.string(),
+  registration_number: bcs.string(),
+  kyb_record: bcs.string(),
+});
+
 const U64_MAX = (1n << 64n) - 1n;
 
 function u64(value: bigint | number | string, name: string): bigint {
@@ -282,6 +307,14 @@ export function encodePaymentRefPayload(payload: PaymentRefCommitmentPayload): U
   }).toBytes();
 }
 
+/** BCS bytes of a registration payload, in the documented order. */
+export function encodeRegistrationPayload(payload: RegistrationCommitmentPayload): Uint8Array {
+  for (const name of ['orgId', 'registrationNumber', 'kybRecord'] as const) {
+    if (!payload[name]) throw new RangeError(`a registration commitment needs ${name}`);
+  }
+  return RegistrationLayout.serialize({ org_id: payload.orgId, registration_number: payload.registrationNumber, kyb_record: payload.kybRecord }).toBytes();
+}
+
 /** Thirty-two bytes from the operating system's CSPRNG. One per payment. */
 export function newSalt(): Uint8Array {
   return new Uint8Array(randomBytes(SALT_BYTES));
@@ -325,6 +358,11 @@ export function railCommitment(payload: RailCommitmentPayload, salt: Uint8Array)
 /** `beneficiary_ref`, salted with the beneficiary's own stable secret. */
 export function beneficiaryCommitment(payload: BeneficiaryCommitmentPayload, salt: Uint8Array): Uint8Array {
   return commitmentBytes(DOMAIN_TAGS.beneficiary, encodeBeneficiaryPayload(payload), salt);
+}
+
+/** Which company an account belongs to, salted with the account's own secret. */
+export function registrationCommitment(payload: RegistrationCommitmentPayload, salt: Uint8Array): Uint8Array {
+  return commitmentBytes(DOMAIN_TAGS.registration, encodeRegistrationPayload(payload), salt);
 }
 
 /** `payment_ref`, salted with the business's own stable secret. */

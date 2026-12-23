@@ -180,7 +180,7 @@ type Arg =
 
 export type WalletAction =
   /** The sender opens a new business account on Sui and becomes its owner (`business_account::submit_application`). */
-  | { type: 'submit_application'; ssmNumber: string; kybCid: string }
+  | { type: 'submit_application'; registrationRef: string; kybRef: string }
   | { type: 'nominate_wallet'; wallet: string; singleSigner: boolean }
   | { type: 'register_wallet'; wallet: string; threshold: number; members: Array<{ address: string; weight: number }>; singleSignerAck: boolean }
   | { type: 'rotate_wallet'; newWallet: string; threshold: number; members: Array<{ address: string; weight: number }>; singleSignerAck: boolean }
@@ -904,10 +904,10 @@ export function describeWalletTransaction(input: Uint8Array | string, expect: Wa
       case 'business_account::submit_application': {
         // Touches no existing object: it creates the account, owned by the sender. Only the clock is passed.
         need(3);
-        const ssmNumber = pure(a[0], bcs.string(), 'the registration number');
-        const kybCid = pure(a[1], bcs.string(), 'the KYB reference');
+        const registrationRef = pure(a[0], bcs.string(), 'the company reference');
+        const kybRef = pure(a[1], bcs.string(), 'the KYB reference');
         clock(a[2]);
-        actions.push({ type: 'submit_application', ssmNumber, kybCid });
+        actions.push({ type: 'submit_application', registrationRef, kybRef });
         return;
       }
       case 'business_account::nominate_wallet': {

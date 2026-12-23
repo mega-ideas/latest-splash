@@ -694,6 +694,13 @@
       "when": 1798502400000,
       "tag": "0098_bsc_payouts",
       "breakpoints": true
+    },
+    {
+      "idx": 99,
+      "version": "7",
+      "when": 1798588800000,
+      "tag": "0099_business_account_references",
+      "breakpoints": true
     }
   ]
 }

@@ -1477,6 +1477,27 @@ export const walletSigningRequests = pgTable('wallet_signing_requests', {
 ]);
 
 /**
+ * What stands for the company on its BusinessAccount (migration 0099). The
+ * account shows two references anyone can read; this row is how Splash proves
+ * which company they mean. One per business. The salt and the number are never
+ * shown, logged or put on chain.
+ */
+export const businessAccountReferences = pgTable('business_account_references', {
+  orgId: text('org_id').primaryKey().references(() => organizations.id),
+  registrationNumber: text('registration_number').notNull(),
+  /** Splash's own KYB record: `kyb-case:<id>` or `org:<id>`. */
+  kybRecord: text('kyb_record').notNull(),
+  salt: text('salt').notNull(),
+  /** What the account's `ssm_number` field carries. */
+  registrationRef: text('registration_ref').notNull(),
+  /** What the account's `kyb_cid` field carries: random. */
+  kybRef: text('kyb_ref').notNull(),
+  ...timestamps,
+}, (table) => [
+  uniqueIndex('business_account_references_kyb_ref_unique').on(table.kybRef),
+]);
+
+/**
  * Who must sign a request, with what key and weight, and the partial
  * signature while the request is open. `signature` is cleared when the
  * request closes; `signature_sha256` stays as evidence.

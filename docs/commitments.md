@@ -44,6 +44,7 @@ nobody else learns anything from the 32 bytes.
 | `splash:rail:v1` | the rail and partner reference of one payment (v2) | `IntentCreated`, `IntentConfirmed`, `IntentCanceled` (as `rail_commitment`) |
 | `splash:beneficiary:v1` | one bank beneficiary, stable across payments (v2) | the intent's `beneficiary_ref`; `SpendPolicy` beneficiaries |
 | `splash:payment-ref:v1` | the business's own id for one payment, stable across retries (v2) | the intent's `payment_ref`, from which its UID is derived |
+| `splash:registration:v1` | which company an account belongs to (v2) | `BusinessAccount.ssm_number`, as `splash-registration:<hex>` |
 
 The tag is per commitment family, not per event. Every lifecycle event of one
 payment carries the same 32 bytes, for two reasons. An intent can be expired
@@ -129,6 +130,31 @@ BCS struct `PaymentRefCommitmentPayload`, fields in this order.
 retried or double-submitted create for the same invoice derives the same
 `payment_ref`, and the chain refuses the second intent, because the intent's
 UID is derived from it (`derived_object::claim` under the account).
+
+## Payload: `splash:registration:v1` (v2)
+
+BCS struct `RegistrationCommitmentPayload`, fields in this order.
+
+| # | Field | BCS type |
+|---|---|---|
+| 1 | `org_id` | `String` |
+| 2 | `registration_number` | `String` |
+| 3 | `kyb_record` | `String` |
+
+A `BusinessAccount` shows the business's wallet address to anyone. A
+registration number beside it named the company behind every payment of that
+wallet. The account now carries `splash-registration:` and these 32 bytes in
+`ssm_number`, and `splash-ref:` with 16 random bytes in `kyb_cid`.
+
+**The salt is per account.** Registration numbers are short and public
+registers list them, so without the salt the hash could be looked up. The
+salt, the number and the KYB record stay in `business_account_references`
+(migration 0099). Accounts opened before this keep the number they were opened
+with: no Move function changes either field.
+
+What it does not hide: the wallet address, the amounts, and the fact that
+several payments come from the same business. Someone who learns the company
+another way can still link it to the wallet.
 
 ## What an event carries now
 
@@ -455,6 +481,18 @@ fixed for reproducibility; a real salt never is.
       "saltHex": "4444444444444444444444444444444444444444444444444444444444444444",
       "payloadBcsHex": "c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c00d494e562d323032362d30303432",
       "commitmentHex": "b8b07fa817a8783c7369e49db3590463bf0dc2d6177f9dfedcbc5a82ec2ae66a"
+    },
+    {
+      "name": "registration, a company with an approved case",
+      "tag": "splash:registration:v1",
+      "payload": {
+        "orgId": "org-example-com",
+        "registrationNumber": "202301234567",
+        "kybRecord": "kyb-case:case-0001"
+      },
+      "saltHex": "5555555555555555555555555555555555555555555555555555555555555555",
+      "payloadBcsHex": "0f6f72672d6578616d706c652d636f6d0c323032333031323334353637126b79622d636173653a636173652d30303031",
+      "commitmentHex": "000b9e8b2c9dcaf8b022e11e4226c0c9bf1cbc1c50bbe649f41885cd5b9fb94a"
     }
   ]
 }
