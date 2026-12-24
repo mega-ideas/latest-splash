@@ -708,6 +708,13 @@
       "when": 1798675200000,
       "tag": "0100_sealed_records",
       "breakpoints": true
+    },
+    {
+      "idx": 101,
+      "version": "7",
+      "when": 1798761600000,
+      "tag": "0101_deposit_review_trail",
+      "breakpoints": true
     }
   ]
 }

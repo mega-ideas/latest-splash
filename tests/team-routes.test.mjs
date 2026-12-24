@@ -175,6 +175,8 @@ test('only the gated routes call the Add funds and bank-withdrawal services, so 
     'quoteWithdrawal', 'createWithdrawal', 'listWithdrawalDestinations', 'requestPartnerDepositAddress', 'requestTestDeposit', 'getWithdrawal',
   ];
   const own = new Set(['lib/server/wallet-funding.ts', 'lib/server/withdrawals.ts']);
+  // The scheduled re-check acts for nobody signed in: this one call, from this one file. The test below holds who may reach it.
+  const scheduled = 'lib/server/funding-recheck.ts: recheckDeposit';
   const offenders = [];
   for (const file of [...walk('app/'), ...walk('lib/'), ...walk('components/')]) {
     if (!/\.(ts|tsx)$/.test(file) || own.has(file)) continue;
@@ -183,10 +185,27 @@ test('only the gated routes call the Add funds and bank-withdrawal services, so 
       if (!new RegExp(`\\b${n}\\s*\\(`).test(text)) continue;
       const gated = file.startsWith('app/api/wallet/') && /requireFundsAccess\(/.test(text);
       // The open reads are the options and the deposit history.
-      if (!gated) offenders.push(`${file}: ${n}`);
+      if (!gated && `${file}: ${n}` !== scheduled) offenders.push(`${file}: ${n}`);
     }
   }
   assert.deepEqual(offenders, []);
+});
+
+test('held money is looked at again only by the schedule, with its secret, and decided only by signed-in staff', () => {
+  const callers = (name, own) => [...walk('app/'), ...walk('lib/'), ...walk('components/')]
+    .filter((file) => /\.(ts|tsx)$/.test(file) && !own.includes(file) && new RegExp(`\\b${name}\\s*\\(`).test(code(read(file))));
+  const cron = 'app/api/cron/held-deposits/route.ts';
+  assert.deepEqual(callers('recheckHeldMoneyForStaff', ['lib/server/funding-recheck.ts']), [cron]);
+  const job = code(read(cron));
+  assert.match(job, /CRON_SECRET/);
+  assert.match(job, /timingSafeEqual/);
+  assert.ok(job.indexOf('isAuthorized(request)') > 0 && job.lastIndexOf('isAuthorized(request)') < job.indexOf('recheckHeldMoneyForStaff({'), 'the secret is checked before anything is looked at');
+
+  const staff = 'app/api/admin/deposits/[id]/route.ts';
+  assert.deepEqual(callers('decideHeldDepositForStaff', ['lib/server/deposit-review.ts']), [staff]);
+  assert.match(handler(code(read(staff)), 'PATCH'), /await getAdminSession\(\)[\s\S]*if \(!session\)[\s\S]*decideHeldDepositForStaff\(/);
+  // Reading what a decision would be is the two services' own business.
+  assert.deepEqual(callers('decideHeldDeposit', ['lib/server/wallet-funding.ts']), ['lib/server/deposit-review.ts']);
 });
 
 test('the funding sources stay owners-only', () => {

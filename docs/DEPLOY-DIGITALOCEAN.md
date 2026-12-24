@@ -219,6 +219,13 @@ new build refuses to install or start on the old runtime and environment.
    cancels the withdrawal when the request lapsed, and records or frees a
    partner test deposit. It answers 502 without a database, without
    `SPLASH_CORE_ORIGINAL_PACKAGE_ID`, or when a row could not be settled.
+   Schedule `https://<domain>/api/cron/held-deposits` every five minutes: it
+   follows NEAR Intents top-ups whose page was closed, and looks again at held
+   deposits whose hold can end by itself (the payer was not final on its chain
+   yet, screening gave no answer, or the sending wallet was proven later).
+   Holds for a person stay. It moves no money and is safe to call twice. It
+   answers 502 without a database or when a row could not be checked. Without
+   it, that money stays held until someone presses "Check again".
    Schedule `https://<domain>/api/cron/cross-chain` every ten minutes (v2
    §4.7): it asks Circle's attestation service again for every burned CCTP
    payment, and reports a payment burned but not minted six hours after its

@@ -63,17 +63,19 @@ export type OperatorAlert =
   | {
       /** A top-up's deposit is held for a person to review (lib/server/wallet-funding.ts):
        *  the route delivered less than its quote promised (`delivery_short`), or the
-       *  top-up is above FUNDING_SOF_REVIEW_THRESHOLD_USDC (`funds_review`). The
+       *  top-up is above FUNDING_SOF_REVIEW_THRESHOLD_USDC (`funds_review`), or
+       *  screening asked for a closer look (`screening_review`). Someone decides it on
+       *  the staff console, Held money (lib/server/deposit-review.ts). The
        *  business's declaration of where the money is from travels with it. Nothing
        *  is credited until a person decides. */
       kind: 'funding_deposit_review';
       severity: 'warning';
       orgId: string;
       depositId: string;
-      intentId: string;
+      intentId: string | null;
       reasons: string[];
       amountMinor: string;
-      promisedMinMinor: string;
+      promisedMinMinor: string | null;
       thresholdMinor: string | null;
       originChain: string | null;
       declaration: { sourceOfFunds: string | null; note: string | null; declaredAt: string | null } | null;
