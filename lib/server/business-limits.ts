@@ -603,7 +603,7 @@ export type StaffRequestWire = RequestWire & {
   approvals: ApprovalsWire;
 };
 
-const KYB_WORDS: Record<string, string> = {
+export const KYB_WORDS: Record<string, string> = {
   REGISTERED: 'Not verified yet: registered, nothing submitted',
   KYB_SUBMITTED: 'Verification submitted, with the provider',
   KYB_PROVIDER_APPROVED: 'The provider approved; waiting for Splash staff',

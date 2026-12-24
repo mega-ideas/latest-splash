@@ -40,7 +40,6 @@ import { asProviderAnswer, isProviderAnswer, type KytProvider, type KytScreening
 import {
   bankAccountIdentity,
   canAdvanceIntent,
-  canMoveDeposit,
   cardIdentity,
   decideDeposit,
   fingerprintKeys,
@@ -58,6 +57,7 @@ import {
   type ArrivalAsset,
   type FundingChannel,
   type FundingSourceKind,
+  PERSON_HOLDS,
   type HoldReason,
   type IntentStatus,
   type SourceChain,
@@ -670,7 +670,7 @@ function expectedMin(row: store.IntentRow): bigint {
  * quote's own minimum out (the amount sent less the quoted fee) when the
  * route promised more when it gave the address.
  */
-function promisedMin(row: store.IntentRow): bigint {
+export function promisedMin(row: store.IntentRow): bigint {
   const floor = expectedMin(row);
   const firm = (row.instructions as { deposit?: { minOutMinor?: unknown } } | null)?.deposit?.minOutMinor;
   return typeof firm === 'string' && /^\d{1,30}$/.test(firm) && BigInt(firm) > floor ? BigInt(firm) : floor;
@@ -688,15 +688,18 @@ export function sofReviewThresholdMinor(env: NodeJS.ProcessEnv): bigint | null {
 /**
  * Where a top-up stands after a deposit for it moved: `arrived` once cleared
  * USDC covers the least it promised, `arriving` while anything less (held,
- * blocked, short, or not USDC) has come. Never backwards.
+ * blocked, short, or not USDC) has come. Never backwards. `shortAccepted`: a
+ * person released a short delivery, so what came is all that is coming and the
+ * top-up is over once none of it is still held.
  */
-async function refreshIntent(deps: FundingDeps, intentId: string, depositId: string | null): Promise<void> {
+export async function refreshIntent(deps: FundingDeps, intentId: string, depositId: string | null, shortAccepted = false): Promise<void> {
   const intent = await store.getIntent(deps.db, deps.orgId, intentId);
   if (!intent) return;
   const totals = await store.intentUsdcTotals(deps.db, { orgId: deps.orgId, intentId, usdcType: arrivalCoinType(deps, intent.asset) });
   if (totals.count === 0 && !(await store.intentHasDeposits(deps.db, deps.orgId, intentId))) return;
   const target = expectedMin(intent);
-  const to: IntentStatus = target > 0n && totals.clearedMinor >= target ? 'arrived' : 'arriving';
+  const covered = target > 0n && totals.clearedMinor >= target;
+  const to: IntentStatus = covered || (shortAccepted && totals.clearedMinor > 0n && totals.heldMinor === 0n) ? 'arrived' : 'arriving';
   const from = (['awaiting_funds', 'provider_pending', 'arriving', 'failed', 'expired', 'cancelled'] as IntentStatus[]).filter((s) => canAdvanceIntent(s, to));
   await store.advanceIntent(deps.db, { orgId: deps.orgId, id: intentId, from, to, patch: to === 'arrived' && depositId ? { arrivedDepositId: depositId } : {}, now: deps.now() });
 }
@@ -1127,7 +1130,8 @@ async function recordTransaction(
     // transfer or as this partner's delivery, and only when it covers the
     // order: a webhook cannot turn an arbitrary inflow into verified money.
     const covers = p.asset === 'USDC' && row.amountMinor >= expectedMin(intent);
-    if (p.channel === 'provider' && input.payer && row.status === 'held' && (row.channel === 'wallet' || row.channel === 'provider') && covers) {
+    // One a person refused stays as they left it.
+    if (p.channel === 'provider' && input.payer && row.status === 'held' && !(row.holdReasons as HoldReason[]).includes('review_refused') && (row.channel === 'wallet' || row.channel === 'provider') && covers) {
       const redone = await store.reattributeDeposit(deps.db, {
         orgId: deps.orgId,
         id: row.id,
@@ -1158,19 +1162,16 @@ async function recordTransaction(
   return { ok: true as const, deposits: recorded.map((r) => ({ ...depositView(r.row), created: r.created })) };
 }
 
-/** The holds a person reviews by hand. */
-const REVIEW_REASONS: readonly HoldReason[] = ['delivery_short', 'funds_review'];
-
 /**
- * Raise a deposit just held for a person to review (a short delivery, or a
- * top-up above the source-of-funds threshold), once: only for a reason it did
- * not carry before. The alert never decides anything, and a failed one never
- * stops the deposit being recorded.
+ * Raise a deposit just held for a person to review (a short delivery, a top-up
+ * above the source-of-funds threshold, a screening that asked for a closer
+ * look), once: only for a reason it did not carry before. The alert never
+ * decides anything, and a failed one never stops the deposit being recorded.
  */
 async function raiseReview(deps: FundingDeps, row: store.DepositRow, intent: store.IntentRow | null, before: HoldReason[]): Promise<void> {
-  const reasons = (row.holdReasons as HoldReason[]).filter((r) => REVIEW_REASONS.includes(r));
-  if (row.status !== 'held' || !intent || reasons.every((r) => before.includes(r))) return;
-  const declaration = intent.declaration as { sourceOfFunds?: unknown; note?: unknown; declaredAt?: unknown } | null;
+  const reasons = (row.holdReasons as HoldReason[]).filter((r) => PERSON_HOLDS.includes(r));
+  if (row.status !== 'held' || reasons.every((r) => before.includes(r))) return;
+  const declaration = (intent?.declaration ?? null) as { sourceOfFunds?: unknown; note?: unknown; declaredAt?: unknown } | null;
   const threshold = sofReviewThresholdMinor(deps.env);
   try {
     await (deps.alert ?? sendOperatorAlert)({
@@ -1178,10 +1179,10 @@ async function raiseReview(deps: FundingDeps, row: store.DepositRow, intent: sto
       severity: 'warning',
       orgId: deps.orgId,
       depositId: row.id,
-      intentId: intent.id,
+      intentId: intent?.id ?? null,
       reasons,
       amountMinor: row.amountMinor.toString(),
-      promisedMinMinor: promisedMin(intent).toString(),
+      promisedMinMinor: intent ? promisedMin(intent).toString() : null,
       thresholdMinor: threshold === null ? null : threshold.toString(),
       originChain: row.originChain,
       declaration: declaration
@@ -1191,6 +1192,44 @@ async function raiseReview(deps: FundingDeps, row: store.DepositRow, intent: sto
   } catch {
     // The deposit is held either way; the alert is only the call for a person.
   }
+}
+
+/**
+ * What stands now about a held deposit: the source it came from, its screening
+ * and the decision they give together. A kept answer is not asked for again, a
+ * request for a closer look included: that waits for a person, not for a better
+ * answer. `fresh` (a person is about to release it) screens the payer now.
+ */
+export async function decideHeldDeposit(deps: FundingDeps, row: store.DepositRow, opts: { fresh?: boolean } = {}) {
+  let source = row.sourceId ? await store.getSource(deps.db, deps.orgId, row.sourceId) : null;
+  // A route's delivery whose payer was never confirmed carries the solver's Sui address: nobody's source.
+  const routeUnconfirmed = row.channel === 'swap' && (row.originChain ?? 'SUI') === 'SUI';
+  if (!source && row.channel !== 'provider' && !routeUnconfirmed) {
+    const chain: SourceChain | null = row.originChain === 'SUI' ? 'SUI' : row.originChain === 'TRON' ? 'TRON' : isEvmOriginChain(row.originChain) ? 'EVM' : row.originChain ? sourceChainOf(row.originChain as CctpPeerChain) : null;
+    source = chain ? await walletSourceFor(deps, chain, row.originAddress) : null;
+  }
+  if (source && !source.firstUseAt) source = await firstUseCheck(deps, source, { originChain: row.originChain, originAddress: row.originAddress });
+  const prev = row.screening as KytScreening;
+  // A kept answer stands only as a provider's answer here: a sandbox one
+  // kept by a non-production server is asked again in production.
+  const kept = !opts.fresh && prev.verdict !== null && isProviderAnswer(prev, deps.env);
+  const screening = kept || !row.originAddress
+    ? prev
+    : await deps.kyt.screen({ chain: row.originChain ?? 'SUI', address: row.originAddress, direction: 'deposit', txRef: row.suiDigest });
+  const has = (reason: HoldReason) => (row.holdReasons as HoldReason[]).includes(reason) || undefined;
+  const decision = decideDeposit({
+    source: source ? { status: source.status as 'pending' | 'verified', firstUse: (source.firstUseResult as 'passed' | 'failed' | null) ?? null } : null,
+    screening: asProviderAnswer(screening, deps.env),
+    payerMatches: has('payer_mismatch') ? false : undefined,
+    originConfirmed: routeUnconfirmed ? false : undefined,
+    // Kept for good: no later fact ties it to one burn.
+    mintUnattributable: has('mint_unattributable'),
+    // Kept until a person reviews it: proving a wallet or a fresh screening does not make a short delivery whole, or a large one checked.
+    deliveryShort: has('delivery_short'),
+    fundsReview: has('funds_review'),
+    reviewRefused: has('review_refused'),
+  });
+  return { source, screening, decision };
 }
 
 /**
@@ -1204,42 +1243,12 @@ export async function recheckDeposit(deps: FundingDeps, id: string) {
   if (row.status === 'blocked') return refuse(409, 'blocked', 'This deposit was blocked by screening and stays blocked.');
   if (row.status === 'cleared') return { ok: true as const, deposit: depositView(row) };
 
-  let source = row.sourceId ? await store.getSource(deps.db, deps.orgId, row.sourceId) : null;
-  // A route's delivery whose payer was never confirmed carries the solver's Sui address: nobody's source.
-  const routeUnconfirmed = row.channel === 'swap' && (row.originChain ?? 'SUI') === 'SUI';
-  if (!source && row.channel !== 'provider' && !routeUnconfirmed) {
-    const chain: SourceChain | null = row.originChain === 'SUI' ? 'SUI' : row.originChain === 'TRON' ? 'TRON' : isEvmOriginChain(row.originChain) ? 'EVM' : row.originChain ? sourceChainOf(row.originChain as CctpPeerChain) : null;
-    source = chain ? await walletSourceFor(deps, chain, row.originAddress) : null;
-  }
-  if (source && !source.firstUseAt) source = await firstUseCheck(deps, source, { originChain: row.originChain, originAddress: row.originAddress });
-  const prev = row.screening as KytScreening;
-  // A kept CLEAR or BLOCK stands only as a provider's answer here: a sandbox
-  // one kept by a non-production server is asked again in production.
-  const screening = ((prev.verdict === 'CLEAR' || prev.verdict === 'BLOCK') && isProviderAnswer(prev, deps.env)) || !row.originAddress
-    ? prev
-    : await deps.kyt.screen({ chain: row.originChain ?? 'SUI', address: row.originAddress, direction: 'deposit', txRef: row.suiDigest });
-  const keptMismatch = (row.holdReasons as HoldReason[]).includes('payer_mismatch') ? false : undefined;
-  const decision = decideDeposit({
-    source: source ? { status: source.status as 'pending' | 'verified', firstUse: (source.firstUseResult as 'passed' | 'failed' | null) ?? null } : null,
-    screening: asProviderAnswer(screening, deps.env),
-    payerMatches: keptMismatch,
-    originConfirmed: routeUnconfirmed ? false : undefined,
-    // Kept for good: no later fact ties it to one burn.
-    mintUnattributable: (row.holdReasons as HoldReason[]).includes('mint_unattributable') || undefined,
-    // Kept until a person reviews it: proving a wallet or a fresh screening does not make a short delivery whole, or a large one checked.
-    deliveryShort: (row.holdReasons as HoldReason[]).includes('delivery_short') || undefined,
-    fundsReview: (row.holdReasons as HoldReason[]).includes('funds_review') || undefined,
-  });
-  let out: store.DepositRow | null;
-  if (decision.status === row.status) {
-    out = await store.moveDeposit(deps.db, { orgId: deps.orgId, id, from: ['held'], to: 'held', holdReasons: decision.reasons, screening, sourceId: source?.id ?? null, now: deps.now() });
-  } else if (!canMoveDeposit(row.status as 'held', decision.status)) {
-    out = row;
-  } else {
-    out = await store.moveDeposit(deps.db, { orgId: deps.orgId, id, from: ['held'], to: decision.status, holdReasons: decision.reasons, screening, sourceId: source?.id ?? null, now: deps.now() });
-  }
-  const final = out ?? row;
-  if (final.intentId && final.status !== row.status) await refreshIntent(deps, final.intentId, final.status === 'cleared' ? final.id : null);
+  const { source, screening, decision } = await decideHeldDeposit(deps, row);
+  const out = await store.moveDeposit(deps.db, { orgId: deps.orgId, id, from: ['held'], to: decision.status, holdReasons: decision.reasons, screening, sourceId: source?.id ?? null, now: deps.now(), readAs: row });
+  // Nothing was written if someone else decided it, or confirmed its payer, meanwhile: what stands now is shown.
+  const final = out ?? (await store.getDeposit(deps.db, deps.orgId, id)) ?? row;
+  if (out && final.intentId && final.status !== row.status) await refreshIntent(deps, final.intentId, final.status === 'cleared' ? final.id : null);
+  if (out) await raiseReview(deps, out, out.intentId ? await store.getIntent(deps.db, deps.orgId, out.intentId) : null, row.holdReasons as HoldReason[]);
   return { ok: true as const, deposit: depositView(final) };
 }
 

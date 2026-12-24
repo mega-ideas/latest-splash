@@ -34,6 +34,8 @@ import { memberships, passkeyCredentials, teamLeaveRequests, walletAuthorityEven
 import type { DrizzleDb } from './wallet-signing-store.ts';
 
 export type AuthorityAction =
+  | 'deposit_review_released'
+  | 'deposit_review_refused'
   | 'person_in_charge_appointed'
   | 'person_in_charge_revoked'
   | 'migration_sign_off_prepared'

@@ -118,13 +118,16 @@ test('migration 0087 is journalled and re-lists the trail CHECK in full', () => 
   assert.equal(files.filter((f) => f.startsWith('0087_')).join(), '0087_approval_wait_ladder.sql', 'one migration holds 0087');
   assert.equal(files[files.indexOf('0087_approval_wait_ladder.sql') - 1].slice(0, 4), '0086', 'it follows 0086');
   const sql = read('drizzle/0087_approval_wait_ladder.sql');
-  const listed = (text) => new Set([...text.matchAll(/'([a-z_]+)'/g)].map((m) => m[1]));
-  const check = sql.slice(sql.indexOf('wallet_authority_events_action_check" CHECK'));
-  const inMigration = listed(check);
+  const checkIn = (text) => /wallet_authority_events_action_check" CHECK \("action" IN \(([\s\S]*?)\)\);/.exec(text)?.[1] ?? '';
+  const listed = (text) => new Set([...checkIn(text).matchAll(/'([a-z_]+)'/g)].map((m) => m[1]));
+  const inMigration = listed(sql);
   const union = read('lib/server/wallet-authority.ts');
   const type = union.slice(union.indexOf('export type AuthorityAction'), union.indexOf('export type AuthorityFailure'));
   const inType = new Set([...type.matchAll(/\| '([a-z_]+)'/g)].map((m) => m[1]));
-  assert.deepEqual([...inType].sort(), [...inMigration].sort(), 'the CHECK and the type name the same actions');
+  // The database's list is the one the newest migration to rewrite it left behind.
+  const newest = listed(read(`drizzle/${files.filter((f) => checkIn(read(`drizzle/${f}`))).at(-1)}`));
+  assert.deepEqual([...inType].sort(), [...newest].sort(), 'the CHECK and the type name the same actions');
+  assert.deepEqual([...inMigration].filter((a) => !newest.has(a)), [], 'no later migration drops an action 0087 allowed');
   assert.ok(inMigration.has('approval_lapsed') && inMigration.has('approval_reminded'));
   assert.ok(inMigration.has('limit_request_first_approved') && inMigration.has('member_title_changed'), 'every earlier action is still allowed');
   // Applied migrations are not edited: 0086 still ends its own list the way it did.

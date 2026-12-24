@@ -17,16 +17,17 @@ const HOLD_REASONS: Record<string, string> = {
   source_unverified: 'It came from a funding source your business has not verified yet.',
   first_use_failed: 'The first payment from this source did not match your business.',
   payer_mismatch: 'The payer the provider reported is not the source this top-up named.',
-  origin_unconfirmed: 'It came through a swap route, and which wallet sent it on the other chain is not confirmed yet.',
+  origin_unconfirmed: 'It came through a swap route, and which wallet sent it on the other chain is not confirmed yet. Splash keeps checking by itself.',
   mint_unattributable: 'It arrived with a CCTP mint that could not be matched to one transfer to this wallet, so who sent it is not confirmed.',
   delivery_short: 'Under review: less arrived than the route promised for this top-up. A person checks it before it can be used.',
   funds_review: 'Under review: this top-up is above the size a person checks by hand, with your statement of where the money is from.',
-  not_screened: 'It has not been screened yet. It is screened again when you ask.',
-  screening_review: 'Screening asked for a closer look before it can be used.',
+  not_screened: 'It has not been screened yet. Splash tries again by itself, or you can check now.',
+  screening_review: 'Under review: screening asked for a closer look. A person checks it before it can be used.',
+  review_refused: 'Splash checked this money and did not release it. Contact support if you have a question.',
 };
 
 /** The holds a person reviews by hand. The deposit reads "Under review". */
-const REVIEW_REASONS: ReadonlySet<string> = new Set(['delivery_short', 'funds_review']);
+const REVIEW_REASONS: ReadonlySet<string> = new Set(['delivery_short', 'funds_review', 'screening_review']);
 
 export function holdReasonText(reason: string): string {
   return HOLD_REASONS[reason] ?? 'It is being checked before it can be used.';
@@ -45,6 +46,9 @@ export function depositLine(d: DepositFacts): DepositLine {
   const conversion = other ? `Arrived as ${coin}. It is not counted as USDC, and it stays in your wallet as it is.` : '';
   if (d.status === 'blocked') {
     return { amount, asset: coin, state: 'Blocked', tone: 'bad', reasons: [], note: 'Screening blocked this deposit and it will not be spent. Contact support to ask for a review.', when: d.arrivedAt };
+  }
+  if (d.status === 'held' && d.holdReasons.includes('review_refused')) {
+    return { amount, asset: coin, state: 'Not released', tone: 'bad', reasons: [holdReasonText('review_refused')], note: conversion, when: d.arrivedAt };
   }
   if (d.status === 'held') {
     // Held for a person to review (a short delivery, or a top-up above the source-of-funds threshold): shown as under review.

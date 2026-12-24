@@ -4,9 +4,11 @@
  * Every read and write takes the org: a row of another org reads as absent
  * (WS2). The only lookups without an org are the two a partner webhook needs
  * before it knows whose order it is (`intentForWebhook`, the event ledger),
- * and both return the row's own org for the caller to act within.
+ * and both return the row's own org for the caller to act within. The lists the
+ * scheduled re-check works through (`*ForStaff`, lib/server/funding-recheck.ts)
+ * do the same.
  */
-import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, inArray, isNull, lt, lte, or, sql, type AnyColumn } from 'drizzle-orm';
 
 import { randomUUID } from 'node:crypto';
 
@@ -249,12 +251,25 @@ export async function heldDepositsFromSource(db: DrizzleDb, orgId: string, sourc
 
 export async function moveDeposit(
   db: DrizzleDb,
-  input: { orgId: string; id: string; from: DepositStatus[]; to: DepositStatus; holdReasons: HoldReason[]; screening: KytScreening; sourceId: string | null; now: Date },
+  input: {
+    orgId: string; id: string; from: DepositStatus[]; to: DepositStatus; holdReasons: HoldReason[]; screening: KytScreening; sourceId: string | null; now: Date;
+    /** Whose money it was read as. If the payer was confirmed meanwhile, this answer is about someone else and is dropped. */
+    readAs: Pick<DepositRow, 'originChain' | 'originAddress'>;
+    /** Only while it carries exactly these holds: a person's decision is about what they saw. */
+    whileHeldFor?: HoldReason[];
+  },
 ): Promise<DepositRow | null> {
   const [row] = await db
     .update(walletDeposits)
     .set({ status: input.to, holdReasons: input.holdReasons, screening: input.screening, sourceId: input.sourceId, updatedAt: input.now })
-    .where(and(eq(walletDeposits.orgId, input.orgId), eq(walletDeposits.id, input.id), inArray(walletDeposits.status, input.from)))
+    .where(and(
+      eq(walletDeposits.orgId, input.orgId),
+      eq(walletDeposits.id, input.id),
+      inArray(walletDeposits.status, input.from),
+      input.readAs.originChain === null ? isNull(walletDeposits.originChain) : eq(walletDeposits.originChain, input.readAs.originChain),
+      input.readAs.originAddress === null ? isNull(walletDeposits.originAddress) : eq(walletDeposits.originAddress, input.readAs.originAddress),
+      input.whileHeldFor ? sql`${walletDeposits.holdReasons} = ${JSON.stringify(input.whileHeldFor)}::jsonb` : undefined,
+    ))
     .returning();
   return row ?? null;
 }
@@ -361,6 +376,91 @@ export async function unconfirmedRouteDeposits(db: DrizzleDb, orgId: string, int
 export async function intentHasDeposits(db: DrizzleDb, orgId: string, intentId: string): Promise<boolean> {
   const [row] = await db.select({ id: walletDeposits.id }).from(walletDeposits).where(and(eq(walletDeposits.orgId, orgId), eq(walletDeposits.intentId, intentId))).limit(1);
   return Boolean(row);
+}
+
+// ─── The scheduled re-check (lib/server/funding-recheck.ts) ─────────────────
+
+const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
+const DAY = 24 * HOUR;
+
+/** Holds that can end without a person. The others wait for one, however often they are looked at. */
+const SELF_ENDING_HOLDS: readonly HoldReason[] = ['origin_unconfirmed', 'not_screened', 'source_unknown', 'source_unverified'];
+
+/** One business's rows in one run, so a wallet sent a thousand tiny deposits never keeps the others waiting. */
+const CHECKS_PER_ORG = 20;
+const CHECKS_PER_RUN = 200;
+
+/** Due again: every run in its first hour, then every half hour for a day, every six hours for a month, and daily after that. */
+function dueAgain(created: AnyColumn, looked: AnyColumn, now: Date) {
+  const ago = (ms: number) => new Date(now.getTime() - ms);
+  return or(
+    lte(looked, ago(DAY)),
+    and(gt(created, ago(30 * DAY)), lte(looked, ago(6 * HOUR))),
+    and(gt(created, ago(DAY)), lte(looked, ago(30 * MINUTE))),
+    and(gt(created, ago(HOUR)), lte(looked, ago(2 * MINUTE))),
+  );
+}
+
+export type DueRow = { id: string; orgId: string; updatedAt: Date };
+
+/** Held deposits, of every business, whose hold may have ended since anyone last looked. Longest unlooked-at first. */
+export async function heldDepositsDueForStaff(db: DrizzleDb, input: { now: Date }): Promise<DueRow[]> {
+  const t = walletDeposits;
+  const ranked = db
+    .select({ id: t.id, orgId: t.orgId, updatedAt: t.updatedAt, place: sql<number>`row_number() over (partition by ${t.orgId} order by ${t.updatedAt})`.as('place') })
+    .from(t)
+    .where(and(
+      eq(t.status, 'held'),
+      or(...SELF_ENDING_HOLDS.map((reason) => sql`${t.holdReasons} @> ${JSON.stringify([reason])}::jsonb`)),
+      dueAgain(t.createdAt, t.updatedAt, input.now),
+    ))
+    .as('ranked');
+  return db.select({ id: ranked.id, orgId: ranked.orgId, updatedAt: ranked.updatedAt }).from(ranked).where(lte(ranked.place, CHECKS_PER_ORG)).orderBy(asc(ranked.updatedAt)).limit(CHECKS_PER_RUN);
+}
+
+/**
+ * Top-ups by this route, of every business, with an address that money may
+ * still come to and nothing arrived. A cancelled one too: it can still be paid.
+ * A top-up outlives its address by a day (openNearDeposit), and is then left.
+ */
+export async function routeIntentsDueForStaff(db: DrizzleDb, input: { provider: string; now: Date }): Promise<DueRow[]> {
+  const t = fundingIntents;
+  const ranked = db
+    .select({ id: t.id, orgId: t.orgId, updatedAt: t.updatedAt, place: sql<number>`row_number() over (partition by ${t.orgId} order by ${t.updatedAt})`.as('place') })
+    .from(t)
+    .where(and(
+      eq(t.provider, input.provider),
+      inArray(t.status, ['awaiting_funds', 'cancelled']),
+      sql`${t.instructions} -> 'deposit' ->> 'address' is not null`,
+      gt(t.expiresAt, input.now),
+      dueAgain(t.createdAt, t.updatedAt, input.now),
+    ))
+    .as('ranked');
+  return db.select({ id: ranked.id, orgId: ranked.orgId, updatedAt: ranked.updatedAt }).from(ranked).where(lte(ranked.place, CHECKS_PER_ORG)).orderBy(asc(ranked.updatedAt)).limit(CHECKS_PER_RUN);
+}
+
+/** Just after the time a row was read with: the database keeps microseconds, a Date does not. */
+const justAfter = (at: Date) => new Date(at.getTime() + 1);
+
+/** Take a held deposit for this run. False when another run, or the button, got to it first. */
+export async function claimDepositCheck(db: DrizzleDb, row: DueRow, now: Date): Promise<boolean> {
+  const taken = await db
+    .update(walletDeposits)
+    .set({ updatedAt: now })
+    .where(and(eq(walletDeposits.orgId, row.orgId), eq(walletDeposits.id, row.id), eq(walletDeposits.status, 'held'), lt(walletDeposits.updatedAt, justAfter(row.updatedAt))))
+    .returning({ id: walletDeposits.id });
+  return taken.length > 0;
+}
+
+/** Take a top-up for this run, the same way. */
+export async function claimIntentCheck(db: DrizzleDb, row: DueRow, now: Date): Promise<boolean> {
+  const taken = await db
+    .update(fundingIntents)
+    .set({ updatedAt: now })
+    .where(and(eq(fundingIntents.orgId, row.orgId), eq(fundingIntents.id, row.id), inArray(fundingIntents.status, ['awaiting_funds', 'cancelled']), lt(fundingIntents.updatedAt, justAfter(row.updatedAt))))
+    .returning({ id: fundingIntents.id });
+  return taken.length > 0;
 }
 
 // ─── The deposit watcher's place in each wallet's history ──────────────────

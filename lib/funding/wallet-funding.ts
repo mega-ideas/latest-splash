@@ -72,19 +72,28 @@ export type HoldReason =
   | 'delivery_short'
   | 'funds_review'
   | 'not_screened'
-  | 'screening_review';
+  | 'screening_review'
+  | 'review_refused';
+
+/**
+ * The holds a person at Splash may end, on the staff console's Held money page.
+ * Every other hold ends only with a fact: a proven wallet, a confirmed payer, a
+ * screening answer. No person can put those aside.
+ */
+export const PERSON_HOLDS: readonly HoldReason[] = ['delivery_short', 'funds_review', 'screening_review'];
 
 export const HOLD_REASON_TEXT: Record<HoldReason, string> = {
   source_unknown: 'We could not tell which of your funding sources sent this.',
   source_unverified: 'It came from a funding source your business has not verified yet.',
   first_use_failed: 'The first payment from this source did not match your business.',
   payer_mismatch: 'The payer the provider reported is not the source this top-up named.',
-  origin_unconfirmed: 'It came through a swap route, and which wallet sent it on the other chain is not confirmed yet.',
+  origin_unconfirmed: 'It came through a swap route, and which wallet sent it on the other chain is not confirmed yet. Splash keeps checking by itself.',
   mint_unattributable: 'It arrived with a CCTP mint that could not be matched to one transfer to this wallet, so who sent it is not confirmed.',
   delivery_short: 'Under review: less arrived than the route promised for this top-up. A person checks it before it can be used.',
   funds_review: 'Under review: this top-up is above the size a person checks by hand, with your statement of where the money is from.',
-  not_screened: 'It has not been screened yet. It is screened again when you ask.',
-  screening_review: 'Screening asked for a closer look before it can be used.',
+  not_screened: 'It has not been screened yet. Splash tries again by itself, or you can check now.',
+  screening_review: 'Under review: screening asked for a closer look. A person checks it before it can be used.',
+  review_refused: 'Splash checked this money and did not release it. Contact support if you have a question.',
 };
 
 // ─── State machines: no status ever goes backwards ─────────────────────────
@@ -167,6 +176,8 @@ export function decideDeposit(input: {
   deliveryShort?: boolean;
   /** True when the top-up is above the source-of-funds review threshold (FUNDING_SOF_REVIEW_THRESHOLD_USDC). */
   fundsReview?: boolean;
+  /** True when a person at Splash looked at it and refused it (lib/server/deposit-review.ts). Only a person ends that. */
+  reviewRefused?: boolean;
 }): { status: DepositStatus; reasons: HoldReason[] } {
   if (input.screening.verdict === 'BLOCK') return { status: 'blocked', reasons: [] };
   const reasons: HoldReason[] = [];
@@ -182,6 +193,7 @@ export function decideDeposit(input: {
   if (input.fundsReview === true) reasons.push('funds_review');
   if (input.screening.verdict === null) reasons.push('not_screened');
   if (input.screening.verdict === 'REVIEW') reasons.push('screening_review');
+  if (input.reviewRefused === true) reasons.push('review_refused');
   return { status: reasons.length ? 'held' : 'cleared', reasons };
 }
 

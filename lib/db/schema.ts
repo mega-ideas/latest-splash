@@ -1644,6 +1644,7 @@ export const walletAuthorityEvents = pgTable('wallet_authority_events', {
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [
   index('wallet_authority_events_org_idx').on(table.orgId, table.createdAt),
+  index('wallet_authority_events_ref_idx').on(table.ref).where(sql`${table.action} in ('deposit_review_released', 'deposit_review_refused')`),
 ]);
 
 /**
