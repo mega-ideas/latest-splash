@@ -3,6 +3,10 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 
 import { migratedDb } from './helpers/store-db.mjs';
+import { TREASURY_ACK_VERSION, TREASURY_ACKS } from '../lib/payments/treasury-acknowledgements.ts';
+
+/** Every risk statement, ticked against the current version: what the page sends with a swap. */
+const ACK = { version: TREASURY_ACK_VERSION, ids: TREASURY_ACKS.map((a) => a.id) };
 
 /* v2 D9, brief 5.7: Treasury is USDY in the business's own wallet.
 
@@ -254,7 +258,7 @@ test('an order is made once per intent id: a replay returns it, a reused id with
   const { handleTreasuryOrder } = await import('../lib/server/treasury-wallet.ts');
   const { deps, calls } = quoteDeps();
   const route = sandboxRoute();
-  const body = { intentId: INTENT, direction: 'swap', amount: '100', minOutMinor: String(usdc('90')) };
+  const body = { intentId: INTENT, direction: 'swap', acknowledgements: ACK, amount: '100', minOutMinor: String(usdc('90')) };
 
   const first = await handleTreasuryOrder(db, OWNER, body, { ...deps, ...route });
   assert.equal(first.status, 201);
@@ -296,7 +300,7 @@ test('orders stay in their org: another business neither reads nor collides with
   const { listTreasuryOrders, readTreasuryOrderByIntent, closeTreasuryOrder } = await import('../lib/server/treasury-wallet-orders.ts');
   const { deps } = quoteDeps();
   const route = sandboxRoute();
-  const body = { intentId: INTENT, direction: 'swap', amount: '100', minOutMinor: String(usdc('90')) };
+  const body = { intentId: INTENT, direction: 'swap', acknowledgements: ACK, amount: '100', minOutMinor: String(usdc('90')) };
   const acme = await handleTreasuryOrder(db, OWNER, body, { ...deps, ...route });
   // The same intent id from another business is its own order, not a replay of acme's.
   const nw = await handleTreasuryOrder(db, OTHER_OWNER, { ...body, amount: '7', minOutMinor: '1' }, { ...deps, ...route });
@@ -343,7 +347,7 @@ test('a failed hand-off to the signers leaves no order behind', async () => {
   const { handleTreasuryOrder } = await import('../lib/server/treasury-wallet.ts');
   const { deps } = quoteDeps();
   const failing = { issuerEligibilityConfirmed: true, resolveRoute: () => ({ ok: true, route: { kind: 'sandbox', prepare: async () => { throw new Error('signing service down'); } } }) };
-  await assert.rejects(() => handleTreasuryOrder(db, OWNER, { intentId: INTENT, direction: 'swap', amount: '10', minOutMinor: '1' }, { ...deps, ...failing }), /signing service down/);
+  await assert.rejects(() => handleTreasuryOrder(db, OWNER, { intentId: INTENT, direction: 'swap', acknowledgements: ACK, amount: '10', minOutMinor: '1' }, { ...deps, ...failing }), /signing service down/);
   const { rows } = await client.query('SELECT count(*)::int AS n FROM treasury_wallet_orders');
   assert.equal(rows[0].n, 0);
   await client.close();
@@ -356,7 +360,7 @@ test('who may order, what is checked, and that production refuses before anythin
   const { minReceived } = await import('../lib/payments/treasury-usdy.ts');
   const route = sandboxRoute();
   const { deps } = quoteDeps();
-  const ok = { intentId: INTENT, direction: 'swap', amount: '100', minOutMinor: String(usdc('90')) };
+  const ok = { intentId: INTENT, direction: 'swap', acknowledgements: ACK, amount: '100', minOutMinor: String(usdc('90')) };
 
   assert.equal((await handleTreasuryOrder(db, VIEWER, ok, { ...deps, ...route })).status, 403, 'a viewer cannot');
   assert.equal((await handleTreasuryOrder(db, OWNER, { ...ok, intentId: 'x' }, { ...deps, ...route })).status, 400);
@@ -411,9 +415,9 @@ test('a quote moves nothing, reads no client figure, and a redemption is open to
   assert.equal(redeem.body.allowed, true);
   assert.equal(redeem.body.orderable, true);
   assert.equal(typeof redeem.body.outMinor, 'string');
-  const swap = await handleTreasuryQuote(OWNER, { direction: 'swap', amount: '25' }, locked.deps);
+  const swap = await handleTreasuryQuote(OWNER, { direction: 'swap', acknowledgements: ACK, amount: '25' }, locked.deps);
   assert.equal(swap.body.allowed, false);
-  assert.equal((await handleTreasuryQuote(OWNER, { direction: 'swap', amount: 'abc' }, locked.deps)).status, 400);
+  assert.equal((await handleTreasuryQuote(OWNER, { direction: 'swap', acknowledgements: ACK, amount: 'abc' }, locked.deps)).status, 400);
   assert.equal((await handleTreasuryQuote(OWNER, { direction: 'mint', amount: '1' }, locked.deps)).status, 400);
 });
 
@@ -514,20 +518,6 @@ test('every Treasury route goes through the session front door: membership, org 
     assert.doesNotMatch(text, /body\.orgId|searchParams\.get\('orgId'\)/, `${route} takes no org from the request`);
     assert.doesNotMatch(text, /custodyPhase/, `${route} waits on no custody`);
   }
-});
-
-test('the Treasury page: no custody gate, USDY labelled not Shariah, partners by role, stocks hidden unless flagged', async () => {
-  const page = await source('app/dashboard/treasury/page.tsx');
-  assert.match(page, /\/api\/treasury\/wallet/);
-  assert.doesNotMatch(page, /custody_not_licensed|custodyOn/);
-  assert.match(page, /Not Shariah-compliant/);
-  assert.doesNotMatch(page, /Halogen|\bOndo\b/, 'partner names come from the server, by role unless signed');
-  assert.match(page, /flags\.tokenizedStocks &&/, 'tokenized stocks render only behind the flag');
-  assert.match(page, /flags\.fundReferral &&/, 'the fund section renders only behind its flag');
-  assert.doesNotMatch(page, /DAILY_BARS|SEED_HISTORY/, 'no seeded yield series');
-  assert.doesNotMatch(page, /Coming soon|\bDemo\b|\bDEMO\b|testnet|E39774|coral|licen[cs]e|non-custodial/i);
-  const { copyViolations } = await import('../scripts/copy-rules.mjs');
-  assert.deepEqual(copyViolations('app/dashboard/treasury/page.tsx', page), []);
 });
 
 test('Zeke names no licence for Treasury: it points to the wallet and the Treasury page', async () => {

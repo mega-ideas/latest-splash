@@ -95,8 +95,8 @@ export function stateOf(r: ClientRecipient): RecipientState {
   if (kind === 'bank') {
     // Neither can be paid from here: the bank has not confirmed the holder's name for an older entry, whatever its business check says.
     return r.kybStatus === 'full'
-      ? { step: 'older', tone: 'wait', label: 'Business checked, add it again', detail: 'The business was checked, but this account was never confirmed with the bank. To pay it, add it again in Transfer, where the bank confirms the name.' }
-      : { step: 'older', tone: 'wait', label: 'Not verified', detail: 'To pay this account, add it again in Transfer, where the bank confirms the name.' };
+      ? { step: 'older', tone: 'wait', label: 'Business checked, add it again', detail: 'The business was checked, but this account was never confirmed with the bank. To pay it, add it again in Payments, where the bank confirms the name.' }
+      : { step: 'older', tone: 'wait', label: 'Not verified', detail: 'To pay this account, add it again in Payments, where the bank confirms the name.' };
   }
   const verdict = r.screeningVerdict ?? null;
   if (verdict === 'BLOCK') return { step: 'blocked', tone: 'bad', label: 'Did not pass screening', detail: 'This address cannot be paid.' };
@@ -193,7 +193,7 @@ function businessEntries(transfers: PaidPayee[]): Entry[] {
       masked: '',
       address: '',
       country: latest.payeeCountry ?? '',
-      state: { step: 'ready' as const, tone: 'ok' as const, label: 'On Splash', detail: 'Found by its registered name in Transfer. Paying it costs nothing.' },
+      state: { step: 'ready' as const, tone: 'ok' as const, label: 'On Splash', detail: 'Found by its registered name in Payments. Paying it costs nothing.' },
       searchText: latest.payeeName.toLowerCase(),
       facts: { proven: true, approved: true, savedByYou: false, payable: true, hasEmail: false },
     }));

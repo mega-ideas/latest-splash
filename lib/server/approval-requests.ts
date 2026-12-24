@@ -218,6 +218,9 @@ function rateOf(rateMicro: string, currency: string): string {
 export function walletRequestHeadline(purpose: SigningPurpose, d: WalletTxDescription, withdrawal?: WithdrawalSigningDetails | null): string {
   const a = d.actions;
   switch (purpose) {
+    case 'open_business_account':
+      // No registration number in a message: the signing screen shows it, read from the bytes.
+      return 'open the business account on Sui, with your passkey as its owner (it holds no money)';
     case 'nominate_wallet': {
       const n = a[0] as Extract<WalletAction, { type: 'nominate_wallet' }>;
       return `name ${shortAddress(n.wallet)} as the business wallet${n.singleSigner ? ' (one owner can sign alone)' : ''}`;
@@ -286,6 +289,13 @@ export function walletRequestHeadline(purpose: SigningPurpose, d: WalletTxDescri
       }
       return `pay ${usdc(open.amountMinor)} to a supplier's bank account in ${open.targetCurrency}, through the payout partner's deposit address ${shortAddress(open.recipient)}${fee}`;
     }
+    case 'near_bsc_payout': {
+      // The supplier and the chain are in the request's own summary text; the bytes name the route's Sui deposit address.
+      const open = a.find((x) => x.type === 'open_intent') as Extract<WalletAction, { type: 'open_intent' }>;
+      const pay = a.find((x) => x.type === 'pay_intent') as Extract<WalletAction, { type: 'pay_intent' }>;
+      const fee = BigInt(pay.maxFeeMinor) > 0n ? `, Splash fee at most ${usdc(pay.maxFeeMinor)}` : '';
+      return `pay ${usdc(open.amountMinor)} to a supplier on BNB Chain, through NEAR Intents' deposit address ${shortAddress(open.recipient)}${fee}`;
+    }
     case 'partner_test_deposit': {
       const s = a.find((x) => x.type === 'send_funds') as Extract<WalletAction, { type: 'send_funds' }>;
       return `send a test deposit of ${s.amountMinor ? usdc(s.amountMinor) : 'USDC'} to the payout partner's deposit address ${shortAddress(s.recipient)}`;
@@ -312,6 +322,11 @@ export function walletRequestHeadline(purpose: SigningPurpose, d: WalletTxDescri
     case 'spend_approval': {
       const p = a[0] as Extract<WalletAction, { type: 'approve_payout' }>;
       return `approve ${usdc(p.intent.amountMinor)} to ${shortAddress(p.intent.recipient)}, paid by ${shortAddress(p.payer)}, at most ${usdc(p.maxTotalMinor)} with Splash's fee`;
+    }
+    case 'held_conversion': {
+      const s = a.find((x) => x.type === 'deepbook_swap') as Extract<WalletAction, { type: 'deepbook_swap' }> | undefined;
+      if (!s) return 'convert a kept coin to USDC';
+      return `convert ${usdc(s.sell.amountMinor).replace(/ USDC$/, '')} ${s.sell.symbol} to ${s.buy.symbol} on DeepBook, at least ${usdc(s.minOutMinor).replace(/ USDC$/, '')} ${s.buy.symbol}, into the business wallet`;
     }
     case 'subscription': {
       // A1 §6: the allowance Splash's finance multisig bills under.

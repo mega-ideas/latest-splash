@@ -55,7 +55,8 @@ export type IntentStatus = 'awaiting_funds' | 'provider_pending' | 'arriving' | 
 export type DepositStatus = 'held' | 'cleared' | 'blocked';
 
 /** The assets that may arrive. Only USDC is spent; the other two are converted (D6). */
-export type ArrivalAsset = 'USDC' | 'USDT' | 'USDSUI';
+/** USDT and USDsui are converted to USDC; the Sui-issued coins in sui-stablecoins.ts are kept as they are. */
+export type ArrivalAsset = 'USDC' | 'USDT' | 'USDSUI' | 'SUI_USDE' | 'FDUSD' | 'USDB' | 'AUSD';
 
 /** Chains a funding wallet can live on: Sui, or a CCTP V2 / swap source chain. */
 export type SourceChain = 'SUI' | 'SOLANA' | 'EVM' | 'TRON';
@@ -68,6 +69,8 @@ export type HoldReason =
   | 'payer_mismatch'
   | 'origin_unconfirmed'
   | 'mint_unattributable'
+  | 'delivery_short'
+  | 'funds_review'
   | 'not_screened'
   | 'screening_review';
 
@@ -78,6 +81,8 @@ export const HOLD_REASON_TEXT: Record<HoldReason, string> = {
   payer_mismatch: 'The payer the provider reported is not the source this top-up named.',
   origin_unconfirmed: 'It came through a swap route, and which wallet sent it on the other chain is not confirmed yet.',
   mint_unattributable: 'It arrived with a CCTP mint that could not be matched to one transfer to this wallet, so who sent it is not confirmed.',
+  delivery_short: 'Under review: less arrived than the route promised for this top-up. A person checks it before it can be used.',
+  funds_review: 'Under review: this top-up is above the size a person checks by hand, with your statement of where the money is from.',
   not_screened: 'It has not been screened yet. It is screened again when you ask.',
   screening_review: 'Screening asked for a closer look before it can be used.',
 };
@@ -154,6 +159,14 @@ export function decideDeposit(input: {
    * recipient): the USDC cannot be the sender's own on the sender's word.
    */
   mintUnattributable?: boolean;
+  /**
+   * True when a route delivered less USDC than its quote promised as the
+   * least (the amount sent less the quoted fee). Never credited short: held
+   * for a person to review.
+   */
+  deliveryShort?: boolean;
+  /** True when the top-up is above the source-of-funds review threshold (FUNDING_SOF_REVIEW_THRESHOLD_USDC). */
+  fundsReview?: boolean;
 }): { status: DepositStatus; reasons: HoldReason[] } {
   if (input.screening.verdict === 'BLOCK') return { status: 'blocked', reasons: [] };
   const reasons: HoldReason[] = [];
@@ -165,6 +178,8 @@ export function decideDeposit(input: {
   if (input.payerMatches === false) reasons.push('payer_mismatch');
   if (input.originConfirmed === false) reasons.push('origin_unconfirmed');
   if (input.mintUnattributable === true) reasons.push('mint_unattributable');
+  if (input.deliveryShort === true) reasons.push('delivery_short');
+  if (input.fundsReview === true) reasons.push('funds_review');
   if (input.screening.verdict === null) reasons.push('not_screened');
   if (input.screening.verdict === 'REVIEW') reasons.push('screening_review');
   return { status: reasons.length ? 'held' : 'cleared', reasons };

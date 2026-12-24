@@ -75,8 +75,13 @@ export const SCREENING_KINDS = ['deposit', 'wallet_recipient', 'exchange_recipie
 export type ScreeningKind = (typeof SCREENING_KINDS)[number];
 export const isScreeningKind = (v: unknown): v is ScreeningKind => typeof v === 'string' && (SCREENING_KINDS as readonly string[]).includes(v);
 
-/** The chains a recipient may be on: Sui itself, and CCTP V2's USDC chains (D5c). */
-export const EVM_CHAINS = ['ETHEREUM', 'BASE', 'ARBITRUM', 'OPTIMISM', 'POLYGON', 'AVALANCHE'] as const;
+/**
+ * The chains a recipient may be on: Sui itself, CCTP V2's USDC chains (D5c),
+ * and BNB Chain (BSC, chain id 56), where a supplier is paid USDT or USDC
+ * through NEAR Intents (lib/server/bsc-payouts.ts). BSC is screened here only;
+ * it is not a CCTP chain (lib/recipients/wallet-recipients.ts keeps its own list).
+ */
+export const EVM_CHAINS = ['ETHEREUM', 'BASE', 'ARBITRUM', 'OPTIMISM', 'POLYGON', 'AVALANCHE', 'BSC'] as const;
 export const SCREENING_CHAINS = ['SUI', 'SOLANA', ...EVM_CHAINS] as const;
 export type ScreeningChain = (typeof SCREENING_CHAINS)[number];
 

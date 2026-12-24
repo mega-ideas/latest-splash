@@ -22,8 +22,10 @@ import { normalizeSuiAddress } from '@mysten/sui/utils';
 
 import {
   buildOneClickQuoteRequest, closesAt, isOriginAddress, ONE_CLICK_ASSETS, ONE_CLICK_BASE_URL, ONE_CLICK_DEPOSIT_WINDOW_MS, ONE_CLICK_ORIGINS, OneClickError,
-  oneClickRefusal, parseOneClickExecution, parseOneClickQuote, routeStage, type OneClickOrigin, type OneClickQuote, type OneClickQuoteRequest, type RouteStage,
+  oneClickRefusal, parseOneClickExecution, parseOneClickQuote, priceExposureRefusal, routeStage, type OneClickOrigin, type OneClickQuote, type OneClickQuoteRequest, type RouteStage,
 } from '../funding/near-intents.ts';
+import { checkBscTokenList, exactSixDecimals } from '../funding/bsc.ts';
+import { CHECKED_LANES, isPriceExposed, laneSwitchedOn, oneClickOriginOf, originReadable, type OriginChain } from '../funding/near-origins.ts';
 import { verifyOneClickQuote } from '../funding/near-intents-signature.ts';
 import { isProductionRuntime } from './runtime-mode.ts';
 import type { DrizzleDb } from './wallet-signing-store.ts';
@@ -48,11 +50,13 @@ export class NearRouteUnavailable extends Error {
   }
 }
 
-/** The route, as two questions. Answers come back raw: they are read and checked here. */
+/** The route, as two questions (and its token list). Answers come back raw: they are read and checked here. */
 export interface NearRoute {
   quote(request: OneClickQuoteRequest): Promise<unknown>;
   /** Null while the route has no record of that address. */
   status(depositAddress: string): Promise<unknown | null>;
+  /** The route's token list (GET /v0/tokens), read before a lane in CHECKED_LANES is offered. A route without it offers none of those lanes. */
+  tokens?(): Promise<unknown>;
 }
 
 /** Off unless the server switches it on. */
@@ -94,11 +98,85 @@ export function nearRouteFromEnv(env: NodeJS.ProcessEnv = process.env, fetcher: 
       if (status < 200 || status >= 300) throw new NearRouteUnavailable('The route is not answering right now. Your money is not affected.', 'route_unavailable');
       return body;
     },
+    async tokens() {
+      const { status, body } = await ask(`${base}/v0/tokens`, { method: 'GET', headers: headers(false) });
+      if (status < 200 || status >= 300) throw new NearRouteUnavailable('The route\'s token list is not answering right now.', 'route_unavailable');
+      return body;
+    },
   };
 }
 
-export function nearOrigins() {
-  return ONE_CLICK_ORIGINS.map((o) => ({ id: o.id, chain: o.chain, token: o.token, label: o.label, chainLabel: o.chainLabel }));
+// ─── Lanes checked against the route's token list ───────────────────────────
+
+/** How long a failed token list check stands before it is tried again. A passed one stands for the life of the server. */
+const LANE_RECHECK_MS = 5 * 60 * 1000;
+const laneChecks = new Map<OriginChain, { ok: boolean; at: number }>();
+
+/** Forget every token list check. For tests. */
+export function resetLaneChecks(): void {
+  laneChecks.clear();
+}
+
+/**
+ * The lanes in CHECKED_LANES (BNB Chain) whose asset ids this server has
+ * confirmed against the route's live token list. Checked at first use, once
+ * per server while it passes; a failed or unreadable list keeps the lane off
+ * and is tried again after LANE_RECHECK_MS. A lane switched off is never
+ * checked, and never offered. Fails closed: no route, no token list, or any
+ * difference in the list, and the lane is not offered.
+ */
+export async function confirmedLanes(route: NearRoute | null | undefined, env: Record<string, string | undefined> = process.env, now: number = Date.now()): Promise<ReadonlySet<OriginChain>> {
+  const out = new Set<OriginChain>();
+  for (const chain of CHECKED_LANES) {
+    if (!laneSwitchedOn(chain, env)) continue;
+    const seen = laneChecks.get(chain);
+    if (seen && (seen.ok || now - seen.at < LANE_RECHECK_MS)) {
+      if (seen.ok) out.add(chain);
+      continue;
+    }
+    let ok = false;
+    try {
+      const body = route?.tokens ? await route.tokens() : null;
+      const check = chain === 'BSC' ? checkBscTokenList(body) : { ok: false as const, reason: 'No token list check is written for this chain.' };
+      ok = check.ok;
+      if (check.ok) console.info(`[funding-near] ${chain} lane on: route asset ids ${check.assetIds.join(', ')}`);
+      else console.warn(`[funding-near] ${chain} lane off: ${route?.tokens ? check.reason : 'the route gives no token list.'}`);
+    } catch {
+      console.warn(`[funding-near] ${chain} lane off: the route's token list could not be read.`);
+    }
+    laneChecks.set(chain, { ok, at: now });
+    if (ok) out.add(chain);
+  }
+  return out;
+}
+
+/**
+ * The coins offered on this server: only those whose payer Splash can read on
+ * their chain, and a lane checked against the token list only once
+ * `confirmed` (from confirmedLanes) names it.
+ */
+export function nearOrigins(env: Record<string, string | undefined> = process.env, confirmed?: ReadonlySet<OriginChain>) {
+  return ONE_CLICK_ORIGINS.filter((o) => originReadable(o.id, env, confirmed)).map((o) => ({ id: o.id, chain: o.chain, token: o.token, label: o.label, chainLabel: o.chainLabel, decimals: o.decimals, kind: o.kind, ...(o.note ? { note: o.note } : {}) }));
+}
+
+/** An amount of a coin with `decimals`, in USDC's six. Rounded down. */
+export function toSixDecimals(amount: bigint, decimals: number): bigint {
+  return decimals >= 6 ? amount / 10n ** BigInt(decimals - 6) : amount * 10n ** BigInt(6 - decimals);
+}
+
+/**
+ * A coin amount in its own units as USDC minor units (6 decimals), for the
+ * USDT peg guard: exact when it fits 6 decimals, else rounded down. USDT on
+ * BNB Chain has 18, so its units are never taken as USDC's.
+ */
+export function usdcMinorForPeg(amount: bigint, decimals: number): bigint {
+  return exactSixDecimals(amount, decimals) ?? toSixDecimals(amount, decimals);
+}
+
+/** What the route keeps, in USDC minor units: the coin sent (at a dollar) less the USDC it expects to deliver. */
+export function routeCostMinor(amountIn: bigint, decimals: number, estimatedOutMinor: bigint): bigint {
+  const sent = toSixDecimals(amountIn, decimals);
+  return sent > estimatedOutMinor ? sent - estimatedOutMinor : 0n;
 }
 
 /**
@@ -126,16 +204,27 @@ export async function quoteNearRoute(route: NearRoute, input: { dry: boolean; or
 }
 
 /** The quote the business sees, in the shape every funding quote has. */
-export async function nearFundingQuote(route: NearRoute, input: { wallet: string; sourceChain: unknown; fromToken: unknown; amountIn: unknown; refundTo: unknown; slippageBps: unknown; now: Date }) {
-  const origin = ONE_CLICK_ORIGINS.find((o) => o.chain === String(input.sourceChain ?? '').trim().toUpperCase() && o.token === String(input.fromToken ?? '').trim().toUpperCase());
+export async function nearFundingQuote(route: NearRoute, input: { wallet: string; sourceChain: unknown; fromToken: unknown; amountIn: unknown; refundTo: unknown; slippageBps: unknown; now: Date; env?: Record<string, string | undefined> }) {
+  const origin = oneClickOriginOf(input.sourceChain, input.fromToken);
   if (!origin) throw new OneClickError('Choose the coin and the chain you are sending from.', 'bad_request');
+  // A coin whose payer cannot be read on its chain is not taken: its money could never clear.
+  const env = input.env ?? process.env;
+  if (!originReadable(origin.id, env, await confirmedLanes(route, env))) throw new OneClickError(`${origin.label} is not taken on this server.`, 'bad_request');
   const amountIn = /^\d{1,30}$/.test(String(input.amountIn ?? '')) ? BigInt(String(input.amountIn)) : 0n;
+  // A dollar coin with more decimals than USDC's 6 (USDT and USDC on BNB Chain have 18): the amount must fit 6 exactly, never cut off.
+  if (origin.kind === 'stable' && origin.decimals > 6 && amountIn > 0n && exactSixDecimals(amountIn, origin.decimals) === null) {
+    throw new OneClickError(`Send ${origin.label} with at most 6 decimal places. USDC on Sui has 6, so a smaller part could not be counted.`, 'bad_request');
+  }
   const refundTo = String(input.refundTo ?? '').trim();
   if (!isOriginAddress(origin.id, refundTo)) throw new OneClickError(`Enter the ${origin.chainLabel} wallet address you are sending from. If the route cannot convert, it returns the money there.`, 'bad_request');
   const slippageBps = input.slippageBps === undefined || input.slippageBps === null ? 50 : Number(input.slippageBps);
   const q = await quoteNearRoute(route, { dry: true, origin: origin.id, amountIn, wallet: input.wallet, refundTo, slippageBps, now: input.now });
-  // Both sides are six-decimal dollar coins: what the route keeps is the difference.
-  const cost = q.amountIn > q.estimatedOutMinor ? q.amountIn - q.estimatedOutMinor : 0n;
+  // A coin whose price moves: the lower cap, and a market deep enough for the amount, before any price is shown.
+  const exposed = priceExposureRefusal(origin.kind, origin.label, q);
+  if (exposed) throw exposed;
+  // Both sides are dollar coins: what the route keeps is the difference, once the coin sent is in USDC's six decimals.
+  // A coin whose price moves has no such difference to show; its USDC is the route's estimate until it lands.
+  const cost = isPriceExposed(origin.kind) ? 0n : routeCostMinor(q.amountIn, origin.decimals, q.estimatedOutMinor);
   return {
     channel: 'swap' as const,
     destination: normalizeSuiAddress(input.wallet),
@@ -152,11 +241,17 @@ export async function nearFundingQuote(route: NearRoute, input: { wallet: string
       originLabel: origin.label,
       fromChain: origin.chain,
       fromDecimals: ONE_CLICK_ASSETS[origin.id].decimals,
+      kind: origin.kind,
+      // The USDC out is locked only as a floor (arrivesMinMinor); what lands is shown as an estimate until it does.
+      priceExposed: isPriceExposed(origin.kind),
       refundTo,
       estimatedOutMinor: q.estimatedOutMinor.toString(),
       slippageBps,
       timeEstimateSeconds: q.timeEstimateSeconds,
       refundFeeIn: q.refundFeeIn === null ? null : q.refundFeeIn.toString(),
+      // The route's own dollar values of each side: the cost a payer of a coin whose price moves is shown before sending.
+      amountInUsd: q.amountInUsd,
+      amountOutUsd: q.amountOutUsd,
       quoteRef: q.correlationId,
     },
   };
@@ -196,7 +291,7 @@ async function nearIntent(deps: Pick<NearDeps, 'db' | 'orgId'>, intentId: string
 }
 
 function depositView(deposit: StoredDeposit, origin: (typeof ONE_CLICK_ORIGINS)[number], amountIn: bigint) {
-  return { address: deposit.address, deadline: deposit.deadline, chain: origin.chain, chainLabel: origin.chainLabel, token: origin.token, amountIn: amountIn.toString(), minOutMinor: deposit.minOutMinor, estimatedOutMinor: deposit.estimatedOutMinor, refundFeeIn: deposit.refundFeeIn };
+  return { address: deposit.address, deadline: deposit.deadline, chain: origin.chain, chainLabel: origin.chainLabel, token: origin.token, decimals: origin.decimals, kind: origin.kind, amountIn: amountIn.toString(), minOutMinor: deposit.minOutMinor, estimatedOutMinor: deposit.estimatedOutMinor, refundFeeIn: deposit.refundFeeIn };
 }
 
 /**
@@ -229,6 +324,9 @@ export async function openNearDeposit(deps: NearDeps, intentId: string) {
   if (quote.minOutMinor < accepted) {
     return refuse(409, 'quote_changed', 'The price moved below the one you accepted. No address was made; look at a new price.');
   }
+  // The firm quote is held to the same limits as the price the business saw.
+  const exposed = priceExposureRefusal(origin.kind, origin.label, quote);
+  if (exposed) return refusalOf(exposed);
   const deposit: StoredDeposit = {
     address: quote.depositAddress as string,
     deadline: closesAt(new Date(now.getTime() + ONE_CLICK_DEPOSIT_WINDOW_MS), quote.deadline as Date).toISOString(),

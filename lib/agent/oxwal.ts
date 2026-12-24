@@ -2052,12 +2052,12 @@ const SPLASH_ANSWERS: Array<{ test: RegExp; reply: string | (() => string); skip
     // FX rate
     test: /\b(rate|fx|exchange|peso|php price|convert)\b/,
     skipIf: /\b(hold|lock)\b/, // rate-hold questions get the hold answer below
-    reply: 'The desk models 1 USD ~ 56.42 PHP right now. A quote locks for 30 seconds at review, and you can hold a rate for 48 hours from Transfer, at the quote step. Before a payout starts, Splash checks the USDT/USDC price on DeepBook, the on-chain order book on Sui, and pauses it if the peg has drifted past the threshold or cannot be read.',
+    reply: 'The desk models 1 USD ~ 56.42 PHP right now. A quote locks for 30 seconds at review, and you can hold a rate for 48 hours from Payments, at the quote step. Before a payout starts, Splash checks the USDT/USDC price on DeepBook, the on-chain order book on Sui, and pauses it if the peg has drifted past the threshold or cannot be read.',
   },
   {
     // Rate holds
     test: /\b(rate hold|hold (a|the|this) rate|lock (a|the|this) rate|48h|hold for)\b/,
-    reply: 'A rate hold pins a quote for 48 hours. You can hold a rate for 48 hours from Transfer, at the quote step, and your active holds are listed on Transfer to use later. The hold is recorded with its evidence so approvers can see exactly what was promised.',
+    reply: 'A rate hold pins a quote for 48 hours. You can hold a rate for 48 hours from Payments, at the quote step, and your active holds are listed on Payments to use later. The hold is recorded with its evidence so approvers can see exactly what was promised.',
   },
   {
     // Treasury / yield — QUESTIONS only; allocate/sweep actions flow to the planner
@@ -2233,7 +2233,7 @@ const SPLASH_ANSWERS: Array<{ test: RegExp; reply: string | (() => string); skip
     // Onboarding / getting started
     test: /\b(how (do|to) (i|we) (start|begin|use)|get started|onboard|new here|tutorial|guide)\b/,
     reply: scoped(
-      'Quick tour: Transfer sends one payout (beneficiary > delivery > locked quote > receipt). Batch payouts pays up to 20 saved recipients from a sheet, and your owners sign it once. Invoices collects money with Seal-protected pay links. Treasury puts idle USD to work. I sit on top — ask me to read state or prepare any of it, and you approve.',
+      'Quick tour: Payments sends one payout (beneficiary > delivery > locked quote > receipt). Batch payouts pays up to 20 saved recipients from a sheet, and your owners sign it once. Invoices collects money with Seal-protected pay links. Treasury puts idle USD to work. I sit on top — ask me to read state or prepare any of it, and you approve.',
       'Quick tour: Wallet pays a saved Sui wallet recipient in USDC, approved in your workspace and signed in your own wallet, with no gas, and Splash’s fee, if any, shown before you sign. Invoices gives you pay links a payer can settle in USDC on Sui. Recipients holds the wallets you pay. I sit on top: ask me to read state or prepare a USDC transfer, and you approve and sign.',
     ),
   },

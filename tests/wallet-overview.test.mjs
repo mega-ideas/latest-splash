@@ -88,8 +88,9 @@ test('the route takes the business from the session and reads nothing about a bu
   assert.match(route, /headers: NO_STORE/, 'a balance is never cached');
 });
 
-test('wallets that are off, or a business with no on-chain account, answer as such and never as a wallet', () => {
+test('wallets that are off, or a business with no account on Sui yet, answer as such and never as a wallet', () => {
   const route = read('app/api/wallet/overview/route.ts');
   assert.match(route, /live\.status === 409 \? 'none' : live\.status === 503 \? 'off' : 'unavailable'/);
   assert.match(route, /wallet: null, balance: null/, 'when the context cannot be built no wallet and no balance are named');
+  assert.match(route, /businessAccount: live\.status === 409 \? 'none' : null/, 'no account on Sui yet: the page offers opening it first');
 });

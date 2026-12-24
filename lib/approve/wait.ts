@@ -111,10 +111,12 @@ export function waitedFor(ms: number): string {
 }
 
 const WHAT: Record<string, string> = {
+  open_business_account: 'opening the business account on Sui',
   wallet_payment: 'a payment from the business wallet',
   wallet_batch: 'a batch of payments',
   withdrawal: 'a withdrawal to the business bank account',
   partner_payout: 'a payment to a supplier’s bank account',
+  near_bsc_payout: 'a payment to a supplier on BNB Chain',
   spend_approval: 'a second approval for a payment',
   staff_rule_payment: 'a payment under a spending rule',
   spend_rule: 'a change to a spending rule',

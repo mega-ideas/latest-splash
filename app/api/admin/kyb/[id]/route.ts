@@ -3,7 +3,7 @@ import { NextResponse } from 'next/server';
 import { getAdminSession } from '@/lib/server/admin-auth';
 import { readJsonBody } from '@/lib/server/http';
 import { readKybCaseForStaff, reviewKybCase, type KybReviewState } from '@/lib/server/kyb';
-import { approveOrgKybOnChain, setOrgKybState } from '@/lib/compliance/org-kyb';
+import { approveOrgKybOnChain, riskScoreForTier, setOrgKybState } from '@/lib/compliance/org-kyb';
 
 const allowedStates = new Set<KybReviewState>(['SUBMITTED', 'IN_REVIEW', 'NEEDS_INFORMATION', 'APPROVED', 'REJECTED']);
 
@@ -62,7 +62,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     try {
       const result = await approveOrgKybOnChain({
         orgId: record.orgId,
-        riskScore: record.riskTier === 'TIER_1' ? 1 : record.riskTier === 'TIER_2' ? 2 : 3,
+        riskScore: riskScoreForTier(record.riskTier),
       });
       return NextResponse.json({ case: record, onChain: result });
     } catch (error) {

@@ -3,6 +3,10 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 
 import { migratedDb } from './helpers/store-db.mjs';
+import { TREASURY_ACK_VERSION, TREASURY_ACKS } from '../lib/payments/treasury-acknowledgements.ts';
+
+/** Every risk statement, ticked against the current version: what the page sends with a swap. */
+const ACK = { version: TREASURY_ACK_VERSION, ids: TREASURY_ACKS.map((a) => a.id) };
 
 /* v2 brief 5.7, the second independent review of Treasury in the business
    wallet. What it found, and what this file pins:
@@ -71,7 +75,7 @@ test('a SANDBOX (preview) quote is refused as an order on every route, and nothi
   const { handleTreasuryOrder } = await import('../lib/server/treasury-wallet.ts');
   for (const direction of ['swap', 'redeem']) {
     const { deps, seen } = orderDeps({ issuerEligibilityConfirmed: false });
-    const res = await handleTreasuryOrder(db, OWNER, { intentId: INTENT, direction, amount: '100', minOutMinor: '1' }, deps);
+    const res = await handleTreasuryOrder(db, OWNER, { intentId: INTENT, direction, acknowledgements: ACK, amount: '100', minOutMinor: '1' }, deps);
     assert.equal(res.status, 409, `${direction}: ${JSON.stringify(res.body)}`);
     assert.equal(res.body.code, 'issuer_unconfirmed');
     assert.doesNotMatch(res.body.error, /sent to your (owners|signers) to sign/i);
@@ -128,7 +132,7 @@ test('replaying an order past its expiry returns it as expired, as the list does
   const { client, db } = await migratedDb();
   const { handleTreasuryOrder } = await import('../lib/server/treasury-wallet.ts');
   const { ORDER_TTL_MS, listTreasuryOrders } = await import('../lib/server/treasury-wallet-orders.ts');
-  const body = { intentId: INTENT, direction: 'swap', amount: '100', minOutMinor: '1' };
+  const body = { intentId: INTENT, direction: 'swap', acknowledgements: ACK, amount: '100', minOutMinor: '1' };
   const made = await orderDeps({ now: () => new Date(Date.now() - ORDER_TTL_MS - 60_000) });
   const first = await handleTreasuryOrder(db, OWNER, body, made.deps);
   assert.equal(first.status, 201, JSON.stringify(first.body));
@@ -148,7 +152,7 @@ test('a swap in on a STALE price is not orderable; a redemption stays open, and 
   const { deps } = orderDeps({ readNav: async () => stale });
   const swapQuote = await quoteTreasury('acme', 'swap', usdc('100'), deps);
   assert.equal(swapQuote.orderable, false);
-  const swap = await handleTreasuryOrder(db, OWNER, { intentId: INTENT, direction: 'swap', amount: '100', minOutMinor: '1' }, deps);
+  const swap = await handleTreasuryOrder(db, OWNER, { intentId: INTENT, direction: 'swap', acknowledgements: ACK, amount: '100', minOutMinor: '1' }, deps);
   assert.equal(swap.status, 409);
   assert.equal(await count(client), 0);
 

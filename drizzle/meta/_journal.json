@@ -645,6 +645,55 @@
       "when": 1797897600000,
       "tag": "0091_sanctioned_addresses",
       "breakpoints": true
+    },
+    {
+      "idx": 92,
+      "version": "7",
+      "when": 1797984000000,
+      "tag": "0092_batch_rows_every_rail",
+      "breakpoints": true
+    },
+    {
+      "idx": 93,
+      "version": "7",
+      "when": 1798070400000,
+      "tag": "0093_open_business_account",
+      "breakpoints": true
+    },
+    {
+      "idx": 94,
+      "version": "7",
+      "when": 1798156800000,
+      "tag": "0094_treasury_order_acknowledgements",
+      "breakpoints": true
+    },
+    {
+      "idx": 95,
+      "version": "7",
+      "when": 1798243200000,
+      "tag": "0095_wallet_deposits_sui_stablecoins",
+      "breakpoints": true
+    },
+    {
+      "idx": 96,
+      "version": "7",
+      "when": 1798329600000,
+      "tag": "0096_held_conversion_requests",
+      "breakpoints": true
+    },
+    {
+      "idx": 97,
+      "version": "7",
+      "when": 1798416000000,
+      "tag": "0097_funding_origin_transfers",
+      "breakpoints": true
+    },
+    {
+      "idx": 98,
+      "version": "7",
+      "when": 1798502400000,
+      "tag": "0098_bsc_payouts",
+      "breakpoints": true
     }
   ]
 }

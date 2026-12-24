@@ -27,6 +27,15 @@ const usdc = (minor: unknown): string => {
   }
 };
 
+/** Six-decimal dollar coins other than USDC (a kept coin being converted), with their own symbol. */
+const coinAmount = (minor: unknown, symbol: unknown): string => {
+  try {
+    return `${formatUsdc(BigInt(String(minor)))} ${String(symbol)}`;
+  } catch {
+    return 'an amount';
+  }
+};
+
 const addr = (label: string, value: unknown): ShownField => ({ label, value: String(value ?? ''), address: true });
 const num = (label: string, minor: unknown): ShownField => ({ label, value: usdc(minor) });
 
@@ -60,6 +69,10 @@ const members = (list: Array<{ address: string; weight: number }>): ShownField[]
 const plain = (line: string): ShownAction => ({ line, fields: [] });
 
 const RENDER: Renderers = {
+  submit_application: (a) => ({
+    line: 'Open your business account on Sui, with your passkey as its owner. It holds no money and moves none. Splash then marks it verified, and you create your business wallet next.',
+    fields: [{ label: 'Registration number', value: a.ssmNumber }, { label: 'Business check reference', value: a.kybCid }],
+  }),
   nominate_wallet: (a) => ({ line: a.singleSigner ? 'Name the new business wallet on your business account. One signer controls it.' : 'Name the new business wallet on your business account.', fields: [addr('Wallet', a.wallet)] }),
   register_wallet: (a) => ({ line: `Create your business wallet: ${a.threshold} of ${a.members.length} owners sign every payment.${a.singleSignerAck ? ' One signer controls it.' : ''}`, fields: [addr('Wallet', a.wallet), ...members(a.members)] }),
   rotate_wallet: (a) => ({ line: `Change who signs for the business wallet: ${a.threshold} of ${a.members.length} owners will sign.${a.singleSignerAck ? ' One signer controls it.' : ''}`, fields: [addr('New wallet', a.newWallet), ...members(a.members)] }),
@@ -125,6 +138,16 @@ const RENDER: Renderers = {
     ],
   }),
   revoke_billing_allowance: (a) => ({ line: 'Take back the billing allowance. No more may be drawn.', fields: [{ label: 'Allowance', value: a.allowance }] }),
+  convert_withdraw: (a) => ({ line: `Take ${coinAmount(a.amountMinor, a.symbol)} out of the wallet balance to convert.`, fields: [{ label: 'Coin', value: a.asset }], covered: true }),
+  deepbook_swap: (a) => ({
+    line: `Sell ${coinAmount(a.sell.amountMinor, a.sell.symbol)} for ${a.buy.symbol} on DeepBook. If it would give less than ${coinAmount(a.minOutMinor, a.buy.symbol)}, nothing is sold and the transaction fails.`,
+    fields: [addr('DeepBook pool', a.poolId), { label: 'Sell', value: coinAmount(a.sell.amountMinor, a.sell.symbol) }, { label: 'Get at least', value: coinAmount(a.minOutMinor, a.buy.symbol) }, addr('DeepBook package', a.packageId)],
+  }),
+  convert_return: (a) => ({
+    line: a.part === 'proceeds' ? `Send the ${a.symbol} bought to the business wallet below.` : `Send any ${a.symbol} too small to sell back to the business wallet below.`,
+    fields: [addr('To', a.recipient)],
+  }),
+  discard_empty_coin: () => plain('Close the empty DeepBook fee coin. DeepBook takes its fee in the coin sold, so this coin holds nothing.'),
   approve_payout: (a) => ({
     line: `Approve a payout of ${usdc(a.intent.amountMinor)}, at most ${usdc(a.maxTotalMinor)} with fees.`,
     fields: [addr('Paid from', a.payer), addr('To', a.intent.recipient), num('Amount', a.intent.amountMinor), num('Most it can cost', a.maxTotalMinor), { label: 'Settle by', value: when(a.settleByMs) }],

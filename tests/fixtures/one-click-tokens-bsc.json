@@ -1,0 +1,62 @@
+[
+  {
+    "assetId": "nep141:arb-0xaf88d065e77c8cc2239327c5edb3a432268e5831.omft.near",
+    "decimals": 6,
+    "blockchain": "arb",
+    "symbol": "USDC",
+    "price": 0.999737,
+    "priceUpdatedAt": "2026-12-21T23:36:01.268Z",
+    "contractAddress": "0xaf88d065e77c8cc2239327c5edb3a432268e5831",
+    "coingeckoId": "usd-coin"
+  },
+  {
+    "assetId": "nep245:v2_1.omni.hot.tg:56_2w93GqMcEmQFDru84j3HZZWt557r",
+    "decimals": 18,
+    "blockchain": "bsc",
+    "symbol": "USDC(DEPRECATED)",
+    "price": 0.999737,
+    "priceUpdatedAt": "2026-12-21T23:36:01.268Z",
+    "contractAddress": "0x8ac76a51cc950d9822d68b83fe1ad97b32cd580d",
+    "coingeckoId": "usd-coin"
+  },
+  {
+    "assetId": "nep141:bnb-0x8ac76a51cc950d9822d68b83fe1ad97b32cd580d.omdep.near",
+    "decimals": 18,
+    "blockchain": "bsc",
+    "symbol": "USDC",
+    "price": 0.999737,
+    "priceUpdatedAt": "2026-12-21T23:36:01.268Z",
+    "contractAddress": "0x8ac76a51cc950d9822d68b83fe1ad97b32cd580d",
+    "coingeckoId": "usd-coin"
+  },
+  {
+    "assetId": "nep245:v2_1.omni.hot.tg:56_2CMMyVTGZkeyNZTSvS5sarzfir6g",
+    "decimals": 18,
+    "blockchain": "bsc",
+    "symbol": "USDT(DEPRECATED)",
+    "price": 0.999285,
+    "priceUpdatedAt": "2026-12-21T23:36:01.268Z",
+    "contractAddress": "0x55d398326f99059ff775485246999027b3197955",
+    "coingeckoId": "tether"
+  },
+  {
+    "assetId": "nep141:bnb-0x55d398326f99059ff775485246999027b3197955.omdep.near",
+    "decimals": 18,
+    "blockchain": "bsc",
+    "symbol": "USDT",
+    "price": 0.999285,
+    "priceUpdatedAt": "2026-12-21T23:36:01.268Z",
+    "contractAddress": "0x55d398326f99059ff775485246999027b3197955",
+    "coingeckoId": "tether"
+  },
+  {
+    "assetId": "1cs_v1:bsc:bep20:0x5382555840ef9f54ef6d3ee5da60f12bcabf4b87",
+    "decimals": 18,
+    "blockchain": "bsc",
+    "symbol": "nrUsdt",
+    "price": 0.999285,
+    "priceUpdatedAt": "2026-12-21T23:36:01.268Z",
+    "contractAddress": "0x5382555840ef9f54ef6d3ee5da60f12bcabf4b87",
+    "coingeckoId": "tether"
+  }
+]

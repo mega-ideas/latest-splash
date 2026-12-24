@@ -26,6 +26,7 @@ export const PARTNERS = {
   stripe: { name: 'Stripe', role: 'a card funding partner' },
   transfi: { name: 'TransFi', role: 'a funding partner' },
   bridge: { name: 'Bridge', role: 'a funding partner' },
+  transak: { name: 'Transak', role: 'a card and bank funding partner' },
   sumsub: { name: 'Sumsub', role: 'our identity verification partner' },
   elliptic: { name: 'Elliptic', role: 'our transaction screening partner' },
   halogen: { name: 'Halogen', role: 'a fund manager' },

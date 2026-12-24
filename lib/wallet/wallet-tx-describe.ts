@@ -47,6 +47,20 @@
  * billing allowance is revoked only if the server read it as this wallet's.
  * Without `expect.billing` it is refused as before.
  *
+ * Converting a kept coin to USDC (Sky, 20 Dec 2026), only when the server set
+ * `expect.deepbookSwap`: exactly nine commands in a fixed order and nothing
+ * else. The wallet takes the approved amount of the coin from its own address
+ * balance (`0x2::balance::redeem_funds`), makes it a coin (`coin::from_balance`)
+ * with an empty DEEP coin (`coin::zero`: DeepBook then takes its fee in the coin
+ * sold), sells it on the one pinned pool with Mysten's DeepBook v3
+ * `pool::swap_exact_base_for_quote<Base, USDC>` at the approved minimum, sends
+ * the USDC and any unsold remainder back to itself (`coin::into_balance`,
+ * `balance::send_funds` to the sender and nobody else), and destroys the DEEP
+ * coin, which must come back empty (`coin::destroy_zero`). The package, the
+ * pool, both coin types, the amount, the minimum and the recipient must be the
+ * ones the server read and the owner accepted; every input is used exactly
+ * once. Without `expect.deepbookSwap` any DeepBook call is refused as before.
+ *
  * The address-alias rule is Phase 0 finding 6 (docs/v2/phase1-move-design.md
  * §1): if a wallet's quorum ever signed `0x2::address_alias::enable`, one
  * aliased key could then send as the whole multisig, and Move cannot see it.
@@ -113,6 +127,32 @@ export type WalletTxExpectations = {
    * `allowance::new` is refused as before.
    */
   billing?: { financeAddress: string; allowanceIds?: string[]; capIds?: string[] };
+  /**
+   * Converting a kept coin to USDC on DeepBook, only when the server set it
+   * from the quote an owner accepted. Then the transaction must be exactly
+   * that swap (see the header) and nothing else.
+   */
+  deepbookSwap?: DeepbookSwapExpectation;
+};
+
+/** The one DeepBook swap a conversion may be. JSON-safe: it is stored with the request. */
+export type DeepbookSwapExpectation = {
+  /** DeepBook v3's package (`mainnetPackageIds.DEEPBOOK_PACKAGE_ID`). */
+  packageId: string;
+  /** The pool, checked against Mysten's DeepBook v3 SDK and indexer. */
+  poolId: string;
+  baseType: string;
+  quoteType: string;
+  /** DEEP's coin type: the fee coin, passed empty and destroyed empty. */
+  deepType: string;
+  /** Shown to the signer; the types above are what is checked. */
+  baseSymbol: string;
+  quoteSymbol: string;
+  /** Minor units, as strings. */
+  amountInMinor: string;
+  minOutMinor: string;
+  /** The business wallet: the sender, and the only recipient. */
+  wallet: string;
 };
 
 /** A recurring cap as a rule's allowance carries it. */
@@ -139,6 +179,8 @@ type Arg =
   | { kind: 'gas' };
 
 export type WalletAction =
+  /** The sender opens a new business account on Sui and becomes its owner (`business_account::submit_application`). */
+  | { type: 'submit_application'; ssmNumber: string; kybCid: string }
   | { type: 'nominate_wallet'; wallet: string; singleSigner: boolean }
   | { type: 'register_wallet'; wallet: string; threshold: number; members: Array<{ address: string; weight: number }>; singleSignerAck: boolean }
   | { type: 'rotate_wallet'; newWallet: string; threshold: number; members: Array<{ address: string; weight: number }>; singleSignerAck: boolean }
@@ -233,7 +275,16 @@ export type WalletAction =
       monthlyLimitMinor: string;
     }
   | { type: 'revoke_billing_allowance'; allowance: string; cap: string }
-  | { type: 'approve_payout'; policy: string; intent: OpenIntentExpectation; payer: string; maxTotalMinor: string; settleByMs: string };
+  | { type: 'approve_payout'; policy: string; intent: OpenIntentExpectation; payer: string; maxTotalMinor: string; settleByMs: string }
+  // ─── Converting a kept coin to USDC (expect.deepbookSwap) ────────────────
+  /** The coin sold, taken from the wallet's own address balance. */
+  | { type: 'convert_withdraw'; asset: string; symbol: string; amountMinor: string }
+  /** `pool::swap_exact_base_for_quote` on the pinned pool; it reverts below `minOutMinor`. */
+  | { type: 'deepbook_swap'; packageId: string; poolId: string; sell: { asset: string; symbol: string; amountMinor: string }; buy: { asset: string; symbol: string }; minOutMinor: string }
+  /** What the swap returns, sent back to the wallet itself: the USDC bought, or the part too small to sell. */
+  | { type: 'convert_return'; part: 'proceeds' | 'unsold'; asset: string; symbol: string; recipient: string }
+  /** The empty DEEP fee coin, destroyed; the transaction fails if it is not empty. */
+  | { type: 'discard_empty_coin'; asset: string };
 
 export type WalletTxDescription = {
   /** What the chain will call this transaction. */
@@ -314,6 +365,9 @@ export function describeWalletTransaction(input: Uint8Array | string, expect: Wa
     }
     return refuse('an input that was not resolved', 'unresolved_input');
   });
+
+  // A conversion is exactly the swap the owner accepted, decoded by its own strict reader.
+  if (expect.deepbookSwap) return described(bytes, data, sender, gasOwner, payment.length, describeDeepbookSwap(data.commands, args, expect.deepbookSwap, sender));
 
   const resolve = (arg: unknown): Arg => {
     const a = arg as { $kind: string; Input?: number; Result?: number; NestedResult?: [number, number] };
@@ -847,6 +901,15 @@ export function describeWalletTransaction(input: Uint8Array | string, expect: Wa
     if (pkg !== core) refuse(`command ${index + 1} calls a package that is not Splash's core`, 'package_not_allowed');
 
     switch (target) {
+      case 'business_account::submit_application': {
+        // Touches no existing object: it creates the account, owned by the sender. Only the clock is passed.
+        need(3);
+        const ssmNumber = pure(a[0], bcs.string(), 'the registration number');
+        const kybCid = pure(a[1], bcs.string(), 'the KYB reference');
+        clock(a[2]);
+        actions.push({ type: 'submit_application', ssmNumber, kybCid });
+        return;
+      }
       case 'business_account::nominate_wallet': {
         need(3);
         account(a[0]);
@@ -990,6 +1053,12 @@ export function describeWalletTransaction(input: Uint8Array | string, expect: Wa
     }
   });
 
+  return described(bytes, data, sender, gasOwner, payment.length, actions);
+}
+
+type TxData = ReturnType<Transaction['getData']>;
+
+function described(bytes: Uint8Array, data: TxData, sender: string, gasOwner: string, gasCoins: number, actions: WalletAction[]): WalletTxDescription {
   const expiration = data.expiration;
   const validity =
     expiration && expiration.$kind === 'ValidDuring'
@@ -1007,10 +1076,127 @@ export function describeWalletTransaction(input: Uint8Array | string, expect: Wa
       owner: gasOwner,
       budget: String(data.gasData.budget ?? '0'),
       price: String(data.gasData.price ?? '0'),
-      fromAddressBalance: payment.length === 0,
+      fromAddressBalance: gasCoins === 0,
       sponsored: gasOwner !== sender,
     },
     validity,
     actions,
   };
+}
+
+/** Nine commands of a conversion, in this order. */
+const DEEPBOOK_SWAP_COMMANDS = 9;
+
+/**
+ * The strict reader for a conversion (expect.deepbookSwap). Every command, its
+ * package, function, types and arguments are fixed; each input is used once
+ * and every input is used. Anything else is refused.
+ */
+function describeDeepbookSwap(commands: TxData['commands'], args: Arg[], x: DeepbookSwapExpectation, sender: string): WalletAction[] {
+  const hex = /^0x[0-9a-fA-F]{1,64}$/;
+  if (!hex.test(x.packageId) || !hex.test(x.poolId) || !hex.test(x.wallet)) refuse('the conversion names no valid package, pool or wallet', 'bad_conversion');
+  const amountIn = /^\d{1,20}$/.test(x.amountInMinor) ? BigInt(x.amountInMinor) : 0n;
+  const minOut = /^\d{1,20}$/.test(x.minOutMinor) ? BigInt(x.minOutMinor) : 0n;
+  if (amountIn <= 0n || minOut <= 0n) refuse('a conversion sells some of the coin for at least some USDC', 'bad_conversion');
+  const wallet = normalizeSuiAddress(x.wallet);
+  // The wallet converts its own coin and keeps what it gets.
+  if (wallet !== sender) refuse('a conversion is sent by the business wallet itself', 'wrong_sender');
+  const pkg = normalizeSuiAddress(x.packageId);
+  const poolId = normalizeSuiAddress(x.poolId);
+  const base = normalizeStructTag(x.baseType);
+  const quote = normalizeStructTag(x.quoteType);
+  const deep = normalizeStructTag(x.deepType);
+  if (base === quote || base === deep || quote === deep) refuse('a conversion sells one coin for another', 'bad_conversion');
+  if (commands.length !== DEEPBOOK_SWAP_COMMANDS) refuse('a conversion is the swap and its returns, nothing more and nothing less', 'wrong_shape');
+
+  type Ref = { kind: 'input'; index: number } | { kind: 'result'; command: number; index: number };
+  const ref = (raw: unknown): Ref => {
+    const a = raw as { $kind: string; Input?: number; Result?: number; NestedResult?: [number, number] };
+    if (a.$kind === 'GasCoin') refuse('the transaction uses the gas coin, which belongs to the gas sponsor', 'uses_gas_coin');
+    if (a.$kind === 'Input') return { kind: 'input', index: a.Input as number };
+    if (a.$kind === 'Result') return { kind: 'result', command: a.Result as number, index: 0 };
+    if (a.$kind === 'NestedResult') return { kind: 'result', command: (a.NestedResult as [number, number])[0], index: (a.NestedResult as [number, number])[1] };
+    return refuse('an argument of an unknown kind', 'bad_argument');
+  };
+  const used = new Set<number>();
+  const input = (r: Ref, what: string): Arg => {
+    if (r.kind !== 'input') return refuse(`${what} must be an input of the transaction`, 'bad_argument');
+    if (used.has(r.index)) refuse(`${what} reuses an input`, 'bad_argument');
+    used.add(r.index);
+    return args[r.index] ?? refuse('an argument names a missing input', 'bad_argument');
+  };
+  const result = (r: Ref, command: number, index: number, what: string) => {
+    if (r.kind !== 'result' || r.command !== command || r.index !== index) refuse(`${what} is not the coin this conversion made for it`, 'bad_argument');
+  };
+  const call = (i: number, target: string, types: string[], n: number): Ref[] => {
+    const c = commands[i];
+    if (c.$kind !== 'MoveCall') return refuse(`command ${i + 1} is a ${c.$kind}, which a conversion never needs`, 'command_not_allowed');
+    const m = c.MoveCall;
+    if (`${normalizeSuiAddress(m.package)}::${m.module}::${m.function}` !== target) refuse(`command ${i + 1} is not the conversion's ${target.split('::').slice(1).join('::')}`, 'command_not_allowed');
+    if (m.typeArguments.length !== types.length || m.typeArguments.some((t, k) => normalizeStructTag(t) !== types[k])) refuse(`command ${i + 1} names a coin the conversion does not`, 'wrong_asset');
+    if (m.arguments.length !== n) refuse(`command ${i + 1} takes ${n} arguments`, 'bad_argument');
+    return m.arguments.map(ref);
+  };
+  const pureOf = <T>(arg: Arg, type: { parse(b: Uint8Array): T }, what: string): T => {
+    if (arg.kind !== 'pure') return refuse(`${what} must be a plain value`, 'bad_argument');
+    try {
+      return type.parse(arg.bytes);
+    } catch {
+      return refuse(`${what} could not be read`, 'bad_argument');
+    }
+  };
+  const toWallet = (arg: Arg, what: string) => {
+    const to = normalizeSuiAddress(pureOf(arg, bcs.Address, what));
+    if (to !== wallet) refuse(`${what} is not the business wallet`, 'wrong_recipient');
+    return to;
+  };
+  const F = SUI_FRAMEWORK;
+
+  // 1. Exactly the approved amount, from the wallet's own address balance.
+  const [w] = call(0, `${F}::balance::redeem_funds`, [base], 1);
+  const withdrawal = input(w, 'the amount sold');
+  if (withdrawal.kind !== 'withdrawal' || withdrawal.from !== 'sender') refuse("the coin sold must come from the wallet's own balance", 'foreign_withdrawal');
+  const wd = withdrawal as Extract<Arg, { kind: 'withdrawal' }>;
+  if (wd.type !== base) refuse('the withdrawal is not the coin sold', 'wrong_asset');
+  if (wd.amount !== amountIn) refuse('the amount sold is not the approved amount', 'wrong_amount');
+  // 2. A coin of it. 3. An empty DEEP coin: DeepBook takes its fee in the coin sold.
+  const [b] = call(1, `${F}::coin::from_balance`, [base], 1);
+  result(b, 0, 0, 'the coin sold');
+  call(2, `${F}::coin::zero`, [deep], 0);
+  // 4. The swap, on the pinned pool, reverting below the approved minimum.
+  const [poolArg, coinIn, deepIn, minArg, clockArg] = call(3, `${pkg}::pool::swap_exact_base_for_quote`, [base, quote], 5);
+  const pool = input(poolArg, 'the pool');
+  if (pool.kind !== 'object' || pool.owned || pool.objectId !== poolId) refuse('the pool is not the one this conversion was quoted on', 'wrong_pool');
+  if ((pool as { mutable: boolean | null }).mutable !== true) refuse('the pool is passed with the wrong mutability', 'bad_argument');
+  result(coinIn, 1, 0, 'the coin sold');
+  result(deepIn, 2, 0, 'the fee coin');
+  const min = pureOf(input(minArg, 'the minimum'), bcs.u64(), 'the minimum');
+  if (BigInt(min) !== minOut) refuse('the minimum is not the one the owner approved', 'wrong_minimum');
+  const clockIn = input(clockArg, 'the clock');
+  if (clockIn.kind !== 'object' || clockIn.owned || clockIn.objectId !== CLOCK || clockIn.mutable !== false) refuse('the clock is not the clock', 'wrong_object');
+  // 5–8. Whatever is unsold, and the USDC bought, back to the wallet and nobody else.
+  const [left] = call(4, `${F}::coin::into_balance`, [base], 1);
+  result(left, 3, 0, 'the unsold coin');
+  const [leftBal, leftTo] = call(5, `${F}::balance::send_funds`, [base], 2);
+  result(leftBal, 4, 0, 'the unsold coin');
+  toWallet(input(leftTo, 'where the unsold coin goes'), 'where the unsold coin goes');
+  const [bought] = call(6, `${F}::coin::into_balance`, [quote], 1);
+  result(bought, 3, 1, 'the USDC bought');
+  const [boughtBal, boughtTo] = call(7, `${F}::balance::send_funds`, [quote], 2);
+  result(boughtBal, 6, 0, 'the USDC bought');
+  toWallet(input(boughtTo, 'where the USDC goes'), 'where the USDC goes');
+  // 9. The DEEP coin comes back empty, and is destroyed; if it is not empty the transaction fails.
+  const [deepOut] = call(8, `${F}::coin::destroy_zero`, [deep], 1);
+  result(deepOut, 3, 2, 'the fee coin');
+  args.forEach((_, i) => {
+    if (!used.has(i)) refuse('the transaction carries an input the conversion does not use', 'bad_argument');
+  });
+
+  return [
+    { type: 'convert_withdraw', asset: base, symbol: x.baseSymbol, amountMinor: amountIn.toString() },
+    { type: 'deepbook_swap', packageId: pkg, poolId, sell: { asset: base, symbol: x.baseSymbol, amountMinor: amountIn.toString() }, buy: { asset: quote, symbol: x.quoteSymbol }, minOutMinor: minOut.toString() },
+    { type: 'convert_return', part: 'unsold', asset: base, symbol: x.baseSymbol, recipient: wallet },
+    { type: 'convert_return', part: 'proceeds', asset: quote, symbol: x.quoteSymbol, recipient: wallet },
+    { type: 'discard_empty_coin', asset: deep },
+  ];
 }

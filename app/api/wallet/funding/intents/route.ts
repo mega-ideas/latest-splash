@@ -1,4 +1,5 @@
 import { readJsonBody } from '@/lib/server/http';
+import { clientIp } from '@/lib/server/rate-limit';
 import { createFundingIntent, listFundingIntents } from '@/lib/server/wallet-funding';
 import { intentInputFrom } from '@/lib/server/wallet-funding-input';
 import { fundingResponse, fundingRoute, limitFunding, requireFundingChannel } from '@/lib/server/wallet-funding-route';
@@ -38,6 +39,6 @@ export async function POST(request: Request) {
   if (locked) return locked;
   // Every top-up says where its money is from (lib/funding/declaration.ts): `declaration: { sourceOfFunds, note?, ownFunds: true }`.
   if (input.declaration === null || input.declaration === undefined) return refusal(400, 'Say where this money is from, and confirm it is your own.', 'declaration_required');
-  const result = await createFundingIntent(f.deps, input);
+  const result = await createFundingIntent(f.deps, { ...input, userIp: clientIp(request) });
   return fundingResponse(result, result.ok && result.created ? 201 : 200);
 }

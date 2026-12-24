@@ -151,3 +151,51 @@ export function readTrc20Transfers(info: unknown, tokenContract: string): TronRe
     transfers,
   };
 }
+
+/**
+ * One native TRX payment, read from a solidity node's `gettransactionbyid`
+ * (asked with `visible: false`, so addresses come as hex). A solidity node
+ * holds only solidified transactions, so an empty answer means "not final
+ * yet", never "failed".
+ *
+ * Taken only when the transaction is exactly one TransferContract (TRX sent
+ * straight from one account to another, no contract call in between), signed
+ * by one key under the account's own owner permission, and it succeeded. The
+ * account that sent it is then the payer. Anything else (a contract that
+ * passed TRX on, a shared-permission or multi-key signature) names no one
+ * wallet, and the money stays held.
+ */
+export type TrxTransferReading =
+  | { state: 'not_final' }
+  | { state: 'failed' }
+  | { state: 'not_direct'; reason: string }
+  | { state: 'success'; txId: string; from: string; to: string; amount: bigint };
+
+export function readTrxTransfer(tx: unknown): TrxTransferReading {
+  if (!tx || typeof tx !== 'object') return { state: 'not_final' };
+  const t = tx as { txID?: unknown; ret?: unknown; signature?: unknown; raw_data?: { contract?: unknown } | null };
+  if (typeof t.txID !== 'string' || !/^[0-9a-fA-F]{64}$/.test(t.txID)) return { state: 'not_final' };
+  const ret = Array.isArray(t.ret) ? (t.ret[0] as { contractRet?: unknown } | undefined) : undefined;
+  if (!ret || typeof ret.contractRet !== 'string') return { state: 'not_final' };
+  if (ret.contractRet !== 'SUCCESS') return { state: 'failed' };
+  const contracts = Array.isArray(t.raw_data?.contract) ? (t.raw_data.contract as unknown[]) : [];
+  if (contracts.length !== 1) return { state: 'not_direct', reason: 'That Tron transaction is not one TRX transfer.' };
+  const c = contracts[0] as { type?: unknown; Permission_id?: unknown; parameter?: { value?: { owner_address?: unknown; to_address?: unknown; amount?: unknown } } } | null;
+  if (!c || c.type !== 'TransferContract') return { state: 'not_direct', reason: 'That Tron transaction is not a TRX transfer straight to this top-up’s address.' };
+  if (c.Permission_id !== undefined && c.Permission_id !== 0) return { state: 'not_direct', reason: 'That Tron transaction was signed under a shared permission, so it names no one wallet.' };
+  const signatures = Array.isArray(t.signature) ? t.signature : [];
+  if (signatures.length !== 1) return { state: 'not_direct', reason: 'More than one key signed that Tron transaction, so it names no one wallet.' };
+  const v = c.parameter?.value;
+  const raw = v?.amount;
+  const amount = typeof raw === 'number' && Number.isSafeInteger(raw) ? BigInt(raw) : typeof raw === 'string' && /^\d{1,30}$/.test(raw) ? BigInt(raw) : null;
+  if (amount === null || amount <= 0n) return { state: 'not_direct', reason: 'That Tron transaction sent no TRX.' };
+  let from: string;
+  let to: string;
+  try {
+    from = hex20ToTronAddress(String(v?.owner_address ?? ''));
+    to = hex20ToTronAddress(String(v?.to_address ?? ''));
+  } catch {
+    return { state: 'not_direct', reason: 'The Tron node did not name both sides of that transfer.' };
+  }
+  return { state: 'success', txId: t.txID.toLowerCase(), from, to, amount };
+}

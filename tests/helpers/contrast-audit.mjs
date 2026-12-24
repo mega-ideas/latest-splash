@@ -410,7 +410,9 @@ export function loadStyles(entry = 'app/globals.css') {
     loaded.add(file);
     walk(postcss.parse(readFileSync(file, 'utf8')).nodes, { file, layer, parents: null });
   };
-  load(join(ROOT, entry));
+  // One sheet or several, in cascade order: the dashboard adds the Jade sheet
+  // (styles/jade-dashboard.css), which DashboardShell imports after globals.
+  for (const sheet of Array.isArray(entry) ? entry : [entry]) load(join(ROOT, sheet));
 
   // Index each rule under its subject's most selective token.
   const index = new Map();

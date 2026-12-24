@@ -59,6 +59,7 @@ import { multisigFromBase64 } from '@/lib/wallet/business-multisig';
 import {
   describeWalletTransaction,
   WalletTxRefused,
+  type DeepbookSwapExpectation,
   type OpenIntentExpectation,
   type WalletAction,
   type WalletTxDescription,
@@ -114,6 +115,8 @@ export interface WalletChain {
   execute(bytes: Uint8Array, signatures: string[]): Promise<ChainResult>;
   /** What the chain says about a digest, or null if it has not seen it. */
   read?(digest: string): Promise<ChainResult | null>;
+  /** The network's current epoch: a request past its ValidDuring window can never land. */
+  currentEpoch?(): Promise<bigint>;
 }
 
 export interface SigningNotifier {
@@ -177,6 +180,8 @@ function kinds(actions: WalletAction[]): string {
 }
 
 export type ShapeContext = {
+  /** Opening the business account: exactly the registration number and KYB reference the server read for the org. */
+  application?: { ssmNumber: string; kybCid: string };
   /** The wallet's member addresses (register, nominate). */
   members?: string[];
   /** The address a transfer must pay (migration, rotation transfer). */
@@ -244,6 +249,17 @@ export function assertPurposeShape(purpose: SigningPurpose, d: WalletTxDescripti
   };
   const sameSet = (a: string[], b: string[]) => [...a].sort().join() === [...b].sort().join();
   switch (purpose) {
+    case 'open_business_account': {
+      // One command, nothing else: the sender opens an account it will own,
+      // carrying exactly the registration number and KYB reference the server
+      // read for this business. No money, no existing object.
+      if (shape !== 'submit_application') bad(shape);
+      const a = d.actions[0] as Extract<WalletAction, { type: 'submit_application' }>;
+      const expected = context.application ?? bad('no registration number and KYB reference were named');
+      if (a.ssmNumber !== expected.ssmNumber) bad('the registration number is not the business’s');
+      if (a.kybCid !== expected.kybCid) bad('the KYB reference is not the business’s');
+      return;
+    }
     case 'nominate_wallet': {
       // The founder first makes every wallet member an on-chain owner (Move's
       // register_wallet refuses a member who is not one), then nominates.
@@ -347,6 +363,22 @@ export function assertPurposeShape(purpose: SigningPurpose, d: WalletTxDescripti
       if (context.amountMinor === undefined || BigInt(o.amountMinor) !== context.amountMinor) bad('the amount is not the one the partner was told');
       return;
     }
+    case 'near_bsc_payout': {
+      // BSC build spec section 5 (decision A): a new WALLET payment (kind 1)
+      // from the wallet to the NEAR Intents quote's own Sui deposit address,
+      // of exactly the amount the route was quoted. No bank payout, and no
+      // other recipient or amount.
+      if (shape !== 'withdraw,open_intent,pay_intent,anchor_receipt,delete_intent') bad(shape);
+      const w = d.actions[0] as Extract<WalletAction, { type: 'withdraw' }>;
+      const o = d.actions[1] as Extract<WalletAction, { type: 'open_intent' }>;
+      const p = d.actions[2] as Extract<WalletAction, { type: 'pay_intent' }>;
+      if (BigInt(w.amountMinor) !== BigInt(o.amountMinor) + BigInt(p.maxFeeMinor)) bad('the withdrawal is not the amount plus the maximum fee');
+      if (BigInt(p.settleByMs) > BigInt(o.expiresAtMs)) bad('the quote outlives the intent');
+      if (o.kind !== 1) bad('a payout on BNB Chain is paid as a wallet payment');
+      if (!context.recipient || o.recipient !== normalizeSuiAddress(context.recipient)) bad("it does not pay the route's deposit address for this payout");
+      if (context.amountMinor === undefined || BigInt(o.amountMinor) !== context.amountMinor) bad('the amount is not the one the route was quoted');
+      return;
+    }
     case 'partner_test_deposit': {
       if (shape !== 'withdraw,send_funds') bad('a test deposit is one withdrawal from the wallet and one transfer');
       const s = d.actions[1] as Extract<WalletAction, { type: 'send_funds' }>;
@@ -431,6 +463,14 @@ export function assertPurposeShape(purpose: SigningPurpose, d: WalletTxDescripti
       }
       return;
     }
+    case 'held_conversion': {
+      // The strict reader (expect.deepbookSwap) already pinned every command; this is the shape it returns, and nothing else.
+      if (shape !== 'convert_withdraw,deepbook_swap,convert_return,convert_return,discard_empty_coin') bad(shape);
+      for (const x of d.actions) {
+        if (x.type === 'convert_return' && x.recipient !== d.sender) bad('what the swap returns must go back to the business wallet');
+      }
+      return;
+    }
     case 'migration_transfer':
     case 'rotation_transfer': {
       const last = d.actions[d.actions.length - 1];
@@ -456,13 +496,15 @@ function assertGasless(d: WalletTxDescription) {
 
 /** What a request's bytes are decoded against: the org's ids, plus any existing intent read when it opened. */
 function expectationsFor(request: StoredRequest, expect: WalletTxExpectations): WalletTxExpectations {
-  const summary = request.summary as { openIntent?: OpenIntentExpectation; spend?: WalletTxExpectations['spend']; billing?: WalletTxExpectations['billing']; staffPay?: WalletTxExpectations['staffPay'] } | null;
+  const summary = request.summary as { openIntent?: OpenIntentExpectation; spend?: WalletTxExpectations['spend']; billing?: WalletTxExpectations['billing']; staffPay?: WalletTxExpectations['staffPay']; deepbookSwap?: DeepbookSwapExpectation } | null;
   return {
     ...expect,
     ...(summary?.openIntent ? { openIntent: summary.openIntent } : {}),
     ...(summary?.spend ? { spend: summary.spend } : {}),
     ...(summary?.billing ? { billing: summary.billing } : {}),
     ...(summary?.staffPay ? { staffPay: summary.staffPay } : {}),
+    // A conversion is decoded against the swap that was accepted, and only for that purpose.
+    ...(request.purpose === 'held_conversion' && summary?.deepbookSwap ? { deepbookSwap: summary.deepbookSwap } : {}),
   };
 }
 
@@ -622,6 +664,8 @@ export async function openSigningRequest(
     ttlMs?: number;
     /** For a migration or rotation transfer: the business wallet it must pay. */
     recipient?: string;
+    /** For opening the business account: the registration number and KYB reference the bytes must carry. */
+    application?: ShapeContext['application'];
     /** For a nomination: the wallet's member addresses it may add as owners. */
     members?: string[];
     /** For paying an existing intent: its fields, as the server read them from the chain. */
@@ -648,6 +692,8 @@ export async function openSigningRequest(
     billing?: WalletTxExpectations['billing'];
     /** For a subscription: the plan's terms the bytes must carry. */
     billingTerms?: ShapeContext['billing'];
+    /** For a conversion (purpose held_conversion): the one DeepBook swap the bytes must be. */
+    conversion?: DeepbookSwapExpectation;
     /** Opened by `onExecuted` once this request executes. Keys and weights only. */
     nextStep?: unknown;
     /** The plain-words summary the requester confirmed; stored with the request and shown to every signer. */
@@ -686,7 +732,12 @@ export async function openSigningRequest(
     ...(input.spend ? { spend: input.spend } : {}),
     ...(input.billing ? { billing: input.billing } : {}),
     ...(input.staffPay ? { staffPay: input.staffPay } : {}),
+    ...(input.purpose === 'held_conversion' && input.conversion ? { deepbookSwap: input.conversion } : {}),
   };
+  // A conversion is read only as the swap an owner accepted, and that swap is never read for any other purpose.
+  if ((input.purpose === 'held_conversion') !== Boolean(input.conversion)) {
+    return fail(400, 'wrong_shape', 'a conversion is opened with the swap it must be, and only a conversion carries one');
+  }
   let description: WalletTxDescription;
   try {
     description = describeWalletTransaction(input.transactionBytes, expectations);
@@ -694,6 +745,7 @@ export async function openSigningRequest(
     const members = input.purpose === 'register_wallet' ? signers.map((s) => s.address) : input.members;
     assertPurposeShape(input.purpose, description, {
       members,
+      application: input.application,
       recipient: input.recipient,
       walletTagAllowed: input.walletTagAllowed,
       payer: input.payer,
@@ -765,6 +817,7 @@ export async function openSigningRequest(
       ...(input.withdrawal ? { withdrawal: input.withdrawal } : {}),
       ...(input.billing ? { billing: input.billing } : {}),
       ...(input.staffPay ? { staffPay: input.staffPay } : {}),
+      ...(input.conversion ? { deepbookSwap: input.conversion } : {}),
       ...(input.summaryText ? { summaryText: input.summaryText } : {}),
     },
     nextStep: input.nextStep ?? null,
@@ -945,12 +998,23 @@ async function submitWhenReady(deps: SigningDeps, request: StoredRequest, now: D
   let result: ChainResult | null;
   try {
     result = await deps.chain.execute(bytes, signatures);
-  } catch {
+  } catch (error) {
+    // The node's own words, for the operator: never a key or a signature (the
+    // SDK's messages carry neither), and any address with credentials cut.
+    const reason = executeErrorText(error);
+    console.error(`[wallet-signing] request ${request.id} (${request.purpose}): execute threw: ${reason}`);
     // Timeout ambiguity: the bytes may have landed. Ask the chain; if it has
     // not seen them, the outcome is unknown, not failed. The request keeps
     // its digest and dedupe key, and the cron reads the digest until it is
     // final (reconcileSigningRequestsForStaff).
     result = deps.chain.read ? await deps.chain.read(request.txDigest).catch(() => null) : null;
+    if (!result && isDefiniteRejection(error)) {
+      // The network refused these bytes and signatures outright (a signature
+      // or validation error, not a timeout): the same bytes can never land, so
+      // the request closes as failed and the business can ask again.
+      await close('failed', { error: `Sui refused the transaction: ${reason}. Nothing moved.` });
+      return;
+    }
     if (!result) {
       await markOutcomeUnknown(deps.db, {
         orgId: request.orgId,
@@ -963,6 +1027,71 @@ async function submitWhenReady(deps: SigningDeps, request: StoredRequest, now: D
     }
   }
   await settleOutcome(deps, request, result, now);
+}
+
+/** An execute error's message, short and with any URL (which may carry a key) cut. */
+export function executeErrorText(error: unknown): string {
+  const raw = error instanceof Error ? error.message : typeof error === 'string' ? error : 'the network did not answer';
+  const text = raw.replace(/[a-z][a-z0-9+.-]*:\/\/\S*/gi, '[address]').replace(/\s+/g, ' ').trim();
+  return text.length > 300 ? `${text.slice(0, 300)}…` : text || 'the network did not answer';
+}
+
+/**
+ * Whether an execute error is the network refusing the transaction (it will
+ * never land) rather than not answering (it may have). Only an answer that
+ * names a validation failure counts; a timeout, a dropped connection or a
+ * gateway error stays unknown, and the reconcile reads the digest.
+ */
+export function isDefiniteRejection(error: unknown): boolean {
+  const text = error instanceof Error ? `${error.name} ${error.message}` : String(error ?? '');
+  if (/time(d)? ?out|abort|ECONN|ENOTFOUND|EAI_AGAIN|socket|fetch failed|network ?error|\b50[234]\b|unavailable|deadline/i.test(text)) return false;
+  return /signature|invalid|insufficient|balance|epoch|expired|expiration|reservation|denied|not allowed|user ?input|validator signing|UserInputError|-3260[0-9]|InvalidArgument|FailedPrecondition|gas/i.test(text);
+}
+
+/**
+ * One in-flight request (submitting or unknown) of this org, settled the way
+ * the cron's reconcile settles it, for a business that is waiting on it now:
+ * on chain, it closes as executed or failed (and an executed one runs its
+ * follow-up); not on chain and past its ValidDuring window, it closes as
+ * failed, because those bytes can never land. Otherwise it is left as it is.
+ * Answers the request's status after.
+ */
+export async function settleInFlightRequest(
+  deps: Pick<SigningDeps, 'db' | 'onExecuted' | 'now'> & { chain: { read?(digest: string): Promise<ChainResult | null>; currentEpoch?(): Promise<bigint> } },
+  request: StoredRequest,
+): Promise<StoredRequest['status']> {
+  if (request.status !== 'submitting' && request.status !== 'unknown') return request.status;
+  const now = (deps.now ?? (() => new Date()))();
+  if (!deps.chain.read) return request.status;
+  let result: ChainResult | null;
+  try {
+    result = await deps.chain.read(request.txDigest);
+  } catch {
+    return request.status;
+  }
+  if (result) {
+    const outcome = await settleOutcome(deps, request, result, now);
+    return outcome === 'raced' ? ((await readSigningRequest(deps.db, request.orgId, request.id))?.status ?? request.status) : outcome;
+  }
+  const maxEpoch = (request.summary as { description?: WalletTxDescription } | null)?.description?.validity?.maxEpoch ?? null;
+  if (maxEpoch === null || !deps.chain.currentEpoch) return request.status;
+  let epoch: bigint;
+  try {
+    epoch = await deps.chain.currentEpoch();
+  } catch {
+    return request.status;
+  }
+  if (epoch <= BigInt(maxEpoch)) return request.status;
+  const closed = await closeSigningRequest(deps.db, {
+    orgId: request.orgId,
+    id: request.id,
+    status: 'failed',
+    from: ['submitting', 'unknown'],
+    now,
+    executedDigest: null,
+    error: 'it never reached the chain, and its validity window has passed, so it never will; nothing moved',
+  });
+  return closed ? 'failed' : ((await readSigningRequest(deps.db, request.orgId, request.id))?.status ?? request.status);
 }
 
 /**

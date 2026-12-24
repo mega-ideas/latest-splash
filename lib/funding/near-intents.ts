@@ -29,29 +29,36 @@
 
 import { fromBase58 } from '@mysten/sui/utils';
 
+import { evmChecksumHolds } from '../payments/cctp.ts';
+import { CHAIN_LABEL, isEvmOriginChain, isPriceExposed, ONE_CLICK_ASSETS, ONE_CLICK_ORIGINS, oneClickOriginOf as originDefOf, PRICE_EXPOSED_LIMITS, type OneClickOrigin, type OriginChain, type OriginKind } from './near-origins.ts';
 import { isTronAddress } from './tron.ts';
+
+export { ONE_CLICK_ASSETS, ONE_CLICK_ORIGINS, type OneClickOrigin, type OriginChain } from './near-origins.ts';
 
 export const ONE_CLICK_BASE_URL = 'https://1click.chaindefuser.com';
 
-/** The route's asset ids, from its own token list (GET /v0/tokens, 2026-12-19). */
-export const ONE_CLICK_ASSETS = {
-  TRON_USDT: { assetId: 'nep141:tron-d28a265909efecdcee7c5028585214ea0b96f015.omft.near', chain: 'TRON', symbol: 'USDT', decimals: 6 },
-  SOL_USDC: { assetId: 'nep141:sol-5ce3bf3a31af18be40ba30f721101b4341690186.omft.near', chain: 'SOLANA', symbol: 'USDC', decimals: 6 },
-  SOL_USDT: { assetId: 'nep141:sol-c800a4bd850783ccb82c2b2c7e84175443606352.omft.near', chain: 'SOLANA', symbol: 'USDT', decimals: 6 },
-  SUI_USDC: { assetId: 'nep141:sui-c1b81ecaf27933252d31a963bc5e9458f13c18ce.omft.near', chain: 'SUI', symbol: 'USDC', decimals: 6 },
-} as const;
-
-export type OneClickOrigin = 'TRON_USDT' | 'SOL_USDC' | 'SOL_USDT';
-export const ONE_CLICK_ORIGINS: ReadonlyArray<{ id: OneClickOrigin; chain: 'TRON' | 'SOLANA'; token: 'USDT' | 'USDC'; label: string; chainLabel: string }> = [
-  { id: 'TRON_USDT', chain: 'TRON', token: 'USDT', label: 'USDT on Tron', chainLabel: 'Tron' },
-  { id: 'SOL_USDC', chain: 'SOLANA', token: 'USDC', label: 'USDC on Solana', chainLabel: 'Solana' },
-  { id: 'SOL_USDT', chain: 'SOLANA', token: 'USDT', label: 'USDT on Solana', chainLabel: 'Solana' },
-];
-
 export function oneClickOriginOf(chain: unknown, token: unknown): OneClickOrigin | null {
-  const c = String(chain ?? '').trim().toUpperCase();
-  const t = String(token ?? '').trim().toUpperCase();
-  return ONE_CLICK_ORIGINS.find((o) => o.chain === c && o.token === t)?.id ?? null;
+  return originDefOf(chain, token)?.id ?? null;
+}
+
+/**
+ * An EVM account address: 0x and 40 hex digits, never the zero address. A
+ * mixed-case address carries its EIP-55 checksum in its letter case and must
+ * pass it; an all-lower or all-upper one carries none and is taken as typed.
+ */
+export function isEvmAddress(value: unknown): value is string {
+  if (typeof value !== 'string' || !/^0x[0-9a-fA-F]{40}$/.test(value)) return false;
+  const body = value.slice(2);
+  if (/^0{40}$/.test(body)) return false;
+  if (body === body.toLowerCase() || body === body.toUpperCase()) return true;
+  return evmChecksumHolds(body);
+}
+
+/** Whether `address` is an address on `chain`. */
+export function isChainAddress(chain: OriginChain, address: unknown): address is string {
+  if (chain === 'TRON') return isTronAddress(address);
+  if (chain === 'SOLANA') return isSolanaAddress(address);
+  return isEvmOriginChain(chain) && isEvmAddress(address);
 }
 
 /** A Solana account address: 32 bytes in base58. */
@@ -66,7 +73,7 @@ export function isSolanaAddress(value: unknown): value is string {
 
 /** Whether `address` is an address on the chain `origin` is sent from. */
 export function isOriginAddress(origin: OneClickOrigin, address: unknown): address is string {
-  return ONE_CLICK_ASSETS[origin].chain === 'TRON' ? isTronAddress(address) : isSolanaAddress(address);
+  return isChainAddress(ONE_CLICK_ASSETS[origin].chain, address);
 }
 
 /** An account at NEAR Intents: a named NEAR account, or an implicit one in hex. */
@@ -148,7 +155,7 @@ export function buildOneClickQuoteRequest(input: OneClickQuoteInput): OneClickQu
   if (input.amountIn <= 0n) throw new OneClickError('The amount must be more than zero.', 'bad_request');
   if (!SUI_ADDRESS.test(input.recipient) || /^0x0{64}$/.test(input.recipient)) throw new OneClickError('The destination is not a Sui wallet address.', 'bad_request');
   if (!ONE_CLICK_ORIGINS.some((o) => o.id === input.origin)) throw new OneClickError('That coin is not one this route takes.', 'bad_request');
-  if (!isOriginAddress(input.origin, input.refundTo)) throw new OneClickError(`The refund address is not a ${ONE_CLICK_ASSETS[input.origin].chain === 'TRON' ? 'Tron' : 'Solana'} address.`, 'bad_request');
+  if (!isOriginAddress(input.origin, input.refundTo)) throw new OneClickError(`The refund address is not a ${CHAIN_LABEL[ONE_CLICK_ASSETS[input.origin].chain]} address.`, 'bad_request');
   if (!Number.isInteger(input.slippageBps) || input.slippageBps < 0 || input.slippageBps > ONE_CLICK_MAX_SLIPPAGE_BPS) {
     throw new OneClickError(`Slippage must be 0 to ${ONE_CLICK_MAX_SLIPPAGE_BPS / 100}%.`, 'bad_request');
   }
@@ -179,6 +186,9 @@ export type OneClickQuote = {
   /** What the route keeps from a refund, in the origin token's smallest unit. */
   refundFeeIn: bigint | null;
   timeEstimateSeconds: number | null;
+  /** The route's own dollar values of what goes in and what comes out, when it gives them. Used to see a thin market, never to price a fee. */
+  amountInUsd: number | null;
+  amountOutUsd: number | null;
   /** Present only on a quote that is not dry. On the origin chain. */
   depositAddress: string | null;
   deadline: Date | null;
@@ -191,6 +201,38 @@ export type OneClickQuote = {
 function amount(value: unknown, name: string): bigint {
   if (typeof value !== 'string' || !/^\d{1,40}$/.test(value)) throw new OneClickError(`The route's answer had no usable ${name}.`, 'bad_answer');
   return BigInt(value);
+}
+
+/** A dollar value the route states as a decimal string, or null when it gives none that reads. */
+function usd(value: unknown): number | null {
+  if (typeof value !== 'string' || !/^\d{1,15}(\.\d{1,18})?$/.test(value)) return null;
+  const n = Number(value);
+  return Number.isFinite(n) && n >= 0 ? n : null;
+}
+
+/**
+ * Whether a quote for a coin whose price moves may be taken, under the limits
+ * in near-origins.ts PRICE_EXPOSED_LIMITS: at most the kind's USDC out, and
+ * no more of the coin's dollar value lost than its cap. Without the route's
+ * dollar values the market cannot be seen, so no price is made. Null: fine.
+ * A move of money already in the receiving account skips the size cap
+ * (`cap: false`): refusing it would only leave the coin's price exposed.
+ */
+export function priceExposureRefusal(kind: OriginKind, label: string, q: Pick<OneClickQuote, 'estimatedOutMinor' | 'amountInUsd' | 'amountOutUsd'>, opts: { cap?: boolean } = {}): OneClickError | null {
+  if (!isPriceExposed(kind)) return null;
+  const limit = PRICE_EXPOSED_LIMITS[kind];
+  if (opts.cap !== false && q.estimatedOutMinor > limit.maxOutMinor) {
+    const most = (limit.maxOutMinor / 1_000_000n).toLocaleString('en-US');
+    return new OneClickError(`One top-up of ${label} may bring in at most ${most} USDC, because its price moves. Send less, or split it.`, 'bad_request');
+  }
+  if (q.amountInUsd === null || q.amountOutUsd === null || q.amountInUsd <= 0) {
+    return new OneClickError(`The route gave no dollar value for ${label}, so its market cannot be checked. No price was made.`, 'bad_answer');
+  }
+  const lossBps = ((q.amountInUsd - q.amountOutUsd) / q.amountInUsd) * 10_000;
+  if (lossBps > limit.maxValueLossBps) {
+    return new OneClickError(`The market for ${label} is too thin for this amount: the route would deliver much less than it is worth. Send less, or try later.`, 'bad_request');
+  }
+  return null;
 }
 
 function text(value: unknown, name: string): string {
@@ -239,6 +281,8 @@ export function parseOneClickQuote(body: unknown, sent: OneClickQuoteRequest): O
     minOutMinor,
     refundFeeIn: q.refundFee == null ? null : amount(q.refundFee, 'refund fee'),
     timeEstimateSeconds: typeof q.timeEstimate === 'number' && Number.isFinite(q.timeEstimate) && q.timeEstimate >= 0 ? q.timeEstimate : null,
+    amountInUsd: usd(q.amountInUsd),
+    amountOutUsd: usd(q.amountOutUsd),
     depositAddress,
     deadline,
     signature: text(b.signature, 'signature'),

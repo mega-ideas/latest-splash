@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 
-import { NO_STORE, walletRoute } from '@/lib/server/wallet-route';
+import { NO_STORE, walletSigningRoute } from '@/lib/server/wallet-route';
 import { signingInbox } from '@/lib/server/wallet-signing';
 
 export const dynamic = 'force-dynamic';
@@ -12,9 +12,9 @@ export const dynamic = 'force-dynamic';
  * state).
  */
 export async function GET(request: Request) {
-  const gate = await walletRoute(request);
+  const gate = await walletSigningRoute(request);
   if (gate.response) return gate.response;
-  const { orgId, authority, ctx } = gate.route;
-  const requests = await signingInbox(ctx.signing, { orgId, userId: authority.userId });
+  const { orgId, authority, signing } = gate.route;
+  const requests = await signingInbox(signing, { orgId, userId: authority.userId });
   return NextResponse.json({ requests }, { headers: NO_STORE });
 }

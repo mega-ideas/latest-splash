@@ -32,6 +32,8 @@ import type * as schemaModule from '../db/schema.ts';
 export type DrizzleDb = PgDatabase<any, typeof schemaModule, any>;
 
 export type SigningPurpose =
+  /** The founder opens the business's account on Sui with their own passkey (`submit_application`, migration 0093). */
+  | 'open_business_account'
   | 'nominate_wallet'
   | 'register_wallet'
   | 'rotate_wallet'
@@ -58,7 +60,11 @@ export type SigningPurpose =
   /** v2 §4.5: a bank payout to a supplier's account, through the business's partner deposit address. */
   | 'partner_payout'
   /** A1 §6 (FEATURE_SUBSCRIPTION_BILLING, off): the wallet grants, changes or revokes the billing allowance. */
-  | 'subscription';
+  | 'subscription'
+  /** Sky, 20 Dec 2026: the wallet sells a kept coin (suiUSDe) for USDC on DeepBook, at the minimum an owner accepted. */
+  | 'held_conversion'
+  /** BSC build spec section 5: a supplier paid on BNB Chain; the wallet pays the NEAR Intents quote's Sui deposit address, kind WALLET. */
+  | 'near_bsc_payout';
 
 export type SigningStatus = 'collecting' | 'submitting' | 'unknown' | 'executed' | 'failed' | 'expired' | 'cancelled';
 

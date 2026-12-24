@@ -181,7 +181,7 @@ test('Settings > Team tells an owner, in one plain sentence, that existing staff
   const card = code(read('components/settings/TeamCard.tsx')).replace(/^import .*$/gm, '');
   assert.match(card, /EXISTING_MEMBERS_FUNDS_NOTE/);
   // It is said to owners, in the part of the card only a manager sees, and only to an owner: the Finance lead cannot turn it on.
-  const owners = card.slice(card.indexOf("manager === 'owner' ? <p"), card.indexOf('<ul className="space-y-2" aria-label="Team">'));
+  const owners = card.slice(card.indexOf("manager === 'owner' ? <p"), card.indexOf('<table className="jd-st-table" aria-label="Team">'));
   assert.match(owners, /EXISTING_MEMBERS_FUNDS_NOTE/);
   const manageless = card.slice(0, card.indexOf('const rows = teamRows('));
   assert.doesNotMatch(manageless, /EXISTING_MEMBERS_FUNDS_NOTE/, 'a person who manages nothing is not shown the owners’ note');

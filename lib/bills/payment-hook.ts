@@ -88,7 +88,7 @@ export interface BillPaymentFlow {
 }
 
 export const NOT_WIRED_MESSAGE =
-  'Approving from Invoices is not connected to Transfer on this server yet. The invoice stays scheduled; nothing was sent for approval.';
+  'Approving from Invoices is not connected to Payments on this server yet. The invoice stays scheduled; nothing was sent for approval.';
 
 export const notWiredPaymentFlow: BillPaymentFlow = {
   wired: false,

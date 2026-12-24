@@ -23,9 +23,9 @@
  * by refusing what is not recognised: a chain with no usable address is not
  * shown, and a move is never for more than the account holds.
  */
-import { isIntentsAccount, isSolanaAddress, ONE_CLICK_ASSETS, ONE_CLICK_MAX_SLIPPAGE_BPS, ONE_CLICK_ORIGINS, OneClickError, type OneClickOrigin, type OneClickQuoteRequest } from './near-intents.ts';
+import { isChainAddress, isIntentsAccount, ONE_CLICK_ASSETS, ONE_CLICK_MAX_SLIPPAGE_BPS, ONE_CLICK_ORIGINS, OneClickError, type OneClickOrigin, type OneClickQuoteRequest } from './near-intents.ts';
+import { ROUTE_CHAIN, type OriginChain } from './near-origins.ts';
 import { hasDuplicateKeys, INTENTS_CONTRACT } from './intents-account.ts';
-import { isTronAddress } from './tron.ts';
 
 /** The route's own fixed date for an address that does not close. A date taken from the clock would close it. */
 export const REUSABLE_DEADLINE = '2038-01-01T00:00:00.000Z';
@@ -54,27 +54,28 @@ export function buildReusableAddressRequest(accountId: string) {
   } as const;
 }
 
-export type ReceivingAddress = { chain: 'TRON' | 'SOLANA'; chainLabel: string; address: string; coins: string[] };
-
-/** The route's name for each chain Splash can read a sender on. */
-const ROUTE_CHAIN: Record<'TRON' | 'SOLANA', string> = { TRON: 'tron', SOLANA: 'sol' };
+export type ReceivingAddress = { chain: OriginChain; chainLabel: string; address: string; coins: string[] };
 
 /**
  * The permanent addresses Splash will show, out of the route's list. Only
- * chains whose sender Splash can read (Tron, Solana), only an address that is
- * a real address on that chain, and never one that needs a memo: a wallet
- * transfer cannot be relied on to carry one.
+ * chains whose sender Splash can read (Tron, Solana, Arbitrum, Robinhood
+ * Chain), only an address that is a real address on that chain (on an EVM
+ * chain: 0x and 40 hex digits, its checksum good if it carries one), and never
+ * one that needs a memo: a wallet transfer cannot be relied on to carry one.
+ * `chains` limits it to the chains this server can read now.
  */
-export function readReceivingAddresses(list: unknown): ReceivingAddress[] {
+export function readReceivingAddresses(list: unknown, chains?: readonly OriginChain[]): ReceivingAddress[] {
   if (!Array.isArray(list)) return [];
   const out: ReceivingAddress[] = [];
-  for (const chain of ['TRON', 'SOLANA'] as const) {
+  const all = [...new Set(ONE_CLICK_ORIGINS.map((o) => o.chain))];
+  for (const chain of all) {
+    if (chains && !chains.includes(chain)) continue;
     const entries = list.filter((e) => e && typeof e === 'object' && (e as { blockchain?: unknown }).blockchain === ROUTE_CHAIN[chain]) as Array<{ address?: unknown; memo?: unknown }>;
     // One address per chain, or none: two different answers for one chain are not shown.
     if (entries.length !== 1) continue;
     const { address, memo } = entries[0];
     if (memo != null && memo !== '') continue;
-    if (!(chain === 'TRON' ? isTronAddress(address) : isSolanaAddress(address))) continue;
+    if (!isChainAddress(chain, address)) continue;
     const origins = ONE_CLICK_ORIGINS.filter((o) => o.chain === chain);
     out.push({ chain, chainLabel: origins[0].chainLabel, address: address as string, coins: origins.map((o) => o.token) });
   }

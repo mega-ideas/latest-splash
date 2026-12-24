@@ -42,19 +42,38 @@ export type BatchReceipt = {
   approvers: Array<{ name: string; signedAt: string | null }>;
   suiDigest: string | null;
   verifyUrl: string | null;
-  /** One per payment, in the order of the sheet. */
+  /** One per payment in the batch's one transaction, in the order of the sheet. */
   receipts: PaymentReceipt[];
+  /**
+   * Rows paid each as its own payment (an exchange or a bank account): each has its own receipt, read by `linkedId`
+   * (Transfer's or the bank payout's), or the words of why it was not made. Not counted in the totals above, which are
+   * the one transaction's.
+   */
+  separate: Array<{ position: number; payeeName: string; payeeKind: string; amountMinor: string; feeBoundMinor: string; reference: string | null; linkedId: string | null; failure: string | null }>;
 };
 
 export async function batchReceiptsFor(deps: ReceiptDeps, batchId: string): Promise<{ ok: true; batch: BatchReceipt } | Refusal> {
   const [batch] = await deps.db.select().from(walletBatches).where(and(eq(walletBatches.orgId, deps.orgId), eq(walletBatches.id, batchId))).limit(1);
   if (!batch) return { ok: false, status: 404, code: 'batch_not_found', error: 'No such batch.' };
-  const rows = await deps.db.select().from(walletBatchRows).where(and(eq(walletBatchRows.orgId, deps.orgId), eq(walletBatchRows.batchId, batchId))).orderBy(asc(walletBatchRows.position));
+  const all = await deps.db.select().from(walletBatchRows).where(and(eq(walletBatchRows.orgId, deps.orgId), eq(walletBatchRows.batchId, batchId))).orderBy(asc(walletBatchRows.position));
+  // The receipts below are the one transaction's; a row paid as its own payment has its own receipt.
+  const rows = all.filter((r) => r.rail !== 'single');
+  const separate = all
+    .filter((r) => r.rail === 'single')
+    .map((r) => ({ position: r.position, payeeName: r.payeeName, payeeKind: r.payeeKind, amountMinor: r.amountMinor.toString(), feeBoundMinor: r.maxFeeMinor.toString(), reference: r.reference, linkedId: r.linkedId, failure: r.failure }));
   const request = batch.signingRequestId ? await readSigningRequest(deps.db, deps.orgId, batch.signingRequestId) : null;
 
   const [org] = await deps.db.select({ name: organizations.name, legalName: organizations.legalName }).from(organizations).where(eq(organizations.id, deps.orgId)).limit(1);
   const payerName = org?.legalName || org?.name || deps.orgId;
 
+  const started = separate.some((s) => s.linkedId || s.failure);
+  if (!request && rows.length === 0 && started) {
+    // Every row is its own payment: nothing was paid in one transaction, and each row's receipt is its own.
+    return {
+      ok: true,
+      batch: { schema: 'splash.batch-receipt.v1', batchId, label: batch.label, status: 'on_the_way', final: false, paidFrom: payerName, paidAt: null, rowCount: 0, totalSentMinor: '0', totalFeeMinor: '0', totalDebitMinor: '0', approvers: [], suiDigest: null, verifyUrl: null, receipts: [], separate },
+    };
+  }
   // A batch nobody has started has nothing to receipt: it is not "on the way".
   if (!request) return { ok: false, status: 409, code: 'batch_not_started', error: 'The signatures for this batch have not been started, so there are no receipts yet.' };
   // Explicit: executed is settled; a request that failed, lapsed or was cancelled did not go through; the rest (collecting, submitting, unknown) is not final.
@@ -130,6 +149,7 @@ export async function batchReceiptsFor(deps: ReceiptDeps, batchId: string): Prom
       suiDigest: digest,
       verifyUrl: digest ? suiScanTxUrlOn(deps.network, digest) : null,
       receipts,
+      separate,
     },
   };
 }

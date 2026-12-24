@@ -162,6 +162,13 @@ Database migrations on a real database run once, before deploy, with `npm run db
 - [`docs/commitments.md`](./docs/commitments.md): the commitment scheme behind the audit anchor.
 - [`SECURITY.md`](./SECURITY.md): findings, their status, and the threat notes.
 
+## Contributors
+
+| Name | Role | Telegram |
+|---|---|---|
+| Sky | Founder and CEO | [@s7ky_007](https://t.me/s7ky_007) |
+| Sebastian | Co-founder and CTO | [@sebestdebest](https://t.me/sebestdebest) |
+
 ## Security
 
 Report a vulnerability privately to the maintainers; do not open a public issue. There is no licence file in this repository yet, so ask the maintainers before reusing the code.

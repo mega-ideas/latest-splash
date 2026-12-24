@@ -59,6 +59,8 @@ registerHooks({
       const target = url.slice(0, -'?esm-shim'.length);
       return { format: 'module', source: `import m from ${JSON.stringify(target)}; export default (m && m.default) || m;`, shortCircuit: true };
     }
+    // Components import their Jade stylesheets; Next bundles those, Node cannot.
+    if (url.startsWith('file:') && url.endsWith('.css')) return { format: 'module', source: '', shortCircuit: true };
     if (!url.startsWith('file:') || !url.endsWith('.tsx')) return nextLoad(url, context);
     const { outputText } = ts.transpileModule(readFileSync(fileURLToPath(url), 'utf8'), {
       compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },

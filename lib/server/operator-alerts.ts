@@ -59,6 +59,40 @@ export type OperatorAlert =
       severity: 'critical';
       objectId: string;
       reason: string;
+    }
+  | {
+      /** A top-up's deposit is held for a person to review (lib/server/wallet-funding.ts):
+       *  the route delivered less than its quote promised (`delivery_short`), or the
+       *  top-up is above FUNDING_SOF_REVIEW_THRESHOLD_USDC (`funds_review`). The
+       *  business's declaration of where the money is from travels with it. Nothing
+       *  is credited until a person decides. */
+      kind: 'funding_deposit_review';
+      severity: 'warning';
+      orgId: string;
+      depositId: string;
+      intentId: string;
+      reasons: string[];
+      amountMinor: string;
+      promisedMinMinor: string;
+      thresholdMinor: string | null;
+      originChain: string | null;
+      declaration: { sourceOfFunds: string | null; note: string | null; declaredAt: string | null } | null;
+    }
+  | {
+      /** A payout to a supplier on BNB Chain needs a person (lib/server/bsc-payouts.ts): the delivery
+       *  read on BNB Chain is not the payout (`delivery_mismatch`), the route has not delivered by
+       *  Splash's deadline (`delayed`), it refunded and the refund is not yet seen in the business's
+       *  Sui wallet (`refund_unseen`), or a screening before sending was not a clear answer
+       *  (`screening_hold`). Nothing is marked paid until Splash reads the delivery itself. */
+      kind: 'bsc_payout_review';
+      severity: 'warning' | 'critical';
+      orgId: string;
+      payoutId: string;
+      intentId: string;
+      reason: 'delivery_mismatch' | 'delayed' | 'refund_unseen' | 'screening_hold';
+      detail: string;
+      suiDigest: string | null;
+      deliveryTxHash: string | null;
     };
 
 export type OperatorAlertSink = (alert: OperatorAlert) => Promise<void>;

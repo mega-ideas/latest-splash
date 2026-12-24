@@ -23,6 +23,7 @@
  * Scope (WS2): every read and write takes the org, and a row of another org
  * is not found. With no DATABASE_URL there is no fallback: the routes refuse.
  */
+import type { TreasuryAckRecord } from '../payments/treasury-acknowledgements.ts';
 import { createHash, randomUUID } from 'node:crypto';
 
 import { and, desc, eq } from 'drizzle-orm';
@@ -66,6 +67,8 @@ export type TreasuryOrder = {
   expiresAt: Date;
   closedAt: Date | null;
   createdAt: Date;
+  /** The risk statements ticked before a swap, as recorded with the order; null on a redemption. */
+  acknowledgements: TreasuryAckRecord | null;
 };
 
 /** What makes two requests the same order: direction and amount in. */
@@ -95,6 +98,7 @@ function toOrder(row: typeof treasuryWalletOrders.$inferSelect): TreasuryOrder {
     expiresAt: row.expiresAt,
     closedAt: row.closedAt,
     createdAt: row.createdAt,
+    acknowledgements: (row.acknowledgements as TreasuryAckRecord | null) ?? null,
   };
 }
 
@@ -151,6 +155,8 @@ export async function createTreasuryOrder(
     walletAddress: string;
     inCoinType: string;
     outCoinType: string;
+    /** Recorded with the order, never part of what makes two requests the same order. */
+    acknowledgements?: TreasuryAckRecord | null;
     now?: Date;
   },
   prepare: (order: TreasuryOrder) => Promise<{ providerRef: string }>,
@@ -177,6 +183,7 @@ export async function createTreasuryOrder(
       recipientAddress: input.walletAddress,
       inCoinType: input.inCoinType,
       outCoinType: input.outCoinType,
+      acknowledgements: input.acknowledgements ?? null,
       expiresAt: new Date(now.getTime() + ORDER_TTL_MS),
       createdAt: now,
       updatedAt: now,
@@ -262,6 +269,7 @@ export function orderView(order: TreasuryOrder) {
     inCoinType: order.inCoinType,
     outCoinType: order.outCoinType,
     txDigest: order.txDigest,
+    acknowledgements: order.acknowledgements,
     expiresAt: order.expiresAt.toISOString(),
     createdAt: order.createdAt.toISOString(),
   };

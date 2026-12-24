@@ -91,10 +91,12 @@ test('header brand mark asks for a 40 px image, not 1080 px', () => {
   const footer = src.match(/<span className="cin-footer-logo">\s*<Image[^>]*>/);
   assert.ok(footer, 'the footer brand image exists');
   assert.match(footer[0], /sizes="48px"/, 'the footer brand image has sizes="48px"');
-  // And the route loading mark (68 px), whose preload of the 1080 px file
-  // the browser then reused for the header mark despite its sizes.
+  // And the route loading screen's marks (32 and 74 px): a preload of the
+  // full-size file would be reused for the header mark despite its sizes.
   const loading = code('app/loading.tsx');
-  assert.match(loading, /className="cin-loading-mark"\s*sizes="68px"/, 'the loading mark has sizes="68px"');
+  const marks = loading.match(/<Image[^>]*>/g) ?? [];
+  assert.ok(marks.length >= 1, 'the loading screen has its marks');
+  for (const mark of marks) assert.match(mark, /sizes="\d+px"/, `every loading mark has a pixel sizes: ${mark}`);
 });
 
 test('hero contrast comment matches the value it describes', () => {
