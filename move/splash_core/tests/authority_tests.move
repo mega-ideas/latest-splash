@@ -13,6 +13,9 @@
 #[test_only]
 module splash_core::authority_tests;
 
+use splash_core::test_clock::advance_ms;
+use fun advance_ms as sui::clock::Clock.advance_ms;
+
 use splash_core::address_registry;
 use splash_core::audit_anchor;
 use splash_core::business_account::{Self, BusinessAccount};
@@ -31,6 +34,8 @@ const OWNER2: address = @0xF00D;
 const OWNER3: address = @0xBEEF;
 const OUTSIDER: address = @0xDEAD;
 const RESCUER: address = @0xCAFE;
+/// The new key a recovery adds: never the recovery party itself.
+const NEW_KEY: address = @0x5EED;
 
 const HASH: vector<u8> = b"0123456789abcdef0123456789abcdef";
 const BLOB: vector<u8> = b"walrus-blob-id";
@@ -117,7 +122,7 @@ fun pay(scenario: &mut Scenario, n: u8, amount: u64) {
         scenario.ctx(),
     );
     audit_anchor::anchor(receipt, HASH, BLOB, &c, scenario.ctx());
-    payment_intent::delete_finalized(intent);
+    payment_intent::delete_finalized(intent, scenario.ctx());
     ts::return_shared(c);
     ts::return_shared(config);
     ts::return_shared(account);
@@ -126,7 +131,7 @@ fun pay(scenario: &mut Scenario, n: u8, amount: u64) {
 fun advance(scenario: &mut Scenario, by_ms: u64) {
     scenario.next_tx(OWNER);
     let mut c = scenario.take_shared<Clock>();
-    c.increment_for_testing(by_ms);
+    c.advance_ms(by_ms);
     ts::return_shared(c);
 }
 
@@ -162,19 +167,25 @@ fun a_wallet_payment_is_charged_to_the_ceilings() {
 /// itself.
 fun an_owner_cannot_lift_a_compliance_freeze() {
     let mut scenario = setup();
-    scenario.next_tx(OWNER);
+    // The compliance freeze, sent by the governance quorum.
+    scenario.next_tx(h::wallet());
     {
         let mut account = scenario.take_shared<BusinessAccount>();
         let ctx = scenario.ctx();
         let admin = business_account::admin_cap_for_testing(ctx);
         let mut areg = address_registry::new_for_testing(ctx);
-        business_account::admin_freeze(&admin, &mut account, &mut areg, ctx);
+        business_account::admin_freeze(&admin, &mut account, &mut areg, h::keys(), h::weights(), h::threshold(), ctx);
         address_registry::destroy_for_testing(areg);
         business_account::destroy_admin_cap_for_testing(admin);
         assert_eq!(business_account::is_frozen(&account), true);
+        ts::return_shared(account);
+    };
+    scenario.next_tx(OWNER);
+    {
+        let mut account = scenario.take_shared<BusinessAccount>();
         // `frozen` (the owner flag) was never set, so this aborts with
         // E_NOT_FROZEN rather than silently clearing the admin one.
-        business_account::unfreeze_account(&mut account, ctx);
+        business_account::unfreeze_account(&mut account, scenario.ctx());
         ts::return_shared(account);
     };
     scenario.end();
@@ -380,7 +391,7 @@ fun recovery_cannot_execute_before_the_notice_expires() {
         let mut account = scenario.take_shared<BusinessAccount>();
         let c = scenario.take_shared<Clock>();
         let ctx = scenario.ctx();
-        business_account::request_recovery(&mut account, RESCUER, &c, ctx);
+        business_account::request_recovery(&mut account, NEW_KEY, &c, ctx);
         ts::return_shared(c);
         ts::return_shared(account);
     };
@@ -409,7 +420,7 @@ fun an_owner_can_cancel_a_hostile_recovery() {
         let mut account = scenario.take_shared<BusinessAccount>();
         let c = scenario.take_shared<Clock>();
         let ctx = scenario.ctx();
-        business_account::request_recovery(&mut account, RESCUER, &c, ctx);
+        business_account::request_recovery(&mut account, NEW_KEY, &c, ctx);
         ts::return_shared(c);
         ts::return_shared(account);
     };

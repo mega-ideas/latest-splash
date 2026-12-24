@@ -143,6 +143,17 @@ const E_WALLET_MUST_UNFREEZE: u64 = 58;
 /// rotation names. Rotate them out of the wallet first.
 const E_OWNER_IS_A_SIGNER: u64 = 59;
 
+/// This object was migrated past the code being called (see `VERSION`).
+const E_WRONG_VERSION: u64 = 61;
+
+/// The code version this account was written by. Every function that changes
+/// it, or decides who may act on it, checks it equals `VERSION`. Upgrades are
+/// additive only, so a bug in published code cannot be edited out; a later
+/// upgrade retires it instead by adding a quorum-run `migrate` that raises
+/// the stored version, after which the old functions abort. Plain reads are
+/// not gated, so indexers and clients can still read a migrated object.
+const VERSION: u64 = 1;
+
 // ─── Bounds ────────────────────────────────────────────────────────────────
 /// `VecSet` membership is a linear scan and an unbounded set is both a gas
 /// cliff and an object-size risk. Sixteen owners is well past any real
@@ -340,6 +351,8 @@ public struct BusinessAccount has key {
     nominated_wallet: Option<Nomination>,
     /// A rotation the new wallet has not confirmed yet.
     pending_wallet: Option<PendingWallet>,
+    /// See `VERSION`.
+    version: u64,
 }
 
 // ─── Events ────────────────────────────────────────────────────────────────
@@ -529,6 +542,7 @@ public fun submit_application(
         wallet_epoch: 0,
         nominated_wallet: option::none(),
         pending_wallet: option::none(),
+        version: VERSION,
     };
 
     event::emit(ApplicationReceived {
@@ -546,6 +560,7 @@ public fun submit_application(
 /// not frozen, enters it in the business-wallet registry here (A1 §2.3): a
 /// payment to it is free inside the network from now on.
 public fun verify_business(_: &AdminCap, account: &mut BusinessAccount, registry: &mut Registry, risk_score: u8) {
+    assert_version(account);
     assert!(!account.is_verified, E_ALREADY_VERIFIED);
     account.is_verified = true;
     account.risk_score = risk_score;
@@ -572,6 +587,7 @@ public fun verify_business(_: &AdminCap, account: &mut BusinessAccount, registry
 /// account Splash no longer verifies is not inside the network, so a payment
 /// to its wallet is charged as an ordinary wallet payment.
 public fun revoke_verification(_: &AdminCap, account: &mut BusinessAccount, registry: &mut Registry, ctx: &TxContext) {
+    assert_version(account);
     assert!(account.is_verified, E_NOT_VERIFIED_YET);
     leave_network(account, registry);
     account.is_verified = false;
@@ -644,6 +660,7 @@ fun assert_membership_authority(account: &BusinessAccount, ctx: &TxContext): boo
 /// Add an owner. Before the business wallet registers, any owner; after, the
 /// wallet (see `assert_membership_authority`).
 public fun add_owner(account: &mut BusinessAccount, who: address, ctx: &TxContext) {
+    assert_version(account);
     assert_membership_authority(account, ctx);
     assert!(who != @0x0, E_INVALID_ADDRESS);
     assert!(!account.owners.contains(&who), E_ALREADY_A_MEMBER);
@@ -680,6 +697,7 @@ public fun add_owner(account: &mut BusinessAccount, who: address, ctx: &TxContex
 /// founder the quorum had rotated out of the wallet could never be removed,
 /// and could re-freeze the account after every unfreeze for good.
 public fun remove_owner(account: &mut BusinessAccount, who: address, ctx: &TxContext) {
+    assert_version(account);
     let by_wallet = assert_membership_authority(account, ctx);
     assert!(account.owners.contains(&who), E_NOT_A_MEMBER);
     // The last owner cannot remove themselves. An account with no owners has no
@@ -706,6 +724,7 @@ public fun remove_owner(account: &mut BusinessAccount, who: address, ctx: &TxCon
 /// every owner keeps, before and after a business wallet registers. Who can
 /// lift it is in `unfreeze_account`.
 public fun freeze_account(account: &mut BusinessAccount, ctx: &TxContext) {
+    assert_version(account);
     assert_owner(account, ctx);
     assert!(!account.frozen, E_FROZEN);
     account.frozen = true;
@@ -719,6 +738,7 @@ public fun freeze_account(account: &mut BusinessAccount, ctx: &TxContext) {
 /// only the wallet (the owners' quorum) can: a single rogue co-owner must not
 /// be able to release a brake their colleagues pulled.
 public fun unfreeze_account(account: &mut BusinessAccount, ctx: &TxContext) {
+    assert_version(account);
     if (account.wallet.is_some()) {
         assert!(tx_context::sender(ctx) == *account.wallet.borrow(), E_WALLET_MUST_UNFREEZE);
     } else {
@@ -739,7 +759,25 @@ public fun unfreeze_account(account: &mut BusinessAccount, ctx: &TxContext) {
 /// network. `admin_unfreeze` puts it back. An OWNER freeze changes nothing
 /// here: it is the owners' own brake on paying out, and says nothing about
 /// whether Splash still verifies the business that is paid.
-public fun admin_freeze(_: &AdminCap, account: &mut BusinessAccount, registry: &mut Registry, ctx: &TxContext) {
+///
+/// Two Splash officers, proven on chain. `AdminCap` has `store`, so holding it
+/// says nothing about how many people agreed. Both directions also prove the
+/// sender is a multisig of `keys` that no single member can sign for
+/// (`multisig::assert_quorum_sender`), as compliance_config's governance acts
+/// do. One phished or rogue key can neither freeze a business nor release a
+/// compliance freeze. A freeze only stops Splash's own rails; it moves no
+/// money.
+public fun admin_freeze(
+    _: &AdminCap,
+    account: &mut BusinessAccount,
+    registry: &mut Registry,
+    keys: vector<vector<u8>>,
+    weights: vector<u8>,
+    threshold: u16,
+    ctx: &TxContext,
+) {
+    assert_version(account);
+    multisig::assert_quorum_sender(&keys, &weights, threshold, ctx);
     assert!(!account.admin_frozen, E_FROZEN);
     leave_network(account, registry);
     account.admin_frozen = true;
@@ -747,7 +785,18 @@ public fun admin_freeze(_: &AdminCap, account: &mut BusinessAccount, registry: &
     bump(account, b"admin_freeze", founder, ctx);
 }
 
-public fun admin_unfreeze(_: &AdminCap, account: &mut BusinessAccount, registry: &mut Registry, ctx: &TxContext) {
+/// Lift a compliance freeze. The same quorum proof as `admin_freeze`.
+public fun admin_unfreeze(
+    _: &AdminCap,
+    account: &mut BusinessAccount,
+    registry: &mut Registry,
+    keys: vector<vector<u8>>,
+    weights: vector<u8>,
+    threshold: u16,
+    ctx: &TxContext,
+) {
+    assert_version(account);
+    multisig::assert_quorum_sender(&keys, &weights, threshold, ctx);
     assert!(account.admin_frozen, E_NOT_FROZEN);
     account.admin_frozen = false;
     join_network(account, registry);
@@ -770,13 +819,25 @@ fun is_recovery_party(account: &BusinessAccount, who: address): bool {
 /// Naming the recovery party names who may later become an owner, and it
 /// bumps `authority_epoch`, so it follows the owner rules: any owner before a
 /// business wallet registers, the wallet after (`assert_membership_authority`).
+///
+/// A recovery still running is cancelled in the same call (audit 21 Dec
+/// 2026, item 7). Before, this aborted while one was pending, so a hostile
+/// recovery party could re-request after every owner's cancel, faster than
+/// the wallet's quorum could gather signatures to replace it. Cancelling
+/// here does not let anyone skip the notice: the new party must request
+/// afresh and wait the full 72 hours.
 public fun set_recovery_party(account: &mut BusinessAccount, who: address, ctx: &TxContext) {
+    assert_version(account);
     assert_membership_authority(account, ctx);
     assert!(who != @0x0, E_INVALID_ADDRESS);
     assert!(!account.owners.contains(&who), E_RECOVERY_IS_INSIDER);
-    // Changing the nominee while a recovery is running would let an owner swap
-    // in their own address mid-notice and execute immediately.
-    assert!(account.pending_recovery.is_none(), E_RECOVERY_PENDING);
+    if (account.pending_recovery.is_some()) {
+        let _ = account.pending_recovery.extract();
+        event::emit(RecoveryCancelled {
+            business_account_id: object::uid_to_address(&account.id),
+            cancelled_by: tx_context::sender(ctx),
+        });
+    };
 
     account.recovery_party = option::some(who);
     bump(account, b"recovery_party", who, ctx);
@@ -790,11 +851,16 @@ public fun request_recovery(
     clock: &Clock,
     ctx: &TxContext,
 ) {
+    assert_version(account);
     assert!(account.recovery_party.is_some(), E_NO_RECOVERY_PARTY);
     assert!(is_recovery_party(account, tx_context::sender(ctx)), E_NOT_RECOVERY_PARTY);
     assert!(account.pending_recovery.is_none(), E_RECOVERY_PENDING);
     assert!(new_owner != @0x0, E_INVALID_ADDRESS);
     assert!(!account.owners.contains(&new_owner), E_ALREADY_A_MEMBER);
+    // The recovery party cannot recover itself into an owner (audit 21 Dec
+    // 2026, item 7): it would be owner and outside rescuer at once, the
+    // insider `set_recovery_party` and `add_owner` refuse.
+    assert!(new_owner != tx_context::sender(ctx), E_RECOVERY_IS_INSIDER);
 
     let now = clock::timestamp_ms(clock);
     let effective_at_ms = now + RECOVERY_DELAY_MS;
@@ -813,12 +879,15 @@ public fun request_recovery(
 }
 
 /// Cancel a running recovery. Any owner — this is what makes the notice period
-/// a defence rather than a countdown — or the recovery party, who may simply
-/// have made a mistake.
+/// a defence rather than a countdown — the business wallet (the owners'
+/// quorum, which is not itself an owner), or the recovery party, who may
+/// simply have made a mistake.
 public fun cancel_recovery(account: &mut BusinessAccount, ctx: &TxContext) {
+    assert_version(account);
     let caller = tx_context::sender(ctx);
+    let is_wallet = account.wallet.is_some() && *account.wallet.borrow() == caller;
     assert!(
-        account.owners.contains(&caller) || is_recovery_party(account, caller),
+        account.owners.contains(&caller) || is_wallet || is_recovery_party(account, caller),
         E_NOT_AN_OWNER,
     );
     assert!(account.pending_recovery.is_some(), E_NO_PENDING_RECOVERY);
@@ -844,12 +913,19 @@ public fun cancel_recovery(account: &mut BusinessAccount, ctx: &TxContext) {
 /// have changed: every spending-rule approval given before it dies, and the
 /// owners give again what they still want paid.
 public fun execute_recovery(account: &mut BusinessAccount, clock: &Clock, ctx: &TxContext) {
+    assert_version(account);
     assert!(is_recovery_party(account, tx_context::sender(ctx)), E_NOT_RECOVERY_PARTY);
     assert!(account.pending_recovery.is_some(), E_NO_PENDING_RECOVERY);
     assert!(
         clock::timestamp_ms(clock) >= account.pending_recovery.borrow().effective_at_ms,
         E_RECOVERY_NOT_DUE,
     );
+    // Nobody joins an account compliance has stopped, recovery included
+    // (audit 21 Dec 2026, item 7; `add_owner` refuses the same). The request
+    // may still be made, so the notice clock can run during the freeze.
+    assert!(!account.admin_frozen, E_FROZEN);
+    // And never the recovery party itself, whatever was requested.
+    assert!(account.pending_recovery.borrow().new_owner != tx_context::sender(ctx), E_RECOVERY_IS_INSIDER);
     assert!(account.owners.length() < MAX_MEMBERS, E_TOO_MANY_MEMBERS);
 
     let new_owner = account.pending_recovery.borrow().new_owner;
@@ -893,6 +969,7 @@ public fun nominate_wallet(
     single_signer: bool,
     ctx: &TxContext,
 ) {
+    assert_version(account);
     assert!(tx_context::sender(ctx) == account.owner, E_NOT_THE_FOUNDER);
     // A founder who has left the owners no longer speaks for the account.
     assert!(account.owners.contains(&account.owner), E_NOT_THE_FOUNDER);
@@ -933,6 +1010,7 @@ public fun register_wallet(
     single_signer_ack: bool,
     ctx: &TxContext,
 ) {
+    assert_version(account);
     assert_thawed(account);
     assert!(account.wallet.is_none(), E_WALLET_ALREADY_REGISTERED);
     let sender = tx_context::sender(ctx);
@@ -993,6 +1071,7 @@ public fun rotate_wallet(
     single_signer_ack: bool,
     ctx: &TxContext,
 ) {
+    assert_version(account);
     assert!(!account.admin_frozen, E_FROZEN);
     let current = assert_wallet(account, ctx);
     assert!(account.pending_wallet.is_none(), E_ROTATION_PENDING);
@@ -1032,6 +1111,7 @@ public fun rotate_wallet(
 /// cleared and, if the account is verified, the new one entered, so the old
 /// address is charged as an ordinary wallet from now on.
 public fun confirm_wallet_rotation(account: &mut BusinessAccount, registry: &mut Registry, ctx: &TxContext) {
+    assert_version(account);
     assert!(!account.admin_frozen, E_FROZEN);
     assert!(account.pending_wallet.is_some(), E_NO_PENDING_ROTATION);
     let sender = tx_context::sender(ctx);
@@ -1061,6 +1141,7 @@ public fun confirm_wallet_rotation(account: &mut BusinessAccount, registry: &mut
 /// The current wallet withdraws a rotation the new one has not confirmed.
 /// Allowed while frozen: withdrawing a change is always safe.
 public fun cancel_wallet_rotation(account: &mut BusinessAccount, ctx: &TxContext) {
+    assert_version(account);
     assert_wallet(account, ctx);
     assert!(account.pending_wallet.is_some(), E_NO_PENDING_ROTATION);
     let PendingWallet { wallet, threshold: _, signers: _, single_signer: _ } = account.pending_wallet.extract();
@@ -1094,6 +1175,7 @@ fun join_network(account: &BusinessAccount, registry: &mut Registry) {
 
 /// The sender is this account's registered wallet. Returns it.
 public fun assert_wallet(account: &BusinessAccount, ctx: &TxContext): address {
+    assert_version(account);
     assert!(account.wallet.is_some(), E_NO_WALLET);
     let wallet = *account.wallet.borrow();
     assert!(tx_context::sender(ctx) == wallet, E_NOT_THE_WALLET);
@@ -1130,6 +1212,7 @@ public(package) fun uid(account: &BusinessAccount): &UID { &account.id }
 /// `spend_window::set_cap`), so "raise, drain, lower" moves no more than
 /// "raise and drain" would.
 public fun set_tier(_: &AdminCap, account: &mut BusinessAccount, tier: u8, ctx: &TxContext) {
+    assert_version(account);
     let (per_transfer, daily, monthly) = tier_limits(tier);
     account.tier = tier;
     account.per_transfer_cap_minor = per_transfer;
@@ -1175,6 +1258,7 @@ public fun request_limit_increase(
     justification: vector<u8>,
     ctx: &TxContext,
 ) {
+    assert_version(account);
     assert!(account.owners.contains(&tx_context::sender(ctx)), E_NOT_AN_OWNER);
     assert!(!account.frozen && !account.admin_frozen, E_FROZEN);
     // Refuses a request for a tier that does not exist, and a request that is
@@ -1211,6 +1295,7 @@ public fun request_limit_increase(
 /// in `payment_intent`, which can read the config; this module cannot import
 /// `compliance_config`, which imports it.
 public(package) fun charge_payout(account: &mut BusinessAccount, amount: u64, with_floor: bool, clock: &Clock) {
+    assert_version(account);
     assert!(account.is_verified, E_NOT_VERIFIED);
     assert!(!account.frozen && !account.admin_frozen, E_FROZEN);
 
@@ -1230,6 +1315,7 @@ public(package) fun charge_payout(account: &mut BusinessAccount, amount: u64, wi
 /// The tier can still move after that (`set_tier`), so settlement checks it
 /// again.
 public(package) fun assert_within_per_transfer_cap(account: &BusinessAccount, amount: u64) {
+    assert_version(account);
     assert!(amount <= account.per_transfer_cap_minor, E_OVER_PER_TRANSFER_CAP);
 }
 
@@ -1405,6 +1491,14 @@ public fun recovery_delay_ms(): u64 { RECOVERY_DELAY_MS }
 
 public fun has_wallet(account: &BusinessAccount): bool { account.wallet.is_some() }
 /// The account's wallet. Aborts if none is registered.
+/// The version stored in the BusinessAccount.
+public fun version(account: &BusinessAccount): u64 { account.version }
+
+/// Aborts unless the object is at this code's `VERSION`.
+public(package) fun assert_version(account: &BusinessAccount) {
+    assert!(account.version == VERSION, E_WRONG_VERSION);
+}
+
 public fun wallet(account: &BusinessAccount): address {
     assert!(account.wallet.is_some(), E_NO_WALLET);
     *account.wallet.borrow()
@@ -1467,3 +1561,7 @@ public fun destroy_admin_cap_for_testing(cap: AdminCap) {
     let AdminCap { id } = cap;
     object::delete(id);
 }
+
+#[test_only]
+/// Stands in for a later upgrade's `migrate`: tests that the gate holds.
+public fun set_version_for_testing(account: &mut BusinessAccount, version: u64) { account.version = version; }

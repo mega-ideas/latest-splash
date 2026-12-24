@@ -15,8 +15,10 @@
 /// verified for exactly this kind of delivery), the amount is
 /// within the policy's and the spender's ceilings, and when the amount, with
 /// what the payer has already paid that recipient in the current window
-/// (decision 4), is above the second-approval threshold, a different owner
-/// has approved this exact payment. Then `splash_core` settles it against
+/// (decision 4), or with what every payer under the policy has paid it there
+/// without an owner's approval (pre-audit B1), is above the second-approval
+/// threshold, a different owner has approved this exact payment. Then
+/// `splash_core` settles it against
 /// the compliance config the policy recorded at creation (no other is
 /// accepted), accepting this
 /// package's `SettleWitness` because it is on that config's settlement-app
@@ -88,7 +90,9 @@ const E_OVER_PER_PAYMENT_MAX: u64 = 1005;
 /// The payment needs an approval and carries none: with what its payer has
 /// already paid its recipient in the current window, and what the window
 /// before it paid less than a window ago (`spend_policy::threshold_total`),
-/// it is above the second-approval threshold, or the payer is an executor.
+/// or with what every payer paid that recipient without an owner's approval
+/// (`spend_policy::policy_threshold_total`, pre-audit B1), it is above the
+/// second-approval threshold, or the payer is an executor.
 const E_APPROVAL_REQUIRED: u64 = 1006;
 /// The approval is for a different policy, intent, amount or payer.
 const E_APPROVAL_MISMATCH: u64 = 1007;
@@ -169,6 +173,28 @@ const E_WRONG_ADDRESS_REGISTRY: u64 = 1036;
 /// plus `max_fee`, so headroom above any possible fee would use up the
 /// rule's caps on money that comes straight back.
 const E_MAX_FEE_ABOVE_CEILING: u64 = 1037;
+/// Audit 21 Dec 2026, item 8. A spending rule must end: `accept` refuses a
+/// proposal with no expiry, one already past, or one more than
+/// `MAX_RULE_LIFETIME_MS` away. The app enforced this; now the chain does.
+const E_RULE_EXPIRY: u64 = 1038;
+/// Audit 21 Dec 2026, item 8. A spending rule must carry a daily or monthly
+/// cap (a rate limit); a lifetime cap alone is not a rule the app issues.
+///
+/// What a rule bounds (audit 21 Dec 2026, L2): one rate limit, a day or a
+/// month, and the allowance's lifetime cap. The rate limit counts fixed
+/// windows (sui::allowance, "windows only roll forward"), not a sliding
+/// one, so a rule can spend its whole cap at the end of one window and again
+/// at the start of the next: about twice the cap in a short time around a
+/// boundary. The lifetime cap is what bounds the total; set it with that in
+/// mind.
+const E_RULE_NEEDS_A_CAP: u64 = 1039;
+/// Audit 21 Dec 2026, item 8. The approval was given for a different payee,
+/// kind of payment, beneficiary or payment record than the intent now
+/// carries.
+const E_APPROVAL_TERMS_CHANGED: u64 = 1040;
+/// The longest a spending rule may run, the same 366 days the app allows
+/// (`MAX_RULE_LIFETIME_MS` in lib/server/spend-rules.ts). Reissue it then.
+const MAX_RULE_LIFETIME_MS: u64 = 31_622_400_000;
 
 /// A1 §2.6: the most Splash's fee may be on a rule payment, in basis points
 /// of the principal. This package's own constant, checked on what core
@@ -224,6 +250,13 @@ public struct PayoutApproval has key {
     /// not exceed it, so the approval binds the rate hold it was given
     /// against, not a deadline the payer picks.
     settle_by_ms: u64,
+    /// Audit 21 Dec 2026, item 8: what the approver was shown, checked again
+    /// at use. Core cannot change an intent today, but core is upgradable
+    /// and this package is not, so the approval does not rely on that.
+    recipient: address,
+    kind: u8,
+    beneficiary_ref: vector<u8>,
+    commitment: vector<u8>,
 }
 
 // ─── Events ────────────────────────────────────────────────────────────────
@@ -299,6 +332,7 @@ public fun accept<T>(
     proposal: AllowanceProposal<Balance<T>>,
     policy: &SpendPolicy,
     account: &BusinessAccount,
+    clock: &Clock,
     ctx: &mut TxContext,
 ) {
     spend_policy::assert_can_grow(policy, account);
@@ -309,6 +343,14 @@ public fun accept<T>(
     let spender = allowance::spender(settings);
     assert!(spender.is_some() && spend_policy::is_spender(policy, *spender.borrow()), E_PROPOSAL_SPENDER);
     assert!(*allowance::name(settings) == allowance_name(policy), E_ALLOWANCE_NOT_FOR_POLICY);
+    // Audit 21 Dec 2026, item 8: every rule ends, within the year, and
+    // carries a daily or monthly cap, whoever built the proposal.
+    let expiry = allowance::expiration_timestamp_ms(settings);
+    let now = clock.timestamp_ms();
+    assert!(expiry.is_some(), E_RULE_EXPIRY);
+    let expiry = *expiry.borrow();
+    assert!(expiry > now && expiry - now <= MAX_RULE_LIFETIME_MS, E_RULE_EXPIRY);
+    assert!(allowance::rate_limit(settings).is_some(), E_RULE_NEEDS_A_CAP);
 
     allowance::issue(proposal, allowance::settings_permit(internal::permit<SPLASH_SPEND>()), ctx);
     event::emit(SpendingRuleAccepted {
@@ -466,6 +508,10 @@ fun mint_approval(
         payer,
         authority_epoch: business_account::authority_epoch(account),
         settle_by_ms,
+        recipient: payment_intent::recipient(intent),
+        kind: payment_intent::kind(intent),
+        beneficiary_ref: payment_intent::beneficiary_ref(intent),
+        commitment: payment_intent::commitment(intent),
     };
     event::emit(SpendApproved {
         approval_id: object::id(&approval),
@@ -492,6 +538,10 @@ public fun discard_approval(approval: PayoutApproval) {
         payer: _,
         authority_epoch: _,
         settle_by_ms: _,
+        recipient: _,
+        kind: _,
+        beneficiary_ref: _,
+        commitment: _,
     } = approval;
     event::emit(SpendApprovalDiscarded { approval_id: id.to_inner(), policy_id, intent_id, approver });
     id.delete();
@@ -740,19 +790,49 @@ fun draw<C>(
     // the threshold across its boundary. Every approval is the owners' (an
     // owner's, or the wallet's delegation), and any approval passed must
     // match and is consumed.
+    //
+    // Pre-audit B1: the same total over every payer under the policy
+    // (`policy_threshold_total`) counts too, so several staff splitting one
+    // recipient's invoices cannot each stay under the threshold.
+    //
+    // A staff member's intent paid by someone else (audit 21 Dec 2026, items
+    // 4 and 5) counts toward the MAKER's total as well as the payer's, and
+    // always needs an owner's approval. Without the first, one person could
+    // split an invoice into intents under the threshold and have colleagues
+    // pay the parts; without the second, a staff member whose rule the
+    // quorum took back (allowance revoked, still on the policy) could keep
+    // opening intents for a colleague to pay from the colleague's rule.
+    //
+    // The largest of the three totals decides, so neither rule loosens the
+    // other.
     let now = clock.timestamp_ms();
-    let paid_so_far = spend_policy::threshold_total(policy, payer, kind, recipient, beneficiary_ref, now);
+    let paid_by_other = !by_wallet && maker != payer;
+    let mut paid_so_far = spend_policy::threshold_total(policy, payer, kind, recipient, beneficiary_ref, now);
+    let by_all = spend_policy::policy_threshold_total(policy, kind, recipient, beneficiary_ref, now);
+    if (by_all > paid_so_far) paid_so_far = by_all;
+    if (paid_by_other) {
+        let by_maker = spend_policy::threshold_total(policy, maker, kind, recipient, beneficiary_ref, now);
+        if (by_maker > paid_so_far) paid_so_far = by_maker;
+    };
     let threshold = spend_policy::second_approval_threshold(policy);
     let over_threshold = paid_so_far > threshold || amount > threshold - paid_so_far;
-    let needs_approval = over_threshold || spend_policy::is_executor(policy, payer);
-    if (approval.is_some()) {
+    let needs_approval = over_threshold || spend_policy::is_executor(policy, payer) || paid_by_other;
+    let approved = approval.is_some();
+    if (approved) {
         consume(approval.destroy_some(), policy, account, intent, payer, fee, settle_by_ms, clock);
     } else {
         approval.destroy_none();
         assert!(!needs_approval, E_APPROVAL_REQUIRED);
     };
-    // Every payment counts toward the total, approved or not.
-    spend_policy::record_payment(policy, payer, kind, recipient, beneficiary_ref, amount, now);
+    // Every payment counts toward its payer's own total, approved or not.
+    // Only one paid without an owner's approval also counts toward the
+    // policy-wide total: an approved one has had its second look, and must
+    // not use up another spender's room (the executor's scheduled payments,
+    // say).
+    spend_policy::record_payment(policy, payer, kind, recipient, beneficiary_ref, amount, !approved, now);
+    // The maker's own total too, when someone else paid. That payment was
+    // approved (above), and the policy-wide total never counts one twice.
+    if (paid_by_other) spend_policy::record_payment(policy, maker, kind, recipient, beneficiary_ref, amount, false, now);
 
     let funds = allowance::app_balance_spend(
         allowance,
@@ -792,10 +872,18 @@ fun consume(
         payer: named_payer,
         authority_epoch,
         settle_by_ms: approved_settle_by_ms,
+        recipient,
+        kind,
+        beneficiary_ref,
+        commitment,
     } = approval;
     assert!(policy_id == object::id(policy), E_APPROVAL_MISMATCH);
     assert!(intent_id == object::id(intent), E_APPROVAL_MISMATCH);
     assert!(amount == payment_intent::amount_usd(intent), E_APPROVAL_MISMATCH);
+    assert!(recipient == payment_intent::recipient(intent), E_APPROVAL_TERMS_CHANGED);
+    assert!(kind == payment_intent::kind(intent), E_APPROVAL_TERMS_CHANGED);
+    assert!(beneficiary_ref == payment_intent::beneficiary_ref(intent), E_APPROVAL_TERMS_CHANGED);
+    assert!(commitment == payment_intent::commitment(intent), E_APPROVAL_TERMS_CHANGED);
     // A1 §2.6: principal + fee <= max_total. `max_total >= amount` since it
     // was minted, so this cannot underflow.
     assert!(fee <= max_total - amount, E_FEE_ABOVE_APPROVED);
@@ -927,4 +1015,24 @@ public fun unpack_rule_spend_for_testing(e: RuleSpend): (ID, ID, ID, Option<ID>,
 public fun unpack_spend_approval_discarded_for_testing(e: SpendApprovalDiscarded): (ID, ID, ID, address) {
     let SpendApprovalDiscarded { approval_id, policy_id, intent_id, approver } = e;
     (approval_id, policy_id, intent_id, approver)
+}
+
+public fun approval_recipient(a: &PayoutApproval): address { a.recipient }
+public fun approval_kind(a: &PayoutApproval): u8 { a.kind }
+public fun approval_commitment(a: &PayoutApproval): vector<u8> { a.commitment }
+
+#[test_only]
+/// Stands in for a later core that could change an intent after approval:
+/// lets a test alter the terms an approval recorded.
+public fun set_approval_terms_for_testing(
+    a: &mut PayoutApproval,
+    recipient: address,
+    kind: u8,
+    beneficiary_ref: vector<u8>,
+    commitment: vector<u8>,
+) {
+    a.recipient = recipient;
+    a.kind = kind;
+    a.beneficiary_ref = beneficiary_ref;
+    a.commitment = commitment;
 }

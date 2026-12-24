@@ -19,6 +19,9 @@
 #[allow(implicit_const_copy)]
 module splash_core::v2_harness;
 
+use splash_core::test_clock::advance_ms;
+use fun advance_ms as sui::clock::Clock.advance_ms;
+
 use splash_core::address_registry::{Self, Registry};
 use splash_core::business_account::{Self, BusinessAccount};
 use splash_core::cap_registry;
@@ -400,9 +403,9 @@ public fun change_fee_recipient(s: &mut Scenario): address {
         let mut fees = s.take_shared<FeeConfig>();
         let mut c = s.take_shared<Clock>();
         let cap = fee_config::fee_admin_cap_for_testing(s.ctx());
-        fee_config::propose_fee_recipient(&cap, &mut fees, keys(), weights(), 3, &c);
-        c.increment_for_testing(fee_config::fee_notice_ms());
-        fee_config::apply_fee_recipient(&cap, &mut fees, &c);
+        fee_config::propose_fee_recipient_for_testing(&cap, &mut fees, keys(), weights(), 3, &c);
+        c.advance_ms(fee_config::fee_notice_ms());
+        fee_config::apply_fee_recipient_for_testing(&cap, &mut fees, &c);
         fee_config::destroy_fee_admin_cap_for_testing(cap);
         ts::return_shared(c);
         ts::return_shared(fees);
@@ -425,9 +428,9 @@ public fun change_schedule(
         let mut fees = s.take_shared<FeeConfig>();
         let mut c = s.take_shared<Clock>();
         let cap = fee_config::fee_admin_cap_for_testing(s.ctx());
-        fee_config::propose_schedule(&cap, &mut fees, kind, uppers, rates, min_minor, max_minor, &c);
-        c.increment_for_testing(fee_config::fee_notice_ms());
-        fee_config::apply_schedule(&cap, &mut fees, kind, &c);
+        fee_config::propose_schedule_for_testing(&cap, &mut fees, kind, uppers, rates, min_minor, max_minor, &c);
+        c.advance_ms(fee_config::fee_notice_ms());
+        fee_config::apply_schedule_for_testing(&cap, &mut fees, kind, &c);
         fee_config::destroy_fee_admin_cap_for_testing(cap);
         ts::return_shared(c);
         ts::return_shared(fees);

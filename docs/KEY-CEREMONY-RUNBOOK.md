@@ -257,7 +257,7 @@ and record ids for:
   Duplicates abort. Manage it afterwards with
   `scripts/set-compliance-config.mjs --allow-pool <id>` / `--disallow-pool <id>`;
   the last remaining venue cannot be removed — halt with the pause switch instead;
-`peg_monitor::init_peg_state` (`AdminCap`, clock `0x6`) → `PegState`. It fails
+`peg_monitor::init_peg_state` (`AdminCap`, the publisher's one `PegTicket`, clock `0x6`) → the one `PegState`. It fails
   `assert_pegged` until the first real `update_peg`;
 `business_account::submit_application` (`ssm_number`, `kyb_cid`, clock `0x6`)
   → shared `BusinessAccount`, then `verify_business` (`AdminCap`, the account,

@@ -11,7 +11,9 @@ use splash_core::multisig;
 use std::string::String;
 use std::type_name;
 use sui::clock::Clock;
+use sui::coin_registry::{Self, Currency};
 use sui::event;
+use sui::table::{Self, Table};
 use sui::vec_set::{Self, VecSet};
 
 const MAX_DEVIATION_PPM: u64 = 10_000;
@@ -78,6 +80,21 @@ const E_ADDITION_LAPSED: u64 = 367;
 /// Removing the last accepted asset would stop every payment until a 24-hour
 /// addition runs. Use `pause` to halt.
 const E_LAST_ASSET: u64 = 368;
+// 369 is retired (E_LEGACY_DISABLED, earlier testnet packages). Not reused.
+/// The recipient is on the denied-recipients list (sanctions, fraud).
+const E_RECIPIENT_DENIED: u64 = 370;
+/// The recipient is already on the denied-recipients list.
+const E_ALREADY_DENIED: u64 = 371;
+/// The recipient is not on the denied-recipients list.
+const E_NOT_DENIED: u64 = 372;
+/// Audit 21 Dec 2026, item 9. An accepted asset must have 6 decimals, the
+/// unit every fee schedule and floor is written in.
+const E_WRONG_DECIMALS: u64 = 373;
+/// An asset is announced by `propose_asset`, which proves its decimals, not
+/// by `propose_addition`.
+const E_ASSET_NEEDS_CURRENCY: u64 = 374;
+/// The decimals of every accepted asset: native USDC's.
+const ASSET_DECIMALS: u8 = 6;
 // 369 is retired with the legacy approval path's one-way switch
 // (E_LEGACY_DISABLED, raised only by the earlier v2 testnet package).
 
@@ -120,6 +137,29 @@ public struct ComplianceConfig has key {
     bridge_adapters: VecSet<String>,
     /// Additions waiting out their 24-hour notice.
     pending_additions: vector<PendingAddition>,
+    /// Audit 21 Dec 2026, item 6. Addresses no payment may go to: a
+    /// sanctioned or fraudulent payee, so Splash can stop money reaching it
+    /// without pausing every business or freezing each payer. Checked when
+    /// an intent opens and again when it settles. A cross-chain recipient is
+    /// listed as its 32-byte `mint_recipient`. A table, not a set: the list
+    /// can be long, and a lookup costs the same however long it is.
+    /// Adding is a tightening (`deny_recipient`, ComplianceCap, at once);
+    /// removing loosens (`admin_allow_recipient`, AdminCap and a quorum).
+    denied_recipients: Table<address, bool>,
+}
+
+/// An address put on the denied-recipients list.
+public struct RecipientDenied has copy, drop {
+    config_id: address,
+    /// The address, as `PartnerAddressAdded` names its address: the list is
+    /// public on chain, and the event says nothing about any payment.
+    denied_address: address,
+}
+
+/// An address taken off the denied-recipients list.
+public struct RecipientAllowed has copy, drop {
+    config_id: address,
+    denied_address: address,
 }
 
 /// The single right to create the config, minted once at publish.
@@ -266,6 +306,7 @@ public fun create<SettlementAsset>(
         settlement_apps: vec_set::empty(),
         bridge_adapters: vec_set::empty(),
         pending_additions: vector[],
+        denied_recipients: table::new(ctx),
     };
     let config_id = object::id(&config);
     let cap = ComplianceCap {
@@ -470,7 +511,8 @@ public fun execute_break_glass_compliance_cap(
 // single key" does not rest on where `AdminCap` happens to be held.
 
 /// Announce an addition of `T` to `registry`. It can be activated no sooner
-/// than 24 hours from now, and no later than eight days from now.
+/// than 24 hours from now, and no later than eight days from now. An asset
+/// is announced by `propose_asset` instead, which proves its decimals.
 public fun propose_addition<T>(
     _admin: &AdminCap,
     config: &mut ComplianceConfig,
@@ -482,6 +524,32 @@ public fun propose_addition<T>(
     ctx: &TxContext,
 ) {
     multisig::assert_quorum_sender(&keys, &weights, threshold, ctx);
+    assert!(registry != REGISTRY_ASSET, E_ASSET_NEEDS_CURRENCY);
+    announce<T>(config, registry, clock);
+}
+
+/// Announce an accepted asset. Audit 21 Dec 2026, item 9: Splash's fee
+/// schedules (`fee_config`) and the bank payout floor are written in
+/// 6-decimal minor units, so an asset with other decimals would be charged
+/// a million times too much or too little. The coin's own `Currency` record
+/// in Sui's coin registry proves its decimals; anything but 6 is refused.
+public fun propose_asset<T>(
+    _admin: &AdminCap,
+    config: &mut ComplianceConfig,
+    currency: &Currency<T>,
+    keys: vector<vector<u8>>,
+    weights: vector<u8>,
+    threshold: u16,
+    clock: &Clock,
+    ctx: &TxContext,
+) {
+    multisig::assert_quorum_sender(&keys, &weights, threshold, ctx);
+    assert!(coin_registry::decimals(currency) == ASSET_DECIMALS, E_WRONG_DECIMALS);
+    announce<T>(config, REGISTRY_ASSET, clock);
+}
+
+/// The announcement both proposals share. Writes only the pending list.
+fun announce<T>(config: &mut ComplianceConfig, registry: u8, clock: &Clock) {
     let name = type_string<T>();
     assert!(!registry_set(config, registry).contains(&name), E_ALREADY_REGISTERED);
     assert!(find_pending(config, registry, &name).is_none(), E_ALREADY_PROPOSED);
@@ -590,6 +658,51 @@ public fun admin_remove_registry_entry(
     type_name: String,
 ) {
     drop_entry(config, registry, type_name);
+}
+
+// ─── Denied recipients (audit 21 Dec 2026, item 6) ─────────────────────────
+
+/// Stop every payment to `recipient`, at once. A tightening, so the
+/// ComplianceCap does it without notice: a sanctions hit cannot wait 24
+/// hours. A compromised cap can deny payees (a denial of service), never
+/// release one.
+public fun deny_recipient(
+    config: &mut ComplianceConfig,
+    cap: &ComplianceCap,
+    registry: &CapRegistry,
+    recipient: address,
+) {
+    assert_compliance_cap(registry, cap);
+    assert!(cap.config_id == object::id(config), E_INVALID_CAP);
+    assert!(!config.denied_recipients.contains(recipient), E_ALREADY_DENIED);
+    config.denied_recipients.add(recipient, true);
+    event::emit(RecipientDenied { config_id: object::id_address(config), denied_address: recipient });
+}
+
+/// Take `recipient` off the list: a loosening, so the cold multisig, and the
+/// sender proven on chain to be a quorum no single member can sign for.
+public fun admin_allow_recipient(
+    _admin: &AdminCap,
+    config: &mut ComplianceConfig,
+    recipient: address,
+    keys: vector<vector<u8>>,
+    weights: vector<u8>,
+    threshold: u16,
+    ctx: &TxContext,
+) {
+    multisig::assert_quorum_sender(&keys, &weights, threshold, ctx);
+    assert!(config.denied_recipients.contains(recipient), E_NOT_DENIED);
+    config.denied_recipients.remove(recipient);
+    event::emit(RecipientAllowed { config_id: object::id_address(config), denied_address: recipient });
+}
+
+public fun is_recipient_denied(config: &ComplianceConfig, recipient: address): bool {
+    config.denied_recipients.contains(recipient)
+}
+
+/// Hot-path guard: no payment opens or settles to a denied recipient.
+public fun assert_recipient_allowed(config: &ComplianceConfig, recipient: address) {
+    assert!(!config.denied_recipients.contains(recipient), E_RECIPIENT_DENIED);
 }
 
 public fun addition_window_ms(): u64 { ADDITION_WINDOW_MS }
@@ -747,4 +860,40 @@ public fun ticket_for_testing(ctx: &mut TxContext): ConfigTicket {
 #[test_only]
 public fun init_for_testing(ctx: &mut TxContext) {
     init(ctx)
+}
+
+#[test_only]
+/// `propose_addition` as it was, for any registry: an asset proposed here
+/// stands for one whose `Currency` shows 6 decimals. Tests that are not
+/// about decimals use it, since a test coin type has no `Currency`.
+public fun propose_addition_for_testing<T>(
+    _admin: &AdminCap,
+    config: &mut ComplianceConfig,
+    registry: u8,
+    keys: vector<vector<u8>>,
+    weights: vector<u8>,
+    threshold: u16,
+    clock: &Clock,
+    ctx: &TxContext,
+) {
+    multisig::assert_quorum_sender(&keys, &weights, threshold, ctx);
+    announce<T>(config, registry, clock);
+}
+
+#[test_only]
+/// `propose_asset` with the decimals given rather than read from a
+/// `Currency`, so a test can show which are refused.
+public fun propose_asset_with_decimals_for_testing<T>(
+    _admin: &AdminCap,
+    config: &mut ComplianceConfig,
+    decimals: u8,
+    keys: vector<vector<u8>>,
+    weights: vector<u8>,
+    threshold: u16,
+    clock: &Clock,
+    ctx: &TxContext,
+) {
+    multisig::assert_quorum_sender(&keys, &weights, threshold, ctx);
+    assert!(decimals == ASSET_DECIMALS, E_WRONG_DECIMALS);
+    announce<T>(config, REGISTRY_ASSET, clock);
 }

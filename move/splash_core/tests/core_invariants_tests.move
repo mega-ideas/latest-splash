@@ -93,7 +93,7 @@ fun pay_from_wallet<T>(s: &mut test_scenario::Scenario, paid: u64, hash: vector<
     assert_eq!(payment_intent::status(&intent), 1); // STATUS_CONFIRMED
     // The ONLY way to dispose of a receipt.
     audit_anchor::anchor(receipt, hash, blob, &c, ctx);
-    payment_intent::delete_finalized(intent);
+    payment_intent::delete_finalized(intent, s.ctx());
     test_scenario::return_shared(c);
     test_scenario::return_shared(config);
     test_scenario::return_shared(account);

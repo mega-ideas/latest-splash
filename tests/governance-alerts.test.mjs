@@ -1106,3 +1106,71 @@ test('review: a delivery left in sending by a run that died is claimed again onc
     assert.equal(world.emails.length, 5, 'and only once: nothing is sent again');
   });
 });
+
+// ─── Audit 21 Dec 2026 (L-3): a wrapper made immutable is an end, not an error ─
+
+const madeImmutableRead = (events = [{ wrapper_id: WRAP, package: CORE }]) => ({ ...chainRead(), wrapper: null, madeImmutable: events });
+
+test('a wrapper gone with its MadeImmutable seen parses as final, not as a wrong setting', () => {
+  const parsed = parseGovernanceState(madeImmutableRead(), POLICY);
+  assert.equal(parsed.ok, false);
+  assert.equal(parsed.final, true);
+  assert.equal(parsed.objectId, WRAP);
+  assert.match(parsed.reason, /was made immutable \(MadeImmutable\)/);
+});
+
+test('a wrapper gone with no MadeImmutable of its own is still a wrong setting', () => {
+  for (const events of [undefined, [], [{ wrapper_id: '0x' + 'b2'.repeat(32), package: CORE }]]) {
+    const read = { ...chainRead(), wrapper: null, ...(events ? { madeImmutable: events } : {}) };
+    const parsed = parseGovernanceState(read, POLICY);
+    assert.equal(parsed.ok, false);
+    assert.equal(parsed.final, undefined);
+    assert.match(parsed.reason, /names no object on chain/);
+  }
+});
+
+test('once the wrapper is made immutable, its announced upgrade stops being shown and a person is told once, as a warning', async () => {
+  await withDb(async ({ client, db }) => {
+    await seedOwners(client);
+    const { runGovernanceAlertMonitor } = await import('../lib/server/governance-alert-monitor.ts');
+    const { listActiveGovernanceAlertsForStaff } = await import('../lib/server/governance-alerts-store.ts');
+    const h = harness(pendingRead());
+    await runGovernanceAlertMonitor(h.deps(db));
+    assert.deepEqual((await listActiveGovernanceAlertsForStaff(db, NOW)).map((a) => a.kind), ['upgrade_proposed']);
+
+    h.read = madeImmutableRead();
+    const first = await runGovernanceAlertMonitor(h.deps(db));
+    const second = await runGovernanceAlertMonitor(h.deps(db));
+    assert.equal(first.ok, false);
+    assert.match(first.reason, /was made immutable/);
+    assert.equal(second.ok, false);
+    assert.deepEqual(h.pages.map((p) => [p.kind, p.severity, p.objectId]), [['governance_wrapper_immutable', 'warning', WRAP]]);
+    assert.deepEqual(await listActiveGovernanceAlertsForStaff(db, NOW), [], 'an upgrade that can never run is not shown as coming');
+  });
+});
+
+test('the GraphQL reader asks for MadeImmutable only once the wrapper is gone, by the upgrade-delay package\'s own event type', async () => {
+  const { graphqlGovernanceStateReader } = await import('../lib/server/governance-alert-monitor.ts');
+  const asked = [];
+  const fetcher = async (_url, init) => {
+    const body = JSON.parse(init.body);
+    asked.push(body);
+    if (/query MadeImmutable/.test(body.query)) {
+      return Response.json({ data: { events: { nodes: [{ contents: { json: { wrapper_id: WRAP, package: CORE } } }] } } });
+    }
+    return Response.json({ data: { wrapper: null, config: configObject(), feeConfig: feeConfigObject() } });
+  };
+  const got = await graphqlGovernanceStateReader(fetcher, 'https://graphql.invalid')(POLICY);
+  assert.equal(asked.length, 2);
+  assert.deepEqual(asked[1].variables, { type: `${UD}::upgrade_delay::MadeImmutable` });
+  const parsed = parseGovernanceState(got, POLICY);
+  assert.equal(parsed.final, true);
+
+  const failing = async (_url, init) => {
+    if (/query MadeImmutable/.test(JSON.parse(init.body).query)) return new Response('no', { status: 503 });
+    return Response.json({ data: { wrapper: null, config: configObject(), feeConfig: feeConfigObject() } });
+  };
+  const refused = parseGovernanceState(await graphqlGovernanceStateReader(failing, 'https://graphql.invalid')(POLICY), POLICY);
+  assert.equal(refused.final, undefined, 'an unread event feed is no proof: the missing wrapper is refused as before');
+  assert.match(refused.reason, /names no object on chain/);
+});

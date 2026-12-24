@@ -59,6 +59,15 @@ export type OperatorAlert =
       severity: 'critical';
       objectId: string;
       reason: string;
+    }
+  | {
+      /** The upgrade wrapper was made immutable: splash_core can never be
+       *  upgraded again. Its pending announcements were withdrawn from owners'
+       *  view; a person retires the upgrade watch (audit 21 Dec 2026). */
+      kind: 'governance_wrapper_immutable';
+      severity: 'warning';
+      objectId: string;
+      reason: string;
     };
 
 export type OperatorAlertSink = (alert: OperatorAlert) => Promise<void>;

@@ -353,6 +353,10 @@ public(package) fun take_fee<T>(
 /// Propose a new schedule for `kind`: `uppers` and `rates` in parallel, one
 /// entry per tier. Validated now; applicable by `apply_schedule` 24 hours
 /// from now. Replaces any proposal already pending for this kind.
+///
+/// Like every change to the fee, the sender must prove it is the governance
+/// quorum (audit 21 Dec 2026): `FeeAdminCap` has `store`, so holding it
+/// is not proof of a quorum.
 public fun propose_schedule(
     _: &FeeAdminCap,
     cfg: &mut FeeConfig,
@@ -361,8 +365,13 @@ public fun propose_schedule(
     rates: vector<u64>,
     min_minor: u64,
     max_minor: u64,
+    gov_keys: vector<vector<u8>>,
+    gov_weights: vector<u8>,
+    gov_threshold: u16,
     clock: &Clock,
+    ctx: &TxContext,
 ) {
+    multisig::assert_quorum_sender(&gov_keys, &gov_weights, gov_threshold, ctx);
     let schedule = build(kind, uppers, rates, min_minor, max_minor);
     let eta = clock.timestamp_ms() + FEE_NOTICE_MS;
     let tiers = schedule.tiers;
@@ -373,7 +382,17 @@ public fun propose_schedule(
 /// Put the schedule proposed for `kind` into force, once its notice has run
 /// and before its window closes, seven days later. A lapsed proposal never
 /// applies: propose it again, or withdraw it (`cancel_schedule_proposal`).
-public fun apply_schedule(_: &FeeAdminCap, cfg: &mut FeeConfig, kind: u8, clock: &Clock) {
+public fun apply_schedule(
+    _: &FeeAdminCap,
+    cfg: &mut FeeConfig,
+    kind: u8,
+    gov_keys: vector<vector<u8>>,
+    gov_weights: vector<u8>,
+    gov_threshold: u16,
+    clock: &Clock,
+    ctx: &TxContext,
+) {
+    multisig::assert_quorum_sender(&gov_keys, &gov_weights, gov_threshold, ctx);
     assert!(kind < KIND_COUNT, E_UNKNOWN_KIND);
     let slot = &mut cfg.pending_schedules[kind as u64];
     assert!(slot.is_some(), E_NO_FEE_PROPOSAL);
@@ -399,14 +418,25 @@ public fun apply_schedule(_: &FeeAdminCap, cfg: &mut FeeConfig, kind: u8, clock:
 /// such as the KMS operator. Who the members are is still for the go-live
 /// ceremony to check: the chain only knows that no single one of them can
 /// move the fees.
+///
+/// The change itself needs the governance quorum (audit 21 Dec 2026, item
+/// 9). `FeeAdminCap` has `store`, so holding it proves nothing about how
+/// many people agreed. The sender must be a multisig no single member can
+/// sign for, proven from `gov_keys`, `gov_weights` and `gov_threshold`
+/// (`multisig::assert_quorum_sender`), as for a compliance freeze.
 public fun propose_fee_recipient(
     _: &FeeAdminCap,
     cfg: &mut FeeConfig,
     keys: vector<vector<u8>>,
     weights: vector<u8>,
     threshold: u16,
+    gov_keys: vector<vector<u8>>,
+    gov_weights: vector<u8>,
+    gov_threshold: u16,
     clock: &Clock,
+    ctx: &TxContext,
 ) {
+    multisig::assert_quorum_sender(&gov_keys, &gov_weights, gov_threshold, ctx);
     let recipient = multisig::derive_address(&keys, &weights, threshold);
     assert!(!multisig::is_single_signer(&weights, threshold), E_INVALID_FEE_RECIPIENT);
     let eta = clock.timestamp_ms() + FEE_NOTICE_MS;
@@ -417,7 +447,16 @@ public fun propose_fee_recipient(
 /// Put the proposed fee recipient into force, once its notice has run and
 /// before its window closes, seven days later. The first time, this turns
 /// Splash's fees on.
-public fun apply_fee_recipient(_: &FeeAdminCap, cfg: &mut FeeConfig, clock: &Clock) {
+public fun apply_fee_recipient(
+    _: &FeeAdminCap,
+    cfg: &mut FeeConfig,
+    gov_keys: vector<vector<u8>>,
+    gov_weights: vector<u8>,
+    gov_threshold: u16,
+    clock: &Clock,
+    ctx: &TxContext,
+) {
+    multisig::assert_quorum_sender(&gov_keys, &gov_weights, gov_threshold, ctx);
     assert!(cfg.pending_recipient.is_some(), E_NO_FEE_PROPOSAL);
     let now = clock.timestamp_ms();
     assert!(now >= cfg.pending_recipient.borrow().eta_ms, E_FEE_PROPOSAL_NOT_READY);
@@ -651,4 +690,67 @@ public fun unpack_fee_recipient_proposal_cancelled_for_testing(e: FeeRecipientPr
 public fun unpack_fee_discount_set_for_testing(e: FeeDiscountSet): (ID, u16) {
     let FeeDiscountSet { business, discount_bps } = e;
     (business, discount_bps)
+}
+
+#[test_only]
+/// `propose_fee_recipient` without the governance-sender check, for tests
+/// about the recipient rather than who proposes it.
+public fun propose_fee_recipient_for_testing(
+    _: &FeeAdminCap,
+    cfg: &mut FeeConfig,
+    keys: vector<vector<u8>>,
+    weights: vector<u8>,
+    threshold: u16,
+    clock: &Clock,
+) {
+    let recipient = multisig::derive_address(&keys, &weights, threshold);
+    assert!(!multisig::is_single_signer(&weights, threshold), E_INVALID_FEE_RECIPIENT);
+    let eta = clock.timestamp_ms() + FEE_NOTICE_MS;
+    cfg.pending_recipient = option::some(PendingRecipient { recipient, eta_ms: eta });
+    event::emit(FeeRecipientProposed { recipient, eta });
+}
+
+#[test_only]
+/// `propose_schedule` without the governance-sender check.
+public fun propose_schedule_for_testing(
+    _: &FeeAdminCap,
+    cfg: &mut FeeConfig,
+    kind: u8,
+    uppers: vector<u64>,
+    rates: vector<u64>,
+    min_minor: u64,
+    max_minor: u64,
+    clock: &Clock,
+) {
+    let schedule = build(kind, uppers, rates, min_minor, max_minor);
+    let eta = clock.timestamp_ms() + FEE_NOTICE_MS;
+    let tiers = schedule.tiers;
+    *&mut cfg.pending_schedules[kind as u64] = option::some(PendingSchedule { schedule, eta_ms: eta });
+    event::emit(FeeScheduleProposed { kind, tiers, min_minor, max_minor, eta });
+}
+
+#[test_only]
+/// `apply_schedule` without the governance-sender check.
+public fun apply_schedule_for_testing(_: &FeeAdminCap, cfg: &mut FeeConfig, kind: u8, clock: &Clock) {
+    assert!(kind < KIND_COUNT, E_UNKNOWN_KIND);
+    let slot = &mut cfg.pending_schedules[kind as u64];
+    assert!(slot.is_some(), E_NO_FEE_PROPOSAL);
+    let now = clock.timestamp_ms();
+    assert!(now >= slot.borrow().eta_ms, E_FEE_PROPOSAL_NOT_READY);
+    assert!(now < slot.borrow().eta_ms + FEE_APPLY_WINDOW_MS, E_FEE_PROPOSAL_LAPSED);
+    let PendingSchedule { schedule, eta_ms: _ } = slot.extract();
+    *&mut cfg.schedules[kind as u64] = schedule;
+    event::emit(FeeScheduleApplied { kind });
+}
+
+#[test_only]
+/// `apply_fee_recipient` without the governance-sender check.
+public fun apply_fee_recipient_for_testing(_: &FeeAdminCap, cfg: &mut FeeConfig, clock: &Clock) {
+    assert!(cfg.pending_recipient.is_some(), E_NO_FEE_PROPOSAL);
+    let now = clock.timestamp_ms();
+    assert!(now >= cfg.pending_recipient.borrow().eta_ms, E_FEE_PROPOSAL_NOT_READY);
+    assert!(now < cfg.pending_recipient.borrow().eta_ms + FEE_APPLY_WINDOW_MS, E_FEE_PROPOSAL_LAPSED);
+    let PendingRecipient { recipient, eta_ms: _ } = cfg.pending_recipient.extract();
+    cfg.fee_recipient = option::some(recipient);
+    event::emit(FeeRecipientApplied { recipient });
 }

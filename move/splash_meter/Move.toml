@@ -1,7 +1,8 @@
 # splash_meter — velocity bounds for custodial money movement (audit A-11).
 #
 # A separate package for two reasons. It publishes UPGRADEABLE under the cold
-# multisig, unlike splash_core which burns its UpgradeCap: a spend ceiling is
+# multisig, unlike splash_core, which upgrades only additively after 24 hours'
+# notice through splash_upgrade_delay: a spend ceiling is
 # exactly the kind of parameter that must be tunable as volume grows, and
 # freezing the *mechanism* alongside the *limits* would be a mistake.
 #

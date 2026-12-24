@@ -5,6 +5,8 @@
 #[test_only]
 module splash_custody::custody_tests;
 
+use splash_custody::test_clock;
+
 use splash_core::business_account;
 use splash_custody::smart_treasury;
 use std::unit_test::assert_eq;
@@ -42,8 +44,7 @@ fun treasury(ctx: &mut TxContext, c: &clock::Clock, funded: u64, floor: u64): sm
 fun deposit_records_the_funding() {
     let mut scenario = test_scenario::begin(ADMIN);
     let ctx = scenario.ctx();
-    let mut c = clock::create_for_testing(ctx);
-    c.set_for_testing(1_000 * DAY);
+    let c = test_clock::new_at(1_000 * DAY, ctx);
 
     let mut t = treasury(ctx, &c, 0, 0);
     let funding = coin::mint_for_testing<SUI>(5_000, ctx);
@@ -67,8 +68,7 @@ fun deposit_records_the_funding() {
 fun the_stored_operating_floor_cannot_be_argued_away() {
     let mut scenario = test_scenario::begin(ADMIN);
     let ctx = scenario.ctx();
-    let mut c = clock::create_for_testing(ctx);
-    c.set_for_testing(1_000 * DAY);
+    let c = test_clock::new_at(1_000 * DAY, ctx);
 
     let admin = business_account::admin_cap_for_testing(ctx);
     let treasury = business_account::treasury_cap_for_testing(ctx);
@@ -90,8 +90,7 @@ fun the_stored_operating_floor_cannot_be_argued_away() {
 fun withdrawals_only_reach_allowlisted_recipients() {
     let mut scenario = test_scenario::begin(ADMIN);
     let ctx = scenario.ctx();
-    let mut c = clock::create_for_testing(ctx);
-    c.set_for_testing(1_000 * DAY);
+    let c = test_clock::new_at(1_000 * DAY, ctx);
 
     let admin = business_account::admin_cap_for_testing(ctx);
     let treasury = business_account::treasury_cap_for_testing(ctx);
@@ -112,8 +111,7 @@ fun withdrawals_only_reach_allowlisted_recipients() {
 fun a_withdrawal_above_the_per_tx_cap_aborts() {
     let mut scenario = test_scenario::begin(ADMIN);
     let ctx = scenario.ctx();
-    let mut c = clock::create_for_testing(ctx);
-    c.set_for_testing(1_000 * DAY);
+    let c = test_clock::new_at(1_000 * DAY, ctx);
 
     let admin = business_account::admin_cap_for_testing(ctx);
     let treasury = business_account::treasury_cap_for_testing(ctx);
@@ -135,8 +133,7 @@ fun a_withdrawal_above_the_per_tx_cap_aborts() {
 fun lowering_the_floor_requires_a_pause() {
     let mut scenario = test_scenario::begin(ADMIN);
     let ctx = scenario.ctx();
-    let mut c = clock::create_for_testing(ctx);
-    c.set_for_testing(1_000 * DAY);
+    let c = test_clock::new_at(1_000 * DAY, ctx);
 
     let admin = business_account::admin_cap_for_testing(ctx);
     let treasury = business_account::treasury_cap_for_testing(ctx);
@@ -156,8 +153,7 @@ fun lowering_the_floor_requires_a_pause() {
 fun raising_the_floor_is_instant() {
     let mut scenario = test_scenario::begin(ADMIN);
     let ctx = scenario.ctx();
-    let mut c = clock::create_for_testing(ctx);
-    c.set_for_testing(1_000 * DAY);
+    let c = test_clock::new_at(1_000 * DAY, ctx);
 
     let admin = business_account::admin_cap_for_testing(ctx);
     let treasury = business_account::treasury_cap_for_testing(ctx);
@@ -178,8 +174,7 @@ fun raising_the_floor_is_instant() {
 fun a_compliant_withdrawal_succeeds() {
     let mut scenario = test_scenario::begin(ADMIN);
     let ctx = scenario.ctx();
-    let mut c = clock::create_for_testing(ctx);
-    c.set_for_testing(1_000 * DAY);
+    let c = test_clock::new_at(1_000 * DAY, ctx);
 
     let admin = business_account::admin_cap_for_testing(ctx);
     let treasury = business_account::treasury_cap_for_testing(ctx);

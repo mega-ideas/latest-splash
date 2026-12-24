@@ -71,7 +71,7 @@ test('the refusal says what is open and what to do', () => {
 
 const OBJ = '0x' + 'ab'.repeat(32);
 const LIVE = {
-  NODE_ENV: 'production',
+  NODE_ENV: 'production', SUI_NETWORK: 'testnet',
   CUSTOMER_SESSION_SECRET: 's'.repeat(32),
   ADMIN_SESSION_SECRET: 'a'.repeat(32),
   CRON_SECRET: 'c'.repeat(32),

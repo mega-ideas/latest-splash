@@ -15,8 +15,15 @@ const MOVE = readFileSync('move/splash_core/sources/business_account.move', 'utf
 test('the Move functions that change who is inside the network take the address Registry', () => {
   assert.match(MOVE, /public fun verify_business\(_: &AdminCap, account: &mut BusinessAccount, registry: &mut Registry, risk_score: u8\)/);
   assert.match(MOVE, /public fun revoke_verification\(_: &AdminCap, account: &mut BusinessAccount, registry: &mut Registry, ctx: &TxContext\)/);
-  assert.match(MOVE, /public fun admin_freeze\(_: &AdminCap, account: &mut BusinessAccount, registry: &mut Registry, ctx: &TxContext\)/);
-  assert.match(MOVE, /public fun admin_unfreeze\(_: &AdminCap, account: &mut BusinessAccount, registry: &mut Registry, ctx: &TxContext\)/);
+  // The compliance freeze also proves on chain that the sender is a
+  // governance quorum (audit 21 Dec 2026): AdminCap alone is one key.
+  for (const fn of ['admin_freeze', 'admin_unfreeze']) {
+    assert.match(
+      MOVE,
+      new RegExp(`public fun ${fn}\\(\\s*_: &AdminCap,\\s*account: &mut BusinessAccount,\\s*registry: &mut Registry,\\s*keys: vector<vector<u8>>,\\s*weights: vector<u8>,\\s*threshold: u16,\\s*ctx: &TxContext,\\s*\\) \\{\\s*assert_version\\(account\\);\\s*multisig::assert_quorum_sender\\(&keys, &weights, threshold, ctx\\);`),
+      `${fn} must take the quorum and check it first`,
+    );
+  }
 });
 
 test('the KYB approval passes the address Registry to verify_business', () => {

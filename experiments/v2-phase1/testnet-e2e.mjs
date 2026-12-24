@@ -466,7 +466,9 @@ if (!done('proposeFeeRecipient')) {
     target: `${CORE}::fee_config::propose_fee_recipient`,
     arguments: [
       tx.object(results.steps.publishCore.feeAdminCap), tx.object(FEE_CONFIG),
-      tx.pure.vector('vector<u8>', memberBytes(financeKeys)), tx.pure.vector('u8', [1, 1, 1]), tx.pure.u16(2), tx.object(CLOCK),
+      tx.pure.vector('vector<u8>', memberBytes(financeKeys)), tx.pure.vector('u8', [1, 1, 1]), tx.pure.u16(2),
+      // The sender, governance, proves it is a quorum (audit 21 Dec 2026, item 9).
+      tx.pure.vector('vector<u8>', memberBytes(govKeys)), tx.pure.vector('u8', [1, 1, 1]), tx.pure.u16(2), tx.object(CLOCK),
     ],
   });
   const t = await runMultisig('fee_config::propose_fee_recipient (the finance 2-of-3), signed by governance (passkeys 1+3)', G, [govKeys[0], govKeys[2]], tx);
@@ -908,7 +910,11 @@ if (!done('applyFeeRecipient')) {
   const tx = new Transaction();
   tx.moveCall({
     target: `${CORE}::fee_config::apply_fee_recipient`,
-    arguments: [tx.object(results.steps.publishCore.feeAdminCap), tx.object(FEE_CONFIG), tx.object(CLOCK)],
+    arguments: [
+      tx.object(results.steps.publishCore.feeAdminCap), tx.object(FEE_CONFIG),
+      // The sender, governance, proves it is a quorum (audit 21 Dec 2026).
+      tx.pure.vector('vector<u8>', memberBytes(govKeys)), tx.pure.vector('u8', [1, 1, 1]), tx.pure.u16(2), tx.object(CLOCK),
+    ],
   });
   const t = await runMultisig('fee_config::apply_fee_recipient: fees on, signed by governance (passkeys 2+3)', G, [govKeys[1], govKeys[2]], tx);
   results.steps.applyFeeRecipient = { digest: t.digest, event: eventsOf(t, '::fee_config::FeeRecipientApplied')[0]?.json ?? null };

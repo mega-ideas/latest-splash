@@ -57,6 +57,19 @@ const E_ALREADY_A_PARTNER_ADDRESS: u64 = 1401;
 const E_NOT_A_PARTNER_ADDRESS: u64 = 1402;
 /// The zero address is never a partner deposit address.
 const E_INVALID_ADDRESS: u64 = 1403;
+/// This object was migrated past the code being called (see `VERSION`).
+const E_WRONG_VERSION: u64 = 1404;
+/// The address is already a known exchange deposit address.
+const E_ALREADY_AN_EXCHANGE_ADDRESS: u64 = 1405;
+/// The address is not a known exchange deposit address.
+const E_NOT_AN_EXCHANGE_ADDRESS: u64 = 1406;
+
+/// The code version this registry was written by. `derive_kind` and every
+/// writer check it equals `VERSION`. Upgrades are additive only, so a bug in
+/// published code cannot be edited out; a later upgrade retires it instead
+/// by adding a quorum-run `migrate` that raises the stored version, after
+/// which the old functions abort. Plain reads are not gated.
+const VERSION: u64 = 1;
 
 public struct Registry has key {
     id: UID,
@@ -66,6 +79,13 @@ public struct Registry has key {
     business_wallets: Table<address, u64>,
     /// The payout partners' deposit addresses.
     partner_addresses: Table<address, bool>,
+    /// Audit 21 Dec 2026, item 9. Deposit addresses Splash knows belong to
+    /// an exchange. A payment to one is charged as an exchange payment, so
+    /// the lower wallet fee cannot be had by declaring it a wallet. Kept by
+    /// Splash ops like the partner addresses: immediate and evented.
+    exchange_addresses: Table<address, bool>,
+    /// See `VERSION`.
+    version: u64,
 }
 
 /// Splash's ops authority over the partner deposit-address registry. Minted
@@ -82,13 +102,35 @@ public struct PartnerAddressRemoved has copy, drop {
     partner_address: address,
 }
 
+public struct ExchangeAddressAdded has copy, drop {
+    exchange_address: address,
+}
+
+public struct ExchangeAddressRemoved has copy, drop {
+    exchange_address: address,
+}
+
 fun init(ctx: &mut TxContext) {
     transfer::share_object(new(ctx));
     transfer::transfer(OpsCap { id: object::new(ctx) }, ctx.sender());
 }
 
 fun new(ctx: &mut TxContext): Registry {
-    Registry { id: object::new(ctx), business_wallets: table::new(ctx), partner_addresses: table::new(ctx) }
+    Registry {
+        id: object::new(ctx),
+        business_wallets: table::new(ctx),
+        partner_addresses: table::new(ctx),
+        exchange_addresses: table::new(ctx),
+        version: VERSION,
+    }
+}
+
+/// The version stored in the registry.
+public fun version(reg: &Registry): u64 { reg.version }
+
+/// Aborts unless the registry is at this code's `VERSION`.
+public(package) fun assert_version(reg: &Registry) {
+    assert!(reg.version == VERSION, E_WRONG_VERSION);
 }
 
 // ─── The kind (A1 §2.3) ────────────────────────────────────────────────────
@@ -99,6 +141,7 @@ fun new(ctx: &mut TxContext): Registry {
 /// intent's kind; under a spending rule the recipient's tag in the
 /// `SpendPolicy`. `via_cctp` is true on the cross-chain path.
 public fun derive_kind(reg: &Registry, recipient: address, declared: u8, via_cctp: bool): u8 {
+    assert_version(reg);
     if (via_cctp) {
         assert!(declared == fee_config::kind_cross_chain(), E_KIND_MISMATCH);
         return fee_config::kind_cross_chain()
@@ -108,6 +151,10 @@ public fun derive_kind(reg: &Registry, recipient: address, declared: u8, via_cct
     // Cannot be dodged by declaring a wallet.
     if (is_partner_address(reg, recipient)) return fee_config::kind_bank_payout();
     assert!(declared == fee_config::kind_wallet() || declared == fee_config::kind_exchange(), E_KIND_MISMATCH);
+    // A known exchange address is an exchange payment whatever was declared.
+    // Declared a wallet, `assert_kind_fits` then refuses it: the payer
+    // declares it an exchange and pays that fee.
+    if (is_exchange_address(reg, recipient)) return fee_config::kind_exchange();
     declared
 }
 
@@ -130,6 +177,7 @@ public(package) fun assert_kind_fits(declared: u8, derived: u8) {
 // ─── Partner deposit addresses: Splash ops, immediate, evented ─────────────
 
 public fun add_partner_address(_: &OpsCap, reg: &mut Registry, partner_address: address) {
+    assert_version(reg);
     assert!(partner_address != @0x0, E_INVALID_ADDRESS);
     assert!(!reg.partner_addresses.contains(partner_address), E_ALREADY_A_PARTNER_ADDRESS);
     reg.partner_addresses.add(partner_address, true);
@@ -137,15 +185,38 @@ public fun add_partner_address(_: &OpsCap, reg: &mut Registry, partner_address: 
 }
 
 public fun remove_partner_address(_: &OpsCap, reg: &mut Registry, partner_address: address) {
+    assert_version(reg);
     assert!(reg.partner_addresses.contains(partner_address), E_NOT_A_PARTNER_ADDRESS);
     let _ = reg.partner_addresses.remove(partner_address);
     event::emit(PartnerAddressRemoved { partner_address });
+}
+
+// ─── Exchange deposit addresses: Splash ops, immediate, evented ────────────
+//
+// A stolen OpsCap can add an address here: payments to it declared as a
+// wallet then abort until declared an exchange. It cannot move money, and
+// the fee is still bounded by the payer's `max_fee` and the ceiling.
+
+public fun add_exchange_address(_: &OpsCap, reg: &mut Registry, exchange_address: address) {
+    assert_version(reg);
+    assert!(exchange_address != @0x0, E_INVALID_ADDRESS);
+    assert!(!reg.exchange_addresses.contains(exchange_address), E_ALREADY_AN_EXCHANGE_ADDRESS);
+    reg.exchange_addresses.add(exchange_address, true);
+    event::emit(ExchangeAddressAdded { exchange_address });
+}
+
+public fun remove_exchange_address(_: &OpsCap, reg: &mut Registry, exchange_address: address) {
+    assert_version(reg);
+    assert!(reg.exchange_addresses.contains(exchange_address), E_NOT_AN_EXCHANGE_ADDRESS);
+    let _ = reg.exchange_addresses.remove(exchange_address);
+    event::emit(ExchangeAddressRemoved { exchange_address });
 }
 
 // ─── Business wallets: written only by business_account ────────────────────
 
 /// `wallet` became the business wallet of an account inside the network.
 public(package) fun add_business_wallet(reg: &mut Registry, wallet: address) {
+    assert_version(reg);
     if (reg.business_wallets.contains(wallet)) {
         let n = reg.business_wallets.borrow_mut(wallet);
         *n = *n + 1;
@@ -159,6 +230,7 @@ public(package) fun add_business_wallet(reg: &mut Registry, wallet: address) {
 /// aborting, so a rotation, a revocation or a freeze can never be blocked
 /// here.
 public(package) fun remove_business_wallet(reg: &mut Registry, wallet: address) {
+    assert_version(reg);
     if (!reg.business_wallets.contains(wallet)) return;
     let n = *reg.business_wallets.borrow(wallet);
     if (n <= 1) {
@@ -172,6 +244,7 @@ public(package) fun remove_business_wallet(reg: &mut Registry, wallet: address) 
 
 public fun is_business_wallet(reg: &Registry, addr: address): bool { reg.business_wallets.contains(addr) }
 public fun is_partner_address(reg: &Registry, addr: address): bool { reg.partner_addresses.contains(addr) }
+public fun is_exchange_address(reg: &Registry, addr: address): bool { reg.exchange_addresses.contains(addr) }
 
 // ─── Test-only ─────────────────────────────────────────────────────────────
 
@@ -186,9 +259,10 @@ public fun share_for_testing(reg: Registry) { transfer::share_object(reg) }
 
 #[test_only]
 public fun destroy_for_testing(reg: Registry) {
-    let Registry { id, business_wallets, partner_addresses } = reg;
+    let Registry { id, business_wallets, partner_addresses, exchange_addresses, version: _ } = reg;
     business_wallets.drop();
     partner_addresses.drop();
+    exchange_addresses.drop();
     id.delete();
 }
 
@@ -222,3 +296,7 @@ public fun unpack_partner_address_removed_for_testing(e: PartnerAddressRemoved):
     let PartnerAddressRemoved { partner_address } = e;
     partner_address
 }
+
+#[test_only]
+/// Stands in for a later upgrade's `migrate`: tests that the gate holds.
+public fun set_version_for_testing(reg: &mut Registry, version: u64) { reg.version = version; }

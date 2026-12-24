@@ -172,13 +172,13 @@ fun lifecycle_events_carry_the_commitment_and_nothing_else() {
         assert_eq!(content_hash, HASH);
         assert_eq!(walrus_blob_id, BLOB);
 
-        payment_intent::delete_finalized(intent);
+        payment_intent::delete_finalized(intent, ctx);
     });
     s.end();
 }
 
 #[test]
-/// A cancel by the maker and an expiry by anyone both emit the stored
+/// A cancel by the wallet and an expiry by anyone both emit the stored
 /// commitment with the status as the reason. The expiry path matters: a
 /// stranger who expires an intent holds no salt, so the event can only carry
 /// what the intent already holds.
@@ -186,7 +186,7 @@ fun cancel_and_expiry_emit_the_stored_commitment() {
     let mut s = h::setup();
     as_wallet!(&mut s, |account, config, c, ctx| {
         let mut cancelled = wallet_intent_with(account, config, 1, COMMITMENT, c, ctx);
-        payment_intent::cancel_by_sender(&mut cancelled, c, ctx);
+        payment_intent::cancel_by_wallet(&mut cancelled, account, c, ctx);
         let events = event::events_by_type<payment_intent::IntentCanceled>();
         assert_eq!(events.length(), 1);
         let (id, commitment, rail, _asset, _kind, status, at) =
@@ -196,7 +196,7 @@ fun cancel_and_expiry_emit_the_stored_commitment() {
         assert_eq!(rail, RAIL_COMMITMENT);
         assert_eq!(status, 3); // STATUS_CANCELED
         assert_eq!(at, DAY);
-        payment_intent::delete_finalized(cancelled);
+        payment_intent::delete_finalized(cancelled, ctx);
 
         let mut expired = wallet_intent_with(account, config, 2, COMMITMENT, c, ctx);
         c.set_for_testing(DAY + EXPIRY_WINDOW);
@@ -210,7 +210,7 @@ fun cancel_and_expiry_emit_the_stored_commitment() {
         assert_eq!(rail, RAIL_COMMITMENT);
         assert_eq!(status, 2); // STATUS_EXPIRED
         assert_eq!(at, DAY + EXPIRY_WINDOW);
-        payment_intent::delete_finalized(expired);
+        payment_intent::delete_finalized(expired, ctx);
     });
     s.end();
 }

@@ -59,6 +59,11 @@ const E_UPGRADE_IN_PROGRESS: u64 = 1106;
 const E_PROPOSAL_LAPSED: u64 = 1107;
 /// The cap has already been used for an upgrade outside this wrapper.
 const E_CAP_ALREADY_USED: u64 = 1108;
+/// The governance multisig is three members of weight one, any two of whom
+/// sign (audit 21 Dec 2026). A 2-of-2 is lost with one key; a 2-of-10 lets
+/// any two of ten people upgrade. This package is immutable, so the shape it
+/// accepts is fixed here for good.
+const E_WRONG_QUORUM_SHAPE: u64 = 1109;
 
 // ─── Constants ─────────────────────────────────────────────────────────────
 /// Twenty-four hours, in milliseconds. A constant in an immutable package.
@@ -66,6 +71,9 @@ const DELAY_MS: u64 = 86_400_000;
 /// Seven days after the notice runs, an unused proposal lapses.
 const WINDOW_MS: u64 = 604_800_000;
 const DIGEST_BYTES: u64 = 32;
+/// The governance shape: three members, weight one each, threshold two.
+const GOVERNANCE_MEMBERS: u64 = 3;
+const GOVERNANCE_THRESHOLD: u16 = 2;
 
 public struct DelayedUpgradeCap has key {
     id: UID,
@@ -152,6 +160,14 @@ public struct MadeImmutable has copy, drop {
     package: ID,
 }
 
+/// Future upgrades were limited to dependency changes. Taking power away
+/// needs no notice, but it is still announced (audit 21 Dec 2026).
+public struct UpgradesRestricted has copy, drop {
+    wrapper_id: ID,
+    package: ID,
+    policy: u8,
+}
+
 // ─── Wrapping ──────────────────────────────────────────────────────────────
 
 /// Put an `UpgradeCap` behind the delay, for ever, kept by the sender.
@@ -174,6 +190,7 @@ public fun wrap(
     ctx: &mut TxContext,
 ) {
     multisig::assert_quorum_sender(&keys, &weights, threshold, ctx);
+    assert_governance_shape(&keys, &weights, threshold);
     assert!(package::upgrade_package(&cap) != @0x0.to_id(), E_UPGRADE_IN_PROGRESS);
     assert!(package::version(&cap) == 1, E_CAP_ALREADY_USED);
     if (package::upgrade_policy(&cap) < package::additive_policy()) {
@@ -288,6 +305,7 @@ public fun propose_owner_change(
     assert!(self.pending_owner.is_none(), E_ALREADY_PROPOSED);
     assert!(!multisig::is_single_signer(&weights, threshold), E_INVALID_OWNER);
     let new_owner = multisig::derive_address(&keys, &weights, threshold);
+    assert_governance_shape(&keys, &weights, threshold);
     let eta_ms = clock.timestamp_ms() + DELAY_MS;
     self.pending_owner = option::some(OwnerChange { new_owner, eta_ms });
     event::emit(OwnerChangeProposed { wrapper_id: object::id(self), new_owner, eta_ms });
@@ -318,14 +336,40 @@ public fun complete_owner_change(mut self: DelayedUpgradeCap, clock: &Clock) {
 /// Restrict future upgrades to dependency changes only.
 public fun only_dep_upgrades(self: &mut DelayedUpgradeCap) {
     package::only_dep_upgrades(&mut self.cap);
+    event::emit(UpgradesRestricted {
+        wrapper_id: object::id(self),
+        package: self.original_package,
+        policy: package::upgrade_policy(&self.cap),
+    });
 }
 
 /// End upgrades for good.
+///
+/// A proposal still pending is announced as cancelled first (audit 21 Dec
+/// 2026), so a monitor that saw it proposed sees it end, and does not wait
+/// for an upgrade that can no longer come.
 public fun make_immutable(self: DelayedUpgradeCap) {
-    let DelayedUpgradeCap { id, cap, original_package, pending: _, pending_owner: _ } = self;
-    event::emit(MadeImmutable { wrapper_id: id.to_inner(), package: original_package });
+    let DelayedUpgradeCap { id, cap, original_package, mut pending, mut pending_owner } = self;
+    let wrapper_id = id.to_inner();
+    if (pending.is_some()) {
+        let Proposal { digest, proposed_at_ms: _, eta_ms: _ } = pending.extract();
+        event::emit(UpgradeCancelled { wrapper_id, package: original_package, digest });
+    };
+    if (pending_owner.is_some()) {
+        let OwnerChange { new_owner, eta_ms: _ } = pending_owner.extract();
+        event::emit(OwnerChangeCancelled { wrapper_id, new_owner });
+    };
+    event::emit(MadeImmutable { wrapper_id, package: original_package });
     id.delete();
     package::make_immutable(cap);
+}
+
+/// Three members of weight one, threshold two.
+fun assert_governance_shape(keys: &vector<vector<u8>>, weights: &vector<u8>, threshold: u16) {
+    assert!(keys.length() == GOVERNANCE_MEMBERS, E_WRONG_QUORUM_SHAPE);
+    assert!(weights.length() == GOVERNANCE_MEMBERS, E_WRONG_QUORUM_SHAPE);
+    assert!(weights.all!(|w| *w == 1), E_WRONG_QUORUM_SHAPE);
+    assert!(threshold == GOVERNANCE_THRESHOLD, E_WRONG_QUORUM_SHAPE);
 }
 
 // ─── Views ─────────────────────────────────────────────────────────────────

@@ -12,7 +12,7 @@ const KMS_KEY = 'arn:aws:kms:ap-southeast-1:111122223333:key/0b5e7f8a-1c2d-4e3f-
 
 /** A production environment that passes. Cases below remove one thing. */
 const PROD_OK = {
-  NODE_ENV: 'production',
+  NODE_ENV: 'production', SUI_NETWORK: 'testnet',
   CUSTOMER_SESSION_SECRET: 's'.repeat(32),
   ADMIN_SESSION_SECRET: 'a'.repeat(32),
   CRON_SECRET: 'c'.repeat(32),
@@ -178,4 +178,13 @@ test('the schema declares every key the guard will look for', () => {
   assert.ok(ENV_KEYS.length >= 150, `expected the full inventory, got ${ENV_KEYS.length}`);
   assert.ok(ENV_KEYS.includes('SEAL_KEY_SERVER_ENDPOINTS'));
   assert.ok(ENV_KEYS.includes('FEATURE_DUAL_FUNDING'));
+});
+
+test('production: SUI_NETWORK must be named, not left to the testnet default (audit 21 Dec 2026, L-2)', () => {
+  const unset = { ...PROD_OK };
+  delete unset.SUI_NETWORK;
+  assert.deepEqual(keysOf(() => parseEnv(unset)), ['SUI_NETWORK']);
+  assert.deepEqual(keysOf(() => parseEnv({ ...unset, SUI_NETWORK: '  ' })), ['SUI_NETWORK']);
+  assert.equal(parseEnv(PROD_OK).SUI_NETWORK, 'testnet');
+  assert.equal(parseEnv({ NODE_ENV: 'development' }).SUI_NETWORK, 'testnet', 'development keeps the default');
 });

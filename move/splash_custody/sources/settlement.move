@@ -133,14 +133,19 @@ public fun create_pool<T>(
     ctx: &mut TxContext,
 ) {
     assert!(fee_recipient != @0x0, E_INVALID_RECIPIENT);
+    // A meter is bound to the object that holds it, from that object's own
+    // UID (audit 21 Dec 2026, item 1).
+    let owner_uid = object::new(ctx);
+    let payout_meter = spend_meter::new(payout_per_tx_cap, payout_window_cap, &owner_uid, clock);
+    let fee_meter = spend_meter::new(fee_per_tx_cap, fee_window_cap, &owner_uid, clock);
     let pool = SettlementPool<T> {
-        id: object::new(ctx),
+        id: owner_uid,
         balance: balance::zero<T>(),
         protocol_fees: balance::zero<T>(),
         credits: table::new(ctx),
         total_credit: 0,
-        payout_meter: spend_meter::new(payout_per_tx_cap, payout_window_cap, clock),
-        fee_meter: spend_meter::new(fee_per_tx_cap, fee_window_cap, clock),
+        payout_meter,
+        fee_meter,
         fee_recipient,
         delegation_epoch: 0,
     };

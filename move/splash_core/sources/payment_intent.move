@@ -138,6 +138,13 @@ const E_BELOW_SETTLEMENT_FLOOR: u64 = 434;
 /// A1 §2.6. Splash's fee on this payment is above `max_fee`, the most the
 /// payer was shown and signed for.
 const E_FEE_ABOVE_MAX: u64 = 435;
+/// Audit 21 Dec 2026. An intent bound to a business account is not its
+/// maker's alone to cancel: a staff member removed from the business could
+/// otherwise kill the intents they opened, leaving each payment reference
+/// claimed for good. A shared one is cancelled by the business wallet
+/// (`cancel_by_wallet`), or expires. An owned one stays with its maker,
+/// where no one else can pay it, so `cancel` still lets the maker drop it.
+const E_ACCOUNT_BOUND_CANCEL: u64 = 436;
 
 /// The only module permitted to destroy a `SettleReceipt`. Bound by module name
 /// because Move forbids the circular import that naming the type would require —
@@ -416,6 +423,7 @@ public fun create_for_wallet<T>(
     clock: &Clock,
     ctx: &mut TxContext,
 ): PaymentIntent {
+    business_account::assert_version(account);
     let wallet = business_account::assert_wallet(account, ctx);
     assert_sui_kind(kind);
     open<T>(
@@ -446,6 +454,7 @@ public fun create_cross_chain_for_wallet<T>(
     clock: &Clock,
     ctx: &mut TxContext,
 ): PaymentIntent {
+    business_account::assert_version(account);
     let wallet = business_account::assert_wallet(account, ctx);
     assert!(destination_domain != SUI_DOMAIN, E_BAD_DOMAIN);
     open<T>(
@@ -481,6 +490,7 @@ public fun create_for_app<T, W: drop>(
     clock: &Clock,
     ctx: &mut TxContext,
 ): PaymentIntent {
+    business_account::assert_version(account);
     compliance_config::assert_settlement_app<W>(config);
     assert!(maker != @0x0, E_INVALID_RECIPIENT);
     assert_sui_kind(kind);
@@ -518,6 +528,7 @@ fun open<T>(
     assert!(!business_account::is_frozen(account), E_ACCOUNT_NOT_PAYABLE);
     assert!(amount > 0, E_INVALID_AMOUNT);
     assert!(recipient != @0x0, E_INVALID_RECIPIENT);
+    compliance_config::assert_recipient_allowed(config, recipient);
     assert!(std::string::length(&target_currency) > 0, E_EMPTY_TARGET_CURRENCY);
     assert!(fx_rate_usd_local > 0, E_INVALID_FX_RATE);
     assert_commitment(&commitment);
@@ -614,6 +625,7 @@ public fun confirm_from_business_wallet<T>(
     clock: &Clock,
     ctx: &mut TxContext,
 ): SettleReceipt {
+    business_account::assert_version(account);
     business_account::assert_wallet(account, ctx);
     assert_lands_on_sui(intent);
     let declared = intent.kind;
@@ -646,6 +658,7 @@ public fun confirm_from_business_wallet_balance<T>(
     clock: &Clock,
     ctx: &mut TxContext,
 ): SettleReceipt {
+    business_account::assert_version(account);
     business_account::assert_wallet(account, ctx);
     assert_lands_on_sui(intent);
     let declared = intent.kind;
@@ -681,6 +694,7 @@ public fun confirm_cross_chain_from_business_wallet<T>(
     clock: &Clock,
     ctx: &mut TxContext,
 ): (SettleReceipt, Coin<T>, BridgeObligation) {
+    business_account::assert_version(account);
     business_account::assert_wallet(account, ctx);
     assert_cross_chain(intent);
     let declared = intent.kind;
@@ -726,6 +740,7 @@ public fun settle_from_app<T, W: drop>(
     clock: &Clock,
     ctx: &mut TxContext,
 ): (SettleReceipt, u8, u64) {
+    business_account::assert_version(account);
     compliance_config::assert_settlement_app<W>(config);
     assert_lands_on_sui(intent);
     let drawn = funds.value();
@@ -766,6 +781,7 @@ public fun settle_reporting_fee_from_app<T, W: drop>(
     clock: &Clock,
     ctx: &mut TxContext,
 ): (SettleReceipt, u8, u64) {
+    business_account::assert_version(account);
     let (receipt, kind, _charged) = settle_from_app<T, W>(
         witness,
         intent,
@@ -785,14 +801,23 @@ public fun settle_reporting_fee_from_app<T, W: drop>(
 
 /// Discharge a bridge obligation. Only a registered bridge adapter can, and
 /// only with the very coin the settlement released, in its type and amount.
-/// It gets back exactly what it must burn: the amount, the domain, the
-/// recipient, the fee ceiling and the finality threshold.
+/// It gets back exactly what it must burn: the coin itself, the amount, the
+/// domain, the recipient, the fee ceiling and the finality threshold.
+///
+/// The coin is taken by value and handed back (audit 21 Dec 2026). With a
+/// reference, the PTB kept the coin while the adapter only looked at it, so
+/// an adapter that discharged without burning left the business holding the
+/// coin and the intent reading CONFIRMED. Now the coin passes through the
+/// adapter's own call, which must burn it or visibly return it. Core cannot
+/// burn it itself (the burn is Circle's package, which core does not depend
+/// on); what an adapter does with it is what the 24-hour registration notice
+/// and its review are for.
 public fun discharge_bridge_obligation<W: drop, T>(
     _witness: W,
     config: &ComplianceConfig,
     obligation: BridgeObligation,
-    coin: &Coin<T>,
-): (ID, u64, u32, address, u64, u32) {
+    coin: Coin<T>,
+): (Coin<T>, ID, u64, u32, address, u64, u32) {
     compliance_config::assert_bridge_adapter<W>(config);
     let BridgeObligation {
         intent_id,
@@ -804,10 +829,10 @@ public fun discharge_bridge_obligation<W: drop, T>(
         max_fee,
         min_finality_threshold,
     } = obligation;
-    assert!(object::id(coin) == coin_id, E_WRONG_BRIDGE_COIN);
+    assert!(object::id(&coin) == coin_id, E_WRONG_BRIDGE_COIN);
     assert!(compliance_config::type_string<T>() == asset, E_WRONG_BRIDGE_COIN);
-    assert!(coin::value(coin) == amount, E_WRONG_BRIDGE_COIN);
-    (intent_id, amount, destination_domain, mint_recipient, max_fee, min_finality_threshold)
+    assert!(coin::value(&coin) == amount, E_WRONG_BRIDGE_COIN);
+    (coin, intent_id, amount, destination_domain, mint_recipient, max_fee, min_finality_threshold)
 }
 
 /// The checks every v2 settlement makes, and the state change.
@@ -835,6 +860,8 @@ fun settle_for_account<T>(
     assert!(compliance_config::type_string<T>() == intent.settlement_asset, E_WRONG_SETTLEMENT_ASSET);
     compliance_config::assert_active(config);
     compliance_config::assert_asset_accepted(config, &intent.settlement_asset);
+    // Checked again here: a payee denied after the intent opened is not paid.
+    compliance_config::assert_recipient_allowed(config, intent.recipient);
     let bank_payout = intent.kind == fee_config::kind_bank_payout();
     if (bank_payout) assert_bank_payout_floor(config, intent.amount_usd);
     // `charge_payout`'s own 99 USDC floor is kept for bank payouts as a second
@@ -932,6 +959,7 @@ public fun cancel_by_wallet(
     clock: &Clock,
     ctx: &TxContext,
 ) {
+    business_account::assert_version(account);
     business_account::assert_wallet(account, ctx);
     assert!(intent.account.is_some(), E_NOT_ACCOUNT_BOUND);
     assert!(*intent.account.borrow() == object::id(account), E_WRONG_BUSINESS_ACCOUNT);
@@ -976,6 +1004,7 @@ public fun cancel_by_sender(
     ctx: &mut TxContext,
 ) {
     assert!(tx_context::sender(ctx) == intent.sender, E_UNAUTHORIZED);
+    assert!(intent.account.is_none(), E_ACCOUNT_BOUND_CANCEL);
     assert!(intent.status == STATUS_PENDING, E_NOT_PENDING);
 
     intent.status = STATUS_CANCELED;
@@ -990,7 +1019,30 @@ public fun cancel_by_sender(
 ///
 /// A v2 intent's payment reference stays claimed after deletion, so the same
 /// reference can never open a second intent.
-public fun delete_finalized(intent: PaymentIntent) {
+///
+/// The maker only. A shared object can be passed by value to be deleted, so
+/// without this check anyone could delete a finished shared intent, take its
+/// storage rebate, and remove the record before the business's indexer read
+/// it. Every app flow that deletes (open, pay, anchor, delete in one PTB) is
+/// signed by the maker. The account's wallet uses `delete_finalized_by_wallet`.
+public fun delete_finalized(intent: PaymentIntent, ctx: &TxContext) {
+    assert!(tx_context::sender(ctx) == intent.sender, E_UNAUTHORIZED);
+    assert!(intent.status != STATUS_PENDING, E_STILL_PENDING);
+    destroy(intent);
+}
+
+/// Delete a finalized intent of the account, signed by its wallet: the owners
+/// can clear any finished intent opened in their account's name, including one
+/// a staff member opened and shared, or one whose maker has since left.
+public fun delete_finalized_by_wallet(
+    intent: PaymentIntent,
+    account: &BusinessAccount,
+    ctx: &TxContext,
+) {
+    business_account::assert_version(account);
+    business_account::assert_wallet(account, ctx);
+    assert!(intent.account.is_some(), E_NOT_ACCOUNT_BOUND);
+    assert!(*intent.account.borrow() == object::id(account), E_WRONG_BUSINESS_ACCOUNT);
     assert!(intent.status != STATUS_PENDING, E_STILL_PENDING);
     destroy(intent);
 }

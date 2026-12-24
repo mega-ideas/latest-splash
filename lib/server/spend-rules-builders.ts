@@ -213,7 +213,7 @@ export function spendRuleTx(
             someRate,
           ],
         });
-        tx.moveCall({ target: spendFn(chain, 'splash_spend::accept'), typeArguments: [T], arguments: [proposal, lazy.policy, lazy.account] });
+        tx.moveCall({ target: spendFn(chain, 'splash_spend::accept'), typeArguments: [T], arguments: [proposal, lazy.policy, lazy.account, tx.object.clock()] });
         break;
       }
     }
