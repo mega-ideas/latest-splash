@@ -126,6 +126,37 @@ test('a passkey on a different origin is a different credential', async () => {
   await client.close();
 });
 
+test('a removed passkey can be restored: the same key gets its own row back', async () => {
+  const { client, db } = await migratedDb();
+  const { account, credential } = await accountWithPasskey(db, 'back@example.com');
+  const again = { userId: account.userId, credentialId: credential.credentialId, publicKey: credential.publicKey, rpId: 'localhost' };
+  await revokePasskey(db, credential.id);
+  assert.equal((await enrolPasskey(db, again)).id, credential.id);
+  assert.equal((await findCredential(db, { userId: account.userId, rpId: 'localhost' })).id, credential.id);
+  assert.equal((await db.select().from(schema.passkeyCredentials)).length, 1);
+  // Active again, so a second one is refused as before.
+  await assert.rejects(() => enrolPasskey(db, again), (e) => e.code === 'already_enrolled');
+
+  // A replaced passkey is not brought back over the one that replaced it.
+  await revokePasskey(db, credential.id);
+  await enrolPasskey(db, { userId: account.userId, credentialId: 'newer', publicKey: KEY_B, rpId: 'localhost' });
+  await assert.rejects(() => enrolPasskey(db, again), (e) => e.code === 'already_enrolled');
+  await client.close();
+});
+
+test('a passkey another account uses, or used, is refused in words, not with a server error', async () => {
+  const { client, db } = await migratedDb();
+  const { credential } = await accountWithPasskey(db, 'first@example.com');
+  const { account: other, credential: theirs } = await accountWithPasskey(db, 'second@example.com', KEY_B);
+  await revokePasskey(db, theirs.id);
+  const take = () => enrolPasskey(db, { userId: other.userId, credentialId: credential.credentialId, publicKey: credential.publicKey, rpId: 'localhost' });
+  await assert.rejects(take, (e) => e instanceof PasskeyError && e.code === 'passkey_in_use');
+  await revokePasskey(db, credential.id);
+  await assert.rejects(take, (e) => e instanceof PasskeyError && e.code === 'passkey_in_use');
+  assert.equal(await findCredential(db, { userId: other.userId, rpId: 'localhost' }), null);
+  await client.close();
+});
+
 test('revocation is a tombstone, so an anchored approval keeps its referent', async () => {
   const { client, db } = await migratedDb();
   const { account, credential } = await accountWithPasskey(db, 'gone@example.com');

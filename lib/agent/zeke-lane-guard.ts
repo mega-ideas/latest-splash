@@ -55,8 +55,10 @@ export async function zekeLaneState(orgId: string): Promise<KybLifecycleState> {
   }
 }
 
-const WALLET_ALTERNATIVE =
-  'What you can do today: send USDC on Sui to a wallet recipient saved under Recipients — up to 5,000 USDC in any 30 days, with x402 payments counting toward the same limit. Finish verification in Account setup to unlock USD in and local-currency payouts.';
+// Nothing moves before verification (decision of 2026-12-19), so there is no
+// "what you can do today" to offer: only the way to unlock.
+const SETUP_NEXT =
+  'No money can move, in or out, until your business is verified. Finish verification in Account setup to start.';
 
 /** The refusal, in the words an operator can act on. */
 export function laneRefusalText(lane: Lane, state: KybLifecycleState, currency: string | null = null): string {
@@ -68,14 +70,14 @@ export function laneRefusalText(lane: Lane, state: KybLifecycleState, currency: 
       const what = currency
         ? `paying out in ${currency} — converting USD into a local currency —`
         : 'paying out to a bank account or in a local currency';
-      return `I can't prepare that. Your business isn't verified yet, and ${what} stays locked until verification is complete.\n\n${WALLET_ALTERNATIVE}`;
+      return `I can't prepare that. Your business isn't verified yet, and ${what} stays locked until verification is complete.\n\n${SETUP_NEXT}`;
     }
     case 'FIAT_IN_USD':
-      return `I can't set that up. USD in stays locked until your business is verified. You can fund with USDC instead — including USDC from Ethereum, Arbitrum, Base or Solana, brought to your own Sui wallet through Circle's CCTP.\n\n${WALLET_ALTERNATIVE}`;
+      return `I can't set that up. Your business isn't verified yet, and USD in stays locked until verification is complete.\n\n${SETUP_NEXT}`;
     case 'TREASURY':
       return `${access.reason} Treasury moves USDC into a yield-bearing asset, and that is only offered to verified businesses.`;
     default:
-      return access.reason;
+      return `I can't prepare that. Your business isn't verified yet.\n\n${SETUP_NEXT}`;
   }
 }
 

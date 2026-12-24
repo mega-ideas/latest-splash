@@ -7721,3 +7721,155 @@ button.iso-product-row {
   color: var(--slate);
   opacity: 1;
 }
+
+/* The top-up success pop-up (components/wallet/SuccessToast.tsx). */
+.success-toast-wrap { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; background: rgba(11, 42, 48, 0.32); animation: success-fade 0.25s ease-out both; }
+.success-toast { width: min(360px, calc(100vw - 40px)); border-radius: 22px; background: #fff; padding: 26px 24px 22px; text-align: center; box-shadow: 0 24px 60px rgba(11, 42, 48, 0.28); animation: success-rise 0.42s cubic-bezier(0.175, 0.885, 0.32, 1.275) both; }
+.success-toast-ring { position: relative; margin: 0 auto 14px; display: grid; height: 76px; width: 76px; place-items: center; border-radius: 9999px; background: #12a383; color: #fff; animation: success-pop 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275) both 0.08s; }
+.success-toast-ring::after { content: ""; position: absolute; inset: -2px; border-radius: 9999px; border: 2px solid #12a383; opacity: 0; animation: success-halo 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both 0.3s; }
+.success-toast-ring path { stroke-dasharray: 24; stroke-dashoffset: 24; animation: success-draw 0.38s cubic-bezier(0.2, 0.8, 0.2, 1) forwards 0.34s; }
+.fail-toast { animation: success-rise 0.42s cubic-bezier(0.175, 0.885, 0.32, 1.275) both, fail-shake 0.42s cubic-bezier(0.2, 0.8, 0.2, 1) both 0.3s; }
+.fail-toast .success-toast-ring { background: var(--error); color: #fff; }
+.fail-toast .success-toast-ring::after { border-color: var(--error); }
+.fail-detail { position: relative; width: min(440px, calc(100vw - 32px)); border-radius: 22px; background: #fff; padding: 24px 24px 22px; box-shadow: 0 24px 60px rgba(11, 42, 48, 0.28); animation: success-rise 0.32s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@media (prefers-reduced-motion: reduce) { .fail-detail { animation: none; } }
+.fail-toast .success-toast-ring path { stroke-dasharray: 40; stroke-dashoffset: 40; }
+@keyframes fail-shake { 0%, 100% { transform: none; } 20% { transform: translateX(-9px); } 45% { transform: translateX(8px); } 70% { transform: translateX(-5px); } }
+@media (prefers-reduced-motion: reduce) { .fail-toast { animation: none; } }
+@keyframes success-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes success-rise { from { opacity: 0; transform: translateY(14px) scale(0.94); } to { opacity: 1; transform: none; } }
+@keyframes success-pop { from { opacity: 0; transform: scale(0.6); } to { opacity: 1; transform: none; } }
+@keyframes success-halo { from { opacity: 0.7; transform: scale(1); } to { opacity: 0; transform: scale(1.55); } }
+@keyframes success-draw { to { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .success-toast-wrap, .success-toast, .success-toast-ring, .success-toast-ring::after { animation: none; }
+  .success-toast-ring path { animation: none; stroke-dashoffset: 0; }
+}
+/* ═══════════════════════════════════════════════════════════════════
+   JADE (Wallet page) — the 19 Dec 2026 handoff's look (tokens.json),
+   scoped to .jade so no other page changes until it is restyled too.
+   The tokens keep tokens.json's names; inside .jade the shared status
+   colours (--ok-bg, --warn-*, --error-*) take Jade's values, so the
+   wallet's pills, notes and pop-ups follow without their own copies.
+   ═══════════════════════════════════════════════════════════════════ */
+/* The few Jade colours the wallet's pieces use outside the Wallet page too
+   (the top-up panels on Transfer). New names, so nothing else changes. */
+:root {
+  --mint-jade: #12A383;
+  --mint-slab: #BFE3D9;
+  --jade-mist: #D5EEE8;
+  --ink-body: #4C6A70;
+}
+.jade {
+  --teal-base: #155561;
+  --teal-deep: #0E4B52;
+  --teal-glow: #1F717D;
+  --ink-outline: #0B2A30;
+  --ink-text: #132F38;
+  --ink-sub: #24434A;
+  --ink-faint: #56767C;
+  --mint-bright: #8DF7DC;
+  --mint-jade: #12A383;
+  --mint-jade-text: #0B7F66;
+  --mint-slab: #BFE3D9;
+  --mint-well: #E4F4EF;
+  --gold-base: #F4CC78;
+  --gold-light: #FFE3A3;
+  --peach-base: #FFBE9A;
+  --surface-soft-row: #F3F9F7;
+  --jade-ease: cubic-bezier(.2, .8, .2, 1);
+  --jade-slab: -1px 1px 0 var(--mint-slab), -2px 2px 0 var(--mint-slab), -3px 3px 0 var(--mint-slab), -4px 4px 0 var(--mint-slab), -5px 5px 0 var(--mint-slab), -6px 6px 0 var(--mint-slab), -7px 7px 0 var(--ink-outline);
+  --ok-bg: #E3F5EF;
+  --warn: #E2A847;
+  --warn-bg: #FFF1D6;
+  --warn-ink: #8A6412;
+  --error: #A8402B;
+  --error-bg: #FDECE8;
+  color: var(--ink-text);
+}
+.jade .dash-title {
+  color: var(--ink-outline);
+  font-size: 40px;
+  font-weight: 900;
+  letter-spacing: -.04em;
+  line-height: 1;
+  text-shadow: 1px 1px 0 #B3DDD2, 2px 2px 0 #B3DDD2, 3px 3px 0 #8CC6B7;
+}
+.jade .dash-kicker { border-left: 0; padding-left: 0; color: var(--mint-jade-text); font-family: inherit; font-size: 14px; letter-spacing: 0; text-transform: none; }
+.jade .dash-surface,
+.jade .dash-block {
+  border: 2px solid var(--ink-outline);
+  border-radius: 20px;
+  background-color: #fff;
+  box-shadow: var(--jade-slab);
+  backdrop-filter: none;
+}
+.jade .dash-block::before,
+.jade .dash-block::after { display: none; }
+.jade .dash-btn,
+.jade .dash-btn-gold,
+.jade .dash-btn-ghost {
+  border: 2px solid var(--ink-outline);
+  border-radius: 13px;
+  font-weight: 700;
+  box-shadow: 0 3px 0 var(--ink-outline);
+  transition: transform .15s var(--jade-ease), box-shadow .15s var(--jade-ease);
+}
+.jade .dash-btn { background-color: var(--teal-base); color: #fff; }
+.jade .dash-btn-gold { background-color: var(--gold-base); color: var(--ink-outline); }
+.jade .dash-btn-ghost { background-color: #fff; color: var(--ink-outline); }
+/* A section title (components/wallet/parts Card) reads as a Jade card title. */
+.jade .dash-surface > div:first-child > h2 { color: var(--ink-outline); font-size: 18px; font-weight: 800; letter-spacing: -.02em; }
+.jade .dash-btn:hover,
+.jade .dash-btn-gold:hover,
+.jade .dash-btn-ghost:hover { transform: none; box-shadow: 0 3px 0 var(--ink-outline); }
+.jade .dash-btn:active,
+.jade .dash-btn-gold:active,
+.jade .dash-btn-ghost:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink-outline); }
+
+/* The balance: dark teal with the grain tile, white tiles inside. */
+.jade-balance {
+  border: 2px solid var(--ink-outline);
+  border-radius: 20px;
+  background: url(/jade/grain-gs85.png) 0 0 / 240px 240px repeat, radial-gradient(120% 90% at 85% 0%, #1B6772, var(--teal-base) 55%, var(--teal-deep)); /* the glow a shade under --teal-glow, so mint and white text keep 4.5:1 on it */
+  box-shadow: var(--jade-slab);
+  color: #fff;
+}
+.jade-balance-label { color: var(--mint-bright); }
+.jade-balance-big { font-size: 52px; font-weight: 900; letter-spacing: -.04em; line-height: 1; }
+.jade-balance-big .jade-dec { font-size: 58%; }
+.jade-tile { border: 2px solid var(--ink-outline); border-radius: 16px; background: #fff; color: var(--ink-text); }
+.jade-tile-held { background: #FFF1D6; }
+.jade-bar { height: 6px; overflow: hidden; border-radius: 9px; background: #DCEBE7; }
+.jade-bar > i { display: block; height: 100%; background: var(--mint-jade); }
+.jade-tile-held .jade-bar > i { background: #E2A847; }
+.jade-balance .jade-on-dark {
+  border: 2px solid rgba(255, 255, 255, .6);
+  border-radius: 13px;
+  background: transparent;
+  color: #fff;
+  font-weight: 700;
+  box-shadow: 0 3px 0 rgba(0, 0, 0, .35);
+}
+.jade-balance .jade-on-dark:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0, 0, 0, .35); }
+
+/* Add funds: one card per way in. */
+.jade-choice {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border: 2px solid #C9DED8;
+  border-radius: 18px;
+  background: #fff;
+  padding: 16px;
+  text-align: left;
+  transition: border-color .15s var(--jade-ease), box-shadow .15s var(--jade-ease);
+}
+.jade-choice:hover:not([aria-disabled="true"]) { border-color: var(--ink-outline); }
+.jade-choice[aria-checked="true"] { border-color: var(--ink-outline); background: #F3FBF8; box-shadow: 0 4px 0 var(--ink-outline); }
+.jade-choice[aria-disabled="true"] { cursor: not-allowed; opacity: .6; }
+.jade-choice:focus-visible { outline: 3px solid var(--mint-jade); outline-offset: 2px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .jade .dash-btn, .jade .dash-btn-gold, .jade .dash-btn-ghost, .jade-choice { transition: none; }
+}

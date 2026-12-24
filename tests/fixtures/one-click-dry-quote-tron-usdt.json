@@ -1,0 +1,38 @@
+{
+  "_source": "1click.chaindefuser.com POST /v0/quote, dry, no partner key, 2026-12-19. 1,000 USDT on Tron to USDC on Sui. The refund and recipient addresses are NEAR Intents' own published treasury addresses, used as stand-ins.",
+  "quote": {
+    "amountIn": "1000000000",
+    "amountInFormatted": "1000.0",
+    "amountInUsd": "999.157000000000",
+    "minAmountIn": "1000000000",
+    "amountOut": "997758305",
+    "amountOutFormatted": "997.758305",
+    "amountOutUsd": "997.332262203765",
+    "minAmountOut": "992769513",
+    "timeEstimate": 97,
+    "refundFee": "504434",
+    "withdrawFee": "20000"
+  },
+  "quoteRequest": {
+    "dry": true,
+    "depositMode": "SIMPLE",
+    "swapType": "EXACT_INPUT",
+    "slippageTolerance": 50,
+    "originAsset": "nep141:tron-d28a265909efecdcee7c5028585214ea0b96f015.omft.near",
+    "depositType": "ORIGIN_CHAIN",
+    "destinationAsset": "nep141:sui-c1b81ecaf27933252d31a963bc5e9458f13c18ce.omft.near",
+    "amount": "1000000000",
+    "refundTo": "TX5XiRXdyz7sdFwF5mnhT1QoGCpbkncpke",
+    "refundType": "ORIGIN_CHAIN",
+    "recipient": "0x00ea18889868519abd2f238966cab9875750bb2859ed3a34debec37781520138",
+    "recipientType": "DESTINATION_CHAIN",
+    "deadline": "2026-12-18T18:53:35.021Z",
+    "confidentiality": "public",
+    "quoteWaitingTimeMs": 0,
+    "insured": false,
+    "appFees": []
+  },
+  "signature": "ed25519:4zVVRNXfDnLMEoW6U5tbeCCwio3wzGEFn67twLtYs8EXmUZRiMAQnQwJgY5qfjysS6gzD85PwSwSEt51cHDCeT9Y",
+  "timestamp": "2026-12-18T18:23:35.802Z",
+  "correlationId": "89bf60f7-9d3b-42b6-981a-79840cc8af01"
+}

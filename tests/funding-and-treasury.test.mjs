@@ -223,7 +223,7 @@ test('treasury eligibility: verified only, never US, preview until Ondo eligibil
   const nav = { status: 'LIVE', priceMicros: 1_139_000n, asOf: '2026-09-24T00:00:00Z' };
   const unverified = treasuryQuote({ state: 'REGISTERED', country: 'MY', usdcInMinor: usdc('1000'), nav, apyPct: 4, ondoEligibilityConfirmed: true });
   assert.equal(unverified.allowed, false);
-  assert.match(unverified.reasons[0], /verified businesses/);
+  assert.match(unverified.reasons[0], /Finish setting up your account/);
 
   const us = treasuryQuote({ state: 'ACTIVE', country: 'US', usdcInMinor: usdc('1000'), nav, apyPct: 4, ondoEligibilityConfirmed: true });
   assert.equal(us.allowed, false);

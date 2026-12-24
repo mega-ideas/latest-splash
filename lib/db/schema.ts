@@ -265,8 +265,9 @@ export const memberships = pgTable('memberships', {
 export const passkeyCredentials = pgTable('passkey_credentials', {
   id: text('id').primaryKey(),
   userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
-  /** WebAuthn credential id, base64url. Returned on every assertion, so it is
-   *  how an incoming signature is matched to a stored key. */
+  /** What enrolment sends to name the passkey: its Sui address, one to one with
+   *  its key. NOT the browser's own passkey id, so never pass it to WebAuthn's
+   *  allowCredentials: the browser would find no passkey (lib/auth/ask-passkey.ts). */
   credentialId: text('credential_id').notNull(),
   /** 33-byte compressed secp256r1 point, base64. Captured at creation because
    *  the authenticator will never send it again. */
@@ -1886,6 +1887,8 @@ export const fundingIntents = pgTable('funding_intents', {
   transferRef: text('transfer_ref'),
   arrivedDepositId: text('arrived_deposit_id'),
   failure: text('failure'),
+  /** Where the money is from, as the business declared it when the top-up was made (lib/funding/declaration.ts). */
+  declaration: jsonb('declaration'),
   createdBy: text('created_by').notNull(),
   expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
   ...timestamps,
@@ -1896,6 +1899,69 @@ export const fundingIntents = pgTable('funding_intents', {
 ]);
 
 /** Money that arrived in the business wallet, as the chain recorded it. */
+/**
+ * A business's receiving account at NEAR Intents (0089): its own account
+ * there, controlled by one person's passkey, with permanent addresses on
+ * other chains. Splash stores the passkey's PUBLIC key and the addresses.
+ * It holds no key that can move what is in the account, and no session or
+ * refresh token for it: every move is signed on the owner's device.
+ *
+ * One per business. The account id is derived from the public key
+ * (lib/funding/intents-account.ts), so the row cannot name an account the
+ * stored key does not control.
+ */
+export const receivingAccounts = pgTable('receiving_accounts', {
+  id: text('id').primaryKey(),
+  orgId: text('org_id').notNull().references(() => organizations.id),
+  /** "0x" + 40 hex: the account at NEAR Intents. */
+  accountId: text('account_id').notNull(),
+  /** The passkey that controls it. Revoking the passkey does not close the account: only that passkey can ever move what is in it. */
+  credentialId: text('credential_id').notNull().references(() => passkeyCredentials.id),
+  /** The passkey's public key (33-byte compressed P-256, base64), as it was when the account was opened. */
+  publicKey: text('public_key').notNull(),
+  rpId: text('rp_id').notNull(),
+  /** [{ chain, chainLabel, address, coins }]: the permanent addresses, as the route gave them and Splash checked them. */
+  addresses: jsonb('addresses').notNull().default(sql`'[]'::jsonb`),
+  openedBy: text('opened_by').notNull().references(() => users.id),
+  /** The one key change in flight on this account (migration 0090), and until when it holds. */
+  keyChangeKeyId: text('key_change_key_id'),
+  keyChangeUntil: timestamp('key_change_until', { withTimezone: true }),
+  ...timestamps,
+}, (table) => [
+  uniqueIndex('receiving_accounts_org_unique').on(table.orgId),
+  uniqueIndex('receiving_accounts_account_unique').on(table.accountId),
+]);
+
+/**
+ * The passkeys that can move money out of a receiving account (migration
+ * 0090). Every key on the account can move the money alone; the contract,
+ * not this table, says which keys are on it.
+ */
+export const receivingAccountKeys = pgTable('receiving_account_keys', {
+  id: text('id').primaryKey(),
+  orgId: text('org_id').notNull().references(() => organizations.id),
+  accountId: text('account_id').notNull(),
+  userId: text('user_id').notNull().references(() => users.id),
+  credentialId: text('credential_id').notNull().references(() => passkeyCredentials.id),
+  /** 33-byte compressed P-256, base64, as Splash stores passkeys. */
+  publicKey: text('public_key').notNull(),
+  /** "p256:…", as NEAR Intents writes the key. */
+  keyText: text('key_text').notNull(),
+  /** requested (asked for, not on the account), active (on it), removed (taken off it, or a request withdrawn). */
+  status: text('status').notNull(),
+  /** The change being signed or sent: { action, payload, approverKeyId, approverUserId, preparedAt, sentAt?, txHash?, failure? }. */
+  change: jsonb('change'),
+  requestedAt: timestamp('requested_at', { withTimezone: true }),
+  addedAt: timestamp('added_at', { withTimezone: true }),
+  addedBy: text('added_by').references(() => users.id),
+  removedAt: timestamp('removed_at', { withTimezone: true }),
+  removedBy: text('removed_by').references(() => users.id),
+  ...timestamps,
+}, (table) => [
+  uniqueIndex('receiving_account_keys_key_unique').on(table.accountId, table.keyText),
+  index('receiving_account_keys_org_idx').on(table.orgId),
+]);
+
 export const walletDeposits = pgTable('wallet_deposits', {
   id: text('id').primaryKey(),
   orgId: text('org_id').notNull().references(() => organizations.id),
@@ -2186,7 +2252,7 @@ export const kytScreenings = pgTable('kyt_screenings', {
   chain: text('chain').notNull(),
   address: text('address').notNull(),
   txRef: text('tx_ref'),
-  /** elliptic | chainalysis_sanctions | sandbox | none */
+  /** elliptic | chainalysis_sanctions | ofac_sdn | sandbox | none */
   provider: text('provider').notNull(),
   /** CLEAR | REVIEW | BLOCK, or null: unscreened. */
   verdict: text('verdict'),
@@ -3038,3 +3104,29 @@ export const approvalNotices = pgTable('approval_notices', {
   uniqueIndex('approval_notices_once').on(table.subjectKind, table.subjectId, table.step, table.userId),
   index('approval_notices_user_idx').on(table.orgId, table.userId, table.createdAt),
 ]);
+
+/**
+ * Splash's copy of the digital-currency addresses on OFAC's SDN list
+ * (migration 0091, lib/server/sanctions-list.ts). Public data, refreshed daily.
+ */
+export const sanctionedAddresses = pgTable('sanctioned_addresses', {
+  /** The address as compared (lib/compliance/ofac-sdn.ts sanctionsKey). */
+  key: text('key').primaryKey(),
+  address: text('address').notNull(),
+  coin: text('coin').notNull(),
+  entryUid: text('entry_uid').notNull(),
+  name: text('name').notNull(),
+  list: text('list').notNull(),
+  publishedOn: text('published_on').notNull(),
+  ...timestamps,
+}, (table) => [index('sanctioned_addresses_list_idx').on(table.list)]);
+
+/** When each sanctions list was last read whole. Stale after 48 hours. */
+export const sanctionsListRefreshes = pgTable('sanctions_list_refreshes', {
+  list: text('list').primaryKey(),
+  publishedOn: text('published_on').notNull(),
+  sha256: text('sha256').notNull(),
+  addressCount: integer('address_count').notNull(),
+  refreshedAt: timestamp('refreshed_at', { withTimezone: true }).notNull(),
+  ...timestamps,
+});

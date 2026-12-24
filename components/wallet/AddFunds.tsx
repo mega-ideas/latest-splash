@@ -1,20 +1,31 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { Check, Clock3, ExternalLink } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import Image from 'next/image';
+import { Clock3, ExternalLink, Landmark } from 'lucide-react';
 
 import { call, errorText } from '@/components/transfer/api';
 import { Field, PrimaryButton, QuietButton, Segmented, SelectInput, TextInput } from '@/components/transfer/ui';
+import { isEvmBurnChain } from '@/lib/funding/cctp-evm-burn';
 import { formatUsdc } from '@/lib/fees/copy';
-import { Address, Card, CopyButton, Note, newKey } from './parts';
+import CctpTopUp, { type CctpBurnPlan } from './CctpTopUp';
+import NearTopUp from './NearTopUp';
+import ReceivingAccount from './ReceivingAccount';
+import { DeclarationFields, EMPTY_DECLARATION, declarationBody, declarationReady } from './FundingDeclaration';
+import { Address, Card, CopyButton, Note, Pill, newKey } from './parts';
+import { FailDetail, FailToast, SuccessMark, SuccessToast } from './SuccessToast';
 import type { FundingOptions } from './types';
 
-type Channel = 'provider' | 'wallet' | 'cctp';
+type Channel = 'provider' | 'wallet' | 'cctp' | 'near';
 type QuoteLine = { payee: string; label: string; amountMinor: string };
-type FundingQuote = { arrivesMinMinor: string; lines: QuoteLine[]; expiresAt: string | null; sandbox: boolean };
+type FundingQuote = { arrivesMinMinor: string; lines: QuoteLine[]; expiresAt: string | null; sandbox: boolean; detail?: { wait?: string; burn?: CctpBurnPlan | null } | null };
 type Intent = {
   id: string;
   status: string;
+  channel?: string;
+  sourceChain?: string | null;
+  amountMinor?: string;
+  quote?: FundingQuote | null;
   destination: string;
   instructions: { kind?: string; next?: { kind?: string; url?: string; reference?: string; note?: string }; sandbox?: boolean } | null;
   progress?: { expectedMinMinor: string; clearedMinor: string; heldMinor: string };
@@ -44,18 +55,30 @@ function safeLink(url: string | undefined): string | null {
  */
 export default function AddFunds({ funding, canAdd, onChanged }: { funding: FundingOptions; canAdd: boolean; onChanged: () => void }) {
   const providers = funding.channels.provider;
-  const [channel, setChannel] = useState<Channel>('provider');
+  // A Sui wallet first: it is the way in that needs nothing set up (Jade, 19 Dec 2026).
+  const [channel, setChannel] = useState<Channel>('wallet');
+  const [nearWay, setNearWay] = useState<'once' | 'keep'>('once');
   const [providerId, setProviderId] = useState(providers.find((p) => p.available)?.id ?? providers[0]?.id ?? '');
   const provider = providers.find((p) => p.id === providerId) ?? null;
   const [method, setMethod] = useState<'bank' | 'card'>('bank');
   const [sourceId, setSourceId] = useState('');
-  const [chain, setChain] = useState(funding.channels.cctp.chains[0]?.chain ?? '');
+  const [chain, setChain] = useState(funding.channels.cctp.chains.find((c) => isEvmBurnChain(c.chain))?.chain ?? '');
   const [speed, setSpeed] = useState<'standard' | 'fast'>('standard');
   const [amount, setAmount] = useState('');
   const [quote, setQuote] = useState<FundingQuote | null>(null);
   const [intent, setIntent] = useState<Intent | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [declaration, setDeclaration] = useState(EMPTY_DECLARATION);
+  const [landed, setLanded] = useState<string | null>(null);
+  const closeLanded = useCallback(() => setLanded(null), []);
+  const [failed, setFailed] = useState(false);
+  const [why, setWhy] = useState(false);
+  const seeFailure = useCallback(() => { setFailed(false); setWhy(true); }, []);
+  const closeWhy = useCallback(() => setWhy(false), []);
+  const failTold = useRef(false);
+  // Chains Splash can follow from start to finish. USDC from Solana comes through the receiving account instead (Sky, 19 Dec 2026).
+  const cctpChains = funding.channels.cctp.chains.filter((c) => isEvmBurnChain(c.chain));
   // One key per attempt: a retry after a dropped answer is the same top-up, never a second one.
   const key = useRef<string | null>(null);
   const arrived = useRef(false);
@@ -76,7 +99,13 @@ export default function AddFunds({ funding, canAdd, onChanged }: { funding: Fund
       setIntent(answer.body.intent);
       if (answer.body.intent.status === 'arrived' && !arrived.current) {
         arrived.current = true;
+        const got = answer.body.intent.progress?.clearedMinor ?? answer.body.intent.amountMinor;
+        if (got) setLanded(`${formatUsdc(BigInt(got))} USDC`);
         onChanged();
+      }
+      if (['failed', 'expired'].includes(answer.body.intent.status) && !failTold.current) {
+        failTold.current = true;
+        setFailed(true);
       }
     },
     [onChanged],
@@ -94,6 +123,9 @@ export default function AddFunds({ funding, canAdd, onChanged }: { funding: Fund
     setError(null);
     key.current = null;
     arrived.current = false;
+    failTold.current = false;
+    setFailed(false);
+    setWhy(false);
   }
 
   async function showQuote() {
@@ -114,7 +146,7 @@ export default function AddFunds({ funding, canAdd, onChanged }: { funding: Fund
     if (!quote || !key.current) return;
     setBusy(true);
     setError(null);
-    const answer = await call<{ intent?: Intent; quote?: FundingQuote }>('/api/wallet/funding/intents', { key: key.current, body: { ...route(), amount: amount.trim(), acceptedArrivesMinMinor: quote.arrivesMinMinor } });
+    const answer = await call<{ intent?: Intent; quote?: FundingQuote }>('/api/wallet/funding/intents', { key: key.current, body: { ...route(), amount: amount.trim(), acceptedArrivesMinMinor: quote.arrivesMinMinor, declaration: declarationBody(declaration) } });
     setBusy(false);
     if (!answer.ok || !answer.body?.intent) {
       // A worse quote than the one shown comes back to look at; nothing was made.
@@ -131,14 +163,24 @@ export default function AddFunds({ funding, canAdd, onChanged }: { funding: Fund
     <Card id="top-up" title="Add funds">
       {!canAdd ? <Note tone="warn">Viewers cannot add funds. Ask an owner.</Note> : (
         <div className="space-y-4">
-          <Segmented
-            label="How to add funds"
-            value={channel}
-            onChange={(c) => { setChannel(c); reset(); }}
-            options={[{ value: 'provider', label: 'Bank or card' }, { value: 'wallet', label: 'Sui wallet' }, { value: 'cctp', label: 'Another chain' }]}
-          />
+          <WaysIn funding={funding} cctpLabels={cctpChains.map((c) => c.label)} value={channel} onChange={(c) => { setChannel(c); reset(); }} />
+          <Note>Everything lands as USDC on Sui. Any route&rsquo;s fee is shown before you send.</Note>
 
-          {channel === 'wallet' ? <WalletDeposit funding={funding} onChanged={onChanged} /> : (
+          {channel === 'wallet' ? <WalletDeposit funding={funding} onChanged={onChanged} /> : channel === 'near' ? (
+            <div className="space-y-3">
+              {funding.channels.receiving?.enabled ? (
+                <Segmented
+                  label="Which address"
+                  value={nearWay}
+                  onChange={setNearWay}
+                  options={[{ value: 'once', label: 'One payment' }, { value: 'keep', label: 'Receiving account' }]}
+                />
+              ) : null}
+              {nearWay === 'keep' && funding.channels.receiving?.enabled
+                ? <ReceivingAccount origins={funding.channels.near?.origins ?? []} onChanged={onChanged} />
+                : <NearTopUp origins={funding.channels.near?.origins ?? []} onChanged={onChanged} />}
+            </div>
+          ) : (
             <div className="space-y-3">
               {channel === 'provider' ? (
                 <div className="grid gap-3 sm:grid-cols-3">
@@ -164,7 +206,7 @@ export default function AddFunds({ funding, canAdd, onChanged }: { funding: Fund
                 <div className="grid gap-3 sm:grid-cols-2">
                   <Field label="Send from" htmlFor="af-chain">
                     <SelectInput id="af-chain" value={chain} onChange={(e) => { setChain(e.target.value); reset(); }}>
-                      {funding.channels.cctp.chains.map((c) => <option key={c.chain} value={c.chain}>{c.label}</option>)}
+                      {cctpChains.map((c) => <option key={c.chain} value={c.chain}>{c.label}</option>)}
                     </SelectInput>
                   </Field>
                   <Field label="Speed" htmlFor="af-speed">
@@ -193,17 +235,30 @@ export default function AddFunds({ funding, canAdd, onChanged }: { funding: Fund
                       <p className="mt-2 text-[13px] text-[#326273]">Any fee here is the {channel === 'cctp' ? 'network’s' : 'funding partner’s'} own. Splash adds none to a top-up.{quote.sandbox ? ' This quote is from a sandbox.' : ''}</p>
                     </div>
                   ) : null}
+                  {quote ? <DeclarationFields id="af-decl" business={null} value={declaration} onChange={setDeclaration} /> : null}
                   {error ? <Note tone="error">{error}</Note> : null}
                   <div className="flex flex-wrap gap-2">
                     {quote ? (
                       <>
-                        <PrimaryButton type="button" disabled={busy} onClick={() => void start()}>{busy ? 'Starting…' : 'Start this top-up'}</PrimaryButton>
+                        <PrimaryButton type="button" disabled={busy || !declarationReady(declaration)} onClick={() => void start()}>{busy ? 'Starting…' : 'Start this top-up'}</PrimaryButton>
                         <QuietButton type="button" onClick={() => setQuote(null)}>Change</QuietButton>
                       </>
                     ) : (
                       <PrimaryButton type="button" disabled={busy || !valid || noSource || (channel === 'provider' && (!provider?.available || !sourceId))} onClick={() => void showQuote()}>{busy ? 'Getting the quote…' : 'Get a quote'}</PrimaryButton>
                     )}
                   </div>
+                </>
+              ) : intent.channel === 'cctp' && intent.quote?.detail?.burn && intent.status !== 'arrived' ? (
+                <>
+                  <CctpTopUp
+                    intentId={intent.id}
+                    destination={intent.destination}
+                    chainLabel={funding.channels.cctp.chains.find((c) => c.chain === intent.sourceChain)?.label ?? 'the other chain'}
+                    wait={intent.quote.detail.wait ?? null}
+                    burn={intent.quote.detail.burn}
+                    onArrived={() => void poll(intent.id)}
+                  />
+                  <QuietButton type="button" onClick={reset}>Start over</QuietButton>
                 </>
               ) : (
                 <IntentProgress intent={intent} onAnother={reset} />
@@ -212,7 +267,83 @@ export default function AddFunds({ funding, canAdd, onChanged }: { funding: Fund
           )}
         </div>
       )}
+      <SuccessToast open={landed !== null} title="Top-up successful" line="In your Splash Wallet, ready to pay with." amount={landed ?? ''} onClose={closeLanded} />
+      <FailToast open={failed} line="This top-up did not complete. Nothing was taken from your wallet here." onRetry={reset} onSee={seeFailure} />
+      <FailDetail
+        open={why}
+        lead={intent?.status === 'expired' ? 'This top-up ran out of time before any money arrived for it. Nothing was taken.' : 'This top-up was stopped before it completed. Nothing arrived in your Splash Wallet for it.'}
+        rows={[
+          { label: 'Top-up', value: intent?.amountMinor ? `${formatUsdc(BigInt(intent.amountMinor))} USDC` : 'Not set', mono: true },
+          { label: 'Sent from', value: intent?.channel === 'cctp' ? (funding.channels.cctp.chains.find((c) => c.chain === intent.sourceChain)?.label ?? 'Another chain') : 'Bank or card' },
+          { label: 'Ended as', value: intent?.status === 'expired' ? 'Ran out of time' : 'Did not complete' },
+          { label: 'Arrived so far', value: `${formatUsdc(BigInt(intent?.progress?.clearedMinor ?? '0'))} USDC`, mono: true },
+          { label: 'Charged by Splash', value: 'Nothing' },
+        ]}
+        onClose={closeWhy}
+        onRetry={reset}
+      />
     </Card>
+  );
+}
+
+type Way = { value: Channel; title: string; line: string; logos: string[]; off: boolean };
+
+/**
+ * The ways in as one card each (Jade). A radio group: one is chosen, arrow
+ * keys move between them, and a way that is not open (Bank or card with no
+ * partner available) says Coming and cannot be chosen. Every line is read
+ * from what the server offers, never written in twice.
+ */
+function WaysIn({ funding, cctpLabels, value, onChange }: { funding: FundingOptions; cctpLabels: string[]; value: Channel; onChange: (c: Channel) => void }) {
+  const nearLabels = Array.from(new Set((funding.channels.near?.origins ?? []).map((o) => o.label)));
+  const providerOpen = funding.channels.provider.some((p) => p.available);
+  const ways: Way[] = [
+    { value: 'wallet', title: 'Sui wallet', line: 'USDC on Sui, from any Sui wallet or exchange.', logos: ['/jade/logo-sui.png'], off: false },
+    { value: 'cctp', title: 'Another chain', line: cctpLabels.length > 0 ? `USDC on ${cctpLabels.join(', ')}, moved by Circle.` : 'USDC on another chain, moved by Circle.', logos: ['/jade/coin-eth.png', '/jade/logo-base.png', '/jade/logo-arbitrum.png'], off: cctpLabels.length === 0 },
+    ...(funding.channels.near?.enabled ? [{ value: 'near' as const, title: 'Other coins', line: nearLabels.length > 0 ? `${nearLabels.join(', ')}. Turned into USDC on the way in.` : 'Turned into USDC on the way in.', logos: ['/jade/coin-tron.png', '/jade/logo-solana.png'], off: false }] : []),
+    { value: 'provider', title: 'Bank or card', line: 'Through a funding partner.', logos: [], off: !providerOpen },
+  ];
+  const open = ways.filter((w) => !w.off);
+  function move(event: KeyboardEvent<HTMLButtonElement>) {
+    const step = event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1 : event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? -1 : 0;
+    if (!step || open.length === 0) return;
+    event.preventDefault();
+    const at = open.findIndex((w) => w.value === value);
+    const next = open[(at + step + open.length) % open.length];
+    onChange(next.value);
+    document.getElementById(`way-${next.value}`)?.focus();
+  }
+  return (
+    <div role="radiogroup" aria-label="How to add funds" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      {ways.map((w) => {
+        const chosen = w.value === value;
+        return (
+          <button
+            key={w.value}
+            id={`way-${w.value}`}
+            type="button"
+            role="radio"
+            aria-checked={chosen}
+            aria-disabled={w.off}
+            tabIndex={chosen ? 0 : -1}
+            onClick={() => { if (!w.off) onChange(w.value); }}
+            onKeyDown={move}
+            className="jade-choice min-h-11"
+          >
+            <span className="flex items-center justify-between gap-2">
+              <span className="flex items-center">
+                {w.logos.length > 0
+                  ? w.logos.map((src) => <Image key={src} src={src} alt="" width={24} height={24} className="-mr-1.5 rounded-full border-2 border-white" />)
+                  : <Landmark className="h-6 w-6 text-[var(--ink-faint)]" aria-hidden="true" />}
+              </span>
+              {w.off ? <Pill tone="wait">Coming</Pill> : null}
+            </span>
+            <span className="text-base font-extrabold text-[var(--ink-outline)]">{w.title}</span>
+            <span className="text-[13px] leading-5 text-[var(--ink-body)]">{w.line}</span>
+          </button>
+        );
+      })}
+    </div>
   );
 }
 
@@ -223,12 +354,14 @@ function IntentProgress({ intent, onAnother }: { intent: Intent; onAnother: () =
   const link = next?.kind === 'redirect' ? safeLink(next.url) : null;
   return (
     <div className="space-y-3 rounded-xl border border-[#326273]/15 bg-white p-4" aria-live="polite">
-      <div className="flex items-center gap-3">
-        <span className={`flex h-10 w-10 items-center justify-center rounded-lg ${done ? 'bg-[var(--ok-bg)] text-[#145d6a]' : dead ? 'bg-[var(--error-bg)] text-[var(--error)]' : 'bg-[var(--warn-bg)] text-[var(--warn-ink)]'}`}>
-          {done ? <Check className="h-5 w-5" aria-hidden="true" /> : <Clock3 className="h-5 w-5" aria-hidden="true" />}
-        </span>
+      <div className={`flex items-center gap-3 ${done ? 'flex-row-reverse justify-between' : ''}`}>
+        {done ? <SuccessMark /> : (
+          <span className={`flex h-10 w-10 items-center justify-center rounded-lg ${dead ? 'bg-[var(--error-bg)] text-[var(--error)]' : 'bg-[var(--warn-bg)] text-[var(--warn-ink)]'}`}>
+            <Clock3 className="h-5 w-5" aria-hidden="true" />
+          </span>
+        )}
         <p className="text-sm font-bold text-[#0c3e48]">
-          {done ? 'Your funds have arrived' : dead ? 'This top-up did not complete' : intent.status === 'arriving' ? 'Funds are arriving and being checked' : 'Waiting for your funds'}
+          {done ? 'It is in your Splash Wallet' : dead ? 'This top-up did not complete' : intent.status === 'arriving' ? 'Funds are arriving and being checked' : 'Waiting for your funds'}
         </p>
       </div>
       {!done && !dead ? (

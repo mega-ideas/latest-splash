@@ -27,6 +27,9 @@ export function quoteInputFrom(body: Record<string, unknown>): QuoteInput | null
     fromDecimals: Number.isInteger(decimals) ? decimals : undefined,
     amountIn: text(body.amountIn, 42),
     route: text(body.route),
+    refundTo: text(body.refundTo, 64),
+    fromReceiving: body.fromReceiving === true ? true : undefined,
+    originTxIds: body.fromReceiving === true && Array.isArray(body.originTxIds) ? body.originTxIds.slice(0, 6).map((v) => (typeof v === 'string' ? v.trim().slice(0, 130) : '')) : undefined,
     slippageBps: body.slippageBps === undefined ? undefined : Number.isInteger(slippage) ? slippage : -1,
   };
 }
@@ -42,5 +45,6 @@ export function intentInputFrom(body: Record<string, unknown>, input: { userId: 
     transferRef: text(body.transferRef),
     sourceId: text(body.sourceId),
     acceptedArrivesMinMinor: text(body.acceptedArrivesMinMinor, 32),
+    declaration: body.declaration ?? null,
   };
 }

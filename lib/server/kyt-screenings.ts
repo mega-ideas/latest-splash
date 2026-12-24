@@ -12,7 +12,7 @@
  */
 import { randomUUID } from 'node:crypto';
 
-import { and, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, inArray } from 'drizzle-orm';
 
 import { kytScreenings } from '../db/schema.ts';
 import {
@@ -109,7 +109,7 @@ export async function stickyBlock(db: DrizzleDb, orgId: string, chain: string, a
   const [row] = await db
     .select()
     .from(kytScreenings)
-    .where(and(eq(kytScreenings.orgId, orgId), eq(kytScreenings.chain, chain), eq(kytScreenings.address, address), eq(kytScreenings.provider, 'chainalysis_sanctions'), eq(kytScreenings.verdict, 'BLOCK')))
+    .where(and(eq(kytScreenings.orgId, orgId), eq(kytScreenings.chain, chain), eq(kytScreenings.address, address), inArray(kytScreenings.provider, ['chainalysis_sanctions', 'ofac_sdn']), eq(kytScreenings.verdict, 'BLOCK')))
     .orderBy(desc(kytScreenings.createdAt))
     .limit(1);
   return row ?? null;

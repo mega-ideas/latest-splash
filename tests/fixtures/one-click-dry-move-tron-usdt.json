@@ -1,0 +1,52 @@
+{
+  "_source": "POST https://1click.chaindefuser.com/v0/quote on 2026-12-19, no key. The account is a throwaway made for this request; its key was never stored.",
+  "_request": {
+    "dry": true,
+    "swapType": "EXACT_INPUT",
+    "slippageTolerance": 50,
+    "originAsset": "nep141:tron-d28a265909efecdcee7c5028585214ea0b96f015.omft.near",
+    "depositType": "INTENTS",
+    "destinationAsset": "nep141:sui-c1b81ecaf27933252d31a963bc5e9458f13c18ce.omft.near",
+    "amount": "1000000000",
+    "refundTo": "0xb75399cb5a06e64807d3e9a5da8cbe2137aa1f51",
+    "refundType": "INTENTS",
+    "recipient": "0x00ea18889868519abd2f238966cab9875750bb2859ed3a34debec37781520138",
+    "recipientType": "DESTINATION_CHAIN",
+    "deadline": "2026-12-19T01:10:33.960Z"
+  },
+  "quote": {
+    "amountIn": "1000000000",
+    "amountInFormatted": "1000.0",
+    "amountInUsd": "999.229000000000",
+    "minAmountIn": "1000000000",
+    "amountOut": "997877956",
+    "amountOutFormatted": "997.877956",
+    "amountOutUsd": "997.517722057884",
+    "minAmountOut": "992888566",
+    "timeEstimate": 27,
+    "refundFee": "0",
+    "withdrawFee": "20000"
+  },
+  "quoteRequest": {
+    "dry": true,
+    "depositMode": "SIMPLE",
+    "swapType": "EXACT_INPUT",
+    "slippageTolerance": 50,
+    "originAsset": "nep141:tron-d28a265909efecdcee7c5028585214ea0b96f015.omft.near",
+    "depositType": "INTENTS",
+    "destinationAsset": "nep141:sui-c1b81ecaf27933252d31a963bc5e9458f13c18ce.omft.near",
+    "amount": "1000000000",
+    "refundTo": "0xb75399cb5a06e64807d3e9a5da8cbe2137aa1f51",
+    "refundType": "INTENTS",
+    "recipient": "0x00ea18889868519abd2f238966cab9875750bb2859ed3a34debec37781520138",
+    "recipientType": "DESTINATION_CHAIN",
+    "deadline": "2026-12-19T01:10:33.960Z",
+    "confidentiality": "public",
+    "quoteWaitingTimeMs": 0,
+    "insured": false,
+    "appFees": []
+  },
+  "signature": "ed25519:2kYs3L2p3znErC79DiZeuBK8MFqGWpGtstpv7Uk7vW9yP93p8cDMfQwR7W3SboK4ztTgSxg2bUy3L8aF62quC8L1",
+  "timestamp": "2026-12-19T00:50:34.954Z",
+  "correlationId": "321503bb-34bc-4439-bdcd-d89891e0c0e5"
+}

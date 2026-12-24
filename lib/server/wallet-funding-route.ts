@@ -9,6 +9,10 @@ import 'server-only';
 
 import { NextResponse } from 'next/server';
 
+import { kybGateEnabled, readOrgKybState } from '@/lib/compliance/org-kyb';
+import type { KybLifecycleState } from '@/lib/compliance/kyb-state';
+import { fundingChannelAccess } from '@/lib/funding/access';
+import type { FundingChannel } from '@/lib/funding/wallet-funding';
 import { fundingDepsFor } from '@/lib/server/wallet-funding-deps';
 import type { FundingDeps } from '@/lib/server/wallet-funding';
 import { limitWalletRequests, NO_STORE, walletRoute, type WalletRoute } from '@/lib/server/wallet-route';
@@ -33,6 +37,26 @@ export async function fundingRoute(request: Request): Promise<{ funding: Funding
 export function requireFundingOwner(f: FundingRoute, what: string): Response | null {
   if (f.route.authority.role === 'OWNER') return null;
   return NextResponse.json({ error: `Only an owner can ${what}.`, code: 'owner_only' }, { status: 403, headers: NO_STORE });
+}
+
+/**
+ * May this business add money this way at its verification level
+ * (lib/funding/access.ts)? Nothing is quoted or opened before verification.
+ * It follows the money gate (FEATURE_KYB_GATE) like every other money route:
+ * with the gate off nothing is locked. A state that cannot be read is treated
+ * as not verified.
+ */
+export async function requireFundingChannel(f: FundingRoute, channel: FundingChannel): Promise<Response | null> {
+  if (!kybGateEnabled()) return null;
+  let state: KybLifecycleState;
+  try {
+    state = await readOrgKybState(f.route.orgId);
+  } catch {
+    state = 'REGISTERED';
+  }
+  const access = fundingChannelAccess(state, channel);
+  if (access.allowed) return null;
+  return NextResponse.json({ error: access.reason, code: 'kyb_not_active', kybState: state, channel }, { status: 403, headers: NO_STORE });
 }
 
 export async function limitFunding(f: FundingRoute): Promise<Response | null> {

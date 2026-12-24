@@ -1,5 +1,6 @@
 'use client';
 
+import Image from 'next/image';
 import Link from 'next/link';
 import { ArrowDownToLine, ArrowRight, ArrowUpFromLine, ShieldCheck } from 'lucide-react';
 
@@ -30,43 +31,66 @@ export default function BalanceCard({ overview, actions }: { overview: Overview;
   const b = overview.balance;
   const unknown = Boolean(b?.holdsUnknown);
   const held = b && !unknown ? BigInt(b.heldMinor) : 0n;
+  const total = b ? BigInt(b.usdcMinor) : 0n;
+  const available = b ? BigInt(b.availableMinor) : 0n;
+  // The bars show each part's share of what is in the wallet; an empty wallet shows two empty bars.
+  const share = (part: bigint) => (total > 0n ? `${Math.min(100, Number((part * 100n) / total))}%` : '0%');
+  const [whole, cents] = (b ? formatUsdc(total) : '').split('.');
   return (
-    <section className="dash-block dash-block-accent p-4 sm:p-5" aria-labelledby="balance-title">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h2 id="balance-title" className="dash-kicker">Splash Wallet balance</h2>
-          <p className="mt-2 font-mono text-3xl font-bold tabular-nums text-[#0c3e48]">
-            {b ? formatUsdc(BigInt(b.availableMinor)) : 'Not available'}
-            {b ? <span className="ml-2 text-sm font-medium text-[#326273]">USDC to spend</span> : null}
-          </p>
-        </div>
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-[#6FB4A0]/15 px-3 py-1.5 text-[12px] font-semibold text-[#0c3e48]">
-          <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-          Held by your business
+    <section className="jade-balance p-4 sm:p-6" aria-labelledby="balance-title">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 id="balance-title" className="jade-balance-label inline-flex items-center gap-2 text-sm font-bold">Splash Wallet balance</h2>
+        <span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-black/20 px-3 py-1 text-[13px] font-bold">
+          <Image src="/jade/coin-usdc.png" alt="" width={18} height={18} className="rounded-full" />
+          USDC on
+          <Image src="/jade/logo-sui.png" alt="" width={18} height={18} />
+          Sui
         </span>
       </div>
-      {overview.balanceError ? <div className="mt-3"><Note tone="error">{overview.balanceError}</Note></div> : null}
+      <p className="jade-balance-big mt-4 tabular-nums">
+        {b ? <>{whole}{cents ? <span className="jade-dec">.{cents}</span> : null}<span className="ml-2 align-baseline text-lg font-bold tracking-normal text-[var(--mint-slab)]">USDC</span></> : 'Not available'}
+      </p>
+      {overview.balanceError ? <div className="mt-3 rounded-xl bg-white"><Note tone="error">{overview.balanceError}</Note></div> : null}
       {b ? (
-        <dl className="mt-3 grid gap-x-6 gap-y-1 text-[13px] tabular-nums text-[#326273] sm:grid-cols-2">
-          <div className="flex justify-between gap-3"><dt>In the wallet</dt><dd className="font-mono font-semibold text-[#0c3e48]">{formatUsdc(BigInt(b.usdcMinor))} USDC</dd></div>
-          {unknown ? (
-            <div className="flex justify-between gap-3"><dt>On hold</dt><dd className="font-semibold text-[#0c3e48]">Could not be checked</dd></div>
-          ) : (
-            <div className="flex justify-between gap-3"><dt>On hold, not spent</dt><dd className="font-mono font-semibold text-[#0c3e48]">{formatUsdc(held)} USDC</dd></div>
-          )}
+        <dl className="mt-4 grid gap-3 sm:grid-cols-2">
+          <div className="jade-tile px-4 py-3">
+            <dt className="text-sm font-bold">To spend</dt>
+            <dd>
+              <p className="mt-1.5 font-mono text-2xl font-semibold tabular-nums">{formatUsdc(BigInt(b.availableMinor))}<span className="ml-1 text-xs text-[var(--ink-faint)]">USDC to spend</span></p>
+              <div className="jade-bar mt-2" aria-hidden="true"><i style={{ width: share(available) }} /></div>
+              <p className="mt-1.5 text-[12.5px] text-[var(--ink-faint)]">Ready to send now.</p>
+            </dd>
+          </div>
+          <div className="jade-tile jade-tile-held px-4 py-3">
+            {unknown ? (
+              <>
+                <dt className="text-sm font-bold">On hold</dt>
+                <dd className="mt-1.5 text-sm font-semibold">Could not be checked</dd>
+              </>
+            ) : (
+              <>
+                <dt className="text-sm font-bold">On hold, not spent</dt>
+                <dd>
+                  <p className="mt-1.5 font-mono text-2xl font-semibold tabular-nums">{formatUsdc(held)}<span className="ml-1 text-xs text-[var(--ink-sub)]">USDC</span></p>
+                  <div className="jade-bar mt-2" aria-hidden="true"><i style={{ width: share(held) }} /></div>
+                  <p className="mt-1.5 text-[12.5px] font-semibold text-[var(--warn-ink)]">{held > 0n ? 'Screened first; not spent until it clears.' : 'Nothing on hold.'}</p>
+                </dd>
+              </>
+            )}
+          </div>
         </dl>
       ) : null}
       {unknown ? (
-        <p className="mt-2 text-[13px] leading-5 text-[#326273]">Money on hold could not be checked just now, so nothing is offered to spend. Try again shortly.</p>
+        <p className="mt-3 text-[13px] leading-5 text-[var(--jade-mist)]">Money on hold could not be checked just now, so nothing is offered to spend. Try again shortly.</p>
       ) : null}
       {held > 0n ? (
-        <p className="mt-2 text-[13px] leading-5 text-[#326273]">
+        <p className="mt-3 text-[13px] leading-5 text-[var(--jade-mist)]">
           Money that arrives is screened first. Held money is not spent until it clears.{' '}
-          <a href="#funding-history" className="font-semibold text-[var(--info)] underline underline-offset-2">See why</a>
+          <a href="#funding-history" className="font-semibold text-[var(--mint-bright)] underline underline-offset-2">See why</a>
         </p>
       ) : null}
       {overview.wallet ? (
-        <div className="mt-4 rounded-xl bg-[#F6F0ED]/70 p-3">
+        <div className="mt-4 rounded-xl bg-white p-3 text-[var(--ink-text)]">
           <p className="text-[12px] font-semibold text-[#326273]">Wallet address on Sui</p>
           <div className="mt-1 flex items-center gap-2">
             <Address value={overview.wallet} />
@@ -82,12 +106,16 @@ export default function BalanceCard({ overview, actions }: { overview: Overview;
           <Link href="/dashboard/transfer" className={PHONE_ACTION}><ArrowRight className="h-5 w-5" aria-hidden="true" />Send</Link>
         </div>
       ) : (
-        <div className="mt-4 flex flex-wrap gap-2">
-          {actions.addFunds ? <a href="#top-up" className="dash-btn inline-flex min-h-11 items-center !px-4 !py-2 !text-[13px]"><ArrowDownToLine className="h-4 w-4" aria-hidden="true" />Add funds</a> : null}
-          {actions.withdraw ? <a href="#withdraw" className="dash-btn-ghost inline-flex min-h-11 items-center !px-4 !py-2 !text-[13px]"><ArrowUpFromLine className="h-4 w-4" aria-hidden="true" />Withdraw to your bank</a> : null}
-          <Link href="/dashboard/transfer" className="dash-btn-ghost inline-flex min-h-11 items-center !px-4 !py-2 !text-[13px]">Send a payment<ArrowRight className="h-4 w-4" aria-hidden="true" /></Link>
+        <div className="mt-4 flex flex-wrap gap-2.5">
+          {actions.addFunds ? <a href="#top-up" className="dash-btn dash-btn-gold inline-flex min-h-11 items-center !px-4 !py-2 !text-[14px]"><ArrowDownToLine className="h-4 w-4" aria-hidden="true" />Add funds</a> : null}
+          {actions.withdraw ? <a href="#withdraw" className="jade-on-dark inline-flex min-h-11 items-center gap-2 px-4 py-2 text-[14px]"><ArrowUpFromLine className="h-4 w-4" aria-hidden="true" />Withdraw to your bank</a> : null}
+          <Link href="/dashboard/transfer" className="jade-on-dark inline-flex min-h-11 items-center gap-2 px-4 py-2 text-[14px]">Send a payment<ArrowRight className="h-4 w-4" aria-hidden="true" /></Link>
         </div>
       )}
+      <p className="mt-4 flex items-center gap-2 text-[13px] text-[var(--mint-slab)]">
+        <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+        Held by your business. Splash has no key to it.
+      </p>
     </section>
   );
 }

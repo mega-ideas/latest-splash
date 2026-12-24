@@ -37,6 +37,7 @@ const nextConfig: NextConfig = {
     localPatterns: [
       { pathname: "/cinematic/**", search: "" },
       { pathname: "/isometric/**", search: "" },
+      { pathname: "/jade/**", search: "" },
       { pathname: "/partners/**", search: "" },
       { pathname: "/splash-main-icon.png", search: "" },
     ],

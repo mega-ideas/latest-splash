@@ -136,14 +136,13 @@ test('suspended and rejected businesses get no allowance at all', () => {
   }
 });
 
-test('onboarding businesses: stablecoin and x402 open, USD-in and local payouts and treasury locked', () => {
+test('onboarding businesses: no lane is open until verification is finished (decision of 2026-12-19)', () => {
   for (const state of ['REGISTERED', 'KYB_SUBMITTED', 'KYB_PROVIDER_APPROVED', 'KYB_ADMIN_APPROVED']) {
-    assert.equal(laneAccess(state, 'STABLECOIN_WALLET').allowed, true);
-    assert.equal(laneAccess(state, 'X402').allowed, true);
-    assert.equal(laneAccess(state, 'FIAT_IN_USD').allowed, false);
-    assert.equal(laneAccess(state, 'FIAT_OUT_LOCAL').allowed, false);
-    assert.match(laneAccess(state, 'FIAT_OUT_LOCAL').reason, /unlock when your business is verified/);
-    assert.equal(laneAccess(state, 'TREASURY').allowed, false);
+    for (const lane of ['STABLECOIN_WALLET', 'X402', 'FIAT_IN_USD', 'FIAT_OUT_LOCAL', 'FUND_CROSS_CHAIN', 'TREASURY']) {
+      const access = laneAccess(state, lane);
+      assert.equal(access.allowed, false, `${state} ${lane}`);
+      assert.match(access.reason, /Finish setting up your account/, `${state} ${lane}`);
+    }
   }
 });
 

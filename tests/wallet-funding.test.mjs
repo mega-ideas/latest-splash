@@ -452,7 +452,7 @@ test('a wallet proof names the business, chain, address, nonce and expiry, and i
   assert.equal(walletProofMessage({ business: 'B', chain: 'SUI', address: 'A', nonce: 'N', expiresAt: T0 }).split('\n').length, 6);
 });
 
-test('a Solana wallet is proven with an ed25519 signature; an EVM wallet cannot be proven yet', async () => {
+test('a Solana wallet is proven with an ed25519 signature; an EVM wallet gets a message to sign, and a wrong signature proves nothing', async () => {
   const w = await world();
   const kp = new Ed25519Keypair();
   const address = toBase58(kp.getPublicKey().toRawBytes());
@@ -464,7 +464,11 @@ test('a Solana wallet is proven with an ed25519 signature; an EVM wallet cannot 
   assert.equal(v.ok, true, JSON.stringify(v));
   const evm = await addFundingSource(w.deps('acme'), 'u-owner', { kind: 'wallet', chain: 'EVM', address: '0x00000000000000000000000000000000000000Ab' });
   assert.equal(evm.ok, true);
-  assert.equal((await walletSourceChallenge(w.deps('acme'), evm.source.id)).code, 'proof_not_supported');
+  // EVM and Tron wallets are proven by signature too (tests/funding-near-origin.test.mjs proves one).
+  const evmCh = await walletSourceChallenge(w.deps('acme'), evm.source.id);
+  assert.equal(evmCh.ok, true, JSON.stringify(evmCh));
+  const wrong = await verifyWalletSource(w.deps('acme'), { userId: 'u', sourceId: evm.source.id, challengeId: evmCh.challenge.id, signature: `0x${'11'.repeat(64)}1b` });
+  assert.equal(wrong.code, 'bad_signature');
 });
 
 /* ── CCTP V2 deposits ──────────────────────────────────────────────────── */

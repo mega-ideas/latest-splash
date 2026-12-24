@@ -110,7 +110,7 @@ async function world({ verdict = 'CLEAR', sellerOffer = requiredV2(), sellerOk =
     const text = await readFile(new URL(`../drizzle/${file}`, import.meta.url), 'utf8');
     for (const s of text.split('--> statement-breakpoint')) if (s.trim()) await client.exec(s.trim());
   }
-  await client.exec(`INSERT INTO organizations (id, name) VALUES ('org_x', 'X Co'); INSERT INTO users (id, email, name) VALUES ('u_x', 'x@x.test', 'X');`);
+  await client.exec(`INSERT INTO organizations (id, name, kyb_lifecycle) VALUES ('org_x', 'X Co', 'ACTIVE'); INSERT INTO users (id, email, name) VALUES ('u_x', 'x@x.test', 'X');`);
 
   const landed = new Map();
   const calls = { sellerPaid: 0, consumed: 0, released: 0 };
@@ -189,13 +189,18 @@ test('an x402 payment: reserved with no fee, sent to the seller, confirmed from 
 
 test('x402 and wallet transfers share one allowance', async () => {
   const w = await world({ sellerOffer: requiredV2({ amount: parseUsdcMinor('2').toString() }) });
-  await reserveOutflow(w.db, {
-    orgId: 'org_x', kind: 'TRANSFER', supplierId: null, coinType: USDC,
-    principalMinor: parseUsdcMinor('4999'), feeMinor: 0n, senderAddress: BUYER, recipientAddress: PAYTO, feeAddress: null, nowMs: T0,
-  });
+  // A verified business (nothing moves before verification, 2026-12-19): fill
+  // its 500,000 window to 1 USDC short, in transfers of at most 20,000.
+  for (const amount of [...Array(24).fill('20000'), '19999']) {
+    const r = await reserveOutflow(w.db, {
+      orgId: 'org_x', kind: 'TRANSFER', supplierId: null, coinType: USDC,
+      principalMinor: parseUsdcMinor(amount), feeMinor: 0n, senderAddress: BUYER, recipientAddress: PAYTO, feeAddress: null, nowMs: T0,
+    });
+    assert.equal(r.ok, true);
+  }
   const q = await quote(w.deps);
   assert.equal(q.status, 409);
-  assert.match(q.error, /5000\.000000 USDC in any 30 days/);
+  assert.match(q.error, /30-day limit of 500000\.000000 USDC/);
   await w.client.close();
 });
 

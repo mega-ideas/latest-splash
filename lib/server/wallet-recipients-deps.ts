@@ -11,6 +11,7 @@ import { NextResponse } from 'next/server';
 
 import { resolveAuthorityForSession, type AuthorityContext } from '@/lib/auth/authority';
 import { kytProviderFromEnv } from '@/lib/compliance/kyt';
+import { sanctionsListLookup } from '@/lib/server/sanctions-list';
 import { canAskForWithdrawal } from '@/lib/payouts/withdrawal-rules';
 import { requireCustomerRequest } from '@/lib/server/customer-auth';
 import { requireSessionAccount } from '@/lib/server/session-account';
@@ -53,7 +54,7 @@ export function walletRecipientDeps(db: DrizzleDb, orgId: string, env: NodeJS.Pr
     db,
     orgId,
     now: () => new Date(),
-    kyt: kytProviderFromEnv(env),
+    kyt: kytProviderFromEnv(env, { sanctionsList: sanctionsListLookup(db) }),
     // Splash's own addresses, read live (FeeConfig's recipient can change).
     splashAddresses: splashAddressSourceFromEnv(env),
     // Read when needed: an unreadable value refuses the recipient.

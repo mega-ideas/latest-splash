@@ -107,6 +107,7 @@ function AddSource({ onClose, onAdded }: { onClose: () => void; onAdded: () => v
                 <option value="SUI">Sui</option>
                 <option value="SOLANA">Solana</option>
                 <option value="EVM">Ethereum and other EVM chains</option>
+                <option value="TRON">Tron</option>
               </SelectInput>
             </Field>
             <Field label="Wallet address" htmlFor="fs-address" className="sm:col-span-2"><TextInput id="fs-address" value={f.address} onChange={set('address')} mono spellCheck={false} autoComplete="off" /></Field>
@@ -158,6 +159,38 @@ function ProveWallet({ source, onClose, onProven }: { source: FundingSource; onC
     onProven();
   }
 
+  /**
+   * Sign the message in the browser's own wallet: MetaMask (or another EVM
+   * wallet) for an EVM address, TronLink for a Tron one. Signing a message
+   * sends nothing and moves no money. The server checks the signature against
+   * the address that was added, so the wrong account simply does not prove it.
+   */
+  async function signInBrowser() {
+    if (!challenge) return;
+    setError(null);
+    type Evm = { request: (a: { method: string; params?: unknown[] }) => Promise<unknown> };
+    type Tron = { request?: (a: { method: string }) => Promise<unknown>; tronWeb?: { defaultAddress?: { base58?: string | false }; trx: { signMessageV2: (m: string) => Promise<string> } } };
+    const page = window as unknown as { ethereum?: Evm; tronLink?: Tron; tronWeb?: Tron['tronWeb'] };
+    try {
+      if (source.chain === 'EVM') {
+        if (!page.ethereum) return setError('No EVM wallet was found in this browser. Sign the message in your wallet and paste the signature.');
+        const accounts = (await page.ethereum.request({ method: 'eth_requestAccounts' })) as string[];
+        const account = accounts.find((a) => a.toLowerCase() === (source.address ?? '').toLowerCase());
+        if (!account) return setError('That is not the wallet you added. Choose the account with the address you added.');
+        const hex = `0x${Array.from(new TextEncoder().encode(challenge.message), (b) => b.toString(16).padStart(2, '0')).join('')}`;
+        await verify(String(await page.ethereum.request({ method: 'personal_sign', params: [hex, account] })));
+      } else {
+        await page.tronLink?.request?.({ method: 'tron_requestAccounts' });
+        const tronWeb = page.tronLink?.tronWeb ?? page.tronWeb;
+        if (!tronWeb) return setError('TronLink was not found in this browser. Sign the message in your wallet and paste the signature.');
+        if (tronWeb.defaultAddress?.base58 !== source.address) return setError('That is not the wallet you added. Choose the account with the address you added.');
+        await verify(await tronWeb.trx.signMessageV2(challenge.message));
+      }
+    } catch (e) {
+      setError(describeSignError(e));
+    }
+  }
+
   async function signWith(accepted: AcceptedWallet) {
     if (!challenge) return;
     setError(null);
@@ -191,6 +224,11 @@ function ProveWallet({ source, onClose, onProven }: { source: FundingSource; onC
           {wallets && wallets.length > 0 ? (
             <div className="flex flex-wrap gap-2">
               {wallets.map((w) => <QuietButton key={w.kind} type="button" disabled={busy} onClick={() => void signWith(w)}>Sign with {w.label}</QuietButton>)}
+            </div>
+          ) : null}
+          {source.chain === 'EVM' || source.chain === 'TRON' ? (
+            <div className="flex flex-wrap gap-2">
+              <QuietButton type="button" disabled={busy} onClick={() => void signInBrowser()}>{source.chain === 'TRON' ? 'Sign with TronLink' : 'Sign with your browser wallet'}</QuietButton>
             </div>
           ) : null}
           <Field label="Or paste the signature" hint={source.chain === 'SUI' ? 'From your wallet' : 'Signed with this wallet'} htmlFor="fs-sig">

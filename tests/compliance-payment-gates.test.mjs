@@ -253,7 +253,7 @@ test('a wallet whose ownership proof is withdrawn after the payment opened is no
 test('the live wiring runs the payment check before each signature', async () => {
   const deps = await readFile(new URL('../lib/server/wallet-deps.ts', import.meta.url), 'utf8');
   assert.match(deps, /paymentBeforeSign/);
-  assert.match(deps, /const kyt = kytProviderFromEnv\(\)/);
+  assert.match(deps, /const kyt = kytProviderFromEnv\(process\.env, \{ sanctionsList: sanctionsListLookup\(db\) \}\)/);
   assert.match(deps, /paymentBeforeSign\(\{ db, now: \(\) => new Date\(\), kyt, maxAgeMs \}, request\)/);
 });
 

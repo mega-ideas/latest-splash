@@ -12,6 +12,7 @@ import { NextResponse } from 'next/server';
 
 import { ComplianceProviderUnavailable, isTravelRuleExchange, travelRuleProviderFromEnv, type TravelRuleProvider } from '@/lib/compliance/sumsub';
 import { kytProviderFromEnv } from '@/lib/compliance/kyt';
+import { sanctionsListLookup } from '@/lib/server/sanctions-list';
 import { parseSignedPartners } from '@/lib/partners/signed-partners';
 import { corePackageOriginalIdFor } from '@/lib/payouts/withdrawal-rules';
 import type { EvidenceDeps } from '@/lib/server/controls-evidence';
@@ -54,7 +55,7 @@ export function evidenceDepsFor(route: WalletRoute, env: NodeJS.ProcessEnv = pro
 }
 
 export function screenDepsFor(route: Pick<WalletRoute, 'db' | 'orgId'>, env: NodeJS.ProcessEnv = process.env): ScreenDeps {
-  return { db: route.db, orgId: route.orgId, kyt: kytProviderFromEnv(env), now: () => new Date() };
+  return { db: route.db, orgId: route.orgId, kyt: kytProviderFromEnv(env, { sanctionsList: sanctionsListLookup(route.db) }), now: () => new Date() };
 }
 
 export function exchangePaymentDepsFor(route: WalletRoute, env: NodeJS.ProcessEnv = process.env): ExchangePaymentDeps & { signedPartners: ReturnType<typeof parseSignedPartners> } {

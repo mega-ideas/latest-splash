@@ -11,6 +11,10 @@ import { eq } from 'drizzle-orm';
 import { normalizeStructTag, normalizeSuiAddress } from '@mysten/sui/utils';
 
 import { kytProviderFromEnv } from '@/lib/compliance/kyt';
+import { sanctionsListLookup } from '@/lib/server/sanctions-list';
+import { nearRouteFromEnv } from '@/lib/server/funding-near';
+import { receivingFromEnv } from '@/lib/server/funding-receiving';
+import { originReaderFromEnv } from '@/lib/server/funding-near-origin';
 import { organizations } from '@/lib/db/schema';
 import { parseSignedPartners } from '@/lib/partners/signed-partners';
 import type { WalletContext } from '@/lib/server/business-wallet';
@@ -110,7 +114,7 @@ export function fundingDepsFor(input: { orgId: string; ctx: WalletContext; db: D
     network: (env.SUI_NETWORK ?? '').trim().toLowerCase() === 'mainnet' ? 'mainnet' : 'testnet',
     readWallet: async () => (await ctx.readAccount()).wallet,
     readTransaction: readFundingTransaction,
-    kyt: kytProviderFromEnv(env),
+    kyt: kytProviderFromEnv(env, { sanctionsList: sanctionsListLookup(db) }),
     companyName: async () => {
       const [org] = await db.select({ legalName: organizations.legalName, name: organizations.name }).from(organizations).where(eq(organizations.id, orgId)).limit(1);
       return (org?.legalName ?? org?.name ?? '').trim() || null;
@@ -120,6 +124,9 @@ export function fundingDepsFor(input: { orgId: string; ctx: WalletContext; db: D
     signedPartners: parseSignedPartners(env.SIGNED_PARTNERS),
     listWalletDigests: (wallet, after) => listWalletDigests(env, wallet, after),
     earlierWallets: () => earlierWallets(db, orgId, async () => (await ctx.readAccount()).wallet),
+    nearRoute: nearRouteFromEnv(env),
+    receiving: receivingFromEnv(env),
+    originReader: originReaderFromEnv(env),
   };
 }
 

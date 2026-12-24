@@ -52,6 +52,7 @@ import {
   validClientKey,
   WALLET_PROOF_TTL_MS,
   walletIdentity,
+  SOURCE_CHAINS,
   walletProofMessage,
   walletProofSupported,
   type ArrivalAsset,
@@ -75,6 +76,11 @@ import {
   type FundingProviderId,
   type ReportedPayer,
 } from '../funding/providers.ts';
+import { OneClickError } from '../funding/near-intents.ts';
+import { signedByWallet } from '../funding/wallet-proof-secp.ts';
+import type { OriginReader } from './funding-near-origin.ts';
+import { NEAR_ROUTE_ID, NearRouteUnavailable, nearFundingQuote, nearOrigins, type NearRoute } from './funding-near.ts';
+import { claimArrivals, receivingMoveQuote, type Receiving } from './funding-receiving.ts';
 import { isSwapRouteId, isUsdcSymbol, swapRoute, swapRouteEnabled, swapRouteLabel, SwapRouteUnavailable, SWAP_ROUTE_IDS } from '../funding/swap-routes.ts';
 import { partnerLabel, type PartnerId } from '../partners/signed-partners.ts';
 import {
@@ -84,11 +90,15 @@ import {
   FUNDING_CHAINS,
   FundingPlanError,
   isCircleMessageReceived,
+  type CctpBurn,
   mintedAmount,
   planFunding,
   type CctpPeerChain,
   type CctpTransfer,
 } from '../payments/cctp.ts';
+import { isEvmBurnChain } from '../funding/cctp-evm-burn.ts';
+import { declarationStatement, parseFundingDeclaration } from '../funding/declaration.ts';
+import { suiTopUpBurn, type SuiTopUpBurn } from '../funding/cctp-inbound.ts';
 import { quoteConversion, type BookReader, type ConvertibleAsset } from './funding-conversion.ts';
 import * as store from './wallet-funding-store.ts';
 import type { DrizzleDb } from './wallet-signing-store.ts';
@@ -123,6 +133,14 @@ export type FundingDeps = {
   splashAddresses: string[];
   signedPartners: ReadonlySet<PartnerId>;
   bookReader?: BookReader;
+  /** NEAR Intents' route for other coins. Absent when it is switched off or not set up. */
+  nearRoute?: NearRoute | null;
+  /** The receiving account at NEAR Intents (funding-receiving.ts). Absent when it is switched off or has no partner key. */
+  receiving?: Receiving | null;
+  /** Checks the route's signature on a quote for a move. The route's published key unless a test injects one. */
+  verifyRouteQuote?: (body: unknown) => boolean;
+  /** Reads who paid a route's deposit address on Tron or Solana. Absent: a route's delivery stays held. */
+  originReader?: OriginReader | null;
   /** Verifies a Sui personal-message signature by `address` (tests inject one). */
   verifySuiSignature?: (message: Uint8Array, signature: string, address: string) => Promise<boolean>;
   /**
@@ -200,6 +218,8 @@ export async function fundingOptions(deps: FundingDeps) {
       },
       cctp: { chains: (Object.keys(FUNDING_CHAINS) as CctpPeerChain[]).map((c) => ({ chain: c, label: FUNDING_CHAINS[c].label, fast: Boolean(FUNDING_CHAINS[c].fast) })) },
       swap: { routes: SWAP_ROUTE_IDS.filter((r) => swapRouteEnabled(r, deps.env)).map((r) => ({ id: r, label: swapRouteLabel(r) })) },
+      near: { enabled: Boolean(deps.nearRoute), origins: deps.nearRoute ? nearOrigins() : [] },
+      receiving: { enabled: Boolean(deps.nearRoute && deps.receiving) },
     },
     sources: sources.map(sourceView),
     heldMinor: held.toString(),
@@ -224,6 +244,12 @@ export type QuoteInput = {
   amountIn?: string;
   route?: string;
   slippageBps?: number;
+  /** near_intents: the business's own wallet on the origin chain. The route returns money there if it cannot convert. */
+  refundTo?: string;
+  /** near_intents: a move out of the business's receiving account, not a new address. */
+  fromReceiving?: boolean;
+  /** A move: the origin-chain transactions that paid the receiving address. Read from that chain; never taken on trust. */
+  originTxIds?: string[];
 };
 
 export type FundingQuote = {
@@ -331,11 +357,22 @@ export async function quoteFunding(deps: FundingDeps, input: QuoteInput): Promis
               steps: plan.steps,
               warnings: plan.warnings,
               cctp: plan.cctp ? { ...plan.cctp, maxFeeMinor: plan.cctp.maxFeeMinor.toString() } : null,
+              burn: evmBurnOf(chain, asset, plan.amountMinor, plan.cctp),
             },
           },
         };
       }
       case 'swap': {
+        if (input.route === NEAR_ROUTE_ID) {
+          if (!deps.nearRoute) return refuse(503, 'route_not_configured', 'This route is not set up on this server. No price was made.');
+          if (input.fromReceiving) return await receivingMoveQuote(deps, dest.wallet, input);
+          if (isUsdtLike(String(input.fromToken ?? ''))) {
+            const sent = /^\d{1,30}$/.test(String(input.amountIn ?? '')) ? BigInt(String(input.amountIn)) : 0n;
+            const peg = await quoteConversion({ asset: 'USDT', amountInMinor: sent > 0n ? sent : 1n, now }, deps.bookReader);
+            if (!peg.ok) return peg;
+          }
+          return { ok: true, quote: await nearFundingQuote(deps.nearRoute, { wallet: dest.wallet, sourceChain: input.sourceChain, fromToken: input.fromToken, amountIn: input.amountIn, refundTo: input.refundTo, slippageBps: input.slippageBps, now }) };
+        }
         if (!isSwapRouteId(input.route)) return refuse(400, 'bad_route', 'Choose a swap route.');
         const fromToken = String(input.fromToken ?? '');
         if (isUsdcSymbol(fromToken)) return refuse(400, 'bad_swap', 'USDC needs no swap: send it by CCTP or straight to the wallet.');
@@ -381,6 +418,8 @@ export async function quoteFunding(deps: FundingDeps, input: QuoteInput): Promis
 function adapterRefusal(error: unknown): Refusal {
   if (error instanceof FundingProviderUnavailable) return refuse(error.status, error.code, error.message);
   if (error instanceof SwapRouteUnavailable) return refuse(error.status, error.code, error.message);
+  if (error instanceof NearRouteUnavailable) return refuse(error.status, error.code, error.message);
+  if (error instanceof OneClickError) return refuse(error.code === 'bad_request' || error.code === 'below_minimum' ? 400 : 502, error.code, error.message);
   if (error instanceof FundingPlanError) return refuse(400, 'bad_plan', error.message);
   throw error;
 }
@@ -418,10 +457,15 @@ export type IntentInput = QuoteInput & {
   sourceId?: string;
   /** The least the business accepted when it saw the quote. A fresh quote below it is refused. */
   acceptedArrivesMinMinor?: string;
+  /** Where the money is from, as the business says it (lib/funding/declaration.ts). The route requires it. */
+  declaration?: unknown;
 };
 
 function requestFingerprint(input: IntentInput): string {
   const fields = [input.channel, input.amount, input.provider, input.method, input.asset, input.sourceChain, input.speed, input.fromToken, input.fromDecimals, input.amountIn, input.route, input.sourceId, input.purpose, input.transferRef, input.slippageBps ?? null, input.acceptedArrivesMinMinor ?? null];
+  // Added later: left out when absent, so older top-ups keep their fingerprint.
+  if (input.refundTo) fields.push(input.refundTo);
+  if (input.fromReceiving) fields.push('receiving', ...(input.originTxIds ?? []));
   return createHash('sha256').update(JSON.stringify(fields)).digest('hex');
 }
 
@@ -478,6 +522,13 @@ export async function createFundingIntent(deps: FundingDeps, input: IntentInput)
   }
 
   const now = deps.now();
+  let declaration: Record<string, unknown> | null = null;
+  if (input.declaration !== undefined && input.declaration !== null) {
+    const parsed = parseFundingDeclaration(input.declaration);
+    if (!parsed.ok) return refuse(400, 'bad_declaration', parsed.error);
+    const business = (await deps.companyName()) ?? 'This business';
+    declaration = { ...parsed.declaration, statement: declarationStatement(business, parsed.declaration), declaredBy: input.userId, declaredAt: now.toISOString() };
+  }
   const id = `fi_${randomUUID()}`;
   const { row, created } = await store.insertIntent(deps.db, {
     id,
@@ -496,10 +547,14 @@ export async function createFundingIntent(deps: FundingDeps, input: IntentInput)
     status: 'awaiting_funds',
     purpose,
     transferRef: input.transferRef ?? null,
+    declaration,
     createdBy: input.userId,
     expiresAt: new Date(now.getTime() + INTENT_TTL_MS),
   });
   if (!created) return sameRequestOr409(row, fingerprint);
+  // A move out of the receiving account: each arrival is moved once.
+  const taken = await claimArrivals(deps, row);
+  if (taken) return taken;
 
   if (input.channel !== 'provider') return { ok: true as const, intent: intentView(row), created: true };
 
@@ -546,6 +601,16 @@ export async function getFundingIntent(deps: FundingDeps, id: string) {
   if (!row) return refuse(404, 'not_found', 'No such top-up.');
   const totals = await store.intentUsdcTotals(deps.db, { orgId: deps.orgId, intentId: row.id, usdcType: normalizeStructTag(deps.coinTypes.USDC) });
   return { ok: true as const, intent: { ...intentView(row), progress: { expectedMinMinor: expectedMin(row).toString(), clearedMinor: totals.clearedMinor.toString(), heldMinor: totals.heldMinor.toString() } } };
+}
+
+/**
+ * The two transactions the business signs on the source chain, for USDC on a
+ * chain a burn is built for. Null otherwise (USDT swaps first; other chains
+ * are not built), and the steps in the plan still say what to do by hand.
+ */
+function evmBurnOf(chain: string, asset: string, amountMinor: bigint, cctp: CctpBurn | null): SuiTopUpBurn | null {
+  if (!cctp || asset !== 'USDC' || !isEvmBurnChain(chain)) return null;
+  return suiTopUpBurn(chain, amountMinor, cctp);
 }
 
 /** The least USDC a top-up promised: its quote's floor, else its amount. */
@@ -727,6 +792,12 @@ export type RecordDepositInput = {
   intentId?: string;
   /** From a verified partner webhook only. */
   payer?: ReportedPayer;
+  /**
+   * The wallet that paid on the origin chain, for a route's delivery. Set by
+   * the server only, after it read that chain itself (funding-near-origin.ts);
+   * never from a request.
+   */
+  routeOrigin?: { chain: 'TRON' | 'SOLANA'; address: string };
 };
 
 /** One deposit row a transaction makes: who it is attributed to and how much. */
@@ -781,12 +852,12 @@ export async function recordDeposit(deps: FundingDeps, input: RecordDepositInput
   }
   if (!tx) return refuse(404, 'not_on_chain', 'The chain does not know that transaction yet.');
   if (!tx.success) return refuse(409, 'failed_transaction', 'That transaction failed on chain; nothing arrived.');
-  return recordTransaction(deps, { tx, wallet: dest.wallet, intent, payer: input.payer });
+  return recordTransaction(deps, { tx, wallet: dest.wallet, intent, payer: input.payer, routeOrigin: input.routeOrigin });
 }
 
 async function recordTransaction(
   deps: FundingDeps,
-  input: { tx: FundingChainTx; wallet: string; intent: store.IntentRow | null; payer?: ReportedPayer },
+  input: { tx: FundingChainTx; wallet: string; intent: store.IntentRow | null; payer?: ReportedPayer; routeOrigin?: RecordDepositInput['routeOrigin'] },
 ) {
   const { tx, wallet, intent } = input;
   const sender = tx.sender ? normalizeSuiAddress(tx.sender) : null;
@@ -835,8 +906,17 @@ async function recordTransaction(
     // source the top-up named is recorded, but the deposit is held until the
     // route confirms the origin: naming a proven wallet must not be enough to
     // clear money anyone could have sent.
+    // NEAR Intents names the origin transaction, and the server reads that
+    // chain itself: then the payer is known, it is screened as the origin, and
+    // the deposit is its wallet's (a proven one clears; any other is held).
+    const origin = input.routeOrigin && intent.provider === NEAR_ROUTE_ID ? input.routeOrigin : null;
     for (const [coinType, { asset, amount }] of positive) {
-      parts.push({
+      parts.push(origin ? {
+        part: 'arrival', coinType, asset, amount, channel: 'swap', originChain: origin.chain, originAddress: origin.address,
+        lookup: () => walletSourceFor(deps, origin.chain, origin.address),
+        originConfirmed: true,
+        forIntent: true,
+      } : {
         part: 'arrival', coinType, asset, amount, channel: 'swap', originChain: 'SUI', originAddress: sender,
         lookup: async () => (intent.sourceId ? store.getSource(deps.db, deps.orgId, intent.sourceId) : null),
         originConfirmed: false,
@@ -931,6 +1011,17 @@ async function recordTransaction(
       arrivedAt: tx.timestampMs ? new Date(tx.timestampMs) : null,
       part: p.part,
     });
+    // Read earlier, before its payer on the origin chain was known (held as
+    // a route's delivery, or as a plain transfer from the route's solver):
+    // now that the payer is confirmed it is decided again, as that wallet's.
+    if (!created && p.originConfirmed === true && attach && row.status === 'held' && (row.channel === 'swap' || row.channel === 'wallet') && row.originChain === 'SUI' && (row.intentId === null || row.intentId === attach)) {
+      const confirmed = await store.confirmDepositOrigin(deps.db, {
+        orgId: deps.orgId, id: row.id, intentId: attach, sourceId: source?.id ?? null, originChain: p.originChain as string, originAddress: p.originAddress as string,
+        status: decision.status, holdReasons: decision.reasons, screening, firstUse: firstUse || row.firstUse, now: deps.now(),
+      });
+      recorded.push({ row: confirmed ?? row, created: false, reattributed: Boolean(confirmed) });
+      continue;
+    }
     if (created || !intent || !attach || row.intentId === intent.id || row.intentId !== null) {
       recorded.push({ row, created, reattributed: false });
       continue;
@@ -986,8 +1077,10 @@ export async function recheckDeposit(deps: FundingDeps, id: string) {
   if (row.status === 'cleared') return { ok: true as const, deposit: depositView(row) };
 
   let source = row.sourceId ? await store.getSource(deps.db, deps.orgId, row.sourceId) : null;
-  if (!source && row.channel !== 'provider' && row.channel !== 'swap') {
-    const chain: SourceChain | null = row.originChain === 'SUI' ? 'SUI' : row.originChain ? sourceChainOf(row.originChain as CctpPeerChain) : null;
+  // A route's delivery whose payer was never confirmed carries the solver's Sui address: nobody's source.
+  const routeUnconfirmed = row.channel === 'swap' && (row.originChain ?? 'SUI') === 'SUI';
+  if (!source && row.channel !== 'provider' && !routeUnconfirmed) {
+    const chain: SourceChain | null = row.originChain === 'SUI' ? 'SUI' : row.originChain === 'TRON' ? 'TRON' : row.originChain ? sourceChainOf(row.originChain as CctpPeerChain) : null;
     source = chain ? await walletSourceFor(deps, chain, row.originAddress) : null;
   }
   if (source && !source.firstUseAt) source = await firstUseCheck(deps, source, { originChain: row.originChain, originAddress: row.originAddress });
@@ -1002,7 +1095,7 @@ export async function recheckDeposit(deps: FundingDeps, id: string) {
     source: source ? { status: source.status as 'pending' | 'verified', firstUse: (source.firstUseResult as 'passed' | 'failed' | null) ?? null } : null,
     screening: asProviderAnswer(screening, deps.env),
     payerMatches: keptMismatch,
-    originConfirmed: row.channel === 'swap' ? false : undefined,
+    originConfirmed: routeUnconfirmed ? false : undefined,
     // Kept for good: no later fact ties it to one burn.
     mintUnattributable: (row.holdReasons as HoldReason[]).includes('mint_unattributable') || undefined,
   });
@@ -1204,7 +1297,7 @@ export async function addFundingSource(deps: FundingDeps, userId: string, input:
       row = { ...base, kind: 'card', fingerprint: id.fingerprint, last4: id.last4, holderName: input.holderName.trim(), provider: input.provider, label: cleanLabel(input.label) ?? `Card ending ${id.last4}`, method: 'company_name' };
     } else if (input.kind === 'wallet') {
       const chain = String(input.chain).toUpperCase() as SourceChain;
-      if (!['SUI', 'SOLANA', 'EVM'].includes(chain)) return refuse(400, 'bad_chain', 'A funding wallet is on Sui, Solana or an EVM chain.');
+      if (!(SOURCE_CHAINS as readonly string[]).includes(chain)) return refuse(400, 'bad_chain', 'A funding wallet is on Sui, Solana, Tron or an EVM chain.');
       const id = walletIdentity(chain, input.address);
       const dest = await fundingDestination(deps);
       if (dest.ok && chain === 'SUI' && id.address === dest.wallet) return refuse(400, 'own_wallet', 'That is the business wallet itself.');
@@ -1241,7 +1334,7 @@ export async function walletSourceChallenge(deps: FundingDeps, sourceId: string)
   if (source.status !== 'pending') return refuse(409, 'not_pending', source.status === 'verified' ? 'This wallet is already verified.' : 'This wallet can no longer be verified.');
   const chain = source.chain as SourceChain;
   if (!walletProofSupported(chain)) {
-    return refuse(501, 'proof_not_supported', 'Splash cannot check signatures from EVM wallets yet. Fund from a Sui or Solana wallet, or by bank.');
+    return refuse(501, 'proof_not_supported', 'Splash cannot check signatures from this kind of wallet yet.');
   }
   const company = (await deps.companyName()) ?? 'this business';
   const now = deps.now();
@@ -1288,6 +1381,10 @@ export async function verifyWalletSource(deps: FundingDeps, input: { userId: str
       const sig = signatureBytes(input.signature);
       const { Ed25519PublicKey } = await import('@mysten/sui/keypairs/ed25519');
       valid = Boolean(sig && sig.length === 64 && (await new Ed25519PublicKey(fromBase58(source.address ?? '')).verify(message, sig)));
+    } else if (source.chain === 'EVM' || source.chain === 'TRON') {
+      // Wallets give this signature as 0x and 130 hex digits (r, s, v).
+      const sig = /^(0x)?[0-9a-fA-F]{130}$/.test(input.signature.trim()) ? fromHex(input.signature.trim()) : null;
+      valid = Boolean(sig && signedByWallet(source.chain, source.address ?? '', message, sig));
     }
   } catch {
     valid = false;
@@ -1357,6 +1454,7 @@ export function intentView(i: store.IntentRow) {
     transferRef: i.transferRef,
     arrivedDepositId: i.arrivedDepositId,
     failure: i.failure,
+    declaration: (i.declaration as Record<string, unknown> | null) ?? null,
     expiresAt: i.expiresAt.toISOString(),
     createdAt: i.createdAt.toISOString(),
   };

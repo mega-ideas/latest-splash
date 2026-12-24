@@ -10,7 +10,7 @@ import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 
 import { randomUUID } from 'node:crypto';
 
-import { fundingIntents, fundingProviderEvents, fundingSourceChallenges, fundingSourceEvents, fundingSources, walletDepositSync, walletDeposits } from '../db/schema.ts';
+import { fundingIntents, fundingProviderEvents, fundingSourceChallenges, fundingSourceEvents, fundingSources, memberships, passkeyCredentials, receivingAccountKeys, receivingAccounts, users, walletDepositSync, walletDeposits } from '../db/schema.ts';
 import type { DepositStatus, FundingChannel, FundingSourceKind, HoldReason, IntentStatus, SourceStatus } from '../funding/wallet-funding.ts';
 import type { KytScreening } from '../compliance/kyt.ts';
 import type { DrizzleDb } from './wallet-signing-store.ts';
@@ -19,6 +19,8 @@ export type SourceRow = typeof fundingSources.$inferSelect;
 export type IntentRow = typeof fundingIntents.$inferSelect;
 export type DepositRow = typeof walletDeposits.$inferSelect;
 export type ChallengeRow = typeof fundingSourceChallenges.$inferSelect;
+export type ReceivingAccountRow = typeof receivingAccounts.$inferSelect;
+export type ReceivingKeyRow = typeof receivingAccountKeys.$inferSelect;
 
 // ─── Sources ────────────────────────────────────────────────────────────────
 
@@ -270,6 +272,23 @@ export async function reattributeDeposit(
   return row ?? null;
 }
 
+/**
+ * A held route delivery whose payer on the origin chain is now confirmed:
+ * the origin, the source and the decision are rewritten together. Only while
+ * it is held and still carries the Sui sender it was first read with.
+ */
+export async function confirmDepositOrigin(
+  db: DrizzleDb,
+  input: { orgId: string; id: string; intentId: string; sourceId: string | null; originChain: string; originAddress: string; status: DepositStatus; holdReasons: HoldReason[]; screening: KytScreening; firstUse: boolean; now: Date },
+): Promise<DepositRow | null> {
+  const [row] = await db
+    .update(walletDeposits)
+    .set({ channel: 'swap', intentId: input.intentId, sourceId: input.sourceId, originChain: input.originChain, originAddress: input.originAddress, status: input.status, holdReasons: input.holdReasons, screening: input.screening, firstUse: input.firstUse, updatedAt: input.now })
+    .where(and(eq(walletDeposits.orgId, input.orgId), eq(walletDeposits.id, input.id), eq(walletDeposits.status, 'held'), eq(walletDeposits.originChain, 'SUI')))
+    .returning();
+  return row ?? null;
+}
+
 /** Name the top-up a deposit recorded without one was for. Only while it names none. */
 export async function attachDepositIntent(db: DrizzleDb, input: { orgId: string; id: string; intentId: string; now: Date }): Promise<DepositRow | null> {
   const [row] = await db
@@ -319,6 +338,11 @@ export async function intentUsdcTotals(db: DrizzleDb, input: { orgId: string; in
 }
 
 /** Whether any deposit (of any coin) was recorded for this top-up. */
+/** A top-up's deposits still held with the payer on the origin chain unconfirmed (they carry the route's Sui sender). */
+export async function unconfirmedRouteDeposits(db: DrizzleDb, orgId: string, intentId: string): Promise<DepositRow[]> {
+  return db.select().from(walletDeposits).where(and(eq(walletDeposits.orgId, orgId), eq(walletDeposits.intentId, intentId), eq(walletDeposits.status, 'held'), eq(walletDeposits.originChain, 'SUI')));
+}
+
 export async function intentHasDeposits(db: DrizzleDb, orgId: string, intentId: string): Promise<boolean> {
   const [row] = await db.select({ id: walletDeposits.id }).from(walletDeposits).where(and(eq(walletDeposits.orgId, orgId), eq(walletDeposits.intentId, intentId))).limit(1);
   return Boolean(row);
@@ -374,4 +398,144 @@ export async function providerEventSeen(db: DrizzleDb, provider: string, eventId
 export async function recordProviderEvent(db: DrizzleDb, row: typeof fundingProviderEvents.$inferInsert): Promise<boolean> {
   const inserted = await db.insert(fundingProviderEvents).values(row).onConflictDoNothing().returning({ id: fundingProviderEvents.eventId });
   return inserted.length > 0;
+}
+
+// ─── The receiving account (0089) ───────────────────────────────────────────
+
+export async function getReceivingAccount(db: DrizzleDb, orgId: string): Promise<ReceivingAccountRow | null> {
+  const [row] = await db.select().from(receivingAccounts).where(eq(receivingAccounts.orgId, orgId)).limit(1);
+  return row ?? null;
+}
+
+/**
+ * Store the business's receiving account, once. Opening it again with the
+ * same passkey only refreshes the addresses; a row for another account is
+ * never overwritten.
+ */
+export async function saveReceivingAccount(db: DrizzleDb, row: typeof receivingAccounts.$inferInsert, now: Date): Promise<ReceivingAccountRow> {
+  const [inserted] = await db.insert(receivingAccounts).values(row).onConflictDoNothing().returning();
+  if (inserted) return inserted;
+  const [updated] = await db
+    .update(receivingAccounts)
+    .set({ addresses: row.addresses, updatedAt: now })
+    .where(and(eq(receivingAccounts.orgId, row.orgId), eq(receivingAccounts.accountId, row.accountId)))
+    .returning();
+  if (!updated) throw new Error('the receiving account could not be stored');
+  return updated;
+}
+
+/** Every key Splash has a record of for this account, oldest first, removed ones included. */
+export async function listReceivingKeys(db: DrizzleDb, orgId: string, accountId: string): Promise<ReceivingKeyRow[]> {
+  return db.select().from(receivingAccountKeys)
+    .where(and(eq(receivingAccountKeys.orgId, orgId), eq(receivingAccountKeys.accountId, accountId)))
+    .orderBy(asc(receivingAccountKeys.createdAt), asc(receivingAccountKeys.id));
+}
+
+/** Insert a key record, once: the same key on the same account is never recorded twice. */
+export async function insertReceivingKey(db: DrizzleDb, row: typeof receivingAccountKeys.$inferInsert): Promise<ReceivingKeyRow | null> {
+  const [inserted] = await db.insert(receivingAccountKeys).values(row).onConflictDoNothing().returning();
+  return inserted ?? null;
+}
+
+/**
+ * Change a key record, only if it is still in the state the caller read
+ * (status, and whether a change was pending). Two owners acting at once do
+ * not both win.
+ */
+export async function patchReceivingKey(
+  db: DrizzleDb,
+  orgId: string,
+  id: string,
+  expect: { status: string; /** The change read: its preparedAt, or null for none. */ preparedAt?: string | null; /** No change sent. */ unsent?: true },
+  patch: Partial<typeof receivingAccountKeys.$inferInsert>,
+  now: Date,
+): Promise<ReceivingKeyRow | null> {
+  const conditions = [eq(receivingAccountKeys.orgId, orgId), eq(receivingAccountKeys.id, id), eq(receivingAccountKeys.status, expect.status)];
+  if (expect.preparedAt === null) conditions.push(sql`(${receivingAccountKeys.change} IS NULL OR ${receivingAccountKeys.change} = 'null'::jsonb OR ${receivingAccountKeys.change}->>'preparedAt' IS NULL)`);
+  else if (typeof expect.preparedAt === 'string') conditions.push(sql`${receivingAccountKeys.change}->>'preparedAt' = ${expect.preparedAt}`);
+  if (expect.unsent) conditions.push(sql`(${receivingAccountKeys.change} IS NULL OR ${receivingAccountKeys.change}->>'sentAt' IS NULL)`);
+  const [row] = await db.update(receivingAccountKeys)
+    .set({ ...patch, updatedAt: now })
+    .where(and(...conditions))
+    .returning();
+  return row ?? null;
+}
+
+/**
+ * Hold the account's one key change for this key until `until`. Taken only
+ * when free, already this key's, or past its time. False: another change is
+ * in flight.
+ */
+export async function claimKeyChange(db: DrizzleDb, orgId: string, keyId: string, until: Date, now: Date): Promise<boolean> {
+  const rows = await db.update(receivingAccounts)
+    .set({ keyChangeKeyId: keyId, keyChangeUntil: until, updatedAt: now })
+    .where(and(eq(receivingAccounts.orgId, orgId), sql`(${receivingAccounts.keyChangeKeyId} IS NULL OR ${receivingAccounts.keyChangeKeyId} = ${keyId} OR ${receivingAccounts.keyChangeUntil} < ${now.toISOString()})`))
+    .returning({ id: receivingAccounts.id });
+  return rows.length > 0;
+}
+
+/** Let go of the account's key change, if this key holds it. */
+export async function releaseKeyChange(db: DrizzleDb, orgId: string, keyId: string, now: Date): Promise<void> {
+  await db.update(receivingAccounts)
+    .set({ keyChangeKeyId: null, keyChangeUntil: null, updatedAt: now })
+    .where(and(eq(receivingAccounts.orgId, orgId), eq(receivingAccounts.keyChangeKeyId, keyId)));
+}
+
+/** Save a move on an intent only if none was saved: the first message stands. */
+export async function saveMoveOnce(db: DrizzleDb, orgId: string, id: string, patch: Partial<typeof fundingIntents.$inferInsert>): Promise<IntentRow | null> {
+  const [row] = await db.update(fundingIntents).set({ ...patch, updatedAt: new Date() })
+    .where(and(eq(fundingIntents.orgId, orgId), eq(fundingIntents.id, id), sql`(${fundingIntents.instructions} IS NULL OR ${fundingIntents.instructions}->'move' IS NULL)`))
+    .returning();
+  return row ?? null;
+}
+
+/**
+ * The people behind these keys: name, title, whether they are an owner of
+ * this business now (role admin), and whether the passkey behind the key is
+ * still their working one (not revoked).
+ */
+export async function receivingKeyPeople(db: DrizzleDb, orgId: string, userIds: string[], credentialIds: string[]) {
+  const people = userIds.length === 0 ? [] : await db
+    .select({ id: users.id, name: users.name, role: memberships.role, title: memberships.title })
+    .from(users)
+    .leftJoin(memberships, and(eq(memberships.userId, users.id), eq(memberships.orgId, orgId)))
+    .where(inArray(users.id, userIds));
+  const credentials = credentialIds.length === 0 ? [] : await db
+    .select({ id: passkeyCredentials.id, revokedAt: passkeyCredentials.revokedAt })
+    .from(passkeyCredentials)
+    .where(inArray(passkeyCredentials.id, credentialIds));
+  return {
+    people: new Map(people.map((p) => [p.id, { name: p.name, title: p.title, owner: p.role === 'admin', member: p.role !== null }])),
+    revoked: new Set(credentials.filter((c) => c.revokedAt !== null).map((c) => c.id)),
+  };
+}
+
+/** Is this person an owner of this business now? */
+export async function isBusinessOwner(db: DrizzleDb, orgId: string, userId: string): Promise<boolean> {
+  const [row] = await db.select({ role: memberships.role }).from(memberships)
+    .where(and(eq(memberships.orgId, orgId), eq(memberships.userId, userId))).limit(1);
+  return row?.role === 'admin';
+}
+
+/**
+ * This business's moves that name any of these origin transactions and still
+ * hold them. A move lets go of its transactions only if it ended without ever
+ * being sent to the route, or the route returned the coin. One that was sent
+ * keeps them for good: the coin has left the receiving account, and naming
+ * the same transaction again would put its sender's name on other money.
+ */
+export async function liveIntentsNamingArrival(db: DrizzleDb, orgId: string, txIds: string[]): Promise<IntentRow[]> {
+  if (txIds.length === 0) return [];
+  const list = sql.join(txIds.map((t) => sql`${t}`), sql`, `);
+  const rows = await db
+    .select()
+    .from(fundingIntents)
+    .where(and(eq(fundingIntents.orgId, orgId), sql`(${fundingIntents.quote} -> 'detail' -> 'originTxIds') ?| ARRAY[${list}]::text[]`));
+  return rows.filter((r) => {
+    const ended = r.status === 'failed' || r.status === 'expired' || r.status === 'cancelled';
+    if (!ended) return true;
+    const move = ((r.instructions as { move?: { sentAt?: string | null; approvedAt?: string | null; refunded?: boolean } } | null)?.move ?? null);
+    const sent = Boolean(move?.sentAt || move?.approvedAt);
+    return sent && move?.refunded !== true;
+  });
 }

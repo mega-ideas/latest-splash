@@ -1,0 +1,18 @@
+{
+  "_source": "Tron mainnet, /walletsolidity/gettransactioninfobyid, read 2026-12-19. A public USDT transfer between two strangers, kept for its shape.",
+  "id": "787984792199a5b3366f16cd27ce35b451ba13c8a857533084d636c24f26934d",
+  "blockNumber": 88982188,
+  "contract_address": "41a614f803b6fd780986a42c78ec9c7f77e6ded13c",
+  "receipt": { "energy_usage": 130285, "energy_usage_total": 130285, "net_fee": 345000, "result": "SUCCESS", "energy_penalty_total": 100635 },
+  "log": [
+    {
+      "address": "a614f803b6fd780986a42c78ec9c7f77e6ded13c",
+      "topics": [
+        "ddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef",
+        "000000000000000000000000346c6e7d479aeab2f1c41ffbbcae4943b298360b",
+        "000000000000000000000000c998fe383cc56c7239b86ee0a704f1a848b95fd2"
+      ],
+      "data": "00000000000000000000000000000000000000000000000000000000000c7b5a"
+    }
+  ]
+}

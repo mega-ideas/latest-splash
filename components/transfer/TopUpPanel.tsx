@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { DeclarationFields, EMPTY_DECLARATION, declarationBody, declarationReady } from '@/components/wallet/FundingDeclaration';
 import { Banknote, Check, CircleAlert, Clock3, CreditCard, Copy, Loader2, Wallet } from 'lucide-react';
 
 import { useTeamAccess } from '@/components/team/useTeamAccess';
@@ -64,6 +65,7 @@ function TopUpForm({ shortByMinor, intentKey, existingIntentId, onStarted, onArr
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [declaration, setDeclaration] = useState(EMPTY_DECLARATION);
   const arrived = useRef(false);
   const need = cents(shortByMinor);
 
@@ -128,7 +130,7 @@ function TopUpForm({ shortByMinor, intentKey, existingIntentId, onStarted, onArr
     setError(null);
     const answer = await call<{ intent?: Intent }>('/api/wallet/funding/intents', {
       key: `${intentKey}_topup`,
-      body: { ...route, amount: decimal(need), sourceId: source.id, purpose: 'transfer_top_up', transferRef: intentKey, acceptedArrivesMinMinor: quote.arrivesMinMinor },
+      body: { ...route, amount: decimal(need), sourceId: source.id, purpose: 'transfer_top_up', transferRef: intentKey, acceptedArrivesMinMinor: quote.arrivesMinMinor, declaration: declarationBody(declaration) },
     });
     setBusy(false);
     const made = answer.body?.intent;
@@ -236,10 +238,11 @@ function TopUpForm({ shortByMinor, intentKey, existingIntentId, onStarted, onArr
           <p className="mt-2 text-[13px] text-[#326273]">Any fee here is the funding partner&rsquo;s own. Splash adds none to a top-up.</p>
         </div>
       ) : null}
+      {quote ? <DeclarationFields id="tu-decl" business={null} value={declaration} onChange={setDeclaration} /> : null}
       {error ? <p role="alert" className="flex items-start gap-2 text-sm font-medium text-[var(--error)]"><CircleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />{error}</p> : null}
       <div className="flex flex-wrap gap-2">
         {quote ? (
-          <PrimaryButton type="button" disabled={busy} onClick={() => void confirm()}>{busy ? 'Starting…' : 'Top up and continue'}</PrimaryButton>
+          <PrimaryButton type="button" disabled={busy || !declarationReady(declaration)} onClick={() => void confirm()}>{busy ? 'Starting…' : 'Top up and continue'}</PrimaryButton>
         ) : (
           <PrimaryButton type="button" disabled={busy || !source || !route} onClick={() => void showQuote()}>{busy ? 'Getting the quote…' : 'Top up and continue'}</PrimaryButton>
         )}

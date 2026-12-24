@@ -24,7 +24,7 @@ function deps(overrides = {}) {
   const calls = { findRecipient: [] };
   return {
     calls,
-    laneState: async () => overrides.state ?? 'REGISTERED',
+    laneState: async () => overrides.state ?? 'ACTIVE',
     findRecipient: async (orgId, name) => {
       calls.findRecipient.push(name);
       return overrides.lookup ?? { status: 'FOUND', match: WALLET_MATCH };

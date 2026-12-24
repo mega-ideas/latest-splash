@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useState } from 'react';
+import Link from 'next/link';
 import { Lock, RefreshCw } from 'lucide-react';
 
 import DashPageHeader from '@/components/dashboard/DashPageHeader';
@@ -108,11 +109,14 @@ export default function WalletPage({ alerts }: { alerts: GovernanceBannerAlert[]
 
   const fundingReady = funding.data;
   // Add funds and Withdraw are an owner's to give, member by member. The server sends what this person may do; nothing is offered without it.
-  const actions = walletActions(o.access);
+  // Until the business check is complete nothing moves (Sky, 19 Dec 2026): the balance is shown, Add funds and Withdraw are not offered.
+  const lockedReason = o.locked?.reason ?? null;
+  const actions = lockedReason ? { addFunds: false, withdraw: false, notice: null } : walletActions(o.access);
   return (
     <Frame>
       {header}
       <SigningInbox onChanged={changed} />
+      {lockedReason ? <MoneyLocked reason={lockedReason} /> : null}
       <div className="grid gap-5 xl:grid-cols-[1.5fr_1fr]">
         <div className="space-y-4">
           <BalanceCard overview={o} actions={actions} />
@@ -144,6 +148,21 @@ export default function WalletPage({ alerts }: { alerts: GovernanceBannerAlert[]
   );
 }
 
+/** The Jade lock: money opens after the business check. The reason is the server's own words for this business's state. */
+function MoneyLocked({ reason }: { reason: string }) {
+  return (
+    <section role="status" aria-labelledby="money-locked-title" className="dash-surface flex flex-col items-center gap-3 px-6 py-8 text-center">
+      <span className="flex h-14 w-14 items-center justify-center rounded-2xl border-2 border-[var(--ink-outline)] bg-[var(--warn-bg)] shadow-[0_4px_0_var(--ink-outline)]">
+        <Lock className="h-6 w-6 text-[var(--ink-outline)]" aria-hidden="true" />
+      </span>
+      <h2 id="money-locked-title" className="text-2xl font-black tracking-tight text-[var(--ink-outline)]">Money opens after your business check</h2>
+      <p className="max-w-xl text-sm leading-6 text-[var(--ink-body)]">Until your business is verified, nothing comes in or goes out, on any chain or coin. {reason}</p>
+      <Link href="/dashboard/setup" className="dash-btn dash-btn-gold inline-flex min-h-11 items-center !px-5 !py-2 !text-[14px]">Continue your business check</Link>
+    </section>
+  );
+}
+
 function Frame({ children }: { children: React.ReactNode }) {
-  return <div className="mx-auto w-full max-w-6xl space-y-5">{children}</div>;
+  // .jade: the 19 Dec 2026 Jade look (app/globals.css), on this page only for now.
+  return <div className="jade mx-auto w-full max-w-6xl space-y-5">{children}</div>;
 }

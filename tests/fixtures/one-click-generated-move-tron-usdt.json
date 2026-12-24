@@ -1,0 +1,10 @@
+{
+  "_source": "POST https://1click.chaindefuser.com/v0/generate-intent on 2026-12-19, for the firm move quote beside this file.",
+  "accountId": "0xb75399cb5a06e64807d3e9a5da8cbe2137aa1f51",
+  "depositAddress": "9d99d934ba17a4ba9d4f1d6f77d2733d909b104537f855a8833f8bd3008a1a8e",
+  "intent": {
+    "standard": "webauthn",
+    "payload": "{\"verifying_contract\":\"intents.near\",\"signer_id\":\"0xb75399cb5a06e64807d3e9a5da8cbe2137aa1f51\",\"deadline\":\"2026-12-22T01:10:33.960Z\",\"nonce\":\"Vij2xgAlKBKzAIo1OjFu8xhMB4fuFer/dHfizLRyNzs=\",\"intents\":[{\"intent\":\"transfer\",\"receiver_id\":\"9d99d934ba17a4ba9d4f1d6f77d2733d909b104537f855a8833f8bd3008a1a8e\",\"tokens\":{\"nep141:tron-d28a265909efecdcee7c5028585214ea0b96f015.omft.near\":\"1000000000\"}}]}"
+  },
+  "correlationId": "86510e45-6d9e-4a12-b84a-bca85d5d1434"
+}

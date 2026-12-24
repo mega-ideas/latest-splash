@@ -45,6 +45,20 @@ test('every call goes to a wallet route that takes the business from the session
   assert.doesNotMatch(code(joined), /\?(org|orgId|account|wallet|address)=/);
 });
 
+test('the one passkey request on the Wallet page is the receiving account\'s: opening it, approving a move into the wallet, and adding or removing an owner\'s passkey on it', () => {
+  const users = all.filter(([, text]) => /navigator\.credentials|\baskPasskey\(/.test(code(text))).map(([path]) => path);
+  assert.deepEqual(users, ['components/wallet/ReceivingAccount.tsx']);
+  const r = code(read('components/wallet/ReceivingAccount.tsx'));
+  const posts = [...r.matchAll(/call(?:<[^(]*>)?\(\s*[`'"]([^`'"]+)[`'"][^)]*\bassertion\b/g)].map((m) => m[1]);
+  assert.deepEqual(posts.sort(), ['/api/wallet/funding/intents/${encodeURIComponent(id)}/near/move', '/api/wallet/funding/receiving', '/api/wallet/funding/receiving/keys/${encodeURIComponent(id)}'].sort());
+  assert.doesNotMatch(r, /navigator\.credentials/, 'asked through the one shared helper');
+  const helper = code(read('lib/auth/ask-passkey.ts'));
+  assert.match(helper, /userVerification: 'required'/);
+  // Splash holds no browser id for a passkey, and naming a wrong one makes the browser offer none. That only the
+  // account's own passkey counts is the server's check (tests/funding-receiving.test.mjs, 'bad_assertion').
+  assert.doesNotMatch(helper, /allowCredentials/);
+});
+
 test('a withdrawal binds what was shown to what is sent, and a retry is the same withdrawal', () => {
   const w = read('components/wallet/Withdraw.tsx');
   assert.match(w, /acceptedReceiveMinor: quote\.receiveMinor, maxFeeMinor: quote\.maxFeeMinor/, 'the fee shown is the fee signed and the least received is the amount shown');
@@ -133,7 +147,8 @@ test('an unavailable chain and a switched-off wallet each say so, and nothing is
   assert.match(page, /Splash could not reach the chain to read your wallet\. Nothing was changed\./);
   const balance = read('components/wallet/BalanceCard.tsx');
   assert.match(balance, /overview\.balanceError/);
-  assert.match(balance, /b \? formatUsdc\(BigInt\(b\.availableMinor\)\) : 'Not available'/, 'an unreadable balance is "Not available", never zero');
+  assert.match(balance, /\{b \? <>\{whole\}[\s\S]{0,260}: 'Not available'\}/, 'an unreadable balance is "Not available", never zero');
+  assert.match(balance, /formatUsdc\(BigInt\(b\.availableMinor\)\)/, 'what can be spent is still shown on its own');
 });
 
 test('the old link for upgrade alerts lands on Team & rules in Settings, where a rule is given, changed and taken back (brief 5.9)', () => {

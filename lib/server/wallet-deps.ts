@@ -219,7 +219,8 @@ export async function liveWalletContext(orgId: string): Promise<{ ok: true; ctx:
   const sponsor = await walletSponsorFromEnv();
   // v2 §4.6: payments go only to a fresh CLEAR; a stale one is screened again by this provider.
   const [{ kytProviderFromEnv }, { screeningMaxAgeMs }] = await Promise.all([import('@/lib/compliance/kyt'), import('@/lib/server/kyt-screenings')]);
-  const kyt = kytProviderFromEnv();
+  const { sanctionsListLookup } = await import('@/lib/server/sanctions-list');
+  const kyt = kytProviderFromEnv(process.env, { sanctionsList: sanctionsListLookup(db) });
   const maxAgeMs = screeningMaxAgeMs();
   const usdcType = walletUsdcType();
   const { spendIdsFromEnv } = await import('@/lib/server/spend-rules-env');

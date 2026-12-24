@@ -11,6 +11,12 @@
  *   chainalysis_sanctions  the free sanctions list, the fallback until
  *                          Elliptic is contracted. A list lookup: CLEAR means
  *                          "not listed", not "low risk".
+ *   ofac_sdn               OFAC's SDN list itself, Splash's own copy, refreshed
+ *                          daily (lib/server/sanctions-list.ts). Free, no key,
+ *                          and no address leaves Splash to be checked. On with
+ *                          OFAC_SANCTIONS_LIST_ENABLED=true. A listing blocks
+ *                          whatever any other provider says; alone it decides,
+ *                          and CLEAR means "not on OFAC's list".
  *   sandbox                outside production only, deterministic, labelled.
  *   none                   production with nothing configured: no verdict.
  *
@@ -27,7 +33,12 @@ import { isProductionRuntime } from '../server/runtime-mode.ts';
 import { screenWalletAddress } from '../server/wallet-screening.ts';
 
 export type KytVerdict = 'CLEAR' | 'BLOCK' | 'REVIEW';
-export type KytProviderId = 'elliptic' | 'chainalysis_sanctions' | 'sandbox' | 'none';
+export type KytProviderId = 'elliptic' | 'chainalysis_sanctions' | 'ofac_sdn' | 'sandbox' | 'none';
+
+/** Splash's copy of OFAC's list (lib/server/sanctions-list.ts). null: no fresh list. */
+export interface SanctionsListLookup {
+  check(address: string): Promise<{ listed: { coin: string; entryUid: string; name: string } | null; publishedOn: string; refreshedAt: Date } | null>;
+}
 
 export type KytScreening = {
   provider: KytProviderId;
@@ -288,29 +299,63 @@ function sandbox(now?: () => Date): KytProvider {
   };
 }
 
+/** OFAC's SDN list, from Splash's own copy. A stale or unreadable copy answers nothing. */
+function ofacSdn(lookup: SanctionsListLookup | null, now?: () => Date): KytProvider {
+  return {
+    id: 'ofac_sdn',
+    async screen(subject) {
+      if (!lookup) return unanswered('ofac_sdn', 'OFAC\'s list is switched on but this server path cannot read it, so this was not screened.');
+      let answer;
+      try {
+        answer = await lookup.check(subject.address);
+      } catch {
+        return unanswered('ofac_sdn', 'Splash\'s copy of OFAC\'s list could not be read, so this was not screened.');
+      }
+      if (!answer) return unanswered('ofac_sdn', 'Splash\'s copy of OFAC\'s list has not been refreshed in the last two days, so this was not screened.');
+      const at = (now?.() ?? new Date()).toISOString();
+      if (answer.listed) {
+        return {
+          provider: 'ofac_sdn',
+          verdict: 'BLOCK',
+          reference: `ofac-sdn:${answer.publishedOn}:${answer.listed.entryUid}:${subject.chain}:${subject.address}`.slice(0, 500),
+          detail: `On OFAC's SDN list (${answer.listed.coin}): ${answer.listed.name}.`.slice(0, 500),
+          screenedAt: at,
+        };
+      }
+      return {
+        provider: 'ofac_sdn',
+        verdict: 'CLEAR',
+        reference: `ofac-sdn:${answer.publishedOn}:${subject.chain}:${subject.address}`.slice(0, 500),
+        detail: `Not on OFAC's SDN list (published ${answer.publishedOn}). A list check, not a risk score.`,
+        screenedAt: at,
+      };
+    },
+  };
+}
+
 function none(): KytProvider {
   return { id: 'none', async screen() { return unanswered('none', 'No screening provider is configured on this server.'); } };
 }
 
 /**
- * Elliptic decides, and Chainalysis's sanctions list can only make it
- * stricter: a listed address is BLOCK whatever Elliptic says, and anything
- * else is Elliptic's verdict, but only when the list answered too: a list that
- * is down leaves the screening unanswered. A sanctions-list CLEAR ("not
- * listed") is never taken for the contracted provider's answer.
+ * The main provider decides, and a sanctions list can only make it stricter:
+ * a listed address is BLOCK whatever the main provider says, and anything
+ * else is the main provider's verdict, but only when the list answered too: a
+ * list that is down leaves the screening unanswered. A sanctions-list CLEAR
+ * ("not listed") is never taken for the main provider's answer.
  */
-function ellipticWithSanctionsList(elliptic: KytProvider, list: KytProvider): KytProvider {
+function withSanctionsList(main: KytProvider, list: KytProvider): KytProvider {
   return {
-    id: 'elliptic',
+    id: main.id,
     async screen(subject) {
       // Both at once: each has its own deadline, so the pair is held no
       // longer than the slower one, not the sum of the two.
-      const [listed, answer] = await Promise.all([list.screen(subject), elliptic.screen(subject)]);
+      const [listed, answer] = await Promise.all([list.screen(subject), main.screen(subject)]);
       if (listed.verdict === 'BLOCK') return listed;
-      // A list that gave no answer is not "not listed": Elliptic's verdict
+      // A list that gave no answer is not "not listed": the main verdict
       // alone never stands for a screening that was meant to include it.
       if (listed.verdict === null) {
-        return unanswered('elliptic', 'The sanctions list gave no answer, so this was not screened.');
+        return unanswered(main.id, 'The sanctions list gave no answer, so this was not screened.');
       }
       return { ...answer, detail: `${answer.detail} Sanctions list: ${listed.verdict}.` };
     },
@@ -325,12 +370,14 @@ function ellipticWithSanctionsList(elliptic: KytProvider, list: KytProvider): Ky
  * development uses the sandbox. `USE_MOCK_APIS` never brings the sandbox into
  * production: only the runtime mode decides.
  */
-export function kytProviderFromEnv(env: NodeJS.ProcessEnv = process.env, deps: { fetcher?: Fetcher; now?: () => Date } = {}): KytProvider {
+export function kytProviderFromEnv(env: NodeJS.ProcessEnv = process.env, deps: { fetcher?: Fetcher; now?: () => Date; sanctionsList?: SanctionsListLookup } = {}): KytProvider {
   const e = ellipticConfig(env);
   const elliptic = e === null ? null : e.ok ? ellipticProvider(e.config, deps) : ellipticMisconfigured(e.reason);
   const chainalysis = (env.CHAINALYSIS_SANCTIONS_API_KEY ?? '').trim();
-  if (elliptic && chainalysis) return ellipticWithSanctionsList(elliptic, chainalysisSanctions(chainalysis, deps.fetcher, deps.now));
-  if (elliptic) return elliptic;
-  if (chainalysis) return chainalysisSanctions(chainalysis, deps.fetcher, deps.now);
-  return isProductionRuntime(env) ? none() : sandbox(deps.now);
+  const list = chainalysis ? chainalysisSanctions(chainalysis, deps.fetcher, deps.now) : null;
+  const main = elliptic && list ? withSanctionsList(elliptic, list) : elliptic ?? list;
+  // OFAC's own list: on by setting. Switched on, a path without the database answers nothing rather than skipping it.
+  const ofac = (env.OFAC_SANCTIONS_LIST_ENABLED ?? '').trim().toLowerCase() === 'true' ? ofacSdn(deps.sanctionsList ?? null, deps.now) : null;
+  if (ofac) return main ? withSanctionsList(main, ofac) : ofac;
+  return main ?? (isProductionRuntime(env) ? none() : sandbox(deps.now));
 }
