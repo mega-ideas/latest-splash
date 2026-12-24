@@ -144,6 +144,20 @@ test('the same person cannot approve twice, however they spell their address or 
   assert.deepEqual((await actions(db)).filter((a) => a === 'limit_request_first_approved'), ['limit_request_first_approved'], 'one line for one approval');
 });
 
+test('the shared staff login is neither of the two people, and still decides what needs one', async () => {
+  const { db } = await seeded();
+  const shared = { email: 'console@splash.test', role: 'operations', shared: true };
+  const made = await ask(db);
+  assert.equal((await decide(db, made.request.id, shared)).code, 'own_login_needed', 'not the first');
+  assert.equal((await rowOf(db, made.request.id)).firstApprovedBy, null);
+  assert.equal((await decide(db, made.request.id, COMPLIANCE)).stage, 'first_approval');
+  assert.equal((await decide(db, made.request.id, shared)).code, 'own_login_needed', 'not the second');
+  assert.equal((await rowOf(db, made.request.id)).status, 'pending');
+  assert.equal((await decide(db, made.request.id, OPERATIONS)).stage, 'decided');
+  const small = await ask(db, { kind: 'monthly', requested: '600,000' });
+  assert.equal((await decide(db, small.request.id, shared)).stage, 'decided', 'inside the lines, one approval is enough');
+});
+
 test('the second approval must come from the other role: a second compliance login, or support, is refused', async () => {
   const { db } = await seeded();
   const made = await ask(db);

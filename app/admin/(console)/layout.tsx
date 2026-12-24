@@ -2,7 +2,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
-import { Activity, ClipboardCheck, Database, Gauge, HandCoins, Headphones, Inbox, KeyRound, LayoutDashboard, ListChecks, Settings2, UserRoundCheck } from 'lucide-react';
+import { Activity, ClipboardCheck, Database, Gauge, HandCoins, Headphones, Inbox, KeyRound, LayoutDashboard, ListChecks, Settings2, UserRoundCheck, UsersRound } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 import AdminLogoutButton from '@/components/admin/AdminLogoutButton';
@@ -23,6 +23,7 @@ const navItems = [
   { label: 'Contract config', href: '/admin/contracts', icon: Settings2 },
   { label: 'Go-live', href: '/admin/go-live', icon: ListChecks },
   { label: 'Workspace access', href: '/admin/memberships', icon: KeyRound },
+  { label: 'Staff', href: '/admin/staff', icon: UsersRound },
 ];
 
 export default async function AdminConsoleLayout({ children }: { children: ReactNode }) {

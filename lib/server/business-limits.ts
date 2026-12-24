@@ -81,7 +81,8 @@ const fail = (status: number, code: string, error: string, details?: Record<stri
 
 /** Splash staff roles that may decide a request. Support does not: this is a risk decision, and support's console is for customers' questions. */
 export const LIMIT_DECIDER_ROLES = ['compliance', 'operations'] as const;
-export type StaffActor = { email: string; role: string };
+/** `shared`: signed in with the shared staff login, so nobody can say who this is. */
+export type StaffActor = { email: string; role: string; shared?: boolean };
 const isDecider = (role: string) => (LIMIT_DECIDER_ROLES as readonly string[]).includes(role);
 
 const KEY = /^[A-Za-z0-9_.:-]{8,100}$/;
@@ -798,6 +799,11 @@ export async function decideLimitRequestForStaff(db: DrizzleDb, input: DecideInp
 
     const noticeFields = { status: 'approved' as const, grantedValue: granted, decidedBy: by, decidedRole: role, decidedAt: at, effectiveAt: new Date(effectiveAtMs(at.getTime())), updatedAt: at };
     const detailBase = { kind, current: values[kind].toString(), requested: row.requestedValue.toString(), granted: granted.toString(), smaller: granted < row.requestedValue, effectiveAt: noticeFields.effectiveAt.toISOString(), noticeMs: LIMIT_NOTICE_MS };
+
+    // Two approvals mean two people, and the shared login is nobody in particular.
+    if (input.staff.shared && (row.firstApprovedBy || needsTwoApprovals(kind, granted))) {
+      return fail(403, 'own_login_needed', 'A figure this large needs two people, each signed in with their own staff login. The shared login cannot approve it.');
+    }
 
     // ── A first approval already stands: the figure is fixed, the same person is a replay, the other role decides it.
     if (row.firstApprovedBy) {

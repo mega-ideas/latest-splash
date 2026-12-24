@@ -14,7 +14,9 @@
  * screenshots.
  */
 
-export type VerificationEmailKind = 'verify_email' | 'reset_password';
+import { STAFF_LINK_HOURS } from '../staff/view.ts';
+
+export type VerificationEmailKind = 'verify_email' | 'reset_password' | 'staff_login';
 
 export type SendVerificationInput = {
   to: string;
@@ -68,6 +70,15 @@ const escapeHtml = (value: string) =>
 /** The message for each kind. Plain words; nothing about the address is
  *  assumed, and the link is the only call to action. */
 export function messageFor(input: SendVerificationInput): { subject: string; text: string; html: string } {
+  if (input.kind === 'staff_login') {
+    const text =
+      'This link sets the password for your own Splash staff login.\n\n' +
+      `Open it within ${STAFF_LINK_HOURS} hours. It works once:\n\n` +
+      `${input.url}\n\n` +
+      'Do not forward it. Whoever opens it can sign in as you. ' +
+      'If you were not expecting this, tell another member of the Splash team.';
+    return { subject: 'Set your Splash staff password', text, html: htmlFor(text, input.url) };
+  }
   if (input.kind === 'reset_password') {
     const text =
       'A password reset was requested for this address.\n\n' +

@@ -1648,6 +1648,53 @@ export const walletAuthorityEvents = pgTable('wallet_authority_events', {
 ]);
 
 /**
+ * One staff login per person (migration 0102, lib/server/staff-accounts.ts).
+ * Holds a hash of the password and of an unused link's token, never either one.
+ */
+export const staffAccounts = pgTable('staff_accounts', {
+  id: text('id').primaryKey(),
+  /** Trimmed and lower case. */
+  email: text('email').notNull(),
+  name: text('name').notNull(),
+  /** compliance | operations */
+  role: text('role').notNull(),
+  /** requested | invited | active | declined | removed */
+  status: text('status').notNull(),
+  /** Added by the shared login while the first people were set up, so with no second approval. */
+  bySharedLogin: boolean('by_shared_login').notNull().default(false),
+  /** `staff:<id>`, or `operator:shared-login`. */
+  requestedBy: text('requested_by').notNull(),
+  requestedAt: timestamp('requested_at', { withTimezone: true }).notNull(),
+  approvedBy: text('approved_by'),
+  approvedAt: timestamp('approved_at', { withTimezone: true }),
+  passwordHash: text('password_hash'),
+  /** Raised when the password changes or the person is removed: sessions made before end. */
+  sessionVersion: integer('session_version').notNull().default(1),
+  linkTokenHash: text('link_token_hash'),
+  linkExpiresAt: timestamp('link_expires_at', { withTimezone: true }),
+  activatedAt: timestamp('activated_at', { withTimezone: true }),
+  endedBy: text('ended_by'),
+  endedAt: timestamp('ended_at', { withTimezone: true }),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  uniqueIndex('staff_accounts_email_unique').on(table.email).where(sql`${table.status} in ('requested', 'invited', 'active')`),
+  uniqueIndex('staff_accounts_link_unique').on(table.linkTokenHash).where(sql`${table.linkTokenHash} is not null`),
+]);
+
+/** Who added, approved or removed whom. Added to, never changed. */
+export const staffEvents = pgTable('staff_events', {
+  id: text('id').primaryKey(),
+  seq: bigserial('seq', { mode: 'number' }).notNull(),
+  actor: text('actor').notNull(),
+  action: text('action').notNull(),
+  staffId: text('staff_id').references(() => staffAccounts.id),
+  detail: jsonb('detail').notNull().default({}),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+}, (table) => [
+  index('staff_events_action_idx').on(table.action, table.seq),
+]);
+
+/**
  * The person in charge: an off-chain role an owner appoints and revokes, per
  * business (Sky, 25 Oct). With the owners, the highest authority, who signs
  * off a staff member's migration of their own USDC (migration 0035).

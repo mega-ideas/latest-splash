@@ -1,12 +1,21 @@
-import { createHmac, randomBytes, timingSafeEqual } from 'crypto';
+import { randomBytes } from 'crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'fs';
 import { dirname, join } from 'path';
 import { cookies } from 'next/headers';
 
+import type { StaffRole } from '../staff/view.ts';
+import { ADMIN_SESSION_TTL_SECONDS, equalText, readAdminToken, signAdminToken, type AdminSubject } from './admin-token.ts';
+import { sharedLoginOpen, staffOfSession } from './staff-accounts.ts';
+import type { DrizzleDb } from './wallet-signing-store.ts';
+
 export type AdminSession = {
+  /** The person's own staff account, or null for the shared login. */
+  id: string | null;
   email: string;
   name: string;
-  role: 'compliance' | 'support' | 'operations';
+  role: StaffRole | 'support';
+  /** Signed in with the shared login: a record cannot say who this is, so it never counts as one of two people. */
+  shared: boolean;
 };
 
 export const ADMIN_SESSION_COOKIE = 'splash_admin_session';
@@ -85,77 +94,6 @@ function loadOrCreateDevSecret(): string {
   }
 }
 
-function timingSafeStrEqual(a: string, b: string): boolean {
-  const aBuffer = Buffer.from(a);
-  const bBuffer = Buffer.from(b);
-  if (aBuffer.length !== bBuffer.length) return false;
-  return timingSafeEqual(aBuffer, bBuffer);
-}
-
-/**
- * Admin session token: `v2.${nonce}.${email}.${issuedAt}.${epoch}.${hmac}`.
- *
- * Audit finding (high): the previous token was `${nonce}.${hmac(nonce)}` — it
- * carried no issue time, no identity and no revocation handle. The 8-hour
- * `maxAge` on the cookie is a CLIENT-side hint; a copied token verified forever
- * because nothing server-side ever aged it out, and `clearAdminSessionCookie`
- * only deletes the browser's copy. A stolen admin cookie was permanent,
- * unattributable access — and this is the console that can rewrite contract
- * config and settlement risk parameters.
- *
- * Now: the issue time is inside the signed payload and enforced on every read,
- * the subject is bound so the token names who it was minted for, and a
- * revocation epoch lets "sign out everywhere" invalidate live tokens.
- */
-const TOKEN_VERSION = 'v2';
-const SESSION_TTL_SECONDS = 60 * 60 * 8;
-
-function tokenPayload(nonce: string, email: string, issuedAt: number, epoch: number): string {
-  return `admin:${TOKEN_VERSION}:${nonce}:${email}:${issuedAt}:${epoch}`;
-}
-
-function signToken(secret: string, email: string, nowSeconds = Math.floor(Date.now() / 1000)): string {
-  const nonce = randomBytes(18).toString('hex');
-  const epoch = readRevocationEpoch();
-  const payload = tokenPayload(nonce, email, nowSeconds, epoch);
-  const mac = createHmac('sha256', secret).update(payload).digest('hex');
-  return [TOKEN_VERSION, nonce, Buffer.from(email).toString('base64url'), String(nowSeconds), String(epoch), mac].join('.');
-}
-
-type VerifiedToken = { email: string; issuedAt: number };
-
-function verifyToken(token: string, secret: string, nowSeconds = Math.floor(Date.now() / 1000)): VerifiedToken | null {
-  const parts = token.split('.');
-  if (parts.length !== 6) return null;
-  const [version, nonce, emailB64, issuedAtRaw, epochRaw, mac] = parts;
-  if (version !== TOKEN_VERSION) return null;
-
-  const issuedAt = Number.parseInt(issuedAtRaw, 10);
-  const epoch = Number.parseInt(epochRaw, 10);
-  if (!Number.isSafeInteger(issuedAt) || !Number.isSafeInteger(epoch)) return null;
-
-  let email: string;
-  try {
-    email = Buffer.from(emailB64, 'base64url').toString('utf8');
-  } catch {
-    return null;
-  }
-  if (!email) return null;
-
-  const expected = createHmac('sha256', secret).update(tokenPayload(nonce, email, issuedAt, epoch)).digest('hex');
-  if (!timingSafeStrEqual(mac, expected)) return null;
-
-  // Expiry is enforced HERE, server-side. A token whose cookie maxAge the
-  // client ignored (or that was copied out of the jar) still dies on schedule.
-  if (nowSeconds - issuedAt > SESSION_TTL_SECONDS) return null;
-  // Reject a clock-skewed token minted "in the future" by more than a minute.
-  if (issuedAt - nowSeconds > 60) return null;
-  // Revocation: bumping the epoch invalidates every token minted before it.
-  if (epoch < readRevocationEpoch()) return null;
-
-  return { email, issuedAt };
-}
-
 // ── Revocation epoch ────────────────────────────────────────────────────────
 // Persisted so it survives a restart, and so every module instance Next bundles
 // separately agrees — the same reason the dev secret lives in a file.
@@ -189,16 +127,22 @@ export function revokeAllAdminSessions(): number {
   return next;
 }
 
-function configuredSession(): AdminSession {
+function sharedSession(): AdminSession {
   const email = process.env.ADMIN_EMAIL || fallbackEmail;
 
   return {
+    id: null,
     email,
-    name: email.split('@')[0]?.replace(/[._-]/g, ' ') || 'Splash staff',
+    name: 'Shared login',
     role: 'operations',
+    shared: true,
   };
 }
 
+/**
+ * Is this the shared login (ADMIN_EMAIL, ADMIN_PASSWORD)? Whether it may still
+ * be used is another question: sharedLoginOpen (lib/server/staff-accounts.ts).
+ */
 export function validateAdminCredentials(email: string, password: string) {
   // On a live deployment, never accept the built-in demo credentials and never
   // mint a session without a real signing secret. All three must be configured.
@@ -222,14 +166,26 @@ export function validateAdminCredentials(email: string, password: string) {
     return null;
   }
 
-  if (!timingSafeStrEqual(password, expectedPassword)) {
+  if (!equalText(password, expectedPassword)) {
     return null;
   }
 
-  return configuredSession();
+  return sharedSession();
 }
 
-export async function getAdminSession() {
+async function staffDb(): Promise<DrizzleDb | null> {
+  if (!process.env.DATABASE_URL) return null;
+  const { getDb } = await import('@/lib/db/client');
+  return getDb() as unknown as DrizzleDb;
+}
+
+/**
+ * Who is signed in, checked against the database on every request: a person who
+ * was removed or set a new password is out at once, and so is a shared session
+ * once the shared login has closed. If that cannot be checked, nobody is
+ * signed in.
+ */
+export async function getAdminSession(): Promise<AdminSession | null> {
   const secret = resolveSecret();
   if (!secret) return null;
 
@@ -237,19 +193,27 @@ export async function getAdminSession() {
   const value = cookieStore.get(ADMIN_SESSION_COOKIE)?.value;
   if (!value) return null;
 
-  const verified = verifyToken(value, secret);
-  if (!verified) return null;
+  const subject = readAdminToken(value, secret, readRevocationEpoch());
+  if (!subject) return null;
 
-  // The token names the subject it was minted for. If ADMIN_EMAIL has since
-  // changed, tokens for the old identity stop working rather than silently
-  // continuing to authorize as whoever is configured now.
-  const session = configuredSession();
-  if (verified.email.toLowerCase() !== session.email.toLowerCase()) return null;
-
-  return session;
+  try {
+    const db = await staffDb();
+    if (subject.kind === 'person') {
+      const person = db ? await staffOfSession(db, subject) : null;
+      return person ? { ...person, shared: false } : null;
+    }
+    // The token names the address it was minted for: if ADMIN_EMAIL has since changed, it stops working.
+    const session = sharedSession();
+    if (subject.email.toLowerCase() !== session.email.toLowerCase()) return null;
+    if (!db) return isProduction ? null : session;
+    return (await sharedLoginOpen(db)) ? session : null;
+  } catch (error) {
+    console.error('[admin-auth] a staff session could not be checked, so it was refused:', error instanceof Error ? error.message : error);
+    return null;
+  }
 }
 
-export async function setAdminSessionCookie(options: { secure?: boolean } = {}) {
+export async function setAdminSessionCookie(subject: AdminSubject, options: { secure?: boolean } = {}) {
   const secret = resolveSecret();
   if (!secret) {
     throw new Error('Cannot create admin session: ADMIN_SESSION_SECRET is not configured.');
@@ -257,11 +221,11 @@ export async function setAdminSessionCookie(options: { secure?: boolean } = {}) 
 
   const cookieStore = await cookies();
 
-  cookieStore.set(ADMIN_SESSION_COOKIE, signToken(secret, configuredSession().email), {
+  cookieStore.set(ADMIN_SESSION_COOKIE, signAdminToken(secret, subject, readRevocationEpoch()), {
     httpOnly: true,
-    // Mirrors the TTL now enforced inside the token; the cookie hint alone was
+    // Mirrors the limit enforced inside the token; the cookie hint alone was
     // never a control.
-    maxAge: SESSION_TTL_SECONDS,
+    maxAge: ADMIN_SESSION_TTL_SECONDS,
     path: '/',
     sameSite: 'lax',
     secure: options.secure ?? isProduction,
