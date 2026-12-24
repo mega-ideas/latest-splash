@@ -1,5 +1,6 @@
 'use client';
 
+import AdminPageHead from '@/components/admin/AdminPageHead';
 import { suiVisionObjectUrl } from '@/lib/explorer';
 import { useState, useTransition } from 'react';
 import { Check, Copy, ExternalLink, RotateCcw } from 'lucide-react';
@@ -105,24 +106,17 @@ export default function ContractConfigForm({ initialConfig, initialEnv, initialM
 
   return (
     <form onSubmit={submit} className="space-y-5">
-      <div className="rounded-[2rem] border border-[#326273]/10 bg-white p-6 shadow-sm md:p-8">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <div className="inline-flex rounded-full bg-[#5C9EAD]/10 px-3 py-1 text-xs font-bold uppercase tracking-wide text-[#237284]">{network}</div>
-            <h1 className="mt-3 text-3xl font-black tracking-[-0.04em] text-[#1f4350]">Contract config</h1>
-            <p className="mt-2 max-w-2xl text-sm leading-6 text-[#326273]/90">
-              On-chain object IDs used by settlement, peg refresh, and business-account flows. Changes apply immediately to new requests — no server restart needed. The previous{' '}
-              <code className="rounded bg-[#F6F0ED] px-1 py-0.5 text-xs">.env.local</code> values remain as the fallback.
-            </p>
-          </div>
-          <div className="rounded-2xl border border-[#326273]/10 bg-[#F6F0ED] px-4 py-3 text-xs leading-5 text-[#326273]/90">
-            <div><span className="font-bold text-[#1f4350]">File:</span> {meta.path}</div>
-            <div className="mt-1"><span className="font-bold text-[#1f4350]">Status:</span> {meta.exists ? <>Override active{meta.updatedAt ? <> — updated <LocalTime value={meta.updatedAt} /></> : null}</> : 'No override (using env)'}</div>
-          </div>
-        </div>
-      </div>
+      <AdminPageHead title="Contract config">
+        The object IDs on {network} that settlement, the peg check and business accounts use. A change applies at once to new requests, with no restart. The{' '}
+        <code className="text-[14px]">.env.local</code> values stay as the fallback.
+      </AdminPageHead>
 
-      <div className="rounded-[2rem] border border-[#326273]/10 bg-white p-6 shadow-sm md:p-8">
+      <p className="rounded-xl bg-[var(--jd-mint-bg)] px-4 py-3 text-sm leading-6 text-[var(--jd-text)]">
+        <strong className="text-[var(--jd-ink)]">{meta.exists ? 'Your saved values are in use' : 'Using the server settings'}</strong>
+        {meta.exists && meta.updatedAt ? <>, updated <LocalTime value={meta.updatedAt} /></> : null}. Saved in <code className="break-all text-[13px]">{meta.path}</code>.
+      </p>
+
+      <div className="dash-surface p-6 md:p-8">
         <div className="grid gap-5 md:grid-cols-2">
           {FIELDS.map((field) => {
             const current = values[field.key] ?? '';
@@ -132,10 +126,10 @@ export default function ContractConfigForm({ initialConfig, initialEnv, initialM
             return (
               <div key={field.key} className="space-y-2">
                 <div className="flex items-center justify-between gap-2">
-                  <label htmlFor={field.key} className="text-sm font-bold text-[#1f4350]">
+                  <label htmlFor={field.key} className="text-sm font-bold text-[var(--jd-ink)]">
                     {field.label}
                   </label>
-                  <code className="text-[12px] uppercase tracking-[0.16em] text-[#326273]/90">{field.envKey}</code>
+                  <code className="text-[13px] text-[var(--jd-sub)]">{field.envKey}</code>
                 </div>
                 <div className="relative">
                   <input
@@ -146,7 +140,7 @@ export default function ContractConfigForm({ initialConfig, initialEnv, initialM
                     placeholder={field.placeholder}
                     spellCheck={false}
                     autoComplete="off"
-                    className={`w-full rounded-2xl border px-4 py-3 pr-20 font-mono text-xs text-[#1f4350] focus-ring ${error ? 'border-red-500 bg-red-50' : 'border-[#326273]/70 bg-white'}`}
+                    className={`w-full rounded-2xl border px-4 py-3 pr-20 font-mono text-[13px] text-[var(--jd-ink)] focus-ring ${error ? 'border-[var(--error)] bg-[var(--error-bg)]' : 'border-[var(--jd-sub)] bg-white'}`}
                   />
                   <div className="absolute right-2 top-1/2 flex -translate-y-1/2 items-center gap-1">
                     {envValue && (
@@ -154,7 +148,7 @@ export default function ContractConfigForm({ initialConfig, initialEnv, initialM
                         type="button"
                         title={`Revert to env: ${envValue.slice(0, 14)}…`}
                         onClick={() => revertToEnv(field.key)}
-                        className="rounded-lg p-1.5 text-[#326273]/90 hover:bg-[#F6F0ED] hover:text-[#326273]"
+                        className="rounded-lg p-1.5 text-[var(--jd-sub)] hover:bg-[var(--jd-mint-bg)] hover:text-[var(--jd-sub)]"
                       >
                         <RotateCcw className="h-3.5 w-3.5" />
                       </button>
@@ -163,16 +157,16 @@ export default function ContractConfigForm({ initialConfig, initialEnv, initialM
                       type="button"
                       title="Copy value"
                       onClick={() => copyValue(field.key, current)}
-                      className="rounded-lg p-1.5 text-[#326273]/90 hover:bg-[#F6F0ED] hover:text-[#326273]"
+                      className="rounded-lg p-1.5 text-[var(--jd-sub)] hover:bg-[var(--jd-mint-bg)] hover:text-[var(--jd-sub)]"
                     >
-                      {copied === field.key ? <Check className="h-3.5 w-3.5 text-green-600" /> : <Copy className="h-3.5 w-3.5" />}
+                      {copied === field.key ? <Check className="h-3.5 w-3.5 text-[var(--jd-mint-ink)]" /> : <Copy className="h-3.5 w-3.5" />}
                     </button>
                   </div>
                 </div>
-                {error && <p className="text-xs text-red-600">{error}</p>}
-                {!error && field.help && <p className="text-xs leading-5 text-[#326273]/90">{field.help}</p>}
+                {error && <p className="text-[13px] text-[var(--error)]">{error}</p>}
+                {!error && field.help && <p className="text-[13px] leading-5 text-[var(--jd-sub)]">{field.help}</p>}
                 {overridden && (
-                  <p className="text-[12px] leading-4 text-[#237284]">
+                  <p className="text-[13px] leading-4 text-[var(--jd-teal)]">
                     Override active (env: <code className="font-mono">{envValue.slice(0, 18)}…</code>)
                   </p>
                 )}
@@ -181,7 +175,7 @@ export default function ContractConfigForm({ initialConfig, initialEnv, initialM
                     href={suiVisionObjectUrl(current)}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#237284] hover:underline"
+                    className="inline-flex items-center gap-1 text-[13px] font-semibold text-[var(--jd-teal)] hover:underline"
                   >
                     SuiVision <ExternalLink className="h-3 w-3" />
                   </a>
@@ -192,16 +186,16 @@ export default function ContractConfigForm({ initialConfig, initialEnv, initialM
         </div>
       </div>
 
-      <div className="sticky bottom-4 flex items-center justify-between gap-3 rounded-[2rem] border border-[#326273]/10 bg-white p-4 shadow-md">
-        <div className="text-xs text-[#326273]/90">
-          {status.kind === 'success' && <span className="font-semibold text-green-800">Saved at <LocalTime value={status.at} format="time" />. New requests use these values immediately.</span>}
-          {status.kind === 'error' && <span className="font-semibold text-red-600">{status.message}</span>}
-          {status.kind === 'idle' && <span>Changes are written to <code className="rounded bg-[#F6F0ED] px-1 py-0.5">data/contract-config.json</code>.</span>}
+      <div className="sticky bottom-4 mt-6 flex items-center justify-between gap-3 dash-surface p-4">
+        <div className="text-[13px] text-[var(--jd-sub)]">
+          {status.kind === 'success' && <span className="font-semibold text-[var(--jd-mint-ink)]">Saved at <LocalTime value={status.at} format="time" />. New requests use these values immediately.</span>}
+          {status.kind === 'error' && <span className="font-semibold text-[var(--error)]">{status.message}</span>}
+          {status.kind === 'idle' && <span>Changes are written to <code className="rounded bg-[var(--jd-mint-bg)] px-1 py-0.5">data/contract-config.json</code>.</span>}
         </div>
         <button
           type="submit"
           disabled={pending}
-          className="rounded-xl bg-[#1f4350] px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#326273] disabled:opacity-60"
+          className="dash-btn"
         >
           {pending ? 'Saving…' : 'Save changes'}
         </button>

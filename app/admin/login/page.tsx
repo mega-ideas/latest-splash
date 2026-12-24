@@ -1,19 +1,22 @@
 'use client';
 
-import Image from 'next/image';
 import { useState } from 'react';
-import { Activity, Database, Loader2, LockKeyhole, ShieldCheck } from 'lucide-react';
-import { toast } from 'sonner';
+import { ArrowRight, Eye, EyeOff, Lock, Mail } from 'lucide-react';
 
+import StaffAuthShell from '@/components/admin/StaffAuthShell';
 import { adminConsolePath } from '@/lib/admin-routing';
 
 export default function AdminLoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
   async function login(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setLoading(true);
+    setError(null);
 
     try {
       const response = await fetch('/api/admin/login', {
@@ -21,70 +24,53 @@ export default function AdminLoginPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email, password }),
       });
-      const body = await response.json() as { error?: string };
+      const body = (await response.json().catch(() => ({}))) as { error?: string };
 
       if (!response.ok) {
-        throw new Error(body.error ?? 'Invalid staff credentials');
+        setError(body.error ?? 'The email or password is not right.');
+        return;
       }
 
-      toast.success('Staff session started');
       window.location.assign(adminConsolePath('/', window.location.hostname));
-    } catch (error) {
-      const message = error instanceof Error ? error.message : 'Admin login failed';
-      toast.error(message);
+    } catch {
+      setError('Could not reach Splash. Check your connection and try again.');
     } finally {
       setLoading(false);
     }
   }
 
   return (
-    <main className="admin-login-shell">
-      <section className="admin-login-story">
-        <div className="admin-login-brand">
-          <Image src="/splash-main-icon.png" alt="" width={48} height={47} priority />
-          <span><strong>Splash Staff</strong><small>Global Settlement Engine</small></span>
-        </div>
-        <div className="admin-login-copy">
-          <span>Restricted operations</span>
-          <h1>Control money movement with proof attached.</h1>
-          <p>Review compliance, monitor settlement, and preserve every operational decision from one verifiable control room.</p>
-        </div>
-        <div className="admin-login-art">
-          <Image src="/isometric/secure.svg" alt="Isometric verified security shield" width={1448} height={1086} priority />
-          <div><i /><strong>Control room live</strong><small>Sui settled / Walrus verified</small></div>
-        </div>
-        <div className="admin-login-signals">
-          <span><ShieldCheck aria-hidden="true" /><strong>KYB review</strong><small>Evidence connected</small></span>
-          <span><Activity aria-hidden="true" /><strong>Live monitor</strong><small>Settlement traced</small></span>
-          <span><Database aria-hidden="true" /><strong>Audit archive</strong><small>Proof retained</small></span>
-        </div>
-      </section>
+    <StaffAuthShell
+      title="Staff sign in"
+      description="Use your own staff login. Forgot your password? Ask another staff member to send you a new link."
+    >
+      <form onSubmit={login} className="staff-auth-form">
+        <label className="staff-auth-field" htmlFor="staff-email">
+          <span>Staff email</span>
+          <div>
+            <Mail aria-hidden="true" />
+            <input id="staff-email" type="email" required autoComplete="username" value={email} onChange={(event) => setEmail(event.target.value)} />
+          </div>
+        </label>
 
-      <section className="admin-login-form-wrap">
-        <form onSubmit={login} className="admin-login-form">
-          <div className="admin-login-form-heading">
-            <div><span>Staff only</span><h2>Enter control room</h2></div>
-            <LockKeyhole aria-hidden="true" />
+        <label className="staff-auth-field" htmlFor="staff-password">
+          <span>Password</span>
+          <div>
+            <Lock aria-hidden="true" />
+            <input id="staff-password" type={showPassword ? 'text' : 'password'} required autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} />
+            <button type="button" className="staff-auth-reveal" onClick={() => setShowPassword((value) => !value)} aria-label={showPassword ? 'Hide password' : 'Show password'}>
+              {showPassword ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
+            </button>
           </div>
-          <p>Use your restricted staff credentials to continue.</p>
-          <label>
-            Staff email
-            <input value={email} onChange={(event) => setEmail(event.target.value)} type="email" autoComplete="username" required />
-          </label>
-          <label>
-            Password
-            <input value={password} onChange={(event) => setPassword(event.target.value)} type="password" autoComplete="current-password" required />
-          </label>
-          <button disabled={loading}>
-            {loading && <Loader2 aria-hidden="true" />}
-            Enter staff console
-          </button>
-          <div className="admin-login-note">
-            <ShieldCheck aria-hidden="true" />
-            <span><strong>Your own login</strong><small>Each person signs in as themselves. Forgot your password? Ask another staff member to send you a new link.</small></span>
-          </div>
-        </form>
-      </section>
-    </main>
+        </label>
+
+        {error ? <p className="staff-auth-error" role="alert">{error}</p> : null}
+
+        <button type="submit" disabled={loading} className="staff-auth-submit">
+          {loading ? 'Signing in...' : 'Sign in'}
+          {!loading ? <ArrowRight aria-hidden="true" /> : null}
+        </button>
+      </form>
+    </StaffAuthShell>
   );
 }

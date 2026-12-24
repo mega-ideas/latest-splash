@@ -1,5 +1,6 @@
 import { CircleCheck, CircleDashed, CircleX } from 'lucide-react';
 
+import AdminPageHead from '@/components/admin/AdminPageHead';
 import type { Check, HealthReport } from '@/lib/server/health-checks';
 
 /**
@@ -27,7 +28,7 @@ const INFRASTRUCTURE: Row[] = [
   { key: 'package', name: 'Splash package', role: 'The published Move package' },
   { key: 'db', name: 'Postgres', role: 'Ledger, approvals and the 30-day allowance' },
   { key: 'seal', name: 'Seal', role: 'Encrypted records' },
-  { key: 'enoki', name: 'Enoki', role: 'Optional gas sponsor — not needed' },
+  { key: 'enoki', name: 'Enoki', role: 'Optional gas sponsor, not needed' },
   { key: 'launchScope', name: 'Launch scope', role: 'Which lanes this server opens (LAUNCH_SCOPE)' },
 ];
 
@@ -40,7 +41,7 @@ const STATUS = {
 function StatusChip({ status }: { status: Check['status'] }) {
   const { word, Icon, icon, chip } = STATUS[status];
   return (
-    <span className={`inline-flex w-fit items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold text-[var(--ink)] ${chip}`}>
+    <span className={`inline-flex w-fit items-center gap-1.5 rounded-full px-2.5 py-1 text-[13px] font-bold text-[var(--ink)] ${chip}`}>
       <Icon className={`h-4 w-4 ${icon}`} aria-hidden="true" />
       {word}
     </span>
@@ -50,20 +51,20 @@ function StatusChip({ status }: { status: Check['status'] }) {
 function CheckList({ id, title, lead, rows, report }: { id: string; title: string; lead: string; rows: Row[]; report: HealthReport }) {
   return (
     <section aria-labelledby={id} className="dash-surface p-5 md:p-6">
-      <h2 id={id} className="text-lg font-black text-[#1f4350]">{title}</h2>
-      <p className="mt-1 max-w-3xl text-sm leading-6 text-[#326273]/90">{lead}</p>
-      <ul className="mt-4 divide-y divide-[#326273]/10">
+      <h2 id={id} className="text-[19px] font-black tracking-tight text-[var(--jd-ink)]">{title}</h2>
+      <p className="mt-1 max-w-3xl text-sm leading-6 text-[var(--jd-sub)]">{lead}</p>
+      <ul className="mt-4 divide-y divide-[var(--jd-line)]">
         {rows.map(({ key, name, role }) => {
           const check = report.checks[key];
           return (
             <li key={key} className="grid gap-2 py-4 md:grid-cols-[8.5rem_minmax(12rem,16rem)_1fr_auto] md:items-baseline md:gap-4">
               <StatusChip status={check.status} />
               <div>
-                <div className="font-bold text-[#1f4350]">{name}</div>
-                <div className="text-xs leading-5 text-[#326273]/90">{role}</div>
+                <div className="font-bold text-[var(--jd-ink)]">{name}</div>
+                <div className="text-[13px] leading-5 text-[var(--jd-sub)]">{role}</div>
               </div>
-              <p className="text-sm leading-6 text-[#326273] [overflow-wrap:anywhere]">{check.detail}</p>
-              <span className="text-xs tabular-nums text-[#326273]/90 md:text-right">
+              <p className="text-sm leading-6 text-[var(--jd-sub)] [overflow-wrap:anywhere]">{check.detail}</p>
+              <span className="text-[13px] tabular-nums text-[var(--jd-sub)] md:text-right">
                 {check.latencyMs === undefined ? '' : `${check.latencyMs} ms`}
               </span>
             </li>
@@ -81,25 +82,24 @@ export default function GoLiveView({ report, rerunHref }: { report: HealthReport
   const notSetUp = count('skipped');
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6">
-      <header className="dash-surface p-6 md:p-8">
-        <span className="dash-kicker">Go-live</span>
-        <h1 className="dash-title mt-2 text-4xl">Is this server ready to move real money?</h1>
-        <p className="mt-3 max-w-3xl text-sm leading-6 text-[#326273]/90">
-          The checks <code className="font-mono text-[13px]">npm run doctor</code> prints, run now on this server.
-          &ldquo;Not set up&rdquo; means a step nobody has done yet, and says what stays closed until it is.
-          &ldquo;Failing&rdquo; means something is set but wrong, or a source did not answer, and says what to fix.
-          Nothing here sends a message or moves money.
+    <div className="space-y-6">
+      <AdminPageHead title="Is this server ready to move real money?">
+        The checks <code className="text-[14px]">npm run doctor</code> prints, run now on this server.
+        &ldquo;Not set up&rdquo; means a step nobody has done yet, and says what stays closed until it is.
+        &ldquo;Failing&rdquo; means something is set but wrong, or a source did not answer, and says what to fix.
+        Nothing here sends a message or moves money.
+      </AdminPageHead>
+
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-[16px] text-[var(--jd-sub)]" role="status">
+          <strong className="text-[var(--jd-ink)]">
+            {failing === 0 ? 'Nothing is failing.' : `${failing} failing.`}
+            {notSetUp > 0 ? ` ${notSetUp} not set up yet.` : ''}
+          </strong>{' '}
+          Checked {report.checkedAt.slice(11, 19)} UTC.
         </p>
-        <p className="mt-4 text-sm font-semibold text-[#1f4350]" role="status">
-          {failing === 0 ? 'Nothing is failing.' : `${failing} failing.`}
-          {notSetUp > 0 ? ` ${notSetUp} not set up yet.` : ''}
-          <span className="font-normal text-[#326273]/90"> Checked {report.checkedAt.slice(11, 19)} UTC · </span>
-          <a href={rerunHref} className="font-semibold text-[var(--info)] underline-offset-4 hover:underline focus-visible:underline">
-            Run the checks again
-          </a>
-        </p>
-      </header>
+        <a href={rerunHref} className="dash-btn dash-btn-ghost ja-btn-sm">Run the checks again</a>
+      </div>
 
       <CheckList
         id="go-live-money"

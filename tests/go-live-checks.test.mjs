@@ -201,6 +201,7 @@ test('the admin Go-live page shows every check in the report, staff-only, and ne
   const view = readFileSync(new URL('../components/admin/GoLiveView.tsx', import.meta.url), 'utf8');
   const health = readFileSync(new URL('../lib/server/health-checks.ts', import.meta.url), 'utf8');
   const layout = readFileSync(new URL('../app/admin/(console)/layout.tsx', import.meta.url), 'utf8');
+  const nav = readFileSync(new URL('../components/admin/AdminNav.tsx', import.meta.url), 'utf8');
   // Every key the report carries has a row, so a new check cannot go unseen.
   const block = health.slice(health.indexOf('checks: {'), health.indexOf('};', health.indexOf('checks: {')));
   const keys = [...block.matchAll(/\b([a-zA-Z]+): Check\b/g)].map((m) => m[1]);
@@ -210,7 +211,7 @@ test('the admin Go-live page shows every check in the report, staff-only, and ne
   assert.match(page, /runHealthChecks\(\)/);
   // Under (console), whose layout redirects anyone without a staff session.
   assert.match(layout, /if \(!session\) \{\s*redirect\(/);
-  assert.match(layout, /label: 'Go-live', href: '\/admin\/go-live'/);
+  assert.match(nav, /label: 'Go-live', href: '\/admin\/go-live'/);
   // Each status has a word next to its colour.
   for (const word of ["word: 'Working'", "word: 'Not set up'", "word: 'Failing'"]) assert.ok(view.includes(word), word);
 });

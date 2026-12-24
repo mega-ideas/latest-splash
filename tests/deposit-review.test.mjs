@@ -247,6 +247,6 @@ test('the routes: staff only, the session says who, and nothing in them moves mo
     assert.doesNotMatch(text, /body\.(staff|email|role|orgId)/, p);
   }
   assert.match(read('app/admin/(console)/deposits/page.tsx'), /canReviewDeposits\(session\.role\)/);
-  assert.match(read('app/admin/(console)/layout.tsx'), /label: 'Held money', href: '\/admin\/deposits'/);
+  assert.match(read('components/admin/AdminNav.tsx'), /label: 'Held money', href: '\/admin\/deposits'/);
   for (const p of ['lib/server/deposit-review.ts', 'app/api/admin/deposits/[id]/route.ts']) assert.doesNotMatch(read(p), /signTransaction|executeTransaction|signAndExecute|KMS|privateKey/i, p);
 });

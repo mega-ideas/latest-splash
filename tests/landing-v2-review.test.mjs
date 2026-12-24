@@ -106,7 +106,7 @@ test('staff can read the pilot access requests, and only staff', () => {
   const page = 'app/admin/(console)/access-requests/page.tsx';
   assert.ok(existsSync(page), 'the staff console has a page for them');
   assert.match(code(page), /listAccessRequestsForStaff\(\)/);
-  assert.match(code('app/admin/(console)/layout.tsx'), /href: '\/admin\/access-requests'/, 'the console navigation links to it');
+  assert.match(code('components/admin/AdminNav.tsx'), /href: '\/admin\/access-requests'/, 'the console navigation links to it');
 
   const route = 'app/api/admin/access-requests/route.ts';
   assert.ok(existsSync(route));
