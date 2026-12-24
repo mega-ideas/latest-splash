@@ -219,6 +219,9 @@ procedure in [`docs/UPGRADE-POLICY.md`](UPGRADE-POLICY.md).
 - [ ] The wallet signature sweep (`/api/cron/wallet-signing`) is scheduled
       every five minutes and answers 200 (it also reconciles submissions whose
       outcome is unknown, and answers 502 while any is stuck).
+- [ ] Two people have their own staff login (console, Staff): one compliance,
+      one operations. The shared login then refuses. `ADMIN_SHARED_LOGIN` is
+      not set.
 - [ ] The held money re-check (`/api/cron/held-deposits`) is scheduled every
       five minutes and answers 200. The Wallet page tells customers Splash
       checks by itself, which is only true once this runs.

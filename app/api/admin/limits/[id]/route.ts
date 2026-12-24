@@ -36,7 +36,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   const body = await readJsonBody(request);
   const { getDb } = await import('@/lib/db/client');
   const db = getDb() as unknown as DrizzleDb;
-  const result = await decideLimitRequestForStaff(db, { requestId: id, staff: { email: session.email, role: session.role }, action: body.action, granted: body.granted, reason: body.reason });
+  const result = await decideLimitRequestForStaff(db, { requestId: id, staff: { email: session.email, role: session.role, shared: session.shared }, action: body.action, granted: body.granted, reason: body.reason });
   if (!result.ok) return NextResponse.json({ error: result.error, code: result.code, ...(result.details ? { details: result.details } : {}) }, { status: result.status });
   // The owners are told when a request is decided. The first of two approvals decides nothing, so nobody is told.
   if (!result.replayed && result.stage === 'decided') {

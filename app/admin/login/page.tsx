@@ -8,7 +8,7 @@ import { toast } from 'sonner';
 import { adminConsolePath } from '@/lib/admin-routing';
 
 export default function AdminLoginPage() {
-  const [email, setEmail] = useState('staff@splash.finance');
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   async function login(event: React.FormEvent<HTMLFormElement>) {
@@ -69,11 +69,11 @@ export default function AdminLoginPage() {
           <p>Use your restricted staff credentials to continue.</p>
           <label>
             Staff email
-            <input value={email} onChange={(event) => setEmail(event.target.value)} type="email" required />
+            <input value={email} onChange={(event) => setEmail(event.target.value)} type="email" autoComplete="username" required />
           </label>
           <label>
             Password
-            <input value={password} onChange={(event) => setPassword(event.target.value)} type="password" required />
+            <input value={password} onChange={(event) => setPassword(event.target.value)} type="password" autoComplete="current-password" required />
           </label>
           <button disabled={loading}>
             {loading && <Loader2 aria-hidden="true" />}
@@ -81,7 +81,7 @@ export default function AdminLoginPage() {
           </button>
           <div className="admin-login-note">
             <ShieldCheck aria-hidden="true" />
-            <span><strong>Staff access</strong><small>ADMIN_EMAIL, ADMIN_PASSWORD and ADMIN_SESSION_SECRET must be configured. Sign-in is refused in production until they are.</small></span>
+            <span><strong>Your own login</strong><small>Each person signs in as themselves. Forgot your password? Ask another staff member to send you a new link.</small></span>
           </div>
         </form>
       </section>

@@ -336,6 +336,9 @@ export const envSchema = z.object({
   ADMIN_SESSION_SECRET: optional,
   ADMIN_EMAIL: opt(str.email()),
   ADMIN_PASSWORD: optional,
+  /* `on` brings the shared staff login back after the first two people have their own
+     (lib/server/staff-accounts.ts). Only for the day nobody can sign in. */
+  ADMIN_SHARED_LOGIN: optional,
   SPLASH_TOTP_SECRET: optional,
   KILLED_ENTITY_DOMAINS: optional,
   CRON_SECRET: optional,

@@ -58,7 +58,7 @@ new build refuses to install or start on the old runtime and environment.
    |---|---|
    | `CUSTOMER_SESSION_SECRET` | ≥32 random chars: `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"` |
    | `ADMIN_SESSION_SECRET` | Separate from the customer secret |
-   | `ADMIN_EMAIL` / `ADMIN_PASSWORD` | Staff console. The startup check only refuses the `.env.example` demo password, but staff sign-in is refused in production unless both are set (with `ADMIN_SESSION_SECRET`), and without it nobody can grant the first membership |
+   | `ADMIN_EMAIL` / `ADMIN_PASSWORD` | Staff console. The startup check only refuses the `.env.example` demo password, but staff sign-in is refused in production unless both are set (with `ADMIN_SESSION_SECRET`), and without it nobody can grant the first membership. This is the shared login: it adds the first two people under Staff in the console, and stops working once both have a password. Their links are emailed, so `EMAIL_TRANSPORT` must work first. If nobody can sign in one day, set `ADMIN_SHARED_LOGIN=on`, add a person, and remove it again |
    | `CRON_SECRET` | Every `/api/cron/*` route refuses callers without `Authorization: Bearer $CRON_SECRET` |
    | `DATABASE_URL` | The managed Postgres cluster |
    | `SPLASH_PACKAGE_ID` | The published Move package |

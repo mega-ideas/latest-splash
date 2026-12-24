@@ -3,6 +3,9 @@ import { NextResponse } from 'next/server';
 import { beginLoginAttempt, clientIp, loginAttemptSucceeded } from '@/lib/auth/login-rate-limit';
 import { setAdminSessionCookie, validateAdminCredentials } from '@/lib/server/admin-auth';
 import { readJsonBody } from '@/lib/server/http';
+import { recordSharedLogin, sharedLoginOpen, signInStaff } from '@/lib/server/staff-accounts';
+import { sendOperatorAlert } from '@/lib/server/operator-alerts';
+import type { DrizzleDb } from '@/lib/server/wallet-signing-store';
 
 /** One message for every wrong pair. Which half was wrong is not the caller's
  *  business, and saying would confirm the staff address. */
@@ -12,7 +15,8 @@ const INVALID = 'Invalid staff credentials';
 const MAX_EMAIL_LENGTH = 254;
 
 /**
- * Staff sign-in.
+ * Staff sign-in: a person's own login first (lib/server/staff-accounts.ts),
+ * then the shared one, which works only until the first two people have theirs.
  *
  * C5 (pre-audit fix, 13 Nov 2026): the staff console approves KYB, which
  * verifies a business on chain, so its sign-in gets the same failed-attempt
@@ -33,14 +37,12 @@ const MAX_EMAIL_LENGTH = 254;
  * address, because validateAdminCredentials accepts any padding and case:
  * without that, ` staff@…` would be a fresh bucket that still signs in.
  *
- * The cost, accepted by Sky on 15 Nov 2026: the console has one login
- * (ADMIN_EMAIL), and its address bucket does not care where a failure came
- * from. So five wrong passwords from anywhere in 15 minutes refuse the right
+ * The cost, accepted by Sky on 15 Nov 2026: an address bucket does not care
+ * where a failure came from (each person's own login has its own). So five wrong passwords from anywhere in 15 minutes refuse the right
  * one from everywhere, including the staff's own network, for up to 15
  * minutes, until the oldest failure ages out; an anonymous caller can keep
  * that up with five requests every 15 minutes (twenty an hour, inside one
- * network's limit). The login page prefills an address, which makes guessing
- * it unnecessary. And because the network bucket is shared, twenty customer
+ * network's limit). And because the network bucket is shared, twenty customer
  * failures behind the same office NAT refuse staff sign-in from there for up
  * to an hour. The alternatives were set out and not taken: keying the staff
  * address bucket by address and network, so a remote caller cannot close it
@@ -76,7 +78,7 @@ export async function POST(request: Request) {
     }
     const session = validateAdminCredentials(email, password);
     if (!session) return NextResponse.json({ error: INVALID }, { status: 401 });
-    await setAdminSessionCookie();
+    await setAdminSessionCookie({ kind: 'shared', email: session.email });
     return NextResponse.json({ session });
   }
 
@@ -98,16 +100,25 @@ export async function POST(request: Request) {
     );
   }
 
-  const session = validateAdminCredentials(email, password);
+  const own = await signInStaff(db as unknown as DrizzleDb, { email, password });
+  const session = own ? { ...own.person, shared: false } : validateAdminCredentials(email, password);
   // A wrong pair is already counted: beginLoginAttempt recorded it.
   if (!session) return NextResponse.json({ error: INVALID }, { status: 401 });
+  // Said only to someone who has the shared password, and still counted as a failure.
+  if (!own && !(await sharedLoginOpen(db as unknown as DrizzleDb))) {
+    return NextResponse.json({ error: 'The shared login is closed. Sign in with your own staff login.', code: 'shared_closed' }, { status: 403 });
+  }
 
   await loginAttemptSucceeded(db, verdict.attempt);
+  if (!own) {
+    await recordSharedLogin(db as unknown as DrizzleDb);
+    await sendOperatorAlert({ kind: 'staff_access_changed', severity: 'warning', what: 'shared_login_used', staffId: null, by: null });
+  }
 
   // Cookie is `secure` in production (HTTPS) and non-secure only in local dev,
   // derived from NODE_ENV inside setAdminSessionCookie — never from the
   // client-supplied Host header.
-  await setAdminSessionCookie();
+  await setAdminSessionCookie(own ? { kind: 'person', id: own.person.id as string, version: own.version } : { kind: 'shared', email: session.email });
 
   return NextResponse.json({ session });
 }

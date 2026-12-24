@@ -39,8 +39,9 @@ const CONSOLE = screensUnder('app/admin/(console)');
 const PAGES = CONSOLE.filter((path) => path.endsWith('/page.tsx'));
 const RESULT = auditPages({ entries: CONSOLE, layouts: ['app/admin/(console)/layout.tsx'] });
 const LOGIN = auditPages({ entries: ['app/admin/login/page.tsx'] });
+const JOIN = auditPages({ entries: ['app/admin/join/page.tsx'] });
 const LOADING = auditPages({ entries: ['app/loading.tsx'] });
-const FINDINGS = [...RESULT.findings, ...LOGIN.findings, ...LOADING.findings];
+const FINDINGS = [...RESULT.findings, ...LOGIN.findings, ...JOIN.findings, ...LOADING.findings];
 const report = (lines) => `\n  ${lines.join('\n  ')}\n`;
 const failures = (pattern) => FINDINGS.filter((line) => pattern.test(line));
 
@@ -72,6 +73,7 @@ test('the check finds the console’s surfaces: its tinted page, the dark sideba
   assert.ok(RESULT.files.length >= 15, `only ${RESULT.files.length} files were followed`);
   assert.ok(words >= 500, `only ${words} word colours were checked`);
   assert.ok(LOGIN.checked.words >= 60, `only ${LOGIN.checked.words} sign-in word colours were checked`);
+  assert.ok(JOIN.checked.words >= 10, `only ${JOIN.checked.words} word colours were checked on the page where a person chooses a password`);
   assert.ok(LOADING.checked.words >= 2, `only ${LOADING.checked.words} loading-screen word colours were checked`);
   assert.ok(RESULT.checked.fields + LOGIN.checked.fields >= 10, 'too few field edges were checked');
 });
