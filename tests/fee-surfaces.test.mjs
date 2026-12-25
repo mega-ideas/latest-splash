@@ -34,8 +34,8 @@ registerHooks({
   },
 });
 
-import { FEE_KIND, LAUNCH_SCHEDULE } from '../lib/fees/schedule.ts';
-import { pricingLine, pricingSummary, rateRange, scheduleToWire } from '../lib/fees/copy.ts';
+import { FEE_KIND, LAUNCH_SCHEDULE, PLANNED_SCHEDULE, splashFee } from '../lib/fees/schedule.ts';
+import { pricingLine, pricingSummary, rateRange, scheduleFromWire, scheduleToWire } from '../lib/fees/copy.ts';
 
 const read = (path) => readFileSync(path, 'utf8');
 
@@ -125,8 +125,10 @@ test('publishedFeeSchedule and GET /api/fees/schedule carry whether the fees are
   try {
     const { publishedFeeSchedule } = await import('../lib/fees/fee-config.ts');
     const published = await publishedFeeSchedule();
-    assert.equal(published.source, 'fee-config');
+    // Fees off: the page shows the price list Splash switches on, not the chain's default.
+    assert.equal(published.source, 'planned');
     assert.equal(published.feesOn, false);
+    assert.deepEqual(published.schedule, PLANNED_SCHEDULE);
 
     const { GET } = await import('../app/api/fees/schedule/route.ts');
     const body = await (await GET()).json();
@@ -301,4 +303,30 @@ test("the first step shows each payee kind's price from the published schedule",
   assert.match(step, /usePublishedFees\(\)/);
   assert.match(step, /kindPrice\(fees\.schedule, FEE_KIND\.BANK_PAYOUT\)/);
   assert.doesNotMatch(step, /\d\s?%/, 'no rate is typed into the card');
+});
+
+test('the price list Splash switches on (Sky, 22 and 25 Dec 2026)', () => {
+  const fee = (kind, usdc) => splashFee({ kind, principalMinor: BigInt(usdc) * 1_000_000n, discountBps: 0, schedule: PLANNED_SCHEDULE });
+  // To any wallet: 0.25 USDC or 0.05%, whichever is higher; the rate takes over at 500 USDC.
+  for (const kind of [FEE_KIND.WALLET, FEE_KIND.EXCHANGE, FEE_KIND.CROSS_CHAIN]) {
+    assert.equal(fee(kind, 100), 250_000n);
+    assert.equal(fee(kind, 500), 250_000n);
+    assert.equal(fee(kind, 1_000), 500_000n);
+    assert.equal(fee(kind, 10_000), 5_000_000n);
+    assert.equal(fee(kind, 10), 100_000n, 'the 1% ceiling beats the minimum on a tiny payment');
+  }
+  // A Sui wallet never pays over 5 USDC; the other two follow the rate.
+  assert.equal(fee(FEE_KIND.WALLET, 100_000), 5_000_000n);
+  assert.equal(fee(FEE_KIND.CROSS_CHAIN, 100_000), 50_000_000n);
+  // To a bank: 0.40% at every size.
+  assert.equal(fee(FEE_KIND.BANK_PAYOUT, 500), 2_000_000n);
+  assert.equal(fee(FEE_KIND.BANK_PAYOUT, 100_000), 400_000_000n);
+  // Free between Splash businesses.
+  assert.equal(fee(FEE_KIND.SPLASH_BUSINESS, 10_000), 0n);
+  // A schedule fee_config would take as a proposal.
+  assert.deepEqual(scheduleFromWire(scheduleToWire(PLANNED_SCHEDULE)), PLANNED_SCHEDULE);
+  assert.equal(
+    pricingLine(PLANNED_SCHEDULE),
+    'Free between Splash businesses · 0.05% to any other wallet (min 0.25 USDC) · 0.40% to a bank. Payout-partner or Circle fees are shown separately before you approve.',
+  );
 });

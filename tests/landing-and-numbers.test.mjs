@@ -165,10 +165,10 @@ test('the build fails on an unsourced number: the guard exists and runs under li
 test('brand name, domain and support email are configuration, and no entity that does not exist is named', async () => {
   const { BRAND } = await brand();
   assert.equal(BRAND.name, 'Splash');
-  assert.equal(BRAND.legalEntity, null, 'nothing is incorporated yet; nothing is named');
+  assert.equal(BRAND.legalEntity, 'Move Labs Tech Sdn Bhd', 'the incorporated operator named in the Jade handoff footer');
   assert.match(BRAND.supportEmail, /@/);
   assert.match(BRAND.siteUrl, /^https?:\/\//);
-  assert.match(BRAND.copyright(2026), /^© 2026 Splash$/);
+  assert.equal(BRAND.copyright(2026), '© 2026 Move Labs Tech Sdn Bhd.');
 
   const offenders = [];
   for (const root of ['app', 'components', 'lib', 'content']) {
@@ -184,47 +184,40 @@ test('brand name, domain and support email are configuration, and no entity that
 
 /* ── The landing ───────────────────────────────────────────────────────── */
 
-test('the landing is the v1 cinematic: sections in order, supply on its own page, no claim the truth pass removed', async () => {
-  // Rewritten 2026-09-23. The WS9 eight-section page was replaced by the
-  // restored v1 isometric cinematic on the owner's direction; what this test
-  // used to pin about STRUCTURE moved to the v1 layout, and what it pinned
-  // about TRUTH is kept verbatim — the claims WS9 stripped stay stripped,
-  // whichever landing renders.
-  const landing = await source('components/IsometricLanding.tsx');
+test('the landing is the Jade page: sections in order, notes on their own pages, no claim the truth pass removed', async () => {
+  // Rewritten 2026-12-19 for the Jade handoff (design/Jade.dc.html). What
+  // this test pinned about STRUCTURE moved to the Jade layout; what it pinned
+  // about TRUTH is kept verbatim, whichever landing renders.
+  const landing = await source('components/landing/jade/JadeLanding.tsx');
+  // How it works is one section in its own file since 2026-12-25 (money in and
+  // money out, one container); it is read where the landing places it.
+  const howItWorks = await source('components/landing/jade/HowItWorks.tsx');
+  // Trust, notes, questions and the last call are in one file too, since the
+  // page was shortened on the same day (Sky).
+  const lower = await source('components/landing/jade/Lower.tsx');
+  const placed = landing.replace(/<HowItWorks\b/, () => `${howItWorks}\n<HowItWorks`).replace(/<Lower\b/, () => `${lower}\n<Lower`);
 
-  const ids = [...landing.matchAll(/id="([a-z-]+)"/g)].map((m) => m[1]);
-  // v2 Phase 4 (brief section 6): how it works, routes and comparison, the
-  // three loops, platform, trust, Zeke. The hero, product section and
-  // partners above them are components (tests/landing-v2.test.mjs).
-  const expected = ['how-it-works', 'comparison', 'corridors', 'loops', 'platform', 'trust', 'copilot', 'control-plane'];
+  const ids = [...placed.matchAll(/<(?:section|header|footer)[^>]*id="([a-z-]+)"/g)].map((m) => m[1]);
+  const expected = ['top', 'product', 'how', 'routes', 'trust', 'notes', 'faq', 'cta'];
   const inOrder = expected.map((id) => ids.indexOf(id));
   assert.ok(inOrder.every((i) => i >= 0), `every section is present; found ${ids.join(', ')}`);
   assert.deepEqual([...inOrder].sort((a, b) => a - b), inOrder, 'in this order');
 
-  // Corridors is a block INSIDE comparison (one argument, one section), and
-  // it keeps its anchor so the header nav still lands on it.
-  assert.doesNotMatch(landing, /<section id="corridors"/, 'corridors must not be its own section');
-  // Supply lives on /working-capital; the landing links it instead of
-  // repeating it.
-  assert.doesNotMatch(landing, /id="supply"/, 'supply must not be a landing section');
-  assert.match(landing, /href="\/working-capital"/, 'loop 03 links the supply page');
+  // The three notes are their own pages; the landing links them.
+  for (const slug of ['security', 'routes', 'records']) assert.match(lower, new RegExp(`/notes/${slug}`));
 
-  // How it works is its own component since v2 Phase 4: two transfer types
-  // and five steps true for both (tests/landing-v2.test.mjs).
-  assert.match(landing, /<HowItWorks/);
-
-  // The control plane reveals inside the copilot section, on demand.
-  assert.match(landing, /aria-controls="control-plane"/);
-  assert.match(landing, /ctrlOpen \?/);
-
-  // The truth rules, unchanged from the WS9 version of this test: no licence
-  // or regulator claim, no dead entity, no protocol vocabulary, no three.js.
-  for (const banned of [/Licensed[- ]partner/i, /Splash Financial/i, /Labuan FSA/, /\bBNM\b/, /\bBSP\b/, /Walrus/i, /audit spine/i, /from 'three'|@react-three/]) {
-    assert.doesNotMatch(landing, banned, `${banned} must not be on the landing`);
+  // The truth rules: no licence or regulator claim, no dead entity, no
+  // protocol vocabulary, no three.js, on any Jade landing file.
+  const dir = 'components/landing/jade';
+  for (const f of (await import('node:fs')).readdirSync(dir)) {
+    const text = await source(`${dir}/${f}`);
+    for (const banned of [/Licensed[- ]partner/i, /Splash Financial/i, /Labuan FSA/, /\bBNM\b/, /\bBSP\b/, /Walrus/i, /audit spine/i, /from 'three'|@react-three/]) {
+      assert.doesNotMatch(text, banned, `${banned} must not be in ${f}`);
+    }
   }
 
   const page = await source('app/page.tsx');
-  assert.match(page, /<IsometricLanding/);
+  assert.match(page, /<JadeLanding/);
   for (const banned of [/Licensed partners/, /Labuan FSA/, /\bBNM\b/, /\bBSP\b/, /legalName/, /Splash Financial/]) {
     assert.doesNotMatch(page, banned, `JSON-LD must not carry ${banned}`);
   }

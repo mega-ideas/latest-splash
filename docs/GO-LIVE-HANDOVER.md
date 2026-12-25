@@ -17,7 +17,7 @@ Written 2026-09-26. This covers where each setup step stands, the decisions take
 | What | Price | Why |
 |---|---|---|
 | USDC to another Splash user's wallet | **Free**, always | It never leaves Splash. |
-| USDC to a wallet outside Splash | **Free for now.** Later, the **audit-anchor fee**: 0.02%, min 0.05, max 5 USDC | The fee pays for the record Splash anchors per transfer, a fixed cost, hence the floor. The cap keeps large treasury moves cheap. It stays off (`STABLECOIN_ANCHOR_FEE` blank) until switched on, for example after a deal with Sui. |
+| USDC to a wallet outside Splash | **Free for now.** Later, the **proof fee** (changed 25 December 2026): 0.25 USDC or 0.05%, whichever is higher, max 5 USDC to a Sui wallet. See `docs/v2/fees.md` | The fee pays for the record Splash anchors per transfer, a fixed cost, hence the floor. The cap keeps large treasury moves cheap. It stays off (`STABLECOIN_ANCHOR_FEE` blank) until switched on, for example after a deal with Sui. |
 | x402 payments | Free | The seller sets the price. |
 | Sui network gas on USDC transfers | **None.** The sending wallet needs no SUI, and Splash pays nothing | Sui carries native USDC without gas when a transaction only moves it ("gasless stablecoin transfers", mainnet since 2026-05-20). The founder had chosen a Splash-run sponsor wallet over Enoki's $120/month plan, on the premise that every transfer costs gas. Gasless made both unnecessary: no hot key on the server, no SUI to keep topped up. See *7. Gas*. |
 | Local-currency payouts (all 11 corridors) | **0.70%** of the amount, flat | Replaces 0.80–1.10% per corridor plus a fixed RM 4.50. There is no fixed fee and no discount for paying from held USDC. Each corridor keeps its own `feeBps` (all 70), so one can differ later. |

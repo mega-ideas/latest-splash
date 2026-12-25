@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
+import "../styles/fit.css";
 
 import { Providers } from "./providers";
 
@@ -26,16 +27,16 @@ const fontMono = Geist_Mono({
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000"),
-  title: "Splash - Working-capital network for SEA payouts",
-  description: "Collect USD, pay Southeast Asia, and keep cash working in a labeled sandbox environment.",
+  title: "Splash - Stablecoin payments for businesses, built on Sui",
+  description: "Pay suppliers and get paid across borders in seconds, in digital dollars. Your team approves every payment, and Splash never holds your money.",
   openGraph: {
-    title: "Splash - Working-capital network for SEA payouts",
-    description: "Collect USD. Pay Southeast Asia. Keep cash working.",
+    title: "Splash - Stablecoin payments for businesses, built on Sui",
+    description: "Pay and get paid across borders in digital dollars. Splash never holds your money.",
   },
   twitter: {
     card: "summary_large_image",
-    title: "Splash - Working-capital network for SEA payouts",
-    description: "Collect USD. Pay Southeast Asia. Keep cash working.",
+    title: "Splash - Stablecoin payments for businesses, built on Sui",
+    description: "Pay and get paid across borders in digital dollars. Splash never holds your money.",
   },
 };
 

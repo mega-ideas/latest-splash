@@ -39,6 +39,12 @@ export default function PrivacyPolicyPage() {
 
       <h2>3. What we collect</h2>
 
+      <h3>When you write to us</h3>
+      <p>
+        If you send us a message from our website, we receive your name, work email, company, country
+        and what you wrote, as an email. We use them only to answer you.
+      </p>
+
       <h3>Sign-in with Google (zkLogin)</h3>
       <p>
         When you sign in, Google returns an identity token to your browser and your browser sends it

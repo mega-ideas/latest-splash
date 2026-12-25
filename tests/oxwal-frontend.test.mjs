@@ -143,13 +143,13 @@ test('ActionCard component names release-gate sections and warning accent', asyn
   assert.doesNotMatch(source, /#E39774/);
 });
 
-test('landing is the v1 cinematic: hero district, five steps with manual entry, no resurrected claim', async () => {
+test('landing is the Jade page: five money-out steps, no resurrected claim', async () => {
   // Rewritten 2026-09-23 when the WS9 page gave way to the restored v1
   // cinematic. The desk assertions (composer, floating copilot, invoice
   // loop, OG image, copy lint) are unchanged; only the landing half is
   // retargeted at the page that actually renders.
-  const landing = await readFile(new URL('../components/IsometricLanding.tsx', import.meta.url), 'utf8');
-  const cinematic = await readFile(new URL('../components/landing/SettlementCinematic.tsx', import.meta.url), 'utf8');
+  const landing = await readFile(new URL('../components/landing/jade/JadeLanding.tsx', import.meta.url), 'utf8');
+  const moneyOut = await readFile(new URL('../components/landing/jade/MoneyOut.tsx', import.meta.url), 'utf8');
   const page = await readFile(new URL('../app/page.tsx', import.meta.url), 'utf8');
   const claims = await readFile(new URL('../content/claims.ts', import.meta.url), 'utf8');
   const copyCheck = await readFile(new URL('../scripts/check-copy.mjs', import.meta.url), 'utf8');
@@ -165,13 +165,10 @@ test('landing is the v1 cinematic: hero district, five steps with manual entry, 
   // never requested); the landing keeps the loops and copilot sections, and
   // how it works offers both ways into a payment: from an invoice, or typed
   // in by hand.
-  assert.match(cinematic, /landingImage\('hero'\)/);
-  assert.match(landing, /id="loops"/);
-  const how = await readFile(new URL('../components/landing/HowItWorks.tsx', import.meta.url), 'utf8');
-  assert.match(how, /Five steps/);
-  assert.match(how, /from an invoice or typed in by hand/);
+  // Jade (2026-12-19): money out runs in five steps, Prepare to Reconcile.
+  for (const step of ['Prepare', 'Review', 'Approve', 'Settle', 'Reconcile']) assert.match(moneyOut, new RegExp(`'${step}'`));
   assert.doesNotMatch(landing, /Early Pay|id="supply"/);
-  assert.match(page, /<IsometricLanding/);
+  assert.match(page, /<JadeLanding/);
   assert.match(page, /landingFaq\(/, 'the FAQ JSON-LD is generated from the page copy, not duplicated');
   // Composer is now a payment-desk command bar (not a ChatGPT pill): no
   // "High" effort dropdown, a branded "Prepare" action, and a functional
