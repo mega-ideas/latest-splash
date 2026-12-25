@@ -1,0 +1,69 @@
+/* ─────────────────────────────────────────────────────────────────────────
+   Jade landing, part A (20 Dec 2026 founder review): the isometric hero art,
+   the hero proof cards, the Try it connector and coin, the How it works
+   headings, the Money in cards, the coin row and the Money out screens.
+   Loaded after jade-landing.css; scoped to .jl like it.
+   ───────────────────────────────────────────────────────────────────────── */
+.jl {
+  --jl-ha-base: #021519;
+  --jl-ha-face: #F1FBF8;
+  --jl-ha-ink: #062A30;
+  --jl-ha-sub: #3C6A70;
+  --jl-ha-bar: #C9E3DE;
+  --jl-ha-green: #0E8A6E;
+  --jl-ha-dot: #1FB894;
+  --jl-ha-dark: #0A333A;
+  /* Proof cards (Sky, 20 Dec 2026; wallet re-toned 20 Dec A3): Jade gold tint,
+     Ethereum indigo, Sui blue. Ink on the gold's deeper stop 10.6:1 (13.9:1 on the
+     light stop); white on the indigo's light stop 5.4:1; white on Sui blue 4.8:1. */
+  --jl-wallet-hi: #FFF1D2;
+  --jl-wallet-lo: #F6D48A;
+  --jl-eth-indigo: #4C5FCF;
+  --jl-eth-indigo-lo: #3A47A8;
+  --jl-sui-blue: #2A6FDB;
+  --jl-sui-blue-lo: #1D4FA8;
+}
+
+/* ── Hero art: isometric objects (Jade.dc.html, hero right column) ─────── */
+/* Robinhood Chain: a neutral dark edge; the feather image itself is never tinted. */
+/* Extra chains only where the hero has room for them (1700px and up, jade-landing-b.css). */
+/* 961px to 1365px: the art is zoomed down, so small tiles take roomier spots. */
+/* 961px to 1100px the art column ends 24px from the window, so the tiles that
+   reach past it (Approvals, Sui) are drawn in a stage 6% narrower. */
+
+/* Narrower columns: the whole stage scales, so nothing overlaps more than in the design. */
+
+/* ── Hero proof cards: brand gradients (text ≥4.5:1 on every stop) ───── */
+/* Icons sit centred: on the card's middle line, and the glyph in the middle of its tile. */
+
+/* ── Try it: wider box, two wires that stop at the logo, a travelling coin ── */
+/* The coin's span is as wide as the wire minus the coin, so translateX(100%)
+   lands the coin exactly at the wire's end (no container units: they do not
+   resolve on the compositor). Scale rides on the image. */
+/* 40% of 3.4s is 1.36s; the coin re-emerges 50ms later, at 41.5%. */
+
+/* ── How it works: "How it works: 1 Money in" on one line ──────────────── */
+
+/* ── Money in: the three cards under the machine, peach ─────────────── */
+.jl .jl-feature-peach {
+  align-items: flex-start;
+  background: var(--jl-grain-peach) 0 0 / 240px 240px repeat, radial-gradient(420px 260px at 85% 0%, var(--jl-peach-light) 0%, rgba(255, 216, 194, 0) 70%), var(--jl-peach);
+}
+.jl .jl-feature-peach b { color: var(--jl-ink); }
+.jl .jl-feature-peach p { color: var(--jl-text); }
+.jl .jl-feat-ico {
+  position: relative; flex: 0 0 48px; display: grid; place-items: center; width: 48px; height: 48px;
+  border-radius: 14px; background: #fff; border: 1.5px solid rgba(11, 42, 48, .22);
+}
+.jl .jl-feature .jl-feat-ico img { display: block; width: 34px; height: auto; }
+.jl .jl-feature .jl-feat-pair img { position: absolute; width: 26px; height: 26px; border-radius: 50%; background: #fff; }
+.jl .jl-feature .jl-feat-pair img:first-child { left: 5px; top: 5px; }
+.jl .jl-feature .jl-feat-pair img:last-child { right: 5px; bottom: 5px; }
+
+/* ── Coin row between money in and money out ─────────────────────────── */
+
+/* ── Money out: the current Jade dashboard, one screenshot per step ──── */
+
+/* New payment plays a payment (Sky, 22 Dec 2026). Hover lifts the card off
+   its edge, a click runs two approvals, then sent. The art is aria-hidden and
+   the same flow is in Try a payment, so this is pointer-only. */

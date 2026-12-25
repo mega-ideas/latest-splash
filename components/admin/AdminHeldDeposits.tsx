@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { BadgeCheck, CircleAlert, Clock3, Inbox, Loader2, RefreshCcw, XCircle } from 'lucide-react';
 
+import AdminPageHead from '@/components/admin/AdminPageHead';
 import { DECLINE_REASON_MIN, REASON_MAX } from '@/lib/limits/rules';
 import { stampWords } from '@/lib/schedule/rules';
 import type { DecidedWire, HeldDepositWire } from '@/lib/server/deposit-review';
@@ -10,7 +11,7 @@ import type { DecidedWire, HeldDepositWire } from '@/lib/server/deposit-review';
 type Queue = { open: HeldDepositWire[]; refused: HeldDepositWire[]; decided: DecidedWire[] };
 type Choice = 'release' | 'refuse';
 
-const FOCUS = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0d6370]';
+const FOCUS = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--jd-teal)]';
 
 /**
  * Money that arrived for a business and waits for a person, for compliance and
@@ -51,20 +52,17 @@ export default function AdminHeldDeposits({ initial, allowed, problem }: { initi
 
   return (
     <div className="space-y-6">
-      <header className="flex flex-wrap items-end justify-between gap-3">
-        <div className="max-w-2xl">
-          <h1 className="text-2xl font-black tracking-tight text-[#1F4452]">Held money</h1>
-          <p className="mt-1 text-sm leading-6 text-[#1F4452]">
-            Money that arrived in a business’s own wallet and waits for a person to check it. Release it and the business can spend it. Refuse it and it stays held. Splash moves nothing either way.
-          </p>
-        </div>
-        {allowed ? (
-          <button type="button" onClick={() => void refresh()} className={`inline-flex min-h-11 items-center gap-2 rounded-lg border border-[#326273]/25 bg-white px-3 text-[13px] font-bold text-[#1F4452] hover:bg-[#F6F0ED] ${FOCUS}`}>
+      <AdminPageHead
+        title="Held money"
+        aside={allowed ? (
+          <button type="button" onClick={() => void refresh()} className="dash-btn dash-btn-ghost ja-btn-sm">
             <RefreshCcw className="h-3.5 w-3.5" aria-hidden="true" />
             Refresh
           </button>
         ) : null}
-      </header>
+      >
+        Money that arrived in a business’s own wallet and waits for a person to check it. Release it and the business can spend it. Refuse it and it stays held. Splash moves nothing either way.
+      </AdminPageHead>
 
       {error ? (
         <div role="alert" className="flex items-start gap-2 rounded-xl border border-[var(--error)]/30 bg-[var(--error-bg)] px-4 py-3 text-sm font-semibold text-[var(--error)]">
@@ -75,7 +73,7 @@ export default function AdminHeldDeposits({ initial, allowed, problem }: { initi
 
       <div role="status">
         {done ? (
-          <p className="flex items-start gap-2 rounded-xl border border-[#0d6370]/35 bg-white px-4 py-3 text-sm font-semibold text-[#1F4452]">
+          <p className="flex items-start gap-2 rounded-xl border-2 border-[var(--jd-teal)] bg-[var(--jd-mint-bg)] px-4 py-3 text-sm font-semibold text-[var(--jd-ink)]">
             <BadgeCheck className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
             <span>{done}</span>
           </p>
@@ -83,15 +81,15 @@ export default function AdminHeldDeposits({ initial, allowed, problem }: { initi
       </div>
 
       {!allowed ? (
-        <div className="rounded-2xl border border-[#326273]/20 bg-white px-6 py-8">
-          <p className="text-sm font-bold text-[#1F4452]">This page is for compliance and operations staff.</p>
-          <p className="mt-1 text-sm text-[#1F4452]">Releasing held money is a compliance decision, so support staff do not see it or decide it.</p>
+        <div className="dash-surface px-6 py-8">
+          <p className="text-sm font-bold text-[var(--jd-ink)]">This page is for compliance and operations staff.</p>
+          <p className="mt-1 text-sm text-[var(--jd-ink)]">Releasing held money is a compliance decision, so support staff do not see it or decide it.</p>
         </div>
       ) : queue.open.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-[#326273]/30 bg-white px-6 py-10 text-center">
-          <Inbox className="mx-auto h-8 w-8 text-[#237284]" aria-hidden="true" />
-          <p className="mt-3 text-sm font-bold text-[#1F4452]">Nothing is waiting for you</p>
-          <p className="mt-1 text-sm text-[#1F4452]">Large top-ups, short deliveries and screenings that need a closer look appear here.</p>
+        <div className="ja-empty px-6 py-10 text-center">
+          <Inbox className="mx-auto h-8 w-8 text-[var(--jd-teal)]" aria-hidden="true" />
+          <p className="mt-3 text-sm font-bold text-[var(--jd-ink)]">Nothing is waiting for you</p>
+          <p className="mt-1 text-sm text-[var(--jd-ink)]">Large top-ups, short deliveries and screenings that need a closer look appear here.</p>
         </div>
       ) : (
         <ul className="space-y-4" aria-label="Held money waiting for a decision">
@@ -101,8 +99,8 @@ export default function AdminHeldDeposits({ initial, allowed, problem }: { initi
 
       {allowed && queue.refused.length > 0 ? (
         <section aria-labelledby="refused-deposits">
-          <h2 id="refused-deposits" className="text-base font-black text-[#1F4452]">Refused and still held</h2>
-          <p className="mt-1 text-[13px] text-[#1F4452]">If the business sends what was missing, you can still release it.</p>
+          <h2 id="refused-deposits" className="text-[19px] font-black tracking-tight text-[var(--jd-ink)]">Refused and still held</h2>
+          <p className="mt-1 text-[13px] text-[var(--jd-ink)]">If the business sends what was missing, you can still release it.</p>
           <ul className="mt-3 space-y-4">
             {queue.refused.map((deposit) => <li key={deposit.id}><DepositCard deposit={deposit} onDecided={decided} /></li>)}
           </ul>
@@ -111,17 +109,17 @@ export default function AdminHeldDeposits({ initial, allowed, problem }: { initi
 
       {allowed && queue.decided.length > 0 ? (
         <section aria-labelledby="decided-deposits">
-          <h2 id="decided-deposits" className="text-base font-black text-[#1F4452]">Decided lately</h2>
-          <ul className="mt-3 divide-y divide-[#326273]/12 rounded-xl bg-white">
+          <h2 id="decided-deposits" className="text-[19px] font-black tracking-tight text-[var(--jd-ink)]">Decided lately</h2>
+          <ul className="mt-3 divide-y divide-[var(--jd-line)] dash-surface">
             {queue.decided.map((d) => (
-              <li key={d.id} className="space-y-1 px-4 py-3 text-[13px] leading-5 text-[#1F4452]">
+              <li key={d.id} className="space-y-1 px-4 py-3 text-[13px] leading-5 text-[var(--jd-ink)]">
                 <p className="flex flex-wrap items-center gap-2">
                   <State kind={d.released ? 'released' : 'refused'} />
                   <span className="font-bold tabular-nums">{d.amount}</span>
                   <span>{d.org}</span>
                 </p>
                 <p>{d.reason}</p>
-                <p className="text-[#326273]">{d.by}, {stampWords(Date.parse(d.at))}</p>
+                <p className="text-[var(--jd-sub)]">{d.by}, {stampWords(Date.parse(d.at))}</p>
               </li>
             ))}
           </ul>
@@ -139,7 +137,7 @@ function State({ kind }: { kind: 'ready' | 'missing' | 'released' | 'refused' })
     refused: ['bg-[var(--error-bg)] text-[var(--error)]', 'Refused', XCircle],
   }[kind] as [string, string, typeof Clock3];
   return (
-    <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[12px] font-bold ${cls}`}>
+    <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[13px] font-bold ${cls}`}>
       <Icon className="h-3 w-3" aria-hidden="true" />
       {label}
     </span>
@@ -180,26 +178,26 @@ function DepositCard({ deposit, onDecided }: { deposit: HeldDepositWire; onDecid
   }
 
   return (
-    <article className="overflow-hidden rounded-2xl border border-[#326273]/20 bg-white" aria-labelledby={name}>
-      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#326273]/12 bg-[#F6F0ED] px-5 py-3">
+    <article className="overflow-hidden dash-surface" aria-labelledby={name}>
+      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--jd-line)] bg-[var(--jd-mint-bg)] px-5 py-3">
         <div>
-          <h3 id={name} className="text-base font-black text-[#1F4452]">{deposit.org.name}</h3>
-          <p className="text-[13px] text-[#1F4452]">Arrived {stampWords(Date.parse(deposit.arrivedAt))}</p>
+          <h3 id={name} className="text-base font-black text-[var(--jd-ink)]">{deposit.org.name}</h3>
+          <p className="text-[13px] text-[var(--jd-ink)]">Arrived {stampWords(Date.parse(deposit.arrivedAt))}</p>
         </div>
         <State kind={refused ? 'refused' : ready ? 'ready' : 'missing'} />
       </div>
 
       <div className="space-y-4 px-5 py-4">
         <div>
-          <p className="text-2xl font-black tabular-nums text-[#1F4452]">{deposit.amount}</p>
-          <h4 className="mt-3 text-[13px] font-black text-[#0c3e48]">Why it is held</h4>
-          <ul className="mt-1 list-disc space-y-1 pl-5 text-sm leading-6 text-[#1F4452]">{deposit.why.map((w) => <li key={w}>{w}</li>)}</ul>
+          <p className="text-2xl font-black tabular-nums text-[var(--jd-ink)]">{deposit.amount}</p>
+          <h4 className="mt-3 text-[13px] font-black text-[var(--jd-ink)]">Why it is held</h4>
+          <ul className="mt-1 list-disc space-y-1 pl-5 text-sm leading-6 text-[var(--jd-ink)]">{deposit.why.map((w) => <li key={w}>{w}</li>)}</ul>
         </div>
 
-        <dl className="grid gap-x-6 gap-y-4 rounded-xl bg-[#F6F0ED] p-4 text-[13px] leading-5 text-[#1F4452] sm:grid-cols-2">
+        <dl className="grid gap-x-6 gap-y-4 rounded-xl bg-[var(--jd-mint-bg)] p-4 text-[13px] leading-5 text-[var(--jd-ink)] sm:grid-cols-2">
           <Fact label="Paid from">
             {CHAIN[deposit.from.chain] ?? deposit.from.chain}
-            {deposit.from.address ? <span className="mt-0.5 block break-all font-mono text-[12px]">{deposit.from.address}</span> : ', sender not known'}
+            {deposit.from.address ? <span className="mt-0.5 block break-all font-mono text-[13px]">{deposit.from.address}</span> : ', sender not known'}
           </Fact>
           <Fact label="Screening">
             {deposit.screening.verdict ? VERDICT[deposit.screening.verdict] ?? deposit.screening.verdict : 'No answer yet'}
@@ -214,13 +212,13 @@ function DepositCard({ deposit, onDecided }: { deposit: HeldDepositWire; onDecid
             <span className="mt-0.5 block">{deposit.clearedBefore === 0 ? 'No money has cleared before this.' : `${deposit.clearedBefore} earlier ${deposit.clearedBefore === 1 ? 'arrival' : 'arrivals'} cleared.`}</span>
           </Fact>
           <div className="sm:col-span-2">
-            <dt className="font-bold text-[#326273]">Sui transaction</dt>
-            <dd className="mt-0.5 break-all font-mono text-[12px]">{deposit.digest}</dd>
+            <dt className="font-bold text-[var(--jd-sub)]">Sui transaction</dt>
+            <dd className="mt-0.5 break-all font-mono text-[13px]">{deposit.digest}</dd>
           </div>
         </dl>
 
         {deposit.refusal ? (
-          <div className="border-l-4 border-[var(--error)] pl-4 text-[13px] leading-5 text-[#1F4452]">
+          <div className="border-l-4 border-[var(--error)] pl-4 text-[13px] leading-5 text-[var(--jd-ink)]">
             <p className="font-bold">Refused by {deposit.refusal.by}, {stampWords(Date.parse(deposit.refusal.at))}</p>
             <p>{deposit.refusal.reason}</p>
           </div>
@@ -228,15 +226,15 @@ function DepositCard({ deposit, onDecided }: { deposit: HeldDepositWire; onDecid
       </div>
 
       {!ready ? (
-        <div className="border-t border-[#326273]/12 px-5 py-4 text-[13px] leading-5 text-[#1F4452]">
+        <div className="border-t border-[var(--jd-line)] px-5 py-4 text-[13px] leading-5 text-[var(--jd-ink)]">
           <p className="font-bold">Nobody can release this yet</p>
           <ul className="mt-1 list-disc space-y-1 pl-5">{deposit.missing.map((m) => <li key={m}>{m}</li>)}</ul>
         </div>
       ) : (
-        <div className="space-y-3 border-t border-[#326273]/12 px-5 py-4">
+        <div className="space-y-3 border-t border-[var(--jd-line)] px-5 py-4">
           <div role="group" aria-label={`Decision for ${deposit.org.name}`} className="flex flex-wrap gap-2">
             {(refused ? (['release'] as const) : (['release', 'refuse'] as const)).map((value) => (
-              <button key={value} type="button" aria-pressed={choice === value} onClick={() => setChoice(value)} className={`min-h-11 rounded-lg border px-4 text-[13px] font-bold ${FOCUS} ${choice === value ? 'border-[#0d6370] bg-[#0d6370] text-white' : 'border-[#326273]/30 bg-white text-[#1F4452] hover:bg-[#F6F0ED]'}`}>
+              <button key={value} type="button" aria-pressed={choice === value} onClick={() => setChoice(value)} className={`min-h-11 rounded-lg border px-4 text-[13px] font-bold ${FOCUS} ${choice === value ? 'border-[var(--jd-teal)] bg-[var(--jd-teal-deep)] text-white' : 'border-[var(--jd-line)] bg-white text-[var(--jd-ink)] hover:bg-[var(--jd-mint-bg)]'}`}>
                 {value === 'release' ? (refused ? 'Release it after all' : 'Release') : 'Refuse'}
               </button>
             ))}
@@ -244,12 +242,12 @@ function DepositCard({ deposit, onDecided }: { deposit: HeldDepositWire; onDecid
           {choice ? (
             <>
               <div>
-                <label htmlFor={`${name}-reason`} className="text-[13px] font-bold text-[#1F4452]">{choice === 'release' ? 'What did you check?' : 'Why are you refusing it?'}</label>
-                <textarea id={`${name}-reason`} aria-describedby={`${name}-help`} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={REASON_MAX} className="mt-1.5 min-h-24 w-full rounded-lg border border-[#326273]/60 bg-white px-3 py-2 text-base leading-6 text-[#1F4452] focus:border-[#0d6370] focus:outline-none focus:ring-2 focus:ring-[#0d6370]/25 sm:text-sm" />
-                <p id={`${name}-help`} className="mt-1 text-[13px] text-[#326273]">At least {DECLINE_REASON_MIN} characters. Kept on record with your login. The business never sees it, so do not tell them the reason either.</p>
+                <label htmlFor={`${name}-reason`} className="text-[13px] font-bold text-[var(--jd-ink)]">{choice === 'release' ? 'What did you check?' : 'Why are you refusing it?'}</label>
+                <textarea id={`${name}-reason`} aria-describedby={`${name}-help`} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={REASON_MAX} className="mt-1.5 min-h-24 w-full rounded-lg border border-[var(--jd-sub)] bg-white px-3 py-2 text-base leading-6 text-[var(--jd-ink)] focus:border-[var(--jd-teal)] focus:outline-none focus:ring-2 focus:ring-[var(--jd-shadow)] sm:text-sm" />
+                <p id={`${name}-help`} className="mt-1 text-[13px] text-[var(--jd-sub)]">At least {DECLINE_REASON_MIN} characters. Kept on record with your login. The business never sees it, so do not tell them the reason either.</p>
               </div>
               <div className="flex justify-end">
-                <button type="button" disabled={busy || reasonShort} onClick={() => void send()} className={`inline-flex min-h-11 items-center gap-2 rounded-lg px-4 text-[13px] font-black text-white transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${FOCUS} ${choice === 'release' ? 'bg-[#0d6370] hover:bg-[#1F4452]' : 'bg-[var(--error)] hover:opacity-90'}`}>
+                <button type="button" disabled={busy || reasonShort} onClick={() => void send()} className={`dash-btn ja-btn-sm ${choice === 'release' ? '' : 'ja-btn-danger'}`}>
                   {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}
                   {busy && choice === 'release' ? 'Screening the payer again' : choice === 'release' ? `Release ${deposit.amount}` : 'Refuse and keep it held'}
                 </button>
@@ -271,7 +269,7 @@ function DepositCard({ deposit, onDecided }: { deposit: HeldDepositWire; onDecid
 function Fact({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div>
-      <dt className="font-bold text-[#326273]">{label}</dt>
+      <dt className="font-bold text-[var(--jd-sub)]">{label}</dt>
       <dd className="mt-0.5">{children}</dd>
     </div>
   );

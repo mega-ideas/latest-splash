@@ -99,6 +99,31 @@ export const LAUNCH_SCHEDULE: FeeSchedule = freezeSchedule([
   { tiers: banded([30n, 20n, 12n, 7n, 5n]), minMinor: 0n, maxMinor: U64_MAX },
 ]);
 
+/**
+ * The price list Splash switches on (Sky, 22 Dec 2026; wallet prices changed 25 Dec 2026). It is not the chain's
+ * default, which stays LAUNCH_SCHEDULE as audited: it reaches the FeeConfig as
+ * a schedule proposal, through the same 24-hour public path, when the first
+ * fee recipient is proposed. Until fees are on, every surface shows it as the
+ * prices that apply once they start (lib/fees/fee-config.ts,
+ * `publishedFeeSchedule`); once they are on, the surfaces show the live
+ * FeeConfig and a quote is always the chain's.
+ *
+ * Between Splash businesses free. To any wallet one rule, on Sui, at an
+ * exchange or on another chain: 0.25 USDC or 0.05%, whichever is higher, so the
+ * rate takes over from 500 USDC. It pays for the screening and the proof, not
+ * for the sending. A Sui wallet keeps its 5 USDC maximum. To a bank 0.40% at
+ * every size; a large customer's price comes down through its FeeConfig
+ * discount, not through bands. Adding money carries no Splash fee: a conversion
+ * pays only the route's own fee.
+ */
+export const PLANNED_SCHEDULE: FeeSchedule = freezeSchedule([
+  { tiers: [{ upperMinor: U64_MAX, bps: 0n }], minMinor: 0n, maxMinor: 0n },
+  { tiers: [{ upperMinor: U64_MAX, bps: 5n }], minMinor: 250_000n, maxMinor: 5_000_000n },
+  { tiers: [{ upperMinor: U64_MAX, bps: 5n }], minMinor: 250_000n, maxMinor: U64_MAX },
+  { tiers: [{ upperMinor: U64_MAX, bps: 5n }], minMinor: 250_000n, maxMinor: U64_MAX },
+  { tiers: [{ upperMinor: U64_MAX, bps: 40n }], minMinor: 0n, maxMinor: U64_MAX },
+]);
+
 // ─── The computation (A1 §2.4) ──────────────────────────────────────────────
 
 function assertKind(kind: unknown, what = 'kind'): asserts kind is FeeKind {

@@ -1,5 +1,5 @@
-import { pricingLine } from '../lib/fees/copy.ts';
-import { LAUNCH_SCHEDULE, type FeeSchedule } from '../lib/fees/schedule.ts';
+import { kindPrice, pricingLine } from '../lib/fees/copy.ts';
+import { FEE_KIND, LAUNCH_SCHEDULE, type FeeSchedule } from '../lib/fees/schedule.ts';
 
 /**
  * The questions, shared with the FAQ JSON-LD in app/page.tsx so both say the
@@ -9,26 +9,32 @@ import { LAUNCH_SCHEDULE, type FeeSchedule } from '../lib/fees/schedule.ts';
  * charged yet.
  */
 export function landingFaq(schedule: FeeSchedule, { feesOn = true }: { feesOn?: boolean } = {}): Array<{ q: string; a: string }> {
+  const business = kindPrice(schedule, FEE_KIND.SPLASH_BUSINESS);
+  const toSplash = business === 'Free' ? 'Paying another Splash business is free and arrives in seconds.' : `Paying another Splash business costs ${business} and arrives in seconds.`;
   return [
     {
-      q: 'Does Splash hold a money-services licence?',
-      a: 'Not yet. Splash is not yet a licensed money-services business. Today it runs the software that prepares, approves and records a payment, and partners of record carry out the regulated steps. The trust page says who does what.',
+      q: 'Is my money safe with Splash?',
+      a: "Your money stays in your business's own wallet, not with Splash. Only your owners can approve a payment, and Splash holds no key to that wallet.",
     },
     {
-      q: 'What does a payment cost?',
-      a: `Splash's fee depends on where the payment goes. ${pricingLine(schedule, { feesOn })} The exchange rate is quoted when you send and written on the record.`,
+      q: 'What is USDC?',
+      a: 'USDC is a digital US dollar. Circle issues it and backs each one with cash and short-term US government bonds, so 1 USDC is meant to stay worth 1 US dollar.',
     },
     {
-      q: 'How long does it take?',
-      a: 'The settlement step is final in under a second. Delivery to a Philippine bank or wallet depends on the local rail, and the quote shows the expected time before you approve.',
+      q: 'Does my supplier need Splash?',
+      a: `No. You can pay any wallet. ${toSplash} Bank payouts in pesos and rupiah open in Q1 2027.`,
     },
     {
-      q: 'Does the assistant move money?',
-      a: 'No. The assistant can prepare a payment and suggest a batch. A person approves every payment, and nothing moves without that approval.',
+      q: 'What does it cost?',
+      a: `${pricingLine(schedule, { feesOn })} You see the fee before you approve.`,
     },
     {
-      q: 'Can Splash hold a balance for me or my supplier?',
-      a: 'Not yet. Holding customer funds needs a money-broking licence Splash does not hold. Today Splash pays out only: the supplier is paid, and nothing is kept on your behalf.',
+      q: 'How do I add money?',
+      a: "Send USDC or USDT from any wallet or exchange you already use. The deposit lands in your wallet as one dollar balance. Splash adds no fee to money coming in: a coin that needs converting pays only the route's own fee, which you see before you send. Card and bank top-up are coming.",
+    },
+    {
+      q: 'Who can use Splash?',
+      a: 'Businesses outside the US, after a short business check. Splash is not available to US persons.',
     },
   ];
 }

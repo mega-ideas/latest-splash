@@ -5,11 +5,10 @@
  * is a config change rather than a hunt through seven files. Two things are
  * deliberate:
  *
- * - `legalEntity` is `null`. No company is incorporated yet, and "Splash
- *   Financial Labuan Ltd." — which used to sit in the footer and the
- *   Organization JSON-LD — is both an entity that does not exist and the
- *   name of the trademark holder blocking the mark. Nothing renders an
- *   entity until one exists; set this when it does.
+ * - `legalEntity` is the company that operates Splash, as the 19 Dec 2026
+ *   handoff names it. The Labuan name that used to sit in the footer was
+ *   never incorporated and belongs to the trademark holder blocking the
+ *   mark; scripts/copy-rules.mjs keeps it banned.
  * - The support address literal lives here and nowhere else.
  *   tests/landing-and-numbers.test.mjs fails the build if it reappears.
  *
@@ -19,7 +18,7 @@
  */
 
 const DEFAULT_SITE_URL = 'https://splash.finance';
-const DEFAULT_SUPPORT_EMAIL = 'support@splash.finance';
+const DEFAULT_SUPPORT_EMAIL = 'support@splashz.xyz';
 
 function siteUrl(): string {
   const configured = (process.env.NEXT_PUBLIC_APP_URL ?? '').trim();
@@ -32,16 +31,22 @@ function supportEmail(): string {
 }
 
 const name = 'Splash';
+const legalEntity: string | null = 'Move Labs Tech Sdn Bhd';
 
 export const BRAND = {
   name,
-  /** No legal entity is named anywhere until one is incorporated. */
-  legalEntity: null as string | null,
+  /** The operating company (handoff 19 Dec 2026). */
+  legalEntity,
   siteUrl: siteUrl(),
   domain: new URL(siteUrl()).host,
   supportEmail: supportEmail(),
-  /** The footer line. Never carries an entity while `legalEntity` is null. */
+  /** The founders the footer credits, each with their own X profile. */
+  founders: [
+    { name: 'Sky', role: 'Founder', x: 'https://x.com/7Skyyy__' },
+    { name: 'Sebastian', role: 'Co-founder', x: 'https://x.com/sebestdebest' },
+  ],
+  /** The footer line: the operating company once one is set, else the brand. */
   copyright(year: number = new Date().getFullYear()): string {
-    return `© ${year} ${name}`;
+    return `© ${year} ${legalEntity ?? name}.`;
   },
 } as const;

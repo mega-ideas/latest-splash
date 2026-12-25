@@ -1,0 +1,49 @@
+/*
+ * Landing, round C (Sky, 20 Dec 2026): Try it, How it works (money in and
+ * money out). Imported by the components that use it. Every selector carries
+ * a `jlc-` class so it wins over jade-landing*.css whatever the load order.
+ */
+
+/* ── Try it: a wider box, more room round the logo, a bigger logo and coin ── */
+/* Round A9 (Sky, 21 Dec): the white Splash logo 50% bigger (68 to 102px), its
+   glow ring with it (120 to 180px); the wires meet the new centre and edge. */
+/* Stacked (phone, tablet): the hub stays small, there is no wire to sit on. */
+/* "Approve · Settle · Record", about 10% larger. */
+
+/* The travelling coin, 30px. The span is the wire minus the coin, so
+   translateX(100%) still lands it on the wire's end. */
+
+/* A neutral token badge for a coin whose logo is not in public/ yet. */
+.jl .jlc-badge {
+  display: inline-grid; place-items: center; flex: none; box-sizing: border-box;
+  border-radius: 50%; background: var(--jl-row); border: 1.5px solid var(--jl-ink);
+  color: var(--jl-ink); font-size: 12px; font-weight: 800; line-height: 1; letter-spacing: -.02em;
+}
+.jl .jlc-coin-img { border-radius: 50%; }
+
+/* The next 15, as chips you can pick. */
+
+/* Pay to: the example panel, a little bigger and with the whole sample. */
+/* Four short facts in a 2 by 2 grid, the record on one row under them:
+   richer, but the section still fits a 1440x900 screen. */
+/* Pay to options a touch tighter to make room for it. */
+
+/* ── How it works, money in: lines into the machine and out to the balance ── */
+.jl .jlc-mi { position: relative; }
+.jl .jlc-mi > .jl-card { position: relative; z-index: 2; }
+.jl .jlc-mi .jl-mi-machine { z-index: 1; }
+.jl .jlc-mi-lines { position: absolute; inset: 0; z-index: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.jl .jlc-mi-lines path { fill: none; stroke: var(--jl-mint); stroke-width: 2; stroke-linecap: round; stroke-dasharray: 2 9; opacity: .55; animation: jlc-mi-flow 6s linear infinite; }
+.jl .jlc-mi-lines path[data-off="true"] { stroke: var(--jl-on-teal-sub); opacity: .35; animation: none; }
+.jl .jlc-mi-lines path[data-on="true"] { opacity: .95; stroke-width: 2.5; }
+.jl .jlc-mi-lines circle { fill: var(--jl-mint); opacity: .9; }
+@keyframes jlc-mi-flow { to { stroke-dashoffset: -110; } }
+@media (max-width: 1100px) { .jl .jlc-mi-lines { display: none; } }
+@media (prefers-reduced-motion: reduce) { .jl .jlc-mi-lines path { animation: none; } }
+
+/* ── How it works, money out: a crisp screenshot, the step's part in focus ── */
+/* The frame shows the top 86% of the page (the rest is empty sidebar), so
+   the section fits a 1440x900 screen; a step whose part sits low moves the
+   page up (--shift). */
+/* The whole page, lightly softened: still readable, but quieter. */
+/* The same image, sharp, cut to the step's part. */

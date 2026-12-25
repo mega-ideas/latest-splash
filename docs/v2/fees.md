@@ -66,6 +66,26 @@ generated `move/splash_core/tests/fee_vectors_tests.move` run every row):
 | Wallet, 1,000,000 USDC | 5.00 USDC |
 | Splash business, 50,000 USDC | 0 |
 
+### The price list Splash switches on
+
+Decided by Sky on 22 December 2026, wallet prices changed on 25 December 2026.
+It is `PLANNED_SCHEDULE` in `lib/fees/schedule.ts`. It is not on chain yet:
+governance proposes it together with the fee recipient, and both wait 24 hours
+in public. Until then no Splash fee is charged.
+
+| Kind | Rate | Minimum | Maximum |
+|---|---|---|---|
+| Splash business | free | none | none |
+| Sui wallet | 0.05% | 0.25 USDC | 5 USDC |
+| Exchange | 0.05% | 0.25 USDC | none |
+| Another chain | 0.05% | 0.25 USDC | none |
+| Bank payout | 0.40% | none | none |
+
+To a wallet the fee is 0.25 USDC or 0.05%, whichever is higher: 0.25 USDC on a
+payment of up to 500 USDC, 0.50 on 1,000, 5.00 on 10,000. It is the proof fee,
+for screening the wallet and keeping the record, not for the sending. The 1%
+ceiling still applies, so a 10 USDC payment pays 0.10 USDC.
+
 The schedule is data, not code. Governance can change any kind's schedule
 through the 24-hour path below without a package upgrade. What it cannot
 change is the computation, which is frozen at first publish, and the 1%

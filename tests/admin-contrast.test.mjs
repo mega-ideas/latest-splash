@@ -16,14 +16,13 @@ import { NON_TEXT, ROOT, SMALLEST_PX, WORDS, auditPages, hex, over } from './hel
  * other console page shows app/loading.tsx while it loads, in place of the
  * shell, so that screen is held to the same rules here.
  *
- * The console has its own shell: a tinted page (#edf4f2, set !important over
- * the shell's own gradient class) with a glow fixed over it, the dark sidebar
- * and its glow, which the dashboard shares, a context bar styled in
- * app/globals.css, and a rule that gives every bg-white card, field included,
- * a 10% border.
- * The sign-in page is a dark panel filled by a radial gradient beside a light
- * form. tests/helpers/contrast-audit.mjs reads all of them as the browser
- * paints them.
+ * The console wears the Jade frame the customer dashboard uses
+ * (styles/jade-dashboard.css) with its own few rules on top
+ * (styles/jade-admin.css): the pale teal page, the teal rail, white cards.
+ * The sign-in page has its own frame (styles/jade-staff-signin.css): a teal
+ * panel filled by a radial gradient beside a white form.
+ * tests/helpers/contrast-audit.mjs reads all of them as the browser paints
+ * them.
  */
 
 /** The pages and loading screens under `dir`. */
@@ -37,29 +36,26 @@ function screensUnder(dir) {
 
 const CONSOLE = screensUnder('app/admin/(console)');
 const PAGES = CONSOLE.filter((path) => path.endsWith('/page.tsx'));
-const RESULT = auditPages({ entries: CONSOLE, layouts: ['app/admin/(console)/layout.tsx'] });
-const LOGIN = auditPages({ entries: ['app/admin/login/page.tsx'] });
-const JOIN = auditPages({ entries: ['app/admin/join/page.tsx'] });
+const RESULT = auditPages({ entries: CONSOLE, layouts: ['app/admin/(console)/layout.tsx'], css: ['app/globals.css', 'styles/jade-dashboard.css', 'styles/jade-admin.css'] });
+const SIGN_IN_CSS = ['app/globals.css', 'styles/jade-staff-signin.css'];
+const LOGIN = auditPages({ entries: ['app/admin/login/page.tsx'], css: SIGN_IN_CSS });
+const JOIN = auditPages({ entries: ['app/admin/join/page.tsx'], css: SIGN_IN_CSS });
 const LOADING = auditPages({ entries: ['app/loading.tsx'] });
 const FINDINGS = [...RESULT.findings, ...LOGIN.findings, ...JOIN.findings, ...LOADING.findings];
 const report = (lines) => `\n  ${lines.join('\n  ')}\n`;
 const failures = (pattern) => FINDINGS.filter((line) => pattern.test(line));
 
-test('the check finds the console’s surfaces: its tinted page, the dark sidebar, their glows, cards, fields, the sign-in panel and the loading screen', (t) => {
-  // The shell's bg-[linear-gradient(…),#EEF4F5] loses to `.fintech-admin-shell { background: #edf4f2 !important }`.
-  const page = [237, 244, 242];
+test('the check finds the console’s surfaces: its page, the teal rail, cards, bands, fields, the sign-in panel and the loading screen', (t) => {
   const expected = [
-    [RESULT, 'the console page (#edf4f2, over the shell’s own class)', page],
-    // .fintech-admin-shell::before, fixed to the window: its glow's brightest point over the page.
-    [RESULT, 'the console page under its fixed glow', over([92, 158, 173, 0.08], page)],
-    [RESULT, 'the sidebar, top of its gradient', [36, 85, 99]],
-    [RESULT, 'the sidebar, bottom', [12, 48, 57]],
-    // The sidebar's own glow, at its brightest over the top of the rail.
-    [RESULT, 'the sidebar under its glow', over([159, 207, 199, 0.1], [36, 85, 99])],
-    [RESULT, 'a bg-white card in the console (the card rule)', over([253, 254, 255, 0.93], page)],
-    [LOGIN, 'the sign-in panel, the centre of its radial fill', [24, 92, 102]],
-    [LOGIN, 'the sign-in panel, its edge', [8, 43, 50]],
-    [LOGIN, 'a sign-in field', [255, 253, 248]],
+    [RESULT, 'the console page (--jd-canvas)', [213, 229, 232]],
+    [RESULT, 'the rail (--jd-teal)', [21, 85, 97]],
+    [RESULT, 'the signed-in person block, white at 7% over the rail', over([255, 255, 255, 0.07], [21, 85, 97])],
+    [RESULT, 'a card', [255, 255, 255]],
+    [RESULT, 'a mint band in a card (--jd-mint-bg)', [227, 245, 239]],
+    [RESULT, 'a button (--jd-teal-deep)', [15, 70, 80]],
+    [LOGIN, 'the sign-in panel, the centre of its radial fill', [28, 101, 114]],
+    [LOGIN, 'the sign-in panel, its edge', [21, 85, 97]],
+    [LOGIN, 'a sign-in field', [255, 255, 255]],
     [LOADING, 'the loading screen, the cream it fades to', [248, 240, 229]],
   ];
   for (const [result, label, colour] of expected) {
@@ -72,19 +68,15 @@ test('the check finds the console’s surfaces: its tinted page, the dark sideba
   assert.ok(CONSOLE.includes('app/admin/(console)/go-live/loading.tsx'), 'Go-live’s loading screen was not found');
   assert.ok(RESULT.files.length >= 15, `only ${RESULT.files.length} files were followed`);
   assert.ok(words >= 500, `only ${words} word colours were checked`);
-  assert.ok(LOGIN.checked.words >= 60, `only ${LOGIN.checked.words} sign-in word colours were checked`);
+  assert.ok(LOGIN.checked.words >= 30, `only ${LOGIN.checked.words} sign-in word colours were checked`);
   assert.ok(JOIN.checked.words >= 10, `only ${JOIN.checked.words} word colours were checked on the page where a person chooses a password`);
   assert.ok(LOADING.checked.words >= 2, `only ${LOADING.checked.words} loading-screen word colours were checked`);
-  assert.ok(RESULT.checked.fields + LOGIN.checked.fields >= 10, 'too few field edges were checked');
+  assert.ok(RESULT.checked.fields >= 10 && LOGIN.checked.fields >= 2 && JOIN.checked.fields >= 2, 'too few field edges were checked');
 });
 
-test('a component is checked where it is used: the dark logout button in the sidebar, the light one in the header', () => {
-  // AdminLogoutButton defaults to variant 'dark' (white words) and the mobile
-  // header passes variant="light". Checked everywhere as both, the dark one
-  // read as white on the light header.
-  const logout = FINDINGS.filter((line) => line.includes('AdminLogoutButton'));
-  assert.deepEqual(logout, []);
+test('Log out is checked on the teal it sits on', () => {
   assert.ok(RESULT.files.includes('components/admin/AdminLogoutButton.tsx'));
+  assert.deepEqual(FINDINGS.filter((line) => line.includes('AdminLogoutButton')), []);
 });
 
 test(`every word in the staff console reads at ${WORDS}:1 against what it sits on`, () => {

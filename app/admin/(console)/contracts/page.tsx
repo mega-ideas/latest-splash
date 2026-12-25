@@ -19,7 +19,7 @@ export default function ContractsPage() {
   const network = process.env.SUI_NETWORK ?? 'testnet';
 
   return (
-    <div className="mx-auto max-w-6xl">
+    <div>
       <ContractConfigForm
         initialConfig={config}
         initialEnv={env}

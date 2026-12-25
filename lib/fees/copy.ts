@@ -46,7 +46,15 @@ export function kindLabel(kind: FeeKind | number): string {
 
 // ─── Numbers ────────────────────────────────────────────────────────────────
 
-const group = (digits: string) => digits.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+/** Thousands commas in a string of digits: "1234567" → "1,234,567". A slice loop, not a lookahead regex: it runs for every amount on a page. */
+const group = (digits: string): string => {
+  const n = digits.length;
+  if (n <= 3) return digits;
+  const head = n % 3 || 3;
+  let out = digits.slice(0, head);
+  for (let i = head; i < n; i += 3) out += `,${digits.slice(i, i + 3)}`;
+  return out;
+};
 
 /** Basis points as a percentage to two places: 2n → "0.02%", 30n → "0.30%". */
 export function formatRate(bps: bigint): string {
@@ -129,13 +137,20 @@ function pricePhrase(s: KindSchedule, where: string, { tiered }: { tiered: boole
   return `${rateRange(s)} ${where}${min}${lower}`;
 }
 
+/** The same rate and the same minimum: what a customer reads as one price. A maximum may still differ. */
+function samePrice(a: KindSchedule, b: KindSchedule): boolean {
+  return sameSchedule({ ...a, maxMinor: b.maxMinor }, b);
+}
+
 /** The sentence after the prices: the fees Splash does not set are their own lines. */
 export const PRICING_FOOTNOTE = 'Payout-partner or Circle fees are shown separately before you approve.';
 
 /**
  * The prices, one phrase per kind, in A1 §2.7's order: between Splash
  * businesses, to a Sui wallet, to an exchange, to a bank or another chain
- * (one phrase while their schedules are the same, two once they differ).
+ * (one phrase while their schedules are the same, two once they differ). When
+ * every wallet outside Splash costs the same, on Sui, at an exchange or on
+ * another chain, that is one phrase too.
  */
 export function pricingParts(schedule: FeeSchedule): string[] {
   const k = (kind: FeeKind) => {
@@ -144,13 +159,19 @@ export function pricingParts(schedule: FeeSchedule): string[] {
     return s;
   };
   const business = k(FEE_KIND.SPLASH_BUSINESS);
-  const parts = [
-    isFree(business) ? 'Free between Splash businesses' : pricePhrase(business, 'between Splash businesses', { tiered: false }),
-    pricePhrase(k(FEE_KIND.WALLET), 'to any Sui wallet', { tiered: false }),
-    pricePhrase(k(FEE_KIND.EXCHANGE), 'to supported exchanges', { tiered: false }),
-  ];
+  const wallet = k(FEE_KIND.WALLET);
+  const exchange = k(FEE_KIND.EXCHANGE);
   const bank = k(FEE_KIND.BANK_PAYOUT);
   const chain = k(FEE_KIND.CROSS_CHAIN);
+  const first = isFree(business) ? 'Free between Splash businesses' : pricePhrase(business, 'between Splash businesses', { tiered: false });
+  if (samePrice(wallet, exchange) && samePrice(wallet, chain)) {
+    return [first, pricePhrase(wallet, 'to any other wallet', { tiered: true }), pricePhrase(bank, 'to a bank', { tiered: true })];
+  }
+  const parts = [
+    first,
+    pricePhrase(wallet, 'to any Sui wallet', { tiered: false }),
+    pricePhrase(exchange, 'to supported exchanges', { tiered: false }),
+  ];
   if (sameSchedule(bank, chain)) parts.push(pricePhrase(bank, 'to a bank or another chain', { tiered: true }));
   else parts.push(pricePhrase(bank, 'to a bank', { tiered: true }), pricePhrase(chain, 'to another chain', { tiered: true }));
   return parts;

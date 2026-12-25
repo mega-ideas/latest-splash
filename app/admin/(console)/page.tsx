@@ -1,9 +1,11 @@
-import { faucetUrl, suiVisionAccountUrl } from '@/lib/explorer';
+import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { headers } from 'next/headers';
-import { AlertTriangle, CheckCircle2, ClipboardCheck, Headphones, ShieldCheck, Wallet } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 
+import AdminPageHead, { AdminFigures } from '@/components/admin/AdminPageHead';
 import { adminConsolePath } from '@/lib/admin-routing';
+import { faucetUrl, suiVisionAccountUrl } from '@/lib/explorer';
 import { listKybCasesForStaff } from '@/lib/server/kyb';
 import { listSupportTicketsForStaff } from '@/lib/server/support';
 import { getOperatorWalletInfo } from '@/lib/server/sui-settlement';
@@ -21,130 +23,82 @@ export default async function AdminOverviewPage() {
   const complaints = tickets.filter((ticket) => ticket.type === 'complaint' && ticket.status !== 'CLOSED');
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6">
-      <header className="dash-surface p-6 md:p-8">
-        <div className="mb-3 inline-flex rounded-full bg-[#5C9EAD]/10 px-3 py-1 text-xs font-bold uppercase tracking-wide text-[#237284]">admin.splash.xyz</div>
-        <div className="grid gap-5 xl:grid-cols-[1fr_auto] xl:items-end">
-          <div>
-            <span className="dash-kicker">Control room</span>
-            <h1 className="dash-title mt-2 text-4xl">Staff operations console</h1>
-            <p className="mt-3 max-w-3xl text-sm leading-6 text-[#326273]/90">Separate internal workspace for compliance approvals, manual customer operations, complaint handling, and regulator-facing review evidence.</p>
-          </div>
-          <div className="grid grid-cols-3 gap-2 rounded-2xl bg-[#F6F0ED] p-2 text-center">
-            <Metric label="KYB queue" value={pendingKyb.length} />
-            <Metric label="Open tickets" value={openTickets.length} />
-            <Metric label="Complaints" value={complaints.length} />
-          </div>
-        </div>
-      </header>
+    <div className="space-y-6">
+      <AdminPageHead
+        title="Overview"
+        aside={<AdminFigures items={[{ label: 'KYB waiting', value: pendingKyb.length }, { label: 'Open tickets', value: openTickets.length }, { label: 'Complaints', value: complaints.length }]} />}
+      >
+        What is waiting for a person right now.
+      </AdminPageHead>
 
-      <section className="grid gap-5 lg:grid-cols-2">
-        <Link href={adminConsolePath('/kyb', hostname)} className="dash-block dash-block-interactive group p-6">
-          <div className="flex items-start justify-between gap-4">
-            <div>
-              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#5C9EAD]/10 text-[#237284]"><ClipboardCheck className="h-6 w-6" /></div>
-              <h2 className="mt-5 text-2xl font-black text-[#1f4350]">KYB approval verification</h2>
-              <p className="mt-2 text-sm leading-6 text-[#326273]/90">Review submitted businesses, documents, Sumsub applicant references, missing-info requests, and approval or rejection rationale.</p>
-            </div>
-            <span className="rounded-full bg-[#F6F0ED] px-3 py-1 text-xs font-bold text-[#326273]">{pendingKyb.length} pending</span>
-          </div>
-          <div className="mt-6 space-y-3">
-            {pendingKyb.slice(0, 3).map((item) => (
-              <div key={item.id} className="rounded-2xl bg-[#F6F0ED] p-4 text-sm">
-                <div className="font-bold text-[#1f4350]">{item.businessName}</div>
-                <div className="mt-1 text-xs text-[#326273]/90">{item.state.replace('_', ' ')} · {item.registrationNumber}</div>
-              </div>
-            ))}
-            {pendingKyb.length === 0 && <div className="rounded-2xl bg-[#F6F0ED] p-4 text-sm text-[#326273]/90">No pending KYB cases.</div>}
-          </div>
-        </Link>
-
-        <Link href={adminConsolePath('/support', hostname)} className="dash-block dash-block-interactive group p-6">
-          <div className="flex items-start justify-between gap-4">
-            <div>
-              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--gold-tint)] text-[var(--gold-ink)]"><Headphones className="h-6 w-6" /></div>
-              <h2 className="mt-5 text-2xl font-black text-[#1f4350]">Feedback and complaints</h2>
-              <p className="mt-2 text-sm leading-6 text-[#326273]/90">Triage support tickets from the customer dashboard, assign ownership, reply manually, and close resolved complaints.</p>
-            </div>
-            <span className="rounded-full bg-[#F6F0ED] px-3 py-1 text-xs font-bold text-[#326273]">{openTickets.length} open</span>
-          </div>
-          <div className="mt-6 space-y-3">
-            {openTickets.slice(0, 3).map((ticket) => (
-              <div key={ticket.id} className="rounded-2xl bg-[#F6F0ED] p-4 text-sm">
-                <div className="font-bold text-[#1f4350]">{ticket.subject}</div>
-                <div className="mt-1 text-xs text-[#326273]/90">{ticket.type} · {ticket.priority}</div>
-              </div>
-            ))}
-            {openTickets.length === 0 && <div className="rounded-2xl bg-[#F6F0ED] p-4 text-sm text-[#326273]/90">No open support tickets.</div>}
-          </div>
-        </Link>
+      <section className="grid items-start gap-6 lg:grid-cols-2">
+        <Queue title="Businesses to check" href={adminConsolePath('/kyb', hostname)} link="Open KYB review" count={pendingKyb.length} empty="No business is waiting for its check.">
+          {pendingKyb.slice(0, 5).map((item) => (
+            <Waiting key={item.id} name={item.businessName} detail={item.registrationNumber} state={words(item.state)} />
+          ))}
+        </Queue>
+        <Queue title="Customer messages" href={adminConsolePath('/support', hostname)} link="Open support" count={openTickets.length} empty="No customer is waiting for a reply.">
+          {openTickets.slice(0, 5).map((ticket) => (
+            <Waiting key={ticket.id} name={ticket.subject} detail={words(ticket.type)} state={words(ticket.priority)} />
+          ))}
+        </Queue>
       </section>
 
-      {wallet && (
-        <section className="dash-surface p-6">
-          <div className="flex items-center gap-3 mb-4">
-            <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#5C9EAD]/10 text-[#237284]">
-              <Wallet className="h-5 w-5" />
-            </div>
-            <div>
-              <h2 className="font-black text-[#1f4350]">Operator wallet</h2>
-              <p className="text-xs text-[#326273]/90">This is the address the server&apos;s Sui CLI uses to pay for gas and fund settlements.</p>
-            </div>
-            <span className={`ml-auto rounded-full px-3 py-1 text-xs font-bold ${BigInt(wallet.totalMist) < 100_000_000n ? 'bg-red-100 text-red-700' : BigInt(wallet.totalMist) < 1_000_000_000n ? 'bg-yellow-100 text-yellow-700' : 'bg-green-100 text-green-800'}`}>
-              {wallet.totalSui} SUI
-            </span>
-          </div>
-          <div className="rounded-2xl bg-[#F6F0ED] p-4 font-mono text-xs text-[#326273] break-all">
-            {wallet.address}
-          </div>
-          <div className="mt-3 flex flex-wrap gap-3 text-xs">
-            <a
-              href={suiVisionAccountUrl(wallet.address)}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="rounded-lg border border-[#5C9EAD]/40 px-3 py-1.5 font-semibold text-[#326273] hover:border-[#5C9EAD]"
-            >
-              View on Sui Explorer
-            </a>
-            {faucetUrl(wallet.address) && (
-              <a
-                href={faucetUrl(wallet.address) as string}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="rounded-lg bg-[#237284] px-3 py-1.5 font-semibold text-white hover:bg-[#145d6a]"
-              >
-                Get testnet SUI (faucet)
-              </a>
-            )}
-            <span className="ml-auto text-[#326273]/90">{wallet.coinCount} coin{wallet.coinCount !== 1 ? 's' : ''} · {wallet.totalMist.toLocaleString()} MIST</span>
-          </div>
-        </section>
-      )}
-
-      <section className="grid gap-5 md:grid-cols-3">
-        <Control icon={ShieldCheck} title="Separated admin domain" detail="Use `/admin/*` locally and map the same routes to `admin.splash.xyz/*` at deploy/proxy level." />
-        <Control icon={CheckCircle2} title="Off-chain approval" detail="KYB state controls customer access and policy decisions before settlement execution." />
-        <Control icon={AlertTriangle} title="Contract boundary" detail="Smart contracts handle receipts and settlement state, not business identity verification." />
-      </section>
+      {wallet ? <OperatorWallet wallet={wallet} /> : null}
     </div>
   );
 }
 
-function Metric({ label, value }: { label: string; value: number }) {
+/** A stored word as a person would write it: NEEDS_INFORMATION, feature_request. */
+function words(value: string) {
+  const text = value.replaceAll('_', ' ').toLowerCase();
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+function Queue({ title, href, link, count, empty, children }: { title: string; href: string; link: string; count: number; empty: string; children: ReactNode }) {
   return (
-    <div className="rounded-xl bg-white px-5 py-3">
-      <div className="dash-num text-2xl font-black text-[#1f4350]">{value}</div>
-      <div className="text-[12px] font-bold uppercase tracking-wide text-[#326273]/90">{label}</div>
+    <div className="dash-surface overflow-hidden">
+      <div className="flex flex-wrap items-center justify-between gap-3 px-5 pb-3 pt-4">
+        <h2 className="text-[19px] font-black tracking-tight text-[var(--jd-ink)]">{title}</h2>
+        <Link href={href} className="inline-flex min-h-11 items-center gap-1.5 text-[15px] font-bold text-[var(--jd-teal)] underline-offset-4 hover:underline">
+          {link} <ArrowRight className="h-4 w-4" aria-hidden="true" />
+        </Link>
+      </div>
+      {count === 0 ? <p className="border-t border-[var(--jd-line)] px-5 py-6 text-[15px] text-[var(--jd-sub)]">{empty}</p> : <ul className="divide-y divide-[var(--jd-line)] border-t border-[var(--jd-line)]">{children}</ul>}
     </div>
   );
 }
 
-function Control({ icon: Icon, title, detail }: { icon: typeof ShieldCheck; title: string; detail: string }) {
+function Waiting({ name, detail, state }: { name: string; detail: string; state: string }) {
   return (
-    <div className="dash-block p-5">
-      <Icon className="h-5 w-5 text-[#237284]" />
-      <div className="mt-4 font-bold text-[#1f4350]">{title}</div>
-      <p className="mt-2 text-sm leading-6 text-[#326273]/90">{detail}</p>
-    </div>
+    <li className="flex items-center justify-between gap-4 px-5 py-3">
+      <span className="min-w-0">
+        <span className="block truncate text-[15px] font-bold text-[var(--jd-ink)]">{name}</span>
+        <span className="block truncate text-[14px] text-[var(--jd-sub)]">{detail}</span>
+      </span>
+      <span className="jd-pill jd-pill-wait shrink-0">{state}</span>
+    </li>
+  );
+}
+
+function OperatorWallet({ wallet }: { wallet: NonNullable<Awaited<ReturnType<typeof getOperatorWalletInfo>>> }) {
+  const mist = BigInt(wallet.totalMist);
+  const [pill, level] = mist < 100_000_000n ? ['jd-pill-bad', 'Nearly empty'] : mist < 1_000_000_000n ? ['jd-pill-wait', 'Running low'] : ['jd-pill-ok', 'Enough for now'];
+  const faucet = faucetUrl(wallet.address);
+  return (
+    <section aria-labelledby="operator-wallet" className="dash-surface flex flex-wrap items-center justify-between gap-x-8 gap-y-4 p-5">
+      <div className="min-w-0 flex-1 basis-80">
+        <h2 id="operator-wallet" className="flex flex-wrap items-center gap-3 text-[19px] font-black tracking-tight text-[var(--jd-ink)]">
+          Operator wallet <span className={`jd-pill ${pill}`}>{level}</span>
+        </h2>
+        <p className="mt-1 text-[15px] text-[var(--jd-sub)]">The server pays Sui network fees and funds settlements from this address.</p>
+        <p className="mt-2 break-all font-mono text-[13px] text-[var(--jd-text)]">{wallet.address}</p>
+      </div>
+      <div className="flex flex-wrap items-center gap-4">
+        <p className="dash-num text-[26px] font-black tracking-tight text-[var(--jd-ink)]">{wallet.totalSui} SUI</p>
+        <a href={suiVisionAccountUrl(wallet.address)} target="_blank" rel="noopener noreferrer" className="dash-btn dash-btn-ghost ja-btn-sm">View on SuiVision</a>
+        {faucet ? <a href={faucet} target="_blank" rel="noopener noreferrer" className="dash-btn ja-btn-sm">Get test SUI</a> : null}
+      </div>
+    </section>
   );
 }

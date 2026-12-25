@@ -21,7 +21,7 @@ export default function ComplianceControlForm({ initial }: { initial: Compliance
       const data = await response.json();
       if (!response.ok) throw new Error(data.error ?? 'Update failed');
       setValues(data);
-      setStatus(`On-chain update confirmed: ${String(data.digest).slice(0, 12)}...`);
+      setStatus(`Confirmed on Sui: ${String(data.digest).slice(0, 12)}...`);
     } catch (error) {
       setStatus(error instanceof Error ? error.message : 'Update failed');
     } finally {
@@ -41,20 +41,19 @@ export default function ComplianceControlForm({ initial }: { initial: Compliance
     <section className="dash-surface p-5 md:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <span className="dash-kicker">On-chain risk controls</span>
-          <h2 className="mt-2 text-lg font-bold text-[#1f4350]">Peg limits + DeepBook V3 execution</h2>
-          <p className="mt-1 max-w-2xl text-sm text-[#326273]/90">Updates require the owned ComplianceCap. The pause switch fails every settlement closed.</p>
+          <h2 className="text-[19px] font-black tracking-tight text-[var(--jd-ink)]">Peg limits and DeepBook V3</h2>
+          <p className="mt-1 max-w-2xl text-sm text-[var(--jd-sub)]">Updates require the owned ComplianceCap. The pause switch fails every settlement closed.</p>
         </div>
-        <label className="flex items-center gap-2 rounded-full border border-[#326273]/15 px-3 py-2 text-xs font-bold text-[#326273]">
+        <label className="flex items-center gap-2 rounded-full border border-[var(--jd-line)] px-3 py-2 text-[13px] font-bold text-[var(--jd-sub)]">
           <input type="checkbox" checked={values.paused} onChange={(event) => setValues({ ...values, paused: event.target.checked })} />
           Pause settlement
         </label>
       </div>
       <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {numberFields.map(([key, label, unit]) => (
-          <label key={key} className="grid gap-1 text-xs font-bold text-[#326273]">
+          <label key={key} className="grid gap-1 text-[13px] font-bold text-[var(--jd-sub)]">
             {label}
-            <span className="flex items-center rounded-xl border border-[#326273]/70 bg-white px-3">
+            <span className="flex items-center rounded-xl border border-[var(--jd-sub)] px-3">
               <input
                 className="min-w-0 flex-1 bg-transparent py-2.5 font-mono outline-none"
                 type="number"
@@ -68,35 +67,35 @@ export default function ComplianceControlForm({ initial }: { initial: Compliance
                   setValues({ ...values, [key]: raw === '' ? null : Number(raw) });
                 }}
               />
-              <small className="text-[12px] text-[#326273]/90">{unit}</small>
+              <small className="text-[13px] text-[var(--jd-sub)]">{unit}</small>
             </span>
           </label>
         ))}
       </div>
-      <div className="mt-4 rounded-xl border border-[#326273]/15 bg-white/60 px-4 py-3">
-        <span className="text-xs font-bold text-[#326273]">DeepBook venues allowed on chain</span>
+      <div className="mt-4 rounded-xl border border-[var(--jd-line)] bg-white/60 px-4 py-3">
+        <span className="text-[13px] font-bold text-[var(--jd-sub)]">DeepBook venues the contract allows</span>
         {values.poolWhitelistEnforced ? (
           <ul className="mt-2 grid gap-1">
             {values.allowedDeepbookPools.map((poolId) => (
-              <li key={poolId} className="font-mono text-xs text-[#326273]/90">
+              <li key={poolId} className="font-mono text-[13px] text-[var(--jd-sub)]">
                 {poolId}
               </li>
             ))}
           </ul>
         ) : (
-          <p className="mt-1 text-xs text-[#326273]/90">
+          <p className="mt-1 text-[13px] text-[var(--jd-sub)]">
             The deployed package predates the venue whitelist, so the liquidity guard still accepts any pool the
             operator passes. Republish to enforce it.
           </p>
         )}
-        <p className="mt-2 text-xs text-[#326273]/90">
-          Venues change through allow_pool / disallow_pool with the ComplianceCap, not from this form — each change
-          emits its own on-chain event.
+        <p className="mt-2 text-[13px] text-[var(--jd-sub)]">
+          Venues change through allow_pool / disallow_pool with the ComplianceCap, not from this form. Each change
+          leaves its own record on Sui.
         </p>
       </div>
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-        <span className="text-xs text-[#326273]/90">{status || (initial.configured ? 'Loaded from the shared ComplianceConfig.' : 'Configure contract IDs before saving.')}</span>
-        <button type="button" onClick={save} disabled={pending || !initial.configured} className="dash-btn !px-4 !py-2 !text-[13px] disabled:cursor-not-allowed disabled:opacity-50">
+        <span className="text-[13px] text-[var(--jd-sub)]">{status || (initial.configured ? 'Loaded from the shared ComplianceConfig.' : 'Configure contract IDs before saving.')}</span>
+        <button type="button" onClick={save} disabled={pending || !initial.configured} className="dash-btn ja-btn-sm">
           {pending ? 'Submitting...' : 'Update on Sui'}
         </button>
       </div>

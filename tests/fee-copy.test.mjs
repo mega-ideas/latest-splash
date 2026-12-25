@@ -19,7 +19,7 @@
  *     breakdown, still says what it said (its fee was inside the amount).
  */
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -69,16 +69,18 @@ const quote = feeQuoteToWire(
 test('the landing renders its pricing from the schedule app/page.tsx reads', () => {
   const page = read('app/page.tsx');
   assert.match(page, /publishedFeeSchedule\(/, 'the page reads the schedule in force');
-  assert.match(page, /<IsometricLanding[^>]*pricing=/, 'and hands the landing its pricing');
+  assert.match(page, /<JadeLanding[\s\S]*fees=\{\{ schedule: scheduleToWire\(schedule\), feesOn \}\}/, 'and hands the landing the schedule');
+  assert.match(page, /feeRows=\{landingFeeRows\(schedule, feesOn\)\}/, 'the fee table is built from it');
+  assert.match(page, /pricingLine=\{pricing\.line\}/);
   assert.match(page, /landingFaq\(/, 'the FAQ JSON-LD is built from the same schedule');
 
-  const landing = read('components/IsometricLanding.tsx');
-  assert.match(landing, /pricing\.line/, 'the pricing line is on the page');
-  assert.doesNotMatch(landing, /lockedCopy\.fee/, 'no flat rate from the claims register');
-  assert.doesNotMatch(landing, /USDC transfers carry no Splash fee|'Free', 'USDC transfers'/, 'a wallet payment is not free under A1');
-  const cinematic = read('components/landing/SettlementCinematic.tsx');
-  assert.doesNotMatch(cinematic, /lockedCopy\.fee/);
-  assert.match(cinematic, /pricing/);
+  const landing = read('components/landing/jade/JadeLanding.tsx');
+  assert.match(landing, /pricingLine/, 'the pricing line is on the page');
+  for (const f of readdirSync('components/landing/jade')) {
+    const text = read(`components/landing/jade/${f}`);
+    assert.doesNotMatch(text, /lockedCopy\.fee/, `${f}: no flat rate from the claims register`);
+    assert.doesNotMatch(text, /\d\.\d+%/, `${f}: no hard-coded percentage`);
+  }
 });
 
 test("the FAQ's cost answer is the pricing line", async () => {

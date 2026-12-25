@@ -1,0 +1,96 @@
+/* ─────────────────────────────────────────────────────────────────────
+   Staff console in the Jade frame (Sky, 25 Dec 2026)
+
+   Loaded by app/admin/(console)/layout.tsx after styles/jade-dashboard.css,
+   whose tokens, rail (.jd-side, .jd-link), cards (.dash-surface) and buttons
+   (.dash-btn) the console uses as they are. Only what the console needs on
+   top is here, scoped under .jd.fintech-admin-shell.
+   ───────────────────────────────────────────────────────────────────── */
+
+.jd.fintech-admin-shell {
+  --fintech-paper: #fff;
+  --ink-body: #3f5a60;
+  --ink-faint: #4b676d;
+  --jd-mint-deep: #cfece3; /* a mint surface while the pointer is on it */
+  background: var(--jd-canvas) !important;
+}
+
+/* app/globals.css paints the old rail, its rings and the page glow. */
+.jd.fintech-admin-shell::before,
+.jd .fintech-admin-sidebar.jd-side::after { display: none; }
+.jd .fintech-admin-sidebar.jd-side { border-right: 0; box-shadow: none; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, .25) transparent; }
+
+.jd .ja-staff { color: var(--jd-mint); }
+
+/* Who is signed in. A record names this person, so the rail always shows them. */
+.jd .ja-person {
+  display: flex; align-items: center; gap: 10px;
+  margin-bottom: 4px; padding: 10px 12px;
+  border: 1px solid rgba(255, 255, 255, .16); border-radius: 14px;
+  background: rgba(255, 255, 255, .07);
+}
+.jd .ja-person b { font-size: 15px; line-height: 1.25; color: #fff; }
+.jd .ja-person small { font-size: 13px; line-height: 1.35; color: rgba(255, 255, 255, .86); }
+
+/* Short laptop screens: the groups close up. Links keep 44px. */
+@media (min-width: 1024px) and (max-height: 920px) {
+  .jd .fintech-admin-sidebar.jd-side { padding-top: 10px; padding-bottom: 8px; }
+  .jd .fintech-admin-sidebar nav { margin-top: 6px; }
+  .jd .fintech-admin-sidebar nav > :not(:last-child) { margin-block-end: 6px; }
+  .jd .fintech-admin-sidebar nav li:not(:last-child) { margin-block-end: 0; }
+  .jd .fintech-admin-sidebar .jd-group { margin-bottom: 0; }
+  .jd .ja-person { margin-top: 8px; padding: 6px 10px; }
+}
+
+/* ── Page ──────────────────────────────────────────────────────────── */
+
+.jd .fintech-admin-main { background: transparent; }
+.jd .fintech-admin-main > * { width: min(100%, 1240px); }
+/* A long name or email must shorten inside its card, never widen a phone. */
+.jd .fintech-admin-main .grid > * { min-width: 0; }
+
+/* The old frosted paper becomes plain white, with Jade's hairline. */
+.jd .fintech-admin-main [class~="bg-white"] {
+  border-color: var(--jd-line);
+  background-color: #fff !important;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+.jd .fintech-admin-main input[class~="bg-white"],
+.jd .fintech-admin-main select[class~="bg-white"],
+.jd .fintech-admin-main textarea[class~="bg-white"],
+.jd .fintech-admin-main button[class~="bg-white"] { border-color: var(--jd-sub); }
+.jd .fintech-admin-main ::placeholder { color: #536a70; opacity: 1; }
+
+/* Counts beside a title: one white strip, divided, never three boxes. */
+.jd .ja-figures {
+  display: flex; flex: none; align-self: flex-start;
+  border: 2px solid var(--jd-ink); border-radius: 14px; background: #fff;
+}
+.jd .ja-figures > div { min-width: 96px; padding: 8px 18px 10px; }
+.jd .ja-figures > div + div { border-left: 1px solid var(--jd-line); }
+.jd .ja-figures dt { font-size: 13px; font-weight: 700; color: var(--jd-sub); }
+.jd .ja-figures dd { font-size: 26px; font-weight: 900; line-height: 1.1; letter-spacing: -.03em; color: var(--jd-ink); }
+
+/* Every table: heads in sentence case on the mint band, room in every cell. */
+.jd .fintech-admin-main thead tr { background: var(--jd-mint-bg); }
+.jd .fintech-admin-main table :is(th, td) { padding: 11px 14px; }
+.jd .fintech-admin-main thead th {
+  color: var(--jd-sub); font-family: inherit; font-size: 13px; font-weight: 700;
+  letter-spacing: 0; text-transform: none; white-space: nowrap;
+}
+.jd .fintech-admin-main .dash-surface > .overflow-x-auto:last-child { border-radius: 0 0 16px 16px; }
+
+/* Buttons inside a row are the shared ones, one step smaller. */
+.jd .fintech-admin-main .ja-btn-sm { min-height: 44px; padding: 0 14px; font-size: 14px; box-shadow: -2px 2px 0 var(--jd-ink); }
+.jd .fintech-admin-main .dash-btn:disabled { transform: none; cursor: not-allowed; }
+.jd .fintech-admin-main .ja-btn-danger { background-color: var(--error); }
+.jd .fintech-admin-main .ja-btn-danger:hover { background-color: #872c1c; }
+
+@media (max-width: 1279px) {
+  .jd .ja-figures { align-self: stretch; }
+  .jd .ja-figures > div { flex: 1; }
+}
+
+/* Nothing here yet, and what would put something here. */
+.jd .ja-empty { border: 2px dashed rgba(12, 47, 55, .4); border-radius: 18px; background: rgba(255, 255, 255, .72); }

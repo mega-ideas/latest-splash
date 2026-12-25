@@ -1,0 +1,293 @@
+/* ─────────────────────────────────────────────────────────────────────────
+   Jade landing, round B (Sky, 20 Dec 2026): Product API art, Trust
+   automation steps, the corridor flow, the Fees table, the CTA, the footer
+   and back-to-top. Loaded after jade-landing.css; same selectors win by
+   order. Colours declared once here.
+   ───────────────────────────────────────────────────────────────────────── */
+.jl {
+  --jlb-cyan: #0B6E7C;
+  --jlb-cyan-deep: #084F5A;
+  --jlb-green: #0E8A5F;
+  --jlb-green-bg: #E1F6EC;
+  --jlb-iso-face: #0A333A;
+  --jlb-iso-edge: #E6ECEB;
+  --jlb-iso-line: #021519;
+  --jlb-cta-hi: #DDBDAB;
+  --jlb-cta: #D59E83;
+  --jlb-cta-slab: #CC8D70;
+}
+
+/* ── Product: API card art (handoff: bobbing </> tile + API tag) ─────── */
+
+/* ── Trust: automation steps ─────────────────────────────────────────── */
+
+/* ── Corridors: curves into the hub, one coin at a time ──────────────── */
+
+/* ── Fees heading ────────────────────────────────────────────────────── */
+
+/* ── CTA: peach 10% darker ───────────────────────────────────────────── */
+.jl .jl-cta {
+  background: var(--jl-grain-peach) 0 0 / 240px 240px repeat, radial-gradient(600px 400px at 70% 0%, var(--jlb-cta-hi), rgba(221, 189, 171, 0) 70%), var(--jlb-cta);
+  box-shadow: -1px 1px 0 var(--jlb-cta-slab), -2px 2px 0 var(--jlb-cta-slab), -3px 3px 0 var(--jlb-cta-slab), -4px 4px 0 var(--jlb-cta-slab), -5px 5px 0 var(--jlb-cta-slab), -6px 6px 0 var(--jl-ink);
+}
+
+/* ── Footer ──────────────────────────────────────────────────────────── */
+.jl .jl-footer .jl-brand { font-size: 23px; gap: 12px; }
+.jl .jl-footer .jl-brand img { width: 32px; height: 32px; }
+.jl .jl-wordmark-row { align-items: flex-end; }
+.jl .jl-wordmark-row .jl-socials { margin-left: auto; padding-bottom: 6px; }
+.jl .jl-founders { align-items: center; }
+.jl .jl-founder { display: inline-flex; align-items: center; gap: 6px; }
+.jl .jl-founder-x {
+  display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 8px;
+  border: 1.5px solid rgba(159, 233, 217, .35); color: #F2FBF9; transition: border-color .15s var(--jl-ease), background-color .15s var(--jl-ease);
+}
+.jl .jl-founder-x::before { content: ""; position: absolute; inset: -8px; }
+.jl .jl-founder-x { position: relative; }
+.jl .jl-founder-x:hover { border-color: var(--jl-mint); background: rgba(91, 230, 196, .12); }
+/* Keep the founder credits clear of the fixed back-to-top button. */
+.jl .jl-foot-bottom { padding-right: 64px; }
+@media (max-width: 767px) {
+  .jl .jl-wordmark-row { flex-wrap: wrap; }
+  .jl .jl-foot-bottom { flex-direction: column; padding-right: 0; }
+  .jl .jl-footer { padding-bottom: 84px; }
+}
+
+/* ── Back to top: the footer's dark cyan ─────────────────────────────── */
+.jl .jl-totop.jl-btn-white {
+  background: var(--jl-grain) 0 0 / 240px 240px repeat, linear-gradient(160deg, var(--jl-teal-glow), var(--jl-teal) 55%, var(--jl-teal-deep));
+  color: #F2FBF9; border-color: var(--jl-ink); min-width: 44px; min-height: 44px;
+}
+.jl .jl-totop.jl-btn-white:hover { background: var(--jl-grain) 0 0 / 240px 240px repeat, linear-gradient(160deg, #26808C, var(--jl-teal-glow) 55%, var(--jl-teal)); }
+
+/* ─────────────────────────────────────────────────────────────────────────
+   Round A2 (Sky, 20 Dec 2026): hero nav and fit, the wave seam with Zeke,
+   fee comparison, notes chip, corridors line, CTA pairing,
+   footer marks.
+   ───────────────────────────────────────────────────────────────────────── */
+.jl { --jl-nav-offset: 88px; }
+html:has(.jl) { scroll-padding-top: 88px; }
+
+/* ── Hero nav (Round A3, Sky): the clear nav over the hero, brand and
+   account buttons pulled halfway in toward the links. The four free spaces
+   (edge, brand to links, links to buttons, edge) share the width equally,
+   which halves the gap each side had under space-between. ────────────── */
+.jl .jl-nav-sentinel { position: absolute; top: 0; left: 0; width: 1px; height: 24px; pointer-events: none; }
+.jl .jl-nav-sentinel-far { top: 700px; height: 1px; }
+.jl { --jl-spring: cubic-bezier(.34, 1.45, .64, 1); --jl-glide: cubic-bezier(.45, 0, .55, 1); }
+.jl .jl-nav-hero { position: absolute; left: 0; right: 0; top: 0; }
+@media (min-width: 768px) {
+  .jl .jl-nav-hero {
+    display: grid; grid-template-columns: 1fr auto 1fr auto 1fr auto 1fr; column-gap: 0;
+    width: calc(100% - 48px); padding: 0 4px;
+  }
+  /* Round A8 (Sky): logo and wordmark 20% bigger (36 to 43px, 24 to 29px). */
+  .jl .jl-nav-hero .jl-brand { grid-column: 2; font-size: 29px; gap: 14px; }
+  .jl .jl-nav-hero .jl-brand img { width: 43px; height: 43px; }
+  .jl .jl-nav-hero .jl-nav-links { grid-column: 4; }
+  .jl .jl-nav-hero .jl-nav-end { grid-column: 6; }
+}
+
+/* The swap. Leaving the top: the brand and buttons glide toward the middle
+   and fade/shrink (300ms), then the white bar pops in on a short spring
+   (420ms, starting at 120ms). Back at the top it runs in reverse: the bar
+   drops out fast and the clear nav glides back out from the middle.
+   The idle nav is inert (no focus, hidden from assistive tech) and takes no
+   pointer events, so opacity alone can hide it without cutting the fade.
+   Reduced motion: jade-landing.css turns every transition off, so it swaps. */
+.jl .jl-nav-hero .jl-brand, .jl .jl-nav-hero .jl-nav-end, .jl .jl-nav-hero .jl-nav-links {
+  transition: transform .32s var(--jl-ease) .08s, opacity .24s var(--jl-ease) .08s;
+}
+.jl .jl-nav-shell[data-bar="true"] .jl-nav-hero { pointer-events: none; }
+.jl .jl-nav-shell[data-bar="true"] .jl-nav-hero .jl-brand,
+.jl .jl-nav-shell[data-bar="true"] .jl-nav-hero .jl-nav-end,
+.jl .jl-nav-shell[data-bar="true"] .jl-nav-hero .jl-nav-links {
+  opacity: 0; transition: transform .3s var(--jl-glide), opacity .2s ease-in .1s;
+}
+.jl .jl-nav-shell[data-bar="true"] .jl-nav-hero .jl-brand { transform: translateX(72px) scale(.88); }
+.jl .jl-nav-shell[data-bar="true"] .jl-nav-hero .jl-nav-end { transform: translateX(-72px) scale(.88); }
+.jl .jl-nav-shell[data-bar="true"] .jl-nav-hero .jl-nav-links { transform: scale(.94); }
+.jl .jl-nav-bar {
+  opacity: 0; pointer-events: none; transform: translateY(-8px) scale(.95); transform-origin: 50% 0;
+  transition: opacity .16s ease-in, transform .18s ease-in,
+    background-color .25s var(--jl-ease), box-shadow .25s var(--jl-ease), border-color .25s var(--jl-ease);
+}
+.jl .jl-nav-shell[data-bar="true"] .jl-nav-bar {
+  opacity: 1; pointer-events: auto; transform: none;
+  transition: opacity .18s ease-out .12s, transform .42s var(--jl-spring) .12s;
+}
+@media (max-width: 767px) {
+  .jl .jl-nav-hero { display: none; }
+  .jl .jl-nav-bar { opacity: 1; pointer-events: auto; transform: none; transition: none; }
+}
+
+/* ── Hero: one screen, Built-with strip included (1440×900, 1366×768) ──
+   On laptop windows styles/fit.css zooms the page (--fit), so a full-height
+   box divides by it to stay one window tall. */
+@media (min-width: 961px) {
+  .jl .jl-hero-title { margin-top: 22px; }
+}
+/* Round A3 (Sky): the hero text column sits in half its old left gutter, and
+   (22 Dec) the art mirrors it, sitting in half its old right gutter; neither comes closer than
+   24px to the window edge. The hero is a size container, so cqw is the
+   window width in the page's own (fit-zoomed) pixels. Translate only, so the
+   grid, the Built-with row and the one-screen fit do not move. */
+/* Round A8 (Sky): below 1366px wide the zoomed hero is shorter than the
+   window, so the row sits in the middle of the spare height instead of
+   leaving an empty band above Built with. 1366 and up keep their layout. */
+/* Short windows the zoom does not reach (tablet widths, or a very short window). */
+@media (min-width: 961px) and (max-width: 1023.98px) and (max-height: 860px), (min-width: 1024px) and (max-height: 640px) {
+  .jl .jl-hero-title { font-size: min(clamp(48px, 6vw, 84px), 10.3cqi); margin-top: 16px; }
+}
+
+/* ── The seam: the hero runs into Try it as an ocean wave ───────────── */
+/* Round A6 (Sky): no divider over Built with at all; the row keeps the
+   position set in A5 (16px higher). */
+/* Round A6 (Sky): Corridors now follows Try it, so How it works sits under
+   a teal section. A paper band on top frames its rounded teal card the way
+   the side gutters do, instead of the two teals running together. */
+.jl #how { padding-top: 14px; }
+/* Round A4 (Sky: a line sometimes shows, the dark side should read as water).
+   Default: SeamWater.tsx draws the water in WebGL, reaching 16px up into the
+   hero and fading in, so no section edge is ever exposed. The CSS swells
+   below stay as the fallback (no WebGL, context lost); they too reach 10px
+   up and fade in over the hero, so a fractional section edge cannot show. */
+/* Round A3 (Sky): an ocean wave. Three swells drift at different speeds
+   (46s, 31s, 22s) and the middle one heaves; the back two are translucent
+   so they read as shallower water. The front swell runs from the hero teal
+   into ocean blue and carries a foam line on its crest. Transforms only
+   (translate/scale on 200%-wide layers), so it stays on the compositor;
+   reduced motion stops it (jade-landing.css). */
+.jl {
+  /* The hero teal as it reads through the grain (measured), for the water to fade into. */
+  --jl-teal-seen: #195662;
+  --jl-seam-h: 72px; --jl-wave-h: 140px; --jl-swell-w: 46; --jl-swell-h: 118px;
+  --jl-ocean-deep: #0B5A78; --jl-ocean: #0E6F92; --jl-ocean-bright: #1A8DB5; --jl-ocean-light: #5BB8D6; --jl-foam: #E2F6FB;
+  --jl-sea: linear-gradient(180deg, var(--jl-teal) 0, var(--jl-teal) calc(var(--jl-seam-h) * .2), var(--jl-ocean) calc(var(--jl-seam-h) * .55), var(--jl-ocean-bright) calc(var(--jl-seam-h) * .8), var(--jl-ocean-bright) 100%);
+  --jl-wave-front: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 72' preserveAspectRatio='none'%3E%3Cpath d='M0 0H1440V40C1330 40 1280 58 1180 56S1030 26 920 28S770 54 650 56S470 30 350 30S140 40 0 40Z'/%3E%3C/svg%3E");
+  --jl-wave-mid: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 72' preserveAspectRatio='none'%3E%3Cpath d='M0 0H1440V50C1300 50 1240 30 1120 32S920 64 780 64S560 40 440 42S140 50 0 50Z'/%3E%3C/svg%3E");
+  --jl-wave-back: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 72' preserveAspectRatio='none'%3E%3Cpath d='M0 0H1440V58C1200 58 1080 70 900 68S560 46 400 50S140 58 0 58Z'/%3E%3C/svg%3E");
+  --jl-wave-foam: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 72' preserveAspectRatio='none'%3E%3Cpath d='M1440 40C1330 40 1280 58 1180 56S1030 26 920 28S770 54 650 56S470 30 350 30S140 40 0 40' fill='none' stroke='black' stroke-opacity='.35' stroke-width='7' vector-effect='non-scaling-stroke'/%3E%3Cpath d='M1440 40C1330 40 1280 58 1180 56S1030 26 920 28S770 54 650 56S470 30 350 30S140 40 0 40' fill='none' stroke='black' stroke-width='2.5' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
+  --jl-swell: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 600 118' preserveAspectRatio='none'%3E%3Cpath d='M0 0H600V118C520 118 470 60 360 52S170 30 0 0Z'/%3E%3C/svg%3E");
+  --jl-swell-foam: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 600 118' preserveAspectRatio='none'%3E%3Cpath d='M600 118C520 118 470 60 360 52S170 30 0 0' fill='none' stroke='black' stroke-opacity='.35' stroke-width='7' vector-effect='non-scaling-stroke'/%3E%3Cpath d='M600 118C520 118 470 60 360 52S170 30 0 0' fill='none' stroke='black' stroke-width='2.5' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
+}
+@media (max-width: 767px) {
+  .jl { --jl-seam-h: 44px; --jl-wave-h: 92px; --jl-swell-w: 60; --jl-swell-h: 64px; }
+}
+
+/* ── Corridors: the line under the lanes, centred, one line ─────────── */
+
+/* ── Fees: how Splash compares (lib/landing/fee-comparison.ts) ──────── */
+/* Round A3 (Sky): every other way to pay sits in its own pale card, the same
+   family as the Splash card (ink edge, slab) but quieter: a mint-white face
+   (8:1 against the teal), a thinner edge and a shallower slab. Sub text 5.2:1. */
+
+/* ── Notes: the side line as a chip (not a control) ─────────────────── */
+
+/* ── CTA: the hero's pairing, white and peach on deep teal ──────────── */
+.jl .jl-cta {
+  background: var(--jl-grain) 0 0 / 240px 240px repeat, radial-gradient(700px 420px at 75% 0%, var(--jl-teal-glow), rgba(31, 113, 125, 0) 70%), var(--jl-teal-deep);
+  box-shadow: -1px 1px 0 var(--jl-teal), -2px 2px 0 var(--jl-teal), -3px 3px 0 var(--jl-teal), -4px 4px 0 var(--jl-teal), -5px 5px 0 var(--jl-teal), -6px 6px 0 var(--jl-ink);
+}
+.jl .jl-cta h2 { color: #fff; }
+.jl .jl-cta h2 span { color: var(--jl-peach); }
+.jl .jl-cta p { color: var(--jl-on-teal); }
+
+/* ── Footer marks: centred in their tiles ───────────────────────────── */
+.jl .jl-founders .jl-founder-x { display: inline-grid; place-items: center; justify-content: center; padding: 0; line-height: 0; }
+.jl .jl-founder-x svg, .jl .jl-social svg { display: block; }
+.jl .jl-social { line-height: 0; }
+
+/* ── One section, one screen (Sky, 20 Dec 2026): at 1440×900 (and 1366×768
+   under styles/fit.css) every section's content shows whole. Type, spacing
+   and art scale down; no copy is cut. Phones and tablets are untouched. ── */
+@media (min-width: 1024px) {
+  .jl .jl-h2 { font-size: clamp(36px, 3.9vw, 56px); margin-top: 8px; }
+  .jl .jl-lede { font-size: 17px; }
+
+  /* Try it */
+
+  /* How it works 1: money in */
+  .jl .jl-mi-stage { margin-top: 20px; }
+  .jl .jl-feature-row { margin-top: 18px; }
+  .jl .jl-feature { padding: 14px 16px; }
+  /* The coin band takes the section's own paper and grain, like its neighbours. */
+
+  /* How it works 2: money out */
+  /* The stage's screenshot is sized by its width, so the stage is narrowed rather than zoomed. */
+
+  /* Product */
+
+  /* Use cases and notes: photo cards a little shorter */
+  .jl .jl-photo-card img { aspect-ratio: 2 / 1.1; }
+
+  /* Trust */
+
+  /* Corridors (one screen), then Fees and the comparison (the next) */
+
+  /* Questions and the closing call */
+  .jl .jl-faq { padding: 48px 0 64px; }
+  .jl .jl-cta-sec { padding: 64px 0 56px; }
+  .jl .jl-cta { padding: 36px 40px; }
+}
+
+/* ── Round A7 (Sky, 20 Dec): Corridors in one screen ─────────────────────
+   The fee table folds behind a disclosure (the pricing line and the Splash
+   comparison card above and below it carry the same figures), and the lanes,
+   hub and comparison tighten. Nothing is cut: every row is one click away. */
+/* Round A9 (Sky, 21 Dec): the fee-table toggle is centred and reads as a
+   button: a white Jade slab with an ink edge and a 4px ledge, it lifts on hover
+   and presses on click. Open, it turns mint, says "Hide the fee table" and the
+   chevron turns up, so the second click plainly closes it. */
+
+/* Round A8 (Sky): the floating bar's logo and wordmark 20% bigger too
+   (30 to 36px, 20 to 24px); the bar stays 64px tall (58px on phones). */
+.jl .jl-nav-bar .jl-brand { font-size: 24px; gap: 12px; }
+.jl .jl-nav-bar .jl-brand img { width: 36px; height: 36px; }
+
+/* Round A9 (Sky, 21 Dec): the hero buttons and the three cards drop to the
+   bottom of the text column, so the cards sit level with the NEAR tile on the
+   art's lower left; the buttons stay just above the cards. The column is as
+   tall as the art (690px at the art's zoom, --jl-ha-z) and the card row is
+   centred on NEAR's line, 84px (zoomed) above the art's foot. Desktop only. */
+
+/* Round A9 (Sky, 21 Dec): the Payments, Invoices and Treasury art panels take
+   the dashboard's own page colour (Sea glass, the --jd-canvas in
+   styles/jade-dashboard.css), so the white cards on them stand out and the
+   pictures read as the product they show. */
+
+/* Round A9 (Sky, 21 Dec), anti-slop: no more small paragraph floating in the
+   top-right corner of a section header. The header stacks: headline, then
+   its one line of context directly under it, left-aligned. The Notes chip
+   keeps its own row under the headline too. */
+
+/* The centred fee button shares the "Fees" row: heading and button sit in one
+   grid cell, the heading on the left, the button centred over the full width;
+   the table opens underneath at full width. */
+
+/* Round A10 (Sky, 21 Dec): the headline back to full size. Its first line is
+   now just "Money moves" (about 6.4em), so the column cap rises from 10.3cqi
+   to 15cqi and the size is set by the window again (96px at 1440). */
+
+@media (max-width: 767px) {
+  /* Phone bar (Sky, 22 Dec 2026): the brand keeps its width; the button fits inside the bar. */
+  .jl .jl-nav-bar { gap: 10px; }
+  .jl .jl-nav-bar .jl-brand { flex: none; gap: 8px; font-size: 18px; }
+  .jl .jl-nav-bar .jl-brand img { width: 32px; height: 32px; }
+  .jl .jl-nav-bar .jl-nav-end { gap: 8px; min-width: 0; }
+  .jl .jl-nav-bar .jl-btn-sm { min-height: 38px; padding: 0 12px; font-size: 13.5px; box-shadow: 0 3px 0 var(--jl-shadow); }
+  .jl .jl-nav-menu { width: 40px; height: 40px; }
+}
+@media (max-width: 359px) {
+  .jl .jl-nav-bar .jl-brand { font-size: 0; gap: 0; }
+}
+
+/* Scroll stops (Sky, 22 Dec 2026): on laptops and desktops a scroll that ends
+   near a section settles with its heading just under the floating bar, so the
+   bar never covers a heading and the section below it fits the window. Phones
+   scroll freely. Proximity, never mandatory: a long section reads normally. */
+@media (min-width: 1024px) {
+  html:has(.jl) { scroll-snap-type: y proximity; scroll-padding-top: 96px; }
+  .jl main > #top,
+  .jl main > section :has(> h2) { scroll-snap-align: start; }
+}
