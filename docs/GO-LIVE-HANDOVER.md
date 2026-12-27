@@ -1,5 +1,7 @@
 # Go-live handover (for Sebastian)
 
+> **Old. Start with [`MAINNET-HANDOVER.md`](MAINNET-HANDOVER.md) (27 December 2026).** Where the two disagree, that file is right.
+
 Written 2026-09-26. This covers where each setup step stands, the decisions taken and why, and what is left for you. The live check for all of it is `npm run doctor` locally, or **Go-live** in the staff console (`/admin/go-live`) in production.
 
 | # | Step | Status |

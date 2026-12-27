@@ -1,5 +1,7 @@
 # For Sebastian — what changed, and what needs your confirmation
 
+> **Old. Start with [`MAINNET-HANDOVER.md`](MAINNET-HANDOVER.md) (27 December 2026).** Where the two disagree, that file is right.
+
 Branch: `feat/phase5-passkey-authority`, off `main`.
 Written 2026-09-05. Companion to `docs/PHASE-STATUS.md` (phase-by-phase) and
 `STATUS.md` (mainnet cutover).

@@ -42,7 +42,7 @@ either document.
 | R1 | Seal config file + env must land together | **Closed** | `config/seal.production.json` committed; none of the seven moved keys is set on the host. |
 | R2 | Remove `CUSTOMER_EMAIL` / `CUSTOMER_PASSWORD` | **Closed** | Neither is present in `.env.local`. Boot is clean. |
 | R3 | Migrations `0004`/`0005` never run on real Postgres | **Closed** | Both applied against real Postgres 14.24. 22 tables. `0004` had no data to move on a fresh database, so its risky path was never exercised — see gaps. |
-| — | `PASSKEY_RP_ID` before first enrolment | **Decided** | Set to `v2.splashz.xyz` on the CTO's explicit instruction, with 0 credentials enrolled at the time. |
+| — | `PASSKEY_RP_ID` before first enrolment | **Decided** | `splashz.xyz` for production. The v2 host was set to `v2.splashz.xyz` before that, with 0 credentials enrolled at the time. |
 
 ### Phase 6 audit — all seven items are present
 

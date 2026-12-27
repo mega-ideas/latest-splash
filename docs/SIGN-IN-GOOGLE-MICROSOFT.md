@@ -1,7 +1,7 @@
 # Continue with Google and Continue with Microsoft
 
-The buttons stay hidden until the steps below are done. Google only, Microsoft
-only, or both.
+For Sky. The code is ready. The buttons stay hidden until you do the steps
+below. You can do Google only, Microsoft only, or both.
 
 Console steps checked against Google's and Microsoft's own help pages on
 27 December 2026. If a screen looks different, look for the same words.
@@ -36,12 +36,34 @@ Make **one client for each place**. Never share one between them. The test site
 already has a Google client and a salt: keep both as they are.
 
 The database change `0104_sign_in_without_address` must be run once on each
-server (`npm run db:migrate:run`).
+server by an engineer (`npm run db:migrate:run`). On Sky's computer it is done.
 Without it Microsoft sign-in stops with "could not be recorded".
 
-The Google and Microsoft accounts that own these clients should belong to the
-company, with 2-step verification on: whoever owns them can change or remove the
-sign-in.
+## Part 0. Company accounts
+
+The accounts should belong to the company, not to one person: whoever owns them
+can change or remove the sign-in. You do not need to buy anything for this.
+
+First ask who owns the Google project behind the test site. If it is already a
+company account, use that one and skip step 2.
+
+1. **Make a company address.** The domain already forwards email at Namecheap.
+   Log in there, open **Domain List**, press **Manage** next to `splashz.xyz`,
+   open the **Domain** tab, go down to **Redirect Email**, press **Add
+   Forwarder**. Alias: `accounts`. Forward to: your own email. Add it a second
+   time for your co-founder. It can take about an hour to start. Send it a test
+   email from a different address.
+2. **Google account.** Open <https://accounts.google.com>, press **Create
+   account**, then **For my personal use**. Fill in the name, then press **Use
+   your existing email** and type `accounts@splashz.xyz`. Google sends a code to
+   it. Then turn on **2-Step Verification**: Google Cloud does not open without
+   it.
+3. **Microsoft account** (only for Part 2). Open <https://signup.live.com> and use
+   the same address. Then open <https://azure.microsoft.com/free> with it and
+   make the free Azure account. Microsoft asks for a phone number and a real
+   debit or credit card to check who you are. It says the card is not charged
+   unless you move to a paid plan, but a small temporary hold can show. Without
+   this step you cannot register an app.
 
 ## Part 1. Google
 
@@ -178,11 +200,10 @@ lines is missing, and the message names the line.
    sign-in** must be ready, and it shows the return address. Compare it letter
    by letter with the one in the two consoles.
 2. Open `/login` and `/signup`. You see the buttons you set up.
-3. On `/signup`, use an address that has no account yet. You land on Home. The
-   account can do nothing until a staff member gives it a role in the staff
-   console under **Memberships**, the same as an account made with a password.
-   Until then Account setup says it "could not be read". After that it asks for
-   the company name, the registration number and the country.
+3. On `/signup`, use an address that has no account yet. You land on Account
+   setup, with a new business of your own. It asks for the company name, the
+   registration number and the country, then for the company papers. No money
+   moves until a staff member approves the company on the **KYB** page.
 4. Sign out. On `/login`, use the same button. You are in the same account.
 5. Try a Gmail address, a Google Workspace address, an Outlook address and a
    Microsoft 365 company address, if you have them.

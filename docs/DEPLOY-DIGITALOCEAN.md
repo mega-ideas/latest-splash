@@ -75,14 +75,14 @@ new build refuses to install or start on the old runtime and environment.
    | `SUI_SETTLEMENT_MODE` | `auto` (the default and recommended), `live`, or `simulate` for demos. `auto` with mocks off is live settlement, so the defaults require the signer below |
    | `SPLASH_CORE_PACKAGE_ID`, `SPLASH_PEG_STATE_ID`, `SPLASH_COMPLIANCE_CONFIG_ID`, `SPLASH_ADMIN_CAP_ID`, `SPLASH_ANCHOR_CAP_ID`, `SPLASH_CAP_REGISTRY_ID`, `SPLASH_BUSINESS_ACCOUNT_ID`, `DEEPBOOK_POOL_ID`, `DEEPBOOK_QUOTE_TYPE`, `USDC_TYPE` | From the package the deployment runs, all from one publish (`docs/KEY-CEREMONY-RUNBOOK.md` §3.7). Settlement, anchors and peg pushes throw without `SPLASH_ANCHOR_CAP_ID` and `SPLASH_CAP_REGISTRY_ID`. `USDC_TYPE` must be the real coin type — the dev stand-in `0x2::sui::SUI` is refused. `SPLASH_TREASURY_ID`, `SPLASH_SMART_TREASURY_SUI_ID` and `SPLASH_PAYOUT_DELEGATION_ID` are custody-phase only: blank in Phase 0, unless the full-scope settlement rule asks for `SPLASH_TREASURY_ID` |
    | `SPLASH_FEE_CONFIG_ID`, `SPLASH_ADDRESS_REGISTRY_ID`, `SPLASH_SPEND_PACKAGE_ID` | v2 (Amendment A1), from the same publish. The quote API reads Splash's fee schedule and recipient from `SPLASH_FEE_CONFIG_ID`: on mainnet without it no fee is quoted and no payment is built, and a quote answers 503 while it cannot be read. `verify_business` needs `SPLASH_ADDRESS_REGISTRY_ID`. The operator-outflow monitor reads all three to clear a v2 executor payment (`splash_spend::pay_intent`), its fee leg and a partner or business-wallet recipient; without them those payments are flagged. See `docs/v2/fees.md` |
-   | `OPERATOR_SUI_ADDRESS` / `OPERATOR_SUI_PRIVATE_KEY` | Required once settlement is live (`live`, or `auto` with mocks off) or `TREASURY_EXECUTION_ENABLED=true`. Ed25519 or Secp256k1 `suiprivkey…`. **Encrypted/secret env vars only** |
+   | `OPERATOR_KMS_KEY_ID`, `AWS_REGION`, `OPERATOR_SUI_ADDRESS`, `OPERATOR_HOT_BALANCE_CEILING_MICRO` | The operator signs through AWS KMS only (`docs/OPERATOR-KEY-ROTATION.md`). A raw key (`OPERATOR_SUI_PRIVATE_KEY`) refuses to start in production |
    | `PASSKEY_RP_ID` | **Decide before anyone enrols a passkey.** Unset, it is the host of `NEXT_PUBLIC_APP_URL`; changing it later orphans every passkey, and a passkey's Sui address is the user's Splash wallet, so another domain means another wallet. Use the parent domain (`splashz.xyz`) if passkeys must work on more than one subdomain — see `docs/PHASE-STATUS.md`. Production's decision is `splashz.xyz` (`docs/GO-LIVE-HANDOVER.md`) |
 
    **Decided by your flags**
 
    | When | Then set |
    |---|---|
-   | `LAUNCH_SCOPE=stablecoin` (USDC on Sui only) | Nothing extra. With mocks and demo off it lifts the PDAX, Walrus, Stripe, Airwallex and settlement-signer rules below, because every route that would use them answers 403 `not_in_launch_scope`. It refuses `USE_MOCK_APIS`, `NEXT_PUBLIC_DEMO_MODE`, `CARD_FUNDING_ENABLED` and `TREASURY_EXECUTION_ENABLED` set to true, and `SUI_SETTLEMENT_MODE=live`. It still needs `OPERATOR_SUI_PRIVATE_KEY` + `OPERATOR_SUI_ADDRESS`: approving a business's verification records it on Sui, and verification raises its USDC limits. Doctor's **Launch scope** row shows which launch the server runs |
+   | `LAUNCH_SCOPE=stablecoin` (USDC on Sui only) | `WALRUS_PUBLISHER_URL`, `WALRUS_AGGREGATOR_URL`, a filled `config/seal.production.json`, `KYB_DOCUMENT_KEY`, and screening (`OFAC_SANCTIONS_LIST_ENABLED=true` or a paid key): every payment writes a sealed record first, and every company is checked first. With mocks and demo off it lifts the PDAX, Stripe and Airwallex rules below, because every route that would use them answers 403 `not_in_launch_scope`. It refuses `USE_MOCK_APIS`, `NEXT_PUBLIC_DEMO_MODE`, `CARD_FUNDING_ENABLED` and `TREASURY_EXECUTION_ENABLED` set to true, and `SUI_SETTLEMENT_MODE=live`. It still needs the KMS operator key above. Doctor's **Launch scope** row shows which launch the server runs |
    | `USE_MOCK_APIS` and `NEXT_PUBLIC_DEMO_MODE` both off, full scope | `PDAX_API_KEY`, `WALRUS_PUBLISHER_URL`, `WALRUS_AGGREGATOR_URL`; and `STRIPE_SECRET_KEY` / `AIRWALLEX_API_KEY` unless `FUNDING_PROVIDER_STRIPE_ENABLED` / `FUNDING_PROVIDER_AIRWALLEX_ENABLED` are `false` (both default on). `ENOKI_API_KEY` is **not** needed: USDC transfers carry no gas on Sui, and nothing calls Enoki |
    | `FEATURE_KYB_GATE=true` | `SUMSUB_APP_TOKEN`, `SUMSUB_SECRET_KEY`; `SUMSUB_WEBHOOK_SECRET` for `/api/webhooks/sumsub`. A compliance decision: **off** (the default) the gate never blocks, so an unverified business can use USD in and local-currency payouts. **On**, a workspace moves money only once staff approve it at `/admin/kyb` |
    | `FEATURE_ZKLOGIN=true` | `ZKLOGIN_GOOGLE_CLIENT_ID` (part of address derivation — never rotate once users exist) with `ZKLOGIN_USER_SALT`, or `ZKLOGIN_MICROSOFT_CLIENT_ID` (never rotate either), or both. Step by step: `docs/SIGN-IN-GOOGLE-MICROSOFT.md` |
@@ -125,8 +125,9 @@ new build refuses to install or start on the old runtime and environment.
      App Platform sets `PORT`)
    - Instance: at least **1 GB RAM** (Next builds are memory-hungry; 512 MB
      often OOMs). Start with Basic 1 GB / 1 vCPU, scale later.
-   - Health check: an HTTP check on `/login`. Not `/api/health`: in
-     production it answers 401 without a staff session.
+   - Health check: an HTTP check on `/api/health`. Without a staff session it
+     answers only `{"ok":true}`, or 503 when the database cannot be reached or
+     is not migrated.
 3. **Environment variables**: App → Settings → App-Level Environment
    Variables. Add everything from the checklist. Mark secrets as *Encrypt*.
    Set `NODE_ENV=production` (App Platform usually sets this already).
@@ -226,6 +227,10 @@ new build refuses to install or start on the old runtime and environment.
    Holds for a person stay. It moves no money and is safe to call twice. It
    answers 502 without a database or when a row could not be checked. Without
    it, that money stays held until someone presses "Check again".
+   Schedule `https://<domain>/api/cron/sanctions-list` once a day: it fetches the
+   free sanctions list. When the list is older than 48 hours, screening gives no
+   answer and money is held. With `PAYOUT_NEAR_BSC_ENABLED=true`, schedule
+   `https://<domain>/api/cron/bsc-payouts` every five minutes.
    Schedule `https://<domain>/api/cron/cross-chain` every ten minutes (v2
    §4.7): it asks Circle's attestation service again for every burned CCTP
    payment, and reports a payment burned but not minted six hours after its
@@ -293,6 +298,8 @@ stays untouched as the rollback. `sudo -u splash pm2 describe splash | grep
    server {
      listen 80;
      server_name v1.splashz.xyz;
+     # Company papers can be 5 MB each; nginx refuses more than 1 MB by default.
+     client_max_body_size 6m;
      location / {
        proxy_pass http://127.0.0.1:3000;
        proxy_http_version 1.1;
@@ -380,7 +387,7 @@ causes an outage:
    `SUI_RPC_URL` at a gRPC host, and decide `PASSKEY_RP_ID` and
    `FEATURE_KYB_GATE`. With the gate on, every carried-over workspace starts
    `REGISTERED` and moves no money until staff approve it at `/admin/kyb`.
-3. **Migrations `0003`–`0026`**. `0004_real_users` is hand-written and moves
+3. **Migrations `0003` to the newest one in `drizzle/`**. `0004_real_users` is hand-written and moves
    data — each user's org and role into `memberships` — before dropping those
    columns. Rehearse on a point-in-time fork of production first, from the
    staged checkout with the release's own dependencies:
@@ -399,8 +406,9 @@ causes an outage:
 
 ## Post-deploy smoke test (either path)
 
-1. The health report. In production `GET /api/health` needs a staff session
-   — a plain `curl` gets 401 — and answers 503 while any row fails. Read it
+1. The health report. In production a plain `curl` of `GET /api/health` gets
+   only `{"ok":true}` from the database check. The full report needs a staff
+   session and answers 503 while any row fails. Read it
    with `NODE_ENV=production npm run doctor` on the server, or in the staff
    console at `/admin/go-live`. RPC names your gRPC host, the package
    resolves, and every migration in `drizzle/meta/_journal.json` is applied.
