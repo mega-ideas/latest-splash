@@ -2,6 +2,7 @@ import { readJsonBody } from '@/lib/server/http';
 import { addPayoutBeneficiary, listPayoutBeneficiaries } from '@/lib/server/partner-payouts';
 import { limitWalletRequests, requireOwner, requirePayoutReader } from '@/lib/server/wallet-route';
 import { withdrawalResponse, withdrawalRoute } from '@/lib/server/withdrawals-deps';
+import { refuseOutsideLaunchScope } from '@/lib/server/launch-scope';
 
 export const dynamic = 'force-dynamic';
 
@@ -29,6 +30,8 @@ export async function POST(request: Request) {
   if (gate.response) return gate.response;
   const owner = requireOwner(gate.route, "add a supplier's bank account");
   if (owner) return owner;
+  const closed = refuseOutsideLaunchScope();
+  if (closed) return closed;
   const limited = await limitWalletRequests(gate.route);
   if (limited) return limited;
   const body = await readJsonBody(request);

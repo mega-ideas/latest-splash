@@ -1,4 +1,5 @@
 import { validClientKey } from '@/lib/funding/wallet-funding';
+import { refuseUnlessCompanyApproved } from '@/lib/server/company-gate';
 import { readJsonBody } from '@/lib/server/http';
 import { makePaymentRecorder } from '@/lib/server/payment-record';
 import { sealAdapter } from '@/lib/server/seal';
@@ -51,6 +52,8 @@ export async function POST(request: Request) {
   if (noAccess) return noAccess;
   const limited = await limitWalletRequests(gate.route);
   if (limited) return limited;
+  const unchecked = await refuseUnlessCompanyApproved(gate.route.orgId);
+  if (unchecked) return unchecked;
   const body = await readJsonBody(request);
   const clientKey = validClientKey(request.headers.get('idempotency-key') ?? body.clientKey);
   // A retry of a withdrawal already made is answered before any bundle is

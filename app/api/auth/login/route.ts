@@ -5,6 +5,7 @@ import { verifyAccountPassword } from '@/lib/auth/accounts';
 import { beginLoginAttempt, clientIp, loginAttemptSucceeded } from '@/lib/auth/login-rate-limit';
 import { setCustomerSessionCookie, sessionForAccount } from '@/lib/server/customer-auth';
 import { readJsonBody } from '@/lib/server/http';
+import { ensureOwnWorkspaceQuietly } from '@/lib/server/own-workspace';
 
 /**
  * Log in against a real account.
@@ -66,6 +67,8 @@ export async function POST(request: Request) {
   if (!account) return NextResponse.json({ error: INVALID }, { status: 401 });
 
   await loginAttemptSucceeded(db, verdict.attempt);
+  // A proven account in no business gets its own new one (lib/server/own-workspace.ts).
+  await ensureOwnWorkspaceQuietly(db, account.email);
 
   const session = sessionForAccount(account);
   const refreshedSession = await setCustomerSessionCookie(session, { remember: parsed.data.remember });

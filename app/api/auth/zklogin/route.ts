@@ -19,6 +19,7 @@ import {
 } from '@/lib/auth/zklogin';
 import { setCustomerSessionCookie } from '@/lib/server/customer-auth';
 import { readJsonBody } from '@/lib/server/http';
+import { ensureOwnWorkspaceQuietly } from '@/lib/server/own-workspace';
 import { RATE_LIMITS, deleteHit, rateLimited, reserveHit } from '@/lib/server/rate-limit';
 
 export const runtime = 'nodejs';
@@ -137,6 +138,9 @@ export async function POST(request: Request) {
       : null;
 
     const account = await completeProviderSignIn(db, { ...signIn, orgId: workspace.orgId, suiAddress });
+    // In no business yet: their own new one, never the one their email domain names.
+    const own = await ensureOwnWorkspaceQuietly(db, email);
+    if (own) workspace.orgId = own.orgId;
 
     // The session's org is the signer's own workspace. The cookie is
     // display-only by contract, but a cookie naming another org would show the

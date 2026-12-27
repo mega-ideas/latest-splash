@@ -40,6 +40,7 @@ import { memberships, organizations, teamInvitations, users } from '../db/schema
 import { isMembershipRole, type MembershipRole } from '../membership-roles.ts';
 import { inviteEmailWire } from '../team/invitation-email.ts';
 import { INVITATION_DAYS, ON_A_BUSINESS, maskEmail, type InvitationWire, type MyInvitationWire } from '../team/view.ts';
+import { releaseUnusedOwnWorkspace, unusedOwnWorkspace } from './own-workspace.ts';
 import { fail, inTransaction, lockPerson, teamManager, type TeamFailure } from './team-admin.ts';
 import { memberRole, recordAuthorityEvent } from './wallet-authority.ts';
 import type { DrizzleDb } from './wallet-signing-store.ts';
@@ -251,11 +252,12 @@ export function invitationsFor(db: DrizzleDb, input: { userId: string; now?: Clo
       .from(teamInvitations)
       .where(and(eq(teamInvitations.email, user.email), eq(teamInvitations.status, 'pending')))
       .orderBy(asc(teamInvitations.createdAt), asc(teamInvitations.id))) as Row[];
+    const unused = await unusedOwnWorkspace(tx, input.userId);
     const out: MyInvitationWire[] = [];
     for (const r of rows) {
       if (held.some((h) => h.orgId === r.orgId)) continue;
       if (!(await senderStillManages(tx, r))) continue;
-      out.push(await myWire(tx, r, held.length));
+      out.push(await myWire(tx, r, unused ? 0 : held.length));
     }
     return out;
   });
@@ -312,7 +314,8 @@ export function invitationStatusFor(
     const held = (await tx.select({ orgId: memberships.orgId }).from(memberships).where(eq(memberships.userId, input.userId))) as Array<{ orgId: string }>;
     // Still pending, yet already on the team: added directly, not by this invitation, so it is not said to have been accepted.
     if (held.some((h) => h.orgId === row.orgId)) return closed('already_member');
-    return { ok: true as const, state: 'open' as const, invitation: await myWire(tx, row, held.length) };
+    const unused = await unusedOwnWorkspace(tx, input.userId);
+    return { ok: true as const, state: 'open' as const, invitation: await myWire(tx, row, unused ? 0 : held.length) };
   });
 }
 
@@ -365,14 +368,16 @@ export function acceptInvitation(
 
     const held = (await tx.select({ orgId: memberships.orgId }).from(memberships).where(eq(memberships.userId, input.userId))) as Array<{ orgId: string }>;
     if (held.some((h) => h.orgId === inv.orgId)) return fail(409, 'already_on_team', 'You are already on this team.');
-    if (held.length > 0) return fail(409, 'already_on_a_business', ON_A_BUSINESS);
+    // Their own workspace from sign-up, if nothing was done in it, gives way to the business that invited them.
+    if (held.length > 0 && !(await releaseUnusedOwnWorkspace(tx, input.userId))) return fail(409, 'already_on_a_business', ON_A_BUSINESS);
 
     const closed = await tx
       .update(teamInvitations)
       .set({ status: 'accepted', decidedAt: now, decidedBy: input.userId })
       .where(and(eq(teamInvitations.id, inv.id), eq(teamInvitations.status, 'pending')))
       .returning({ id: teamInvitations.id });
-    if (closed.length === 0) return NO_LONGER_OPEN();
+    // Thrown, so the workspace set aside above comes back.
+    if (closed.length === 0) throw new Rollback(NO_LONGER_OPEN());
     const inserted = await tx
       .insert(memberships)
       .values({ id: `mem_${input.userId}_${inv.orgId}`, userId: input.userId, orgId: inv.orgId, role: inv.role as MembershipRole, grantedBy: inv.invitedBy })

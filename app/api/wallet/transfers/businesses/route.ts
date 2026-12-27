@@ -8,10 +8,10 @@ import { NO_STORE, requireWithdrawalRequester } from '@/lib/server/wallet-route'
 export const dynamic = 'force-dynamic';
 
 /**
- * GET ?q=: Splash businesses by registered name (a prefix, at least three
- * letters, five at most). Only businesses that have finished verification and
+ * GET ?q=: Splashz businesses by registered name or by their name on Splashz
+ * (a prefix, at least three letters, five at most). Only businesses that have finished verification and
  * have an account on chain are found, a business is never offered itself, and
- * only a name, a country and an id are returned: a search cannot list or
+ * only its names, a country and an id are returned: a search cannot list or
  * describe anyone. Limited per person.
  */
 export async function GET(request: Request) {

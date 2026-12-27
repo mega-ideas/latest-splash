@@ -12,5 +12,5 @@ export async function GET() {
     return NextResponse.json({ error: 'Staff authentication required' }, { status: 401 });
   }
 
-  return NextResponse.json({ requests: listProfileRequestsForStaff() });
+  return NextResponse.json({ requests: await listProfileRequestsForStaff() });
 }

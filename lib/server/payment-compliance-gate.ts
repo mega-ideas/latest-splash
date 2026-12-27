@@ -46,6 +46,7 @@ import { normalizeSuiAddress } from '@mysten/sui/utils';
 import { kytScreenings } from '../db/schema.ts';
 import type { KytProvider } from '../compliance/kyt.ts';
 import type { WalletTxDescription } from '../wallet/wallet-tx-describe.ts';
+import { fundsOnHold, type WalletContext } from './business-wallet.ts';
 import { paymentOfDescription } from './controls-evidence.ts';
 import { exchangeAloneOf } from './exchange-alone.ts';
 import { disclosureMismatch, readStoredDisclosure } from './exchange-disclosure.ts';
@@ -185,6 +186,25 @@ export async function paymentBeforeSign(deps: PaymentGateDeps, request: StoredRe
   }
   // A rule payment to an exchange is held the same way: its message is kept under the intent's id.
   return travelRuleHold(deps.db, request, payment, deps.env);
+}
+
+/**
+ * A staff member's payment under a spending rule draws on the business wallet
+ * with their signature alone, and the chain does not know what is on hold. So
+ * the holds are read again before it is signed, not only when it was opened.
+ * Null lets the signature through; what cannot be read stops it.
+ */
+export async function ruleHoldsBeforeSign(ctx: WalletContext, request: StoredRequest): Promise<GateRefusal | null> {
+  if (request.purpose !== 'staff_rule_payment') return null;
+  const summary = (request.summary ?? null) as { description?: WalletTxDescription; staffPay?: { funder?: string } } | null;
+  const pay = summary?.description?.actions?.find((a) => a.type === 'pay_intent');
+  const funder = summary?.staffPay?.funder;
+  if (!pay || pay.type !== 'pay_intent' || !pay.underRule || !funder) return { code: 'not_a_payment', error: 'The request does not describe a payment Splashz can check, so it is not signed.' };
+  const onHold = await fundsOnHold(ctx, normalizeSuiAddress(funder), BigInt(pay.underRule.withdrawalMinor));
+  if (!onHold) return null;
+  return onHold.code === 'funds_on_hold'
+    ? { code: onHold.code, error: 'This payment would use money that is on hold until where it came from is checked, so it is not signed.' }
+    : { code: onHold.code, error: 'What is on hold in the wallet could not be read, so this payment is not signed. Try again shortly.' };
 }
 
 /**

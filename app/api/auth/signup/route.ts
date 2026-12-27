@@ -146,7 +146,7 @@ function created() {
       /** Explicit, so a client cannot mistake registration for access. */
       authority: 'none',
       verification: 'sent',
-      next: 'Open the confirmation link we emailed to finish creating the account. An administrator must then grant access to a workspace before it can act.',
+      next: 'Open the confirmation link we emailed to finish creating the account.',
     },
     { status: 201 },
   );

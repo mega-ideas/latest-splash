@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { NextResponse } from 'next/server';
 
+import { refuseUnlessCompanyApproved } from '@/lib/server/company-gate';
 import { requireCustomerRequest } from '@/lib/server/customer-auth';
 import { readJsonBody } from '@/lib/server/http';
 import { LAUNCH_SCOPE_CODE, stablecoinOnly } from '@/lib/server/launch-scope';
@@ -9,7 +10,6 @@ import { buildInvoice } from '@/lib/server/operations';
 import { createInvoiceOnce, listInvoicesFor, readInvoiceByCreateKey } from '@/lib/server/invoices-store';
 import { CREATE_KEY_REUSED, createFingerprint, withoutCreateKey } from '@/lib/invoices/create-once';
 import { createInvoiceSchema } from '@/lib/invoices/create-input';
-import { relyingPartyId } from '@/lib/auth/passkey';
 import { issuerUsdcAddress } from '@/lib/server/usdc-invoice-payments';
 import type { InvoiceRecord } from '@/lib/server/operations';
 import { requireSessionAccount } from '@/lib/server/session-account';
@@ -20,18 +20,17 @@ import { requireTermsAccepted } from '@/lib/server/onboarding';
 const NO_STORE = { 'Cache-Control': 'no-store' };
 
 /**
- * Can this business receive USDC on a pay link? The link pays the Splash
- * Wallet of its main admin (lib/server/usdc-invoice-payments.ts); with no
- * passkey there, or no database to look in, a payer would find no way to pay.
- * The dialog says so before the link is offered.
+ * Can this business receive USDC on a pay link? The link pays the business
+ * wallet (lib/server/usdc-invoice-payments.ts); with none yet, or no database
+ * to look in, a payer would find no way to pay, so the screens say which and do
+ * not offer the link.
  */
-async function receiveWallet(orgId: string): Promise<{ ready: boolean }> {
-  if (!process.env.DATABASE_URL) return { ready: false };
+async function receiveWallet(orgId: string): Promise<{ ready: boolean; reason?: 'no_wallet' | 'unread' }> {
+  if (!process.env.DATABASE_URL) return { ready: false, reason: 'unread' };
   try {
-    const { getDb } = await import('@/lib/db/client');
-    return { ready: (await issuerUsdcAddress(getDb(), orgId, relyingPartyId())) !== null };
+    return (await issuerUsdcAddress(orgId)) === null ? { ready: false, reason: 'no_wallet' } : { ready: true };
   } catch {
-    return { ready: false };
+    return { ready: false, reason: 'unread' };
   }
 }
 
@@ -68,7 +67,10 @@ export async function GET(request: Request) {
   const accountCheck = await requireSessionAccount(auth.session);
   if (accountCheck.response) return accountCheck.response;
 
-  return NextResponse.json({ invoices: (await listInvoicesFor(accountCheck.account.orgId)).map(withoutCreateKey) });
+  const { orgId } = accountCheck.account;
+  // Asked only where a link is about to be offered: it reads the wallet from Sui.
+  const wallet = new URL(request.url).searchParams.get('receive') === '1' ? { receiveWallet: await receiveWallet(orgId) } : {};
+  return NextResponse.json({ invoices: (await listInvoicesFor(orgId)).map(withoutCreateKey), ...wallet });
 }
 
 export async function POST(request: Request) {
@@ -87,6 +89,8 @@ export async function POST(request: Request) {
   // never instead of it.
   const termsGate = await requireTermsAccepted(accountCheck.account.orgId);
   if (termsGate) return termsGate;
+  const unchecked = await refuseUnlessCompanyApproved(accountCheck.account.orgId);
+  if (unchecked) return unchecked;
 
   const parsed = createInvoiceSchema.safeParse(await readJsonBody(request));
   if (!parsed.success) {

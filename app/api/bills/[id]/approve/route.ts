@@ -1,6 +1,7 @@
 import { answerSafely, handleBillPay } from '@/lib/server/bills';
 import { readJsonBody } from '@/lib/server/http';
 import { liveBillDeps } from '@/lib/server/bills-deps';
+import { refuseUnlessCompanyApproved } from '@/lib/server/company-gate';
 import { answer, billCaller, billsDb } from '@/lib/server/bills-route';
 
 export const dynamic = 'force-dynamic';
@@ -17,6 +18,8 @@ export const dynamic = 'force-dynamic';
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const gate = await billCaller(request);
   if (gate.response) return gate.response;
+  const unchecked = await refuseUnlessCompanyApproved(gate.caller.orgId);
+  if (unchecked) return unchecked;
   const store = await billsDb();
   if (store.response) return store.response;
   const { id } = await params;

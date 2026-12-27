@@ -54,6 +54,19 @@ async function readFundingTransaction(digest: string): Promise<FundingChainTx | 
   };
 }
 
+/**
+ * A Sui wallet's signature over Splashz's message. With a node to ask, so a
+ * wallet opened with a Google or Apple sign-in (zkLogin) can be proven too:
+ * its proof is checked against the chain's current keys. Plain keys, passkeys
+ * and Sui multisigs are checked here without it.
+ */
+async function verifySuiSignature(message: Uint8Array, signature: string, address: string): Promise<boolean> {
+  const { verifyPersonalMessageSignature } = await import('@mysten/sui/verify');
+  const { suiClient } = await import('@/lib/sui');
+  await verifyPersonalMessageSignature(message, signature, { address, client: suiClient });
+  return true;
+}
+
 const DIGESTS_QUERY = `query WalletDepositDigests($a: SuiAddress!, $first: Int!, $after: String) {
   address(address: $a) {
     transactions(first: $first, after: $after, relation: AFFECTED) {
@@ -123,6 +136,7 @@ export function fundingDepsFor(input: { orgId: string; ctx: WalletContext; db: D
     splashAddresses: splash,
     signedPartners: parseSignedPartners(env.SIGNED_PARTNERS),
     listWalletDigests: (wallet, after) => listWalletDigests(env, wallet, after),
+    verifySuiSignature,
     earlierWallets: () => earlierWallets(db, orgId, async () => (await ctx.readAccount()).wallet),
     nearRoute: nearRouteFromEnv(env),
     receiving: receivingFromEnv(env),

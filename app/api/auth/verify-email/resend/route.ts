@@ -60,7 +60,7 @@ export async function POST(request: Request) {
     } catch (error) {
       // Delivery failing is an operator problem, logged as one. The caller
       // learns nothing either way.
-      console.error('[verify-email] resend delivery failed', error);
+      console.error('[verify-email] resend delivery failed', { name: error instanceof Error ? error.name : typeof error });
     }
   }
 

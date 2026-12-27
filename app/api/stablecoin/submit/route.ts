@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 
+import { refuseUnlessCompanyApproved } from '@/lib/server/company-gate';
 import { resolveAuthorityForSession } from '@/lib/auth/authority';
 import { requireCustomerRequest } from '@/lib/server/customer-auth';
 import { readJsonBody } from '@/lib/server/http';
@@ -25,6 +26,8 @@ export async function POST(request: Request) {
   if (accountCheck.response) return accountCheck.response;
   const termsGate = await requireTermsAccepted(accountCheck.account.orgId);
   if (termsGate) return termsGate;
+  const unchecked = await refuseUnlessCompanyApproved(accountCheck.account.orgId);
+  if (unchecked) return unchecked;
 
   const deps = await liveSendDeps();
   if (!deps) return NextResponse.json(NO_LEDGER_RESPONSE, { status: 503 });

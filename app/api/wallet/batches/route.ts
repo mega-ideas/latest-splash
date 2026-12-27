@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 
+import { refuseUnlessCompanyApproved } from '@/lib/server/company-gate';
 import { sheetRowsFromBody } from '@/lib/batch/sheet';
 import { readJsonBody } from '@/lib/server/http';
 import { requireTermsAccepted } from '@/lib/server/onboarding';
@@ -7,6 +8,7 @@ import { createBatch, listBatches } from '@/lib/server/wallet-batches';
 import { batchRefusal, withFeeGuard } from '@/lib/server/wallet-batches-route';
 import { batchRoute } from '@/lib/server/wallet-transfers-deps';
 import { limitWalletRequests, NO_STORE, requirePayoutReader } from '@/lib/server/wallet-route';
+import { refuseOutsideLaunchScope } from '@/lib/server/launch-scope';
 
 export const dynamic = 'force-dynamic';
 
@@ -37,8 +39,12 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   const gate = await batchRoute(request);
   if (gate.response) return gate.response;
+  const closed = refuseOutsideLaunchScope();
+  if (closed) return closed;
   const termsGate = await requireTermsAccepted(gate.route.orgId);
   if (termsGate) return termsGate;
+  const unchecked = await refuseUnlessCompanyApproved(gate.route.orgId);
+  if (unchecked) return unchecked;
   const limited = await limitWalletRequests(gate.route);
   if (limited) return limited;
   const body = await readJsonBody(request);

@@ -83,7 +83,7 @@ import { scheduledRunPath, type NoticeKind, type ScheduleNotice } from '../sched
 import { sheetRowsFromBody } from '../batch/sheet.ts';
 import { effectiveDailyCap } from '../limits/rules.ts';
 import { currentLimits } from './business-limits.ts';
-import { recipientPayable } from './business-wallet.ts';
+import { fundsOnHold, recipientPayable, usdcStillInCoins } from './business-wallet.ts';
 import { staffRulePaymentTx } from './spend-rules-builders.ts';
 import { readStaffRule } from './spend-rules.ts';
 import { isProductionRuntime } from './runtime-mode.ts';
@@ -423,7 +423,8 @@ async function prepareApproval(d: ScheduleDeps, sch: ScheduleRow, run: RunRow, h
   const now = d.now();
   const fail = async (code: string, said: string) => {
     // An automatic run handed back and then not preparable either says both: why it left automatic, and why it could not be asked.
-    const reason = handedBack ? `${handedBack.text} It could not be prepared for approval either: ${said}` : said;
+    // The same words twice are said once: USDC still in coins stops both.
+    const reason = handedBack && handedBack.text !== said ? `${handedBack.text} It could not be prepared for approval either: ${said}` : said;
     const failed = await moveRun(d.db, d.orgId, run.id, { status: 'failed', ranAs: 'ask', reasonCode: code, reason, fallback: handedBack !== null, itemCount: sch.itemCount, totalMinor: sch.totalMinor, feeMinor: sch.feeMinor, updatedAt: now }, ['scheduled']);
     if (!failed) return 0;
     await tell(d, 'failed', sch, failed);
@@ -613,6 +614,13 @@ async function evaluateAuto(d: ScheduleDeps, sch: ScheduleRow): Promise<CheckedR
   if (!payerResult.ok || !sc || !rule || !rule.allowance || !rule.policy || rule.spender !== normalizeSuiAddress(payerResult.payer.address)) {
     return { ok: false, code: 'no_allowance', text: 'You have not given Splashz an allowance to pay automatically, so this one needs your approval.' };
   }
+  // Money on hold is never paid out by itself: the allowance draws on the wallet, and the chain does not know what is held.
+  if (await fundsOnHold(sc.wallet, normalizeSuiAddress(rule.allowance.funder), verdict.totalMinor + verdict.feeMinor)) {
+    return { ok: false, code: 'balance_short', text: 'Some of the USDC in your wallet is on hold until where it came from is checked, and the rest does not cover this run.' };
+  }
+  // The allowance draws on the wallet's address balance only, for the whole run together.
+  const inCoins = await usdcStillInCoins(sc.wallet, normalizeSuiAddress(rule.allowance.funder), verdict.totalMinor + verdict.feeMinor);
+  if (inCoins) return { ok: false, code: 'balance_short', text: inCoins.error };
   return { ...verdict, payer: payerResult.payer, sc };
 }
 
@@ -722,6 +730,11 @@ async function payOne(d: ScheduleDeps, sch: ScheduleRow, run: RunRow, checked: C
   if (!read.ok || !read.read.allowance || !read.read.policy || read.read.spender !== normalizeSuiAddress(checked.payer.address)) {
     return failRow('The allowance could not be read from the network just before this payment, so it was not sent.');
   }
+  // Read again for each payment: money that came in or was held since the run was checked counts now.
+  const onHold = await fundsOnHold(sc.wallet, normalizeSuiAddress(read.read.allowance.funder), row.amountMinor + row.maxFeeMinor);
+  if (onHold) return failRow(onHold.code === 'funds_on_hold' ? 'This payment would use money that is on hold until where it came from is checked, so it was not sent.' : 'What is on hold in your wallet could not be read, so this payment was not sent.');
+  const inCoins = await usdcStillInCoins(sc.wallet, normalizeSuiAddress(read.read.allowance.funder), row.amountMinor + row.maxFeeMinor);
+  if (inCoins) return failRow(`${inCoins.error} This payment was not sent.`);
   const payer = await businessName(d);
   // The record says who set the schedule up (an owner: an automatic schedule is only made by one), when this payment was built, the allowance the
   // chain showed just now, and which owners can approve. The allowance is the approval; there is no per-payment signature to record.

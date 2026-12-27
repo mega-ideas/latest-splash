@@ -28,7 +28,7 @@ import { memberships, organizations, passkeyCredentials } from '@/lib/db/schema'
 import { gaslessEnabled, SUI_USDC_COIN_TYPE } from '@/lib/payments/stablecoin-lane';
 import { listApprovers } from '@/lib/server/approver-channels';
 import { walletSigningNotifier } from '@/lib/server/approval-requests';
-import { continueWalletSteps, type AccountState, type IntentState, type WalletContext } from '@/lib/server/business-wallet';
+import { collectCoins, continueWalletSteps, type AccountState, type IntentState, type WalletContext } from '@/lib/server/business-wallet';
 import { settleApprovalAsks } from '@/lib/server/payment-approval-asks';
 import { v2ObjectIdsFromEnv, type SharedRef } from '@/lib/server/sui-v2-builders';
 import { memberWalletAddresses, pickWalletMembers, type PasskeyRow } from '@/lib/server/wallet-members';
@@ -148,6 +148,8 @@ export function parseBusinessAccount(json: Json): AccountState {
     pendingWallet: isObject(pending) ? address(pending.wallet, 'the pending wallet') : null,
     ...(json.wallet_epoch !== undefined ? { walletEpoch: u64(json.wallet_epoch, 'the wallet generation') } : {}),
     ...(typeof json.is_verified === 'boolean' ? { verified: json.is_verified } : {}),
+    ...(typeof json.frozen === 'boolean' ? { frozen: json.frozen } : {}),
+    ...(typeof json.admin_frozen === 'boolean' ? { adminFrozen: json.admin_frozen } : {}),
   };
 }
 
@@ -273,6 +275,13 @@ export async function liveWalletContext(orgId: string): Promise<{ ok: true; ctx:
       const { balance } = await suiClient.core.getBalance({ owner, coinType: usdcType });
       return { coinMinor: BigInt(balance.coinBalance), addressBalanceMinor: BigInt(balance.addressBalance) };
     },
+    listUsdcCoins: async (owner) => {
+      const { suiClient } = await import('@/lib/sui');
+      return collectCoins(async (cursor) => {
+        const page = await suiClient.core.listCoins({ owner, coinType: usdcType, cursor });
+        return { objects: page.objects.map((c) => ({ objectId: c.objectId, version: c.version, digest: c.digest, balanceMinor: BigInt(c.balance) })), hasNextPage: page.hasNextPage, cursor: page.cursor };
+      });
+    },
     // Holds fail closed (v2 §4.3): the deposit watcher reads every transaction
     // to the wallet first, then held, blocked and unaccounted USDC is withheld.
     heldUsdc: async (wallet, balanceMinor) => {
@@ -308,8 +317,16 @@ export async function liveWalletContext(orgId: string): Promise<{ ok: true; ctx:
       return batchBeforeSign({ db, now: () => new Date(), kyt, maxAgeMs, splashAddresses }, request);
     }
     if (request.purpose === 'wallet_payment' || request.purpose === 'spend_approval' || request.purpose === 'staff_rule_payment') {
-      const { paymentBeforeSign } = await import('@/lib/server/payment-compliance-gate');
-      return paymentBeforeSign({ db, now: () => new Date(), kyt, maxAgeMs }, request);
+      const { paymentBeforeSign, ruleHoldsBeforeSign } = await import('@/lib/server/payment-compliance-gate');
+      const refused = await paymentBeforeSign({ db, now: () => new Date(), kyt, maxAgeMs }, request);
+      if (refused) return refused;
+      // A staff member signs a rule payment alone, and hours may pass after it was opened: money on hold by then is not spent.
+      return ruleHoldsBeforeSign(ctx, request);
+    }
+    if (request.purpose === 'own_wallet_withdrawal' || request.purpose === 'deposit_return') {
+      // Saved wallets (0106): still saved, still past its wait, still the same address, screened, within the limits, not on hold, not sent already.
+      const { transferOutBeforeSign } = await import('@/lib/server/transfer-out-deps');
+      return transferOutBeforeSign({ orgId, ctx, db }, request);
     }
     if (request.purpose === 'near_bsc_payout') {
       // A supplier on BNB Chain: the price still stands (Splash's deadline) and the supplier is screened again, before every signature.
@@ -340,6 +357,11 @@ export async function liveWalletContext(orgId: string): Promise<{ ok: true; ctx:
       const [{ withdrawalSigningExecuted }, { withdrawalSettlementDeps }] = await Promise.all([import('@/lib/server/withdrawals'), import('@/lib/server/withdrawals-deps')]);
       const settlement = withdrawalSettlementDeps(db);
       if (settlement) await withdrawalSigningExecuted(settlement, request);
+    }
+    if (request.purpose === 'deposit_return') {
+      // The held deposit went back to where it came from: it is not held money any more, and the owners are told.
+      const { depositReturnExecuted } = await import('@/lib/server/transfer-out-deps');
+      await depositReturnExecuted(db, request.orgId);
     }
     if (request.purpose === 'near_bsc_payout') {
       // The Sui digest is recorded; the payout is paid only once Splash reads the delivery on BNB Chain (the poll).

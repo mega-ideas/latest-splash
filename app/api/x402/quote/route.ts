@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 
+import { refuseUnlessCompanyApproved } from '@/lib/server/company-gate';
 import { resolveAuthorityForSession } from '@/lib/auth/authority';
 import { requireCustomerRequest } from '@/lib/server/customer-auth';
 import { readJsonBody } from '@/lib/server/http';
@@ -9,6 +10,7 @@ import { requireSessionAccount } from '@/lib/server/session-account';
 import { NO_LEDGER_RESPONSE } from '@/lib/server/stablecoin-deps';
 import { liveX402Deps } from '@/lib/server/x402-deps';
 import { quoteX402 } from '@/lib/server/x402-pay';
+import { refuseOutsideLaunchScope } from '@/lib/server/launch-scope';
 
 export const dynamic = 'force-dynamic';
 
@@ -24,12 +26,16 @@ function respond(result: { ok: boolean; status?: number } & Record<string, unkno
 export async function POST(request: Request) {
   const auth = await requireCustomerRequest(request);
   if (auth.response) return auth.response;
+  const closed = refuseOutsideLaunchScope();
+  if (closed) return closed;
   const limited = await enforceRateLimit({ rule: RATE_LIMITS.stablecoinQuoteUser, key: auth.session.email });
   if (limited) return limited;
   const accountCheck = await requireSessionAccount(auth.session);
   if (accountCheck.response) return accountCheck.response;
   const termsGate = await requireTermsAccepted(accountCheck.account.orgId);
   if (termsGate) return termsGate;
+  const unchecked = await refuseUnlessCompanyApproved(accountCheck.account.orgId);
+  if (unchecked) return unchecked;
   const deps = await liveX402Deps();
   if (!deps) return NextResponse.json(NO_LEDGER_RESPONSE, { status: 503 });
 

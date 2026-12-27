@@ -11,6 +11,7 @@ import {
   type KybActor,
   type KybLifecycleState,
 } from './kyb-state.ts';
+import { ownKybOn } from './own-kyb.ts';
 
 /**
  * Persistence for the org KYB lifecycle (wallet spec §3).
@@ -26,13 +27,14 @@ type DrizzleDb = PgDatabase<any, typeof schemaModule, any>;
 /**
  * Is the KYB money gate enforced?
  *
- * Default OFF. Turning this on without every org having a real lifecycle row
+ * On whenever Splashz's own company check is (own-kyb.ts: always in USDC-only
+ * production). Otherwise default OFF. Turning this on without every org having a real lifecycle row
  * would put the demo workspace — which `resolveAuthorityForSession`
  * auto-provisions with kyb_lifecycle defaulting to REGISTERED — into read-only
  * and break the `splash@demo` login. Enable it only once orgs are seeded.
  */
 export function kybGateEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
-  return env.FEATURE_KYB_GATE === 'true';
+  return env.FEATURE_KYB_GATE === 'true' || ownKybOn(env);
 }
 
 /**
@@ -151,6 +153,11 @@ export async function approveOrgKybOnChain(input: {
     return { digest: '', businessAccountId: await resolveBusinessAccountId(input.orgId), state: 'ACTIVE' };
   }
 
+  // Only our own company check approves without a provider's verdict, and it has
+  // already recorded that approval by the time it calls here.
+  if (from === 'KYB_SUBMITTED') {
+    throw new KybTransitionError(from, 'KYB_ADMIN_APPROVED', 'ADMIN', 'the identity check has not answered yet');
+  }
   if (from !== 'KYB_ADMIN_APPROVED') {
     await setOrgKybState(input.orgId, 'KYB_ADMIN_APPROVED', 'ADMIN');
   }

@@ -86,6 +86,7 @@ import { sendOperatorAlert, type OperatorAlertSink } from './operator-alerts.ts'
 import { idrxOpen } from './funding-idrx.ts';
 import { myrcOpen } from './funding-myrc.ts';
 import { claimArrivals, receivingMoveQuote, type Receiving } from './funding-receiving.ts';
+import { savedWalletAt, savedWalletProblem, savedWalletsOnly, walletFamily } from './saved-wallet-lookup.ts';
 import { isSwapRouteId, isUsdcSymbol, swapRoute, swapRouteEnabled, swapRouteLabel, SwapRouteUnavailable, SWAP_ROUTE_IDS } from '../funding/swap-routes.ts';
 import { partnerLabel, type PartnerId } from '../partners/signed-partners.ts';
 import {
@@ -103,6 +104,7 @@ import {
 } from '../payments/cctp.ts';
 import { isEvmBurnChain } from '../funding/cctp-evm-burn.ts';
 import { declarationStatement, parseFundingDeclaration } from '../funding/declaration.ts';
+import { CONTRACT_WALLET_TEXT, proofKindOf } from '../funding/saved-wallets.ts';
 import { suiTopUpBurn, type SuiTopUpBurn } from '../funding/cctp-inbound.ts';
 import { quoteConversion, type BookReader, type ConvertibleAsset } from './funding-conversion.ts';
 import * as store from './wallet-funding-store.ts';
@@ -548,6 +550,15 @@ export async function createFundingIntent(deps: FundingDeps, input: IntentInput)
     if (!fits) return refuse(400, 'source_mismatch', 'That funding source does not fit this way of adding funds.');
     sourceId = source.id;
   }
+  // Saved wallets only: money that is not from a bank or card partner comes
+  // from a wallet the business saved and proved. A move out of the receiving
+  // account names no wallet here: its payer is read from the chain and asked
+  // for in the quote below (receivingMoveQuote).
+  if (input.channel !== 'provider' && !input.fromReceiving) {
+    const saved = await savedWalletForTopUp(deps, input, sourceId);
+    if (!saved.ok) return saved;
+    sourceId = saved.sourceId;
+  }
 
   const quoted = await quoteFunding(deps, input);
   if (!quoted.ok) return quoted;
@@ -629,6 +640,28 @@ export async function createFundingIntent(deps: FundingDeps, input: IntentInput)
     if (error instanceof FundingProviderUnavailable) return refuse(error.status, error.code, error.message);
     return refuse(502, 'provider_error', 'The funding partner did not take the order. Nothing was charged by Splashz.');
   }
+}
+
+/**
+ * The saved wallet a top-up's money comes from. For a route that gives money
+ * back to a refund wallet when it cannot convert, that wallet is the one that
+ * pays, so it is the one that must be saved.
+ */
+async function savedWalletForTopUp(deps: FundingDeps, input: IntentInput, sourceId: string | null): Promise<{ ok: true; sourceId: string | null } | Refusal> {
+  if (!(await savedWalletsOnly(deps.db, deps.orgId))) return { ok: true, sourceId };
+  const family = input.channel === 'wallet' ? 'SUI' : walletFamily(input.sourceChain);
+  const named = sourceId ? await store.getSource(deps.db, deps.orgId, sourceId) : null;
+  if (input.channel === 'swap' && input.route === NEAR_ROUTE_ID) {
+    const refund = await savedWalletAt(deps.db, deps.orgId, input.sourceChain, input.refundTo);
+    const problem = savedWalletProblem(refund);
+    if (problem) return problem.code === 'saved_wallet_required' ? { ...problem, error: 'Save the wallet you send from first. Money the route cannot convert goes back to it, so it must be one of your saved wallets.' } : problem;
+    if (named && refund && named.id !== refund.id) return refuse(409, 'source_mismatch', 'The wallet you send from and the wallet money goes back to must be the same saved wallet.');
+    return { ok: true, sourceId: refund?.id ?? null };
+  }
+  const problem = savedWalletProblem(named);
+  if (problem) return problem;
+  if (!family || named?.chain !== family) return refuse(409, 'source_mismatch', 'That saved wallet is on another network. Choose one on the network you send from.');
+  return { ok: true, sourceId };
 }
 
 function sameRequestOr409(row: store.IntentRow, fingerprint: string) {
@@ -795,6 +828,17 @@ function sourceChainOf(chain: CctpPeerChain): SourceChain | null {
   const f = FUNDING_CHAINS[chain]?.addressFormat;
   return f === 'EVM' ? 'EVM' : f === 'SOLANA' ? 'SOLANA' : null;
 }
+
+/**
+ * Was this wallet still one of the business's proven ones when the money was
+ * sent? For money that crosses chains, `at` is when the top-up was started.
+ * It is held either way: this only says why.
+ */
+function removedAfterSending(source: store.SourceRow | null, at: Date | null): boolean {
+  return Boolean(source?.kind === 'wallet' && source.status === 'revoked' && source.verifiedAt && source.revokedAt && at && at.getTime() <= source.revokedAt.getTime() && at.getTime() >= source.verifiedAt.getTime());
+}
+
+const earlierOf = (a: Date | null, b: Date | null): Date | null => (a && b ? (a.getTime() < b.getTime() ? a : b) : a ?? b);
 
 async function walletSourceFor(deps: FundingDeps, chain: SourceChain, address: string | null): Promise<store.SourceRow | null> {
   if (!address) return null;
@@ -1064,7 +1108,11 @@ async function recordTransaction(
           return false;
         }
       });
-      if (!fits) return refuse(409, 'not_from_named_source', 'That transaction did not come from the funding source this top-up named.');
+      if (!fits) {
+        // The money is in the wallet whoever sent it: it is recorded on its own, so it is screened and, from a wallet nobody saved, held where the owners can see it.
+        await recordTransaction(deps, { ...input, intent: null });
+        return refuse(409, 'not_from_named_source', 'That money did not come from the saved wallet you chose for this top-up. It is listed on its own under money that arrived, and it is held if you have not saved the wallet it came from.');
+      }
     }
   }
 
@@ -1080,7 +1128,11 @@ async function recordTransaction(
       ? await deps.kyt.screen({ chain: p.originChain ?? 'SUI', address: p.originAddress, direction: 'deposit', txRef: tx.digest })
       : { provider: deps.kyt.id, verdict: null, reference: null, detail: 'There was no sender to screen.', screenedAt: null };
     const decision = decideDeposit({
-      source: source ? { status: source.status as 'pending' | 'verified' | 'rejected' | 'revoked', firstUse: (source.firstUseResult as 'passed' | 'failed' | null) ?? null } : null,
+      source: source ? {
+        status: source.status as 'pending' | 'verified' | 'rejected' | 'revoked',
+        firstUse: (source.firstUseResult as 'passed' | 'failed' | null) ?? null,
+        removedAfterSending: removedAfterSending(source, earlierOf(tx.timestampMs ? new Date(tx.timestampMs) : null, p.originChain !== 'SUI' && p.forIntent ? intent?.createdAt ?? null : null)),
+      } : null,
       // Only a provider's answer here decides (never the sandbox's in production).
       screening: asProviderAnswer(screening, deps.env),
       payerMatches: p.payerMatchesFor?.(source),
@@ -1208,6 +1260,8 @@ async function raiseReview(deps: FundingDeps, row: store.DepositRow, intent: sto
  */
 export async function decideHeldDeposit(deps: FundingDeps, row: store.DepositRow, opts: { fresh?: boolean } = {}) {
   let source = row.sourceId ? await store.getSource(deps.db, deps.orgId, row.sourceId) : null;
+  // Removed since, and perhaps saved and proven again as a new row: the live one counts.
+  if (source?.status === 'revoked') source = (await store.sourceByFingerprint(deps.db, deps.orgId, source.kind as FundingSourceKind, source.fingerprint)) ?? source;
   // A route's delivery whose payer was never confirmed carries the solver's Sui address: nobody's source.
   const routeUnconfirmed = row.channel === 'swap' && (row.originChain ?? 'SUI') === 'SUI';
   if (!source && row.channel !== 'provider' && !routeUnconfirmed) {
@@ -1224,7 +1278,11 @@ export async function decideHeldDeposit(deps: FundingDeps, row: store.DepositRow
     : await deps.kyt.screen({ chain: row.originChain ?? 'SUI', address: row.originAddress, direction: 'deposit', txRef: row.suiDigest });
   const has = (reason: HoldReason) => (row.holdReasons as HoldReason[]).includes(reason) || undefined;
   const decision = decideDeposit({
-    source: source ? { status: source.status as 'pending' | 'verified', firstUse: (source.firstUseResult as 'passed' | 'failed' | null) ?? null } : null,
+    source: source ? {
+      status: source.status as 'pending' | 'verified' | 'rejected' | 'revoked',
+      firstUse: (source.firstUseResult as 'passed' | 'failed' | null) ?? null,
+      removedAfterSending: has('source_removed') || removedAfterSending(source, row.arrivedAt),
+    } : null,
     screening: asProviderAnswer(screening, deps.env),
     payerMatches: has('payer_mismatch') ? false : undefined,
     originConfirmed: routeUnconfirmed ? false : undefined,
@@ -1247,7 +1305,7 @@ export async function recheckDeposit(deps: FundingDeps, id: string) {
   const row = await store.getDeposit(deps.db, deps.orgId, id);
   if (!row) return refuse(404, 'not_found', 'No such deposit.');
   if (row.status === 'blocked') return refuse(409, 'blocked', 'This deposit was blocked by screening and stays blocked.');
-  if (row.status === 'cleared') return { ok: true as const, deposit: depositView(row) };
+  if (row.status === 'cleared' || row.status === 'returned') return { ok: true as const, deposit: depositView(row) };
 
   const { source, screening, decision } = await decideHeldDeposit(deps, row);
   const out = await store.moveDeposit(deps.db, { orgId: deps.orgId, id, from: ['held'], to: decision.status, holdReasons: decision.reasons, screening, sourceId: source?.id ?? null, now: deps.now(), readAs: row });
@@ -1448,7 +1506,7 @@ export async function addFundingSource(deps: FundingDeps, userId: string, input:
       const dest = await fundingDestination(deps);
       if (dest.ok && chain === 'SUI' && id.address === dest.wallet) return refuse(400, 'own_wallet', 'That is the business wallet itself.');
       if (chain === 'SUI' && deps.splashAddresses.some((a) => normalizeSuiAddress(a) === id.address)) return refuse(400, 'splash_address', 'That address is not the business’s.');
-      row = { ...base, kind: 'wallet', fingerprint: id.fingerprint, chain, address: id.address, label: cleanLabel(input.label) ?? `${chain === 'EVM' ? 'EVM' : chain === 'SUI' ? 'Sui' : 'Solana'} wallet ${id.address.slice(0, 6)}…${id.address.slice(-4)}`, method: 'wallet_signature' };
+      row = { ...base, kind: 'wallet', fingerprint: id.fingerprint, chain, address: id.address, label: cleanLabel(input.label) ?? `${chain === 'EVM' ? 'EVM' : chain === 'SUI' ? 'Sui' : chain === 'TRON' ? 'Tron' : 'Solana'} wallet ${id.address.slice(0, 6)}…${id.address.slice(-4)}`, method: 'wallet_signature' };
     } else {
       return refuse(400, 'bad_kind', 'A funding source is a bank account, a card or a wallet.');
     }
@@ -1535,24 +1593,29 @@ export async function verifyWalletSource(deps: FundingDeps, input: { userId: str
   } catch {
     valid = false;
   }
+  // A contract wallet (Safe and the like) answers with something longer than one key's 65 bytes, or with nothing to check.
+  const looksLikeContract = (source.chain === 'EVM' || source.chain === 'TRON') && /^(0x)?([0-9a-fA-F]{2})*$/.test(input.signature.trim()) && !/^(0x)?[0-9a-fA-F]{130}$/.test(input.signature.trim());
+  if (!valid && looksLikeContract) return refuse(400, 'wallet_type_not_supported', CONTRACT_WALLET_TEXT);
   if (!valid) return refuse(400, 'bad_signature', 'The signature does not match this wallet and message.');
+  const proofKind = proofKindOf(source.chain ?? '', source.chain === 'SUI' ? signatureBytes(input.signature)?.[0] ?? null : null);
   const evidenceSha256 = createHash('sha256').update(`${challenge.message}\n${input.signature}`).digest('hex');
   const verified = await store.updateSource(
     deps.db,
     deps.orgId,
     source.id,
-    { status: 'verified', method: 'wallet_signature', verifiedAt: deps.now(), verifiedBy: input.userId, evidenceSha256 },
+    { status: 'verified', method: 'wallet_signature', verifiedAt: deps.now(), verifiedBy: input.userId, evidenceSha256, proofKind },
     ['pending'],
   );
   if (!verified) return refuse(409, 'not_pending', 'This wallet changed while it was being verified.');
-  await store.recordSourceEvent(deps.db, { orgId: deps.orgId, sourceId: source.id, actorUserId: input.userId, action: 'verified', evidenceSha256, detail: { method: 'wallet_signature', challengeId: challenge.id }, at: deps.now() });
-  // Deposits it already sent, held as unverified, are looked at again.
-  for (const d of await store.heldDepositsFromSource(deps.db, deps.orgId, source.id)) await recheckDeposit(deps, d.id);
+  await store.recordSourceEvent(deps.db, { orgId: deps.orgId, sourceId: source.id, actorUserId: input.userId, action: 'verified', evidenceSha256, detail: { method: 'wallet_signature', proofKind, challengeId: challenge.id }, at: deps.now() });
+  // Deposits it already sent are looked at again: held as unverified, sent before it was saved, or while it was removed.
+  for (const d of await store.heldDepositsFromWallet(deps.db, deps.orgId, { id: source.id, address: source.address ?? '' })) await recheckDeposit(deps, d.id);
   return { ok: true as const, source: sourceView(verified) };
 }
 
+/** Remove a source: at once. For a wallet, money out to it stops with it (saved-wallets.ts asks for the passkey first). */
 export async function revokeFundingSource(deps: FundingDeps, sourceId: string, userId: string) {
-  const done = await store.updateSource(deps.db, deps.orgId, sourceId, { status: 'revoked', revokedAt: deps.now() }, ['pending', 'verified']);
+  const done = await store.revokeSource(deps.db, { orgId: deps.orgId, id: sourceId, now: deps.now() });
   if (!done) return refuse(404, 'not_found', 'No such funding source.');
   await store.recordSourceEvent(deps.db, { orgId: deps.orgId, sourceId, actorUserId: userId, action: 'revoked', at: deps.now() });
   return { ok: true as const, source: sourceView(done) };
@@ -1623,5 +1686,8 @@ export function depositView(d: store.DepositRow) {
     screening: { provider: screening.provider, verdict: screening.verdict, reference: screening.reference, screenedAt: screening.screenedAt },
     firstUse: d.firstUse,
     arrivedAt: d.arrivedAt?.toISOString() ?? null,
+    createdAt: d.createdAt.toISOString(),
+    returnedDigest: d.returnedDigest,
+    returnedAt: d.returnedAt?.toISOString() ?? null,
   };
 }

@@ -5,6 +5,7 @@ import { requireCustomerRequest, requireCustomerSession } from '@/lib/server/cus
 import { readOrgSettings } from '@/lib/server/org-settings';
 import { approvalRequiredResponse, consumeActionApproval } from '@/lib/server/step-up-gate';
 import { readJsonBody } from '@/lib/server/http';
+import { withWorkspaceName } from '@/lib/server/workspace-name';
 import {
   cancelPendingRequest,
   getCustomerProfile,
@@ -21,9 +22,9 @@ export async function GET() {
   const { session } = auth;
 
   return NextResponse.json({
-    profile: getCustomerProfile(session),
-    pendingRequest: getPendingRequest(session.email),
-    history: listRequestsForCustomer(session.email).slice(0, 10),
+    profile: await getCustomerProfile(await withWorkspaceName(session)),
+    pendingRequest: await getPendingRequest(session.email),
+    history: (await listRequestsForCustomer(session.email)).slice(0, 10),
   });
 }
 
@@ -55,7 +56,7 @@ export async function POST(request: Request) {
   }
 
   try {
-    const changeRequest = submitProfileChangeRequest(session, body as Record<string, unknown>);
+    const changeRequest = await submitProfileChangeRequest(await withWorkspaceName(session), body as Record<string, unknown>);
     return NextResponse.json({ pendingRequest: changeRequest }, { status: 201 });
   } catch (error) {
     return NextResponse.json(
@@ -72,7 +73,7 @@ export async function DELETE(request: Request) {
   const { session } = auth;
 
   try {
-    return NextResponse.json({ request: cancelPendingRequest(session.email) });
+    return NextResponse.json({ request: await cancelPendingRequest(session.email) });
   } catch (error) {
     return NextResponse.json(
       { error: error instanceof Error ? error.message : 'Unable to cancel the change request.' },

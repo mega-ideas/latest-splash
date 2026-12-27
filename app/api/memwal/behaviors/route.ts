@@ -5,11 +5,12 @@ import { requireCustomerRequest } from '@/lib/server/customer-auth';
 import { recallForOrg } from '@/lib/server/memwal';
 import { requireSessionAccount } from '@/lib/server/session-account';
 
-const demoBehaviors = [
+// Examples for the sample workspace only. A real business sees what was learned from its own work, or nothing yet.
+const demoBehaviors = process.env.NEXT_PUBLIC_DEMO_MODE === 'true' ? [
   'Pays PH suppliers weekly',
   'Batches on Friday',
   'Prefers USD settlement',
-];
+] : [];
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

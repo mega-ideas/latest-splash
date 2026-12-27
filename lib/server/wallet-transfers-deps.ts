@@ -8,13 +8,14 @@
  */
 import 'server-only';
 
-import { and, eq, ilike, isNotNull, ne, or } from 'drizzle-orm';
+import { and, eq, isNotNull } from 'drizzle-orm';
 import { normalizeSuiAddress } from '@mysten/sui/utils';
 
 import { organizations } from '@/lib/db/schema';
 import { parseSignedPartners } from '@/lib/partners/signed-partners';
 import { corePackageOriginalIdFor } from '@/lib/payouts/withdrawal-rules';
 import { stablecoinOnly } from '@/lib/server/launch-scope';
+import { findBusinessesByName } from '@/lib/server/business-names';
 import { currentWalletMembers } from '@/lib/server/business-wallet';
 import { exchangeAloneOf } from '@/lib/server/exchange-alone';
 import { makePaymentRecorder } from '@/lib/server/payment-record';
@@ -29,10 +30,6 @@ import { readWithdrawalTransaction } from '@/lib/server/withdrawals-deps';
 import { isAnotherBusinessWallet } from '@/lib/server/withdrawals-store';
 import { storeEncryptedInvoice } from '@/lib/server/walrus';
 import type { ReceiptDeps } from '@/lib/server/payment-receipts';
-
-function likePattern(query: string): string {
-  return `${query.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
-}
 
 /** What the wiring needs of a route: the business, its wallet context and the database. The cron makes one without a signed-in person. */
 export type WalletRouteLike = Pick<WalletRoute, 'orgId' | 'ctx' | 'db'>;
@@ -72,16 +69,8 @@ export function transferDepsFor(route: WalletRouteLike, env: NodeJS.ProcessEnv =
         return null;
       }
     },
-    // Registered names only, a prefix, at least three letters (the caller checks), five at most. Businesses that have finished KYB and have an account on chain.
-    searchBusinesses: async (query) => {
-      const pattern = likePattern(query);
-      const rows = await db
-        .select({ id: organizations.id, name: organizations.name, legalName: organizations.legalName, country: organizations.addressCountry })
-        .from(organizations)
-        .where(and(isNotNull(organizations.suiBusinessAccountId), eq(organizations.kybLifecycle, 'ACTIVE'), ne(organizations.id, orgId), or(ilike(organizations.legalName, pattern), ilike(organizations.name, pattern))))
-        .limit(5);
-      return rows.map((r) => ({ id: r.id, name: r.legalName || r.name, country: r.country }));
-    },
+    // By registered name or name on Splashz, a prefix, at least three letters (the caller checks), five at most. Businesses that have finished KYB and have an account on chain.
+    searchBusinesses: (query) => findBusinessesByName(db, orgId, query),
     splashFee: async ({ kind, principalMinor }) => {
       const { currentSplashFee } = await import('@/lib/fees/fee-config');
       const fee = await currentSplashFee({ businessId: normalizeSuiAddress(ctx.account.objectId), kind: kind as 0 | 1 | 2 | 3 | 4, principalMinor });

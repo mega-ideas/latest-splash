@@ -291,6 +291,6 @@ export async function checkScreening(env: NodeJS.ProcessEnv = process.env, fetch
  */
 export function checkLaunchScope(env: NodeJS.ProcessEnv = process.env): Check {
   return parseLaunchScope(env.LAUNCH_SCOPE) === 'stablecoin'
-    ? ok('USDC on Sui only: wallet transfers and x402 are open; fiat, payout runs, treasury and the settling cron jobs answer 403 not_in_launch_scope')
+    ? ok('USDC on Sui only: wallet transfers are open; x402, fiat, payout runs, treasury and the settling cron jobs answer 403 not_in_launch_scope')
     : ok('full: every lane the rest of this report allows');
 }

@@ -61,6 +61,8 @@ export const RATE_LIMITS = {
    *  token cannot be guessed, so this bounds the work a flood of bad ones
    *  causes. Its own bucket: a flood here must not close the password form. */
   providerSignInIp: { bucket: 'provider-sign-in:ip', limit: 20, windowMs: HOUR },
+  /** Connecting or removing a second way to sign in. */
+  signInChangeUser: { bucket: 'sign-in-change:user', limit: 10, windowMs: HOUR },
 
   /* ── Money, documents, model credits (WS7) ─────────────────────────── */
   /** The public pay link: marks an invoice paid and creates a recipient. */
@@ -123,6 +125,9 @@ export const RATE_LIMITS = {
   // Transfer: a search by registered name is a read of other businesses' names (capped so it cannot list them); a send is an email from Splash.
   transferSearchUser: { bucket: 'transfer-search:user', limit: 60, windowMs: HOUR },
   receiptSendUser: { bucket: 'receipt-send:user', limit: 30, windowMs: HOUR },
+  /** The company check: saving and sending, and uploading its documents. */
+  companyCheckUser: { bucket: 'company-check:user', limit: 120, windowMs: HOUR },
+  companyCheckUploadUser: { bucket: 'company-check-upload:user', limit: 60, windowMs: HOUR },
   kybSessionOrg: { bucket: 'kyb-session:org', limit: 20, windowMs: HOUR },
   // Each request sends a WhatsApp message; the per-subject cooldown stops a
   // double-click, this stops a loop.

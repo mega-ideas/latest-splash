@@ -1,5 +1,5 @@
 import { createPayLinkSlug, type AuditReceipt, type TransferIntentRecord } from './operations';
-import { readAuditReceiptForStaff, readTransferForStaff } from './transfers-store';
+import { readAuditReceiptForStaff, readTransfer, readTransferForStaff } from './transfers-store';
 
 /**
  * W9.2 — tokenized read-only receipt links ("Share with supplier").
@@ -37,8 +37,9 @@ globalStore.splashReceiptShares = store;
 const shareTokens = store.tokens; // token -> record
 const intentTokens = store.byIntent; // transferIntentId -> token (idempotent mint)
 
-export async function createReceiptShare(transferIntentId: string, display: ReceiptShareDisplay = {}): Promise<string | null> {
-  if (!await readTransferForStaff(transferIntentId)) return null;
+/** Only the business that made the payment can make its link: another business's id reads as missing. */
+export async function createReceiptShare(orgId: string, transferIntentId: string, display: ReceiptShareDisplay = {}): Promise<string | null> {
+  if (!await readTransfer(orgId, transferIntentId)) return null;
   const existing = intentTokens.get(transferIntentId);
   if (existing) {
     const record = shareTokens.get(existing);

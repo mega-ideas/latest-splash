@@ -79,7 +79,7 @@ export async function PUT(request: Request) {
     sanitized[field] = value.trim();
   }
   if (rejected.length > 0) {
-    console.warn(`[admin/contracts] rejected write to env-only field(s): ${rejected.join(', ')} (actor ${session.email})`);
+    console.warn(`[admin/contracts] rejected write to env-only field(s): ${rejected.join(', ')} (staff ${session.id ?? 'shared login'})`);
     return NextResponse.json(
       {
         error:

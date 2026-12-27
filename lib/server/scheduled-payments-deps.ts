@@ -18,6 +18,7 @@
 import 'server-only';
 
 import { normalizeSuiAddress } from '@mysten/sui/utils';
+import { companyMayMoveMoney } from '@/lib/server/company-gate';
 import { ownersNotifier } from '@/lib/server/owners-notifier';
 import { getScheduledPayer } from '@/lib/server/scheduled-payer-signer';
 import type { Actor, ScheduleDeps } from '@/lib/server/scheduled-payments';
@@ -64,6 +65,8 @@ export async function scheduleRoute(request: Request): Promise<{ route: WalletRo
  * 502 and the scheduler's failure alerting sees it.
  */
 export async function scheduleDepsForOrg(orgId: string, env: NodeJS.ProcessEnv = process.env): Promise<ScheduleDeps | null> {
+  // A business that may not move money (not checked, or paused) has nothing run for it.
+  if (!(await companyMayMoveMoney(orgId)).ok) return null;
   const live = await liveWalletContext(orgId);
   if (!live.ok) {
     if (live.status === 409) return null;

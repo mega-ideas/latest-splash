@@ -61,6 +61,17 @@
  * ones the server read and the owner accepted; every input is used exactly
  * once. Without `expect.deepbookSwap` any DeepBook call is refused as before.
  *
+ * A payment made up from the wallet's USDC coins (27 Dec 2026): a top-up from
+ * an ordinary Sui wallet arrives as coin objects, and a payment is paid from a
+ * balance. Only one exact shape is understood: an optional MergeCoins over the
+ * sender's coins, `coin::into_balance`, an optional `redeem_funds` joined in,
+ * one `balance::split` of exactly the principal plus the fee bound, the four
+ * payment commands paid with that split, and last the rest back to the sender
+ * (`balance::send_funds`) or destroyed empty (`balance::destroy_zero`). Every
+ * coin must be one the server read as this wallet's own USDC
+ * (`expect.usdcCoins`), and every input is used. It reads as the plain payment
+ * it is: one `withdraw` of that amount (with `fromCoins`), then the payment.
+ *
  * The address-alias rule is Phase 0 finding 6 (docs/v2/phase1-move-design.md
  * §1): if a wallet's quorum ever signed `0x2::address_alias::enable`, one
  * aliased key could then send as the whole multisig, and Move cannot see it.
@@ -133,7 +144,17 @@ export type WalletTxExpectations = {
    * that swap (see the header) and nothing else.
    */
   deepbookSwap?: DeepbookSwapExpectation;
+  /**
+   * The ids of the wallet's own USDC coin objects a payment may gather, as the
+   * server listed them from the chain (by owner and coin type) before building
+   * the bytes: the bytes name only an object. Without it, or for any other
+   * coin, a payment made up from coins is refused.
+   */
+  usdcCoins?: string[];
 };
+
+/** Coin objects one transaction gathers, at most. Well inside Sui's input limits. */
+export const MAX_GATHERED_COINS = 250;
 
 /** The one DeepBook swap a conversion may be. JSON-safe: it is stored with the request. */
 export type DeepbookSwapExpectation = {
@@ -186,13 +207,24 @@ export type WalletAction =
   | { type: 'rotate_wallet'; newWallet: string; threshold: number; members: Array<{ address: string; weight: number }>; singleSignerAck: boolean }
   | { type: 'confirm_wallet_rotation' }
   | { type: 'cancel_wallet_rotation' }
+  /** An owner's stop on the account, and lifting it. */
+  | { type: 'freeze_account' | 'unfreeze_account' }
   | { type: 'add_owner' | 'remove_owner' | 'set_recovery_party'; address: string }
-  | { type: 'withdraw'; asset: string; amountMinor: string }
+  /**
+   * An exact amount of the wallet's own USDC, taken for what follows. With
+   * `fromCoins`, it is made up from that many of the wallet's coins (and its
+   * address balance where that was needed), and the rest went back to the wallet.
+   */
+  | { type: 'withdraw'; asset: string; amountMinor: string; fromCoins?: number }
   /** The sender's own coin objects merged into one (a migration transfer). */
   | { type: 'merge_coins'; coins: number }
   /** One of the sender's coins (or the merged coin) turned into a balance. */
   | { type: 'coin_to_balance'; asset: string }
   | { type: 'join_balance'; asset: string }
+  /** An exact amount taken out of a balance gathered above. What is left goes back to the sender, or is nothing. */
+  | { type: 'split_balance'; asset: string; amountMinor: string }
+  /** The rest of a balance that was split to the last unit: it must be zero, or the transaction fails. */
+  | { type: 'discard_empty_balance'; asset: string }
   /** `amountMinor` is known from the bytes only when the balance is one
    *  withdrawal; from coins it is what the simulation showed. */
   | { type: 'send_funds'; asset: string; recipient: string; amountMinor: string | null }
@@ -799,7 +831,12 @@ export function describeWalletTransaction(input: Uint8Array | string, expect: Wa
     }
   }
 
-  data.commands.forEach((command, index) => {
+  // A payment made up from the wallet's coins: its own strict reader checks the gathering and what happens to the rest, and the
+  // payment itself is read below by the rules every payment is read by, as if it were paid from one withdrawal.
+  const gathered = readGatheredPayment(data.commands, args, expect, sender, core);
+  if (gathered) actions.push(gathered.withdraw);
+
+  (gathered ? gathered.payment : data.commands).forEach((command, index) => {
     if (command.$kind === 'MergeCoins') {
       const dest = resolve(command.MergeCoins.destination);
       const sources = command.MergeCoins.sources.map(resolve);
@@ -853,15 +890,32 @@ export function describeWalletTransaction(input: Uint8Array | string, expect: Wa
         actions.push({ type: 'join_balance', asset: t });
         return;
       }
+      if (target === 'balance::split') {
+        need(2);
+        const t = asset(call.typeArguments);
+        balanceSource(a[0], 'the balance split');
+        actions.push({ type: 'split_balance', asset: t, amountMinor: String(pure(a[1], bcs.u64(), 'the amount split off')) });
+        return;
+      }
+      if (target === 'balance::destroy_zero') {
+        need(1);
+        const t = asset(call.typeArguments);
+        balanceSource(a[0], 'the empty balance');
+        actions.push({ type: 'discard_empty_balance', asset: t });
+        return;
+      }
       if (target === 'balance::send_funds') {
         need(2);
         const t = asset(call.typeArguments);
-        const source = balanceSource(a[0], 'the balance sent');
+        // What was split off is sent whole: its amount is in the bytes.
+        const part = a[0].kind === 'result' ? actions[a[0].command] : undefined;
+        const source = part?.type === 'split_balance' ? part : balanceSource(a[0], 'the balance sent');
         const recipient = normalizeSuiAddress(pure(a[1], bcs.Address, 'the recipient'));
         if (recipient === ZERO) refuse('a transfer to the zero address', 'bad_argument');
         // A balance that something was joined into is more than its withdrawal.
-        const exact = source.type === 'withdraw' && !actions.some((x) => x.type === 'join_balance');
-        actions.push({ type: 'send_funds', asset: t, recipient, amountMinor: exact ? source.amountMinor : null });
+        // Nor is one something was split from: only the split part's amount is known.
+        const exact = source.type === 'split_balance' || (source.type === 'withdraw' && !actions.some((x) => x.type === 'join_balance' || x.type === 'split_balance'));
+        actions.push({ type: 'send_funds', asset: t, recipient, amountMinor: exact ? (source as { amountMinor: string }).amountMinor : null });
         return;
       }
       if (call.module === 'allowance') {
@@ -947,6 +1001,13 @@ export function describeWalletTransaction(input: Uint8Array | string, expect: Wa
         need(1);
         account(a[0]);
         actions.push({ type: 'cancel_wallet_rotation' });
+        return;
+      }
+      case 'business_account::freeze_account':
+      case 'business_account::unfreeze_account': {
+        need(1);
+        account(a[0]);
+        actions.push({ type: call.function as 'freeze_account' | 'unfreeze_account' });
         return;
       }
       case 'business_account::add_owner':
@@ -1045,6 +1106,14 @@ export function describeWalletTransaction(input: Uint8Array | string, expect: Wa
   });
 
   if (actions.length === 0) refuse('the transaction does nothing', 'empty');
+  if (gathered) {
+    const [, opened, paidBy] = actions;
+    if (actions.map((x) => x.type).join() !== 'withdraw,open_intent,pay_intent,anchor_receipt,delete_intent' || opened.type !== 'open_intent' || paidBy.type !== 'pay_intent') {
+      return refuse('coins are gathered for one payment opened here, and nothing else', 'wrong_shape');
+    }
+    if (paidBy.paysFromCommand !== 0 || paidBy.intentFromCommand !== 1) refuse('the payment is not the one the coins were gathered for', 'wrong_shape');
+    if (BigInt(gathered.withdraw.amountMinor) !== BigInt(opened.amountMinor) + BigInt(paidBy.maxFeeMinor)) refuse('the amount gathered is not the payment and its fee', 'wrong_amount');
+  }
   // A rate limit, its Option and a proposal exist only to be used by the
   // next step; one left over is a rule nobody accepted.
   actions.forEach((x, i) => {
@@ -1082,6 +1151,158 @@ function described(bytes: Uint8Array, data: TxData, sender: string, gasOwner: st
     validity,
     actions,
   };
+}
+
+/** A payment's own commands after the money is gathered: open, pay, anchor, delete. */
+const PAYMENT_COMMANDS = 4;
+
+/**
+ * The strict reader for a payment made up from the wallet's coins (see the
+ * header). Null when the payment is not paid from a balance split off here:
+ * then the ordinary rules apply, and they take a plain withdrawal only.
+ *
+ * It answers the one withdrawal the gathering amounts to, and the four payment
+ * commands with their results renumbered as if that withdrawal were command 0.
+ */
+function readGatheredPayment(
+  commands: TxData['commands'],
+  args: Arg[],
+  expect: WalletTxExpectations,
+  sender: string,
+  core: string,
+): { withdraw: Extract<WalletAction, { type: 'withdraw' }>; payment: TxData['commands'] } | null {
+  type Raw = { $kind: string; Input?: number; Result?: number; NestedResult?: [number, number] };
+  const nameOf = (i: number): string | null => {
+    const c = commands[i];
+    return c?.$kind === 'MoveCall' ? `${normalizeSuiAddress(c.MoveCall.package)}::${c.MoveCall.module}::${c.MoveCall.function}` : null;
+  };
+  /** The command whose only result an argument is, or null for anything else. */
+  const from = (raw: unknown): number | null => {
+    const a = raw as Raw;
+    if (a.$kind === 'Result') return a.Result as number;
+    if (a.$kind === 'NestedResult' && (a.NestedResult as [number, number])[1] === 0) return (a.NestedResult as [number, number])[0];
+    return null;
+  };
+  const F = SUI_FRAMEWORK;
+  const pay = commands.findIndex((_, i) => nameOf(i) === `${core}::payment_intent::confirm_from_business_wallet_balance`);
+  if (pay < 0) return null;
+  const splitAt = from((commands[pay] as Extract<TxData['commands'][number], { $kind: 'MoveCall' }>).MoveCall.arguments[5] ?? { $kind: 'none' });
+  if (splitAt === null || nameOf(splitAt) !== `${F}::balance::split`) return null;
+
+  const shape = (why: string): never => refuse(`a payment made up from coins ${why}`, 'wrong_shape');
+  const usdc = expect.usdcType ? normalizeStructTag(expect.usdcType) : refuse('no USDC type is configured', 'bad_type');
+  const own = new Set((expect.usdcCoins ?? refuse('coins are gathered only once they have been read from the chain as this wallet’s own USDC', 'coins_unchecked')).map((c) => normalizeSuiAddress(c)));
+  const used = new Set<number>();
+  const inputOf = (raw: unknown, what: string): number => {
+    const a = raw as Raw;
+    if (a.$kind === 'GasCoin') refuse('the transaction uses the gas coin, which belongs to the gas sponsor', 'uses_gas_coin');
+    if (a.$kind !== 'Input' || !args[a.Input as number]) return refuse(`${what} must be an input of the transaction`, 'bad_argument');
+    return a.Input as number;
+  };
+  const once = (raw: unknown, what: string): Arg => {
+    const i = inputOf(raw, what);
+    if (used.has(i)) refuse(`${what} reuses an input`, 'bad_argument');
+    used.add(i);
+    return args[i];
+  };
+  const result = (raw: unknown, command: number, what: string) => {
+    if (from(raw) !== command) refuse(`${what} is not the balance gathered here`, 'bad_argument');
+  };
+  const call = (i: number, target: string, n: number): unknown[] => {
+    if (nameOf(i) !== `${F}::${target}`) shape(`has something else where 0x2::${target} belongs`);
+    const m = (commands[i] as Extract<TxData['commands'][number], { $kind: 'MoveCall' }>).MoveCall;
+    if (m.typeArguments.length !== 1 || normalizeStructTag(m.typeArguments[0]) !== usdc) refuse('a payment may move USDC only (D6)', 'wrong_asset');
+    if (m.arguments.length !== n) refuse(`0x2::${target} takes ${n} arguments`, 'bad_argument');
+    return m.arguments;
+  };
+  const coins = new Set<string>();
+  const coin = (raw: unknown) => {
+    const c = once(raw, 'a coin gathered');
+    if (c.kind !== 'object' || !c.owned) return refuse("only the wallet's own coins are gathered", 'bad_argument');
+    if (!own.has(c.objectId)) refuse('a coin gathered is not one read as this wallet’s own USDC', 'foreign_coin');
+    if (coins.has(c.objectId)) refuse('a coin is gathered twice', 'bad_argument');
+    coins.add(c.objectId);
+  };
+
+  // 1. The wallet's own coins, merged into the first when there are several, and turned into a balance.
+  let i = 0;
+  let mergedInto: number | null = null;
+  const first = commands[0];
+  if (first.$kind === 'MergeCoins') {
+    mergedInto = inputOf(first.MergeCoins.destination, 'the coin merged into');
+    coin(first.MergeCoins.destination);
+    if (first.MergeCoins.sources.length === 0) shape('merges nothing');
+    first.MergeCoins.sources.forEach(coin);
+    i = 1;
+  }
+  const into = i;
+  const [whole] = call(i++, 'coin::into_balance', 1);
+  if (mergedInto === null) coin(whole);
+  else if (inputOf(whole, 'the merged coin') !== mergedInto) refuse('the balance is not made from the merged coin', 'bad_argument');
+  if (coins.size > MAX_GATHERED_COINS) refuse(`one payment gathers at most ${MAX_GATHERED_COINS} coins`, 'too_many_coins');
+
+  // 2. What the coins do not cover, from the wallet's own address balance.
+  let redeemed = 0n;
+  if (i !== splitAt) {
+    const at = i;
+    const w = once(call(i++, 'balance::redeem_funds', 1)[0], 'the withdrawal');
+    if (w.kind !== 'withdrawal') return refuse('redeem_funds takes a withdrawal', 'bad_argument');
+    if (w.from !== 'sender') refuse('a withdrawal from an allowance is not redeemed here', 'foreign_withdrawal');
+    if (w.type !== usdc) refuse('the withdrawal and the asset differ', 'bad_argument');
+    redeemed = w.amount;
+    const [joined, part] = call(i++, 'balance::join', 2);
+    result(joined, into, 'the balance joined into');
+    result(part, at, 'the balance joined');
+  }
+
+  // 3. Exactly what the payment needs, split off once.
+  if (i !== splitAt) shape('does more than gather the money before it pays');
+  const [balance, needArg] = call(splitAt, 'balance::split', 2);
+  result(balance, into, 'the balance split');
+  const amount = once(needArg, 'the amount split off');
+  if (amount.kind !== 'pure') return refuse('the amount split off must be a plain value', 'bad_argument');
+  let need: bigint;
+  try {
+    need = BigInt(bcs.u64().parse(amount.bytes));
+  } catch {
+    return refuse('the amount split off could not be read', 'bad_argument');
+  }
+  if (need <= 0n || (i > into + 1 && (redeemed <= 0n || redeemed >= need))) refuse('the amounts gathered do not add up to this payment', 'wrong_amount');
+
+  // 4. The payment, and last what is left: back to this wallet, or destroyed empty.
+  const rest = splitAt + PAYMENT_COMMANDS + 1;
+  if (commands.length !== rest + 1) shape('is the gathering, one payment and the rest going back, nothing more and nothing less');
+  if (nameOf(rest) === `${F}::balance::destroy_zero`) {
+    result(call(rest, 'balance::destroy_zero', 1)[0], into, 'the empty rest');
+  } else {
+    const [left, to] = call(rest, 'balance::send_funds', 2);
+    result(left, into, 'the rest');
+    const back = once(to, 'where the rest goes');
+    let address: string | null = null;
+    try {
+      address = back.kind === 'pure' ? normalizeSuiAddress(bcs.Address.parse(back.bytes)) : null;
+    } catch {
+      address = null;
+    }
+    if (address !== sender) refuse('what is left of the coins must go back to the business wallet itself', 'wrong_recipient');
+  }
+
+  const renumber = (raw: unknown): unknown => {
+    const a = raw as Raw;
+    if (a.$kind === 'Input') used.add(a.Input as number);
+    if (a.$kind !== 'Result' && a.$kind !== 'NestedResult') return raw;
+    const [command, index] = a.$kind === 'Result' ? [a.Result as number, null] : (a.NestedResult as [number, number]);
+    if (command < splitAt) refuse('the payment uses the gathered balance itself, not the amount split off for it', 'bad_argument');
+    return index === null ? { $kind: 'Result', Result: command - splitAt } : { $kind: 'NestedResult', NestedResult: [command - splitAt, index] };
+  };
+  const payment = commands.slice(splitAt + 1, rest).map((c) => {
+    if (c.$kind !== 'MoveCall') return shape(`has a ${c.$kind} inside the payment`);
+    return { ...c, MoveCall: { ...c.MoveCall, arguments: c.MoveCall.arguments.map(renumber) } };
+  }) as TxData['commands'];
+  args.forEach((_, k) => {
+    if (!used.has(k)) refuse('the transaction carries an input the payment does not use', 'bad_argument');
+  });
+  return { withdraw: { type: 'withdraw', asset: usdc, amountMinor: need.toString(), fromCoins: coins.size }, payment };
 }
 
 /** Nine commands of a conversion, in this order. */

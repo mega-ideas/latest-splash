@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 
+import { refuseUnlessCompanyApproved } from '@/lib/server/company-gate';
 import { FeeConfigUnavailableError } from '@/lib/fees/fee-config';
 import { readJsonBody } from '@/lib/server/http';
 import { requireTermsAccepted } from '@/lib/server/onboarding';
@@ -21,6 +22,8 @@ export async function POST(request: Request) {
   if (gate.response) return gate.response;
   const termsGate = await requireTermsAccepted(gate.route.orgId);
   if (termsGate) return termsGate;
+  const unchecked = await refuseUnlessCompanyApproved(gate.route.orgId);
+  if (unchecked) return unchecked;
   const asker = requireWithdrawalRequester(gate.route);
   if (asker) return asker;
   const limited = await limitWalletRequests(gate.route);

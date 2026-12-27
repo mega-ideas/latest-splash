@@ -82,7 +82,7 @@ export function liveModelReader(): ModelReader | null {
       : [{ type: 'text' as const, text: `<invoice>\n${escapeInvoiceText((text ?? '').slice(0, 20_000))}\n</invoice>` }];
     const resp = await client.messages.create({
       model: copilotModel(),
-      max_tokens: 400,
+      max_tokens: 2000,
       system: INVOICE_READER_PROMPT,
       messages: [{ role: 'user', content }],
     });

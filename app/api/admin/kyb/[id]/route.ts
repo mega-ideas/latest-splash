@@ -3,7 +3,7 @@ import { NextResponse } from 'next/server';
 import { getAdminSession } from '@/lib/server/admin-auth';
 import { readJsonBody } from '@/lib/server/http';
 import { readKybCaseForStaff, reviewKybCase, type KybReviewState } from '@/lib/server/kyb';
-import { approveOrgKybOnChain, riskScoreForTier, setOrgKybState } from '@/lib/compliance/org-kyb';
+import { approveOrgKybOnChain, readOrgKybState, riskScoreForTier, setOrgKybState } from '@/lib/compliance/org-kyb';
 
 const allowedStates = new Set<KybReviewState>(['SUBMITTED', 'IN_REVIEW', 'NEEDS_INFORMATION', 'APPROVED', 'REJECTED']);
 
@@ -42,6 +42,13 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   const existing = await readKybCaseForStaff(id);
   if (!existing) {
     return NextResponse.json({ error: 'KYB case not found' }, { status: 404 });
+  }
+
+  if (state === 'APPROVED' && (await readOrgKybState(existing.orgId)) === 'KYB_SUBMITTED') {
+    return NextResponse.json(
+      { error: 'The identity check has not answered yet. Wait for its answer, or approve this company under Company checks.', code: 'provider_verdict_missing' },
+      { status: 409 },
+    );
   }
 
   const record = await reviewKybCase(id, {

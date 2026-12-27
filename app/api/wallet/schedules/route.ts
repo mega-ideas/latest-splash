@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 
+import { refuseUnlessCompanyApproved } from '@/lib/server/company-gate';
 import { readJsonBody } from '@/lib/server/http';
 import { requireTermsAccepted } from '@/lib/server/onboarding';
 import { automaticStatus, createSchedule, listScheduleViews } from '@/lib/server/scheduled-payments';
@@ -7,6 +8,7 @@ import { scheduleRoute } from '@/lib/server/scheduled-payments-deps';
 import { itemsFromBody } from '@/lib/server/scheduled-payments-route';
 import { withFeeGuard } from '@/lib/server/wallet-batches-route';
 import { asResponse, limitWalletReads, limitWalletRequests, NO_STORE, requirePayoutReader } from '@/lib/server/wallet-route';
+import { refuseOutsideLaunchScope } from '@/lib/server/launch-scope';
 
 export const dynamic = 'force-dynamic';
 
@@ -47,8 +49,12 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   const gate = await scheduleRoute(request);
   if (gate.response) return gate.response;
+  const closed = refuseOutsideLaunchScope();
+  if (closed) return closed;
   const termsGate = await requireTermsAccepted(gate.route.orgId);
   if (termsGate) return termsGate;
+  const unchecked = await refuseUnlessCompanyApproved(gate.route.orgId);
+  if (unchecked) return unchecked;
   const limited = await limitWalletRequests(gate.route);
   if (limited) return limited;
   const body = await readJsonBody(request);

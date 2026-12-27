@@ -1,3 +1,4 @@
+import { refuseUnlessCompanyApproved } from '@/lib/server/company-gate';
 import { readJsonBody } from '@/lib/server/http';
 import { limitWalletRequests, requireFundsAccess } from '@/lib/server/wallet-route';
 import { quoteWithdrawal } from '@/lib/server/withdrawals';
@@ -19,6 +20,8 @@ export async function POST(request: Request) {
   if (noAccess) return noAccess;
   const limited = await limitWalletRequests(gate.route);
   if (limited) return limited;
+  const unchecked = await refuseUnlessCompanyApproved(gate.route.orgId);
+  if (unchecked) return unchecked;
   const body = await readJsonBody(request);
   return withdrawalResponse(await quoteWithdrawal(gate.deps, { destinationId: String(body.destinationId ?? ''), amountMinor: body.amountMinor }));
 }

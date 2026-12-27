@@ -91,9 +91,9 @@ export async function POST(request: Request) {
     throw error;
   }
 
+  // No address in a log. Who granted what is recorded on the membership row.
   console.info('[memberships] granted', {
-    by: session.email,
-    to: parsed.data.email,
+    staffId: session.id,
     org: parsed.data.orgId,
     role: parsed.data.role,
   });
@@ -122,6 +122,6 @@ export async function DELETE(request: Request) {
     throw error;
   }
 
-  console.info('[memberships] revoked', { by: session.email, from: parsed.data.email, orgs: offboarded.map((o) => o.orgId) });
+  console.info('[memberships] revoked', { staffId: session.id, orgs: offboarded.map((o) => o.orgId) });
   return NextResponse.json({ revoked: true, offboarded });
 }

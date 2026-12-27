@@ -51,7 +51,7 @@ export type EvidenceDeps = {
 
 type Refusal = { ok: false; status: number; code: string; error: string };
 
-const PAYMENT_PURPOSES = new Set(['wallet_payment', 'withdrawal', 'partner_payout', 'spend_approval', 'staff_rule_payment', 'near_bsc_payout']);
+const PAYMENT_PURPOSES = new Set(['wallet_payment', 'withdrawal', 'partner_payout', 'spend_approval', 'staff_rule_payment', 'near_bsc_payout', 'own_wallet_withdrawal', 'deposit_return']);
 /** A request in one of these has had its quorum: its last signature is when it was approved. */
 const APPROVED = new Set(['submitting', 'unknown', 'executed', 'failed']);
 /** splash_core's payment kind for an exchange deposit address. */
@@ -119,7 +119,8 @@ export function paymentOfDescription(description: WalletTxDescription | null | u
   const actions: WalletAction[] = description?.actions ?? [];
   const open = actions.find((a) => a.type === 'open_intent');
   const pay = actions.find((a) => a.type === 'pay_intent');
-  const send = actions.find((a) => a.type === 'send_funds');
+  // A payment that also moves the wallet's own change back to itself names its amount; the change does not.
+  const send = actions.find((a) => a.type === 'send_funds' && a.amountMinor !== null) ?? actions.find((a) => a.type === 'send_funds');
   const approval = actions.find((a) => a.type === 'approve_payout');
   if (open && open.type === 'open_intent') {
     return { recipient: open.recipient, amountMinor: open.amountMinor, intentId: null as string | null, maxFeeMinor: pay && pay.type === 'pay_intent' ? pay.maxFeeMinor : null, approval };

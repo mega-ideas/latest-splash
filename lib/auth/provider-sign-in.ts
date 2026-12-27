@@ -5,6 +5,7 @@ import { passkeyCredentials, users } from '../db/schema.ts';
 import type * as schemaModule from '../db/schema.ts';
 import {
   ensureUserForIdentity,
+  findConnectedAccount,
   findIdentityOwners,
   listUserIdentities,
   upsertWalletIdentity,
@@ -41,6 +42,10 @@ import { MICROSOFT_PERSONAL_TENANT, canonicalIssuer, type ZkLoginClaims } from '
  *         when a delivered link is opened (lib/auth/email-verification.ts): the
  *         password and any passkey go, and every open session ends.
  *  5. A new account needs the terms accepted, and self sign-up open.
+ *  6. A provider account its owner connected while signed in
+ *     (lib/auth/linked-sign-in.ts) opens the account it was connected to,
+ *     whatever its email address. It is found by issuer and subject, which the
+ *     provider never reuses, so rules 2 to 5 have nothing left to decide.
  *
  * It grants nothing. Authority is a separate row, given on purpose.
  */
@@ -198,6 +203,8 @@ export async function checkProviderSignIn(
   db: DrizzleDb,
   input: ProviderSignInInput,
 ): Promise<{ email: string; opensAccount: boolean }> {
+  const connected = await findConnectedAccount(db, input.claims);
+  if (connected) return { email: connected.email, opensAccount: false };
   const email = provenEmail(input.provider, input.claims);
   const account = await findAccountRow(db, email, false);
   await assertNotElsewhere(db, account?.id ?? null, input);
@@ -217,6 +224,38 @@ export type ProviderSignInResult = {
 };
 
 /**
+ * Rule 6. The account row is locked before the connection is read, so one that
+ * is being taken off at the same moment does not open a session after it.
+ */
+async function signInConnected(
+  db: DrizzleDb,
+  input: ProviderSignInInput & { orgId: string; suiAddress: string | null },
+): Promise<ProviderSignInResult | null> {
+  const found = await findConnectedAccount(db, input.claims);
+  if (!found) return null;
+  return db.transaction(async (tx) => {
+    const [row] = await tx
+      .select({ credentialVersion: users.credentialVersion })
+      .from(users)
+      .where(eq(users.id, found.userId))
+      .limit(1)
+      .for('update');
+    const still = await findConnectedAccount(tx, input.claims);
+    if (!row || still?.userId !== found.userId) return null;
+    await upsertWalletIdentity(tx, {
+      userId: found.userId,
+      orgId: input.orgId,
+      suiAddress: input.suiAddress,
+      oauthIss: canonicalIssuer(input.claims.iss),
+      oauthSub: input.claims.sub,
+      oauthAud: input.claims.aud,
+      emailAtLogin: input.claims.email?.trim().toLowerCase() || null,
+    });
+    return { userId: found.userId, email: found.email, credentialVersion: row.credentialVersion, created: false, passwordRemoved: false };
+  });
+}
+
+/**
  * Sign in, all or nothing. The account row is locked first and every rule is
  * read again under the lock, so two people arriving together with the same
  * address cannot both be the first.
@@ -226,6 +265,8 @@ export async function completeProviderSignIn(
   input: ProviderSignInInput & { orgId: string; suiAddress: string | null; now?: Date },
 ): Promise<ProviderSignInResult> {
   const now = input.now ?? new Date();
+  const connected = await signInConnected(db, input);
+  if (connected) return connected;
   const email = provenEmail(input.provider, input.claims);
 
   return db.transaction(async (tx) => {

@@ -23,7 +23,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   }
 
   try {
-    const decided = decideProfileRequestForStaff(id, {
+    const decided = await decideProfileRequestForStaff(id, {
       action,
       actor: session.email,
       reason: typeof body.reason === 'string' ? body.reason : undefined,

@@ -1,13 +1,31 @@
 import { readJsonBody } from '@/lib/server/http';
-import { listWalletDeposits, recordDeposit } from '@/lib/server/wallet-funding';
+import { listDepositsWithReturns } from '@/lib/server/deposit-returns';
+import { recordDeposit, syncWalletDeposits, type FundingDeps } from '@/lib/server/wallet-funding';
 import { fundingResponse, fundingRoute, limitFunding } from '@/lib/server/wallet-funding-route';
 import { refusal, requireFundsAccess } from '@/lib/server/wallet-route';
 
 export const dynamic = 'force-dynamic';
 
+/** How long the list waits for the chain. The read goes on; the next look shows what it found. */
+const WATCH_MS = 4_000;
+
 /**
- * GET   money that arrived in this business's wallet: held, cleared or
- *       blocked, and why.
+ * Money nobody reported, from a wallet nobody saved, is found here too, so the
+ * owners see it held and not only when a payment turns out too large. The list
+ * is shown either way: what cannot be spent is decided by every payment itself.
+ */
+async function lookForArrivals(deps: FundingDeps): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<void>((done) => { timer = setTimeout(done, WATCH_MS); });
+  await Promise.race([syncWalletDeposits(deps).then(() => undefined, () => undefined), late]);
+  clearTimeout(timer);
+}
+
+/**
+ * GET   money that arrived in this business's wallet: held, cleared, blocked
+ *       or sent back, and why; and for held money whether an owner can send it
+ *       back (`back`, lib/server/deposit-returns.ts). The wallet is read
+ *       first, so money nobody reported is in the list.
  * POST { digest, intentId? }  record what a Sui transaction delivered to the
  *       wallet. Only the digest is taken from the request: the amount, the
  *       coin and the sender are read from the chain. Recorded once per
@@ -16,7 +34,8 @@ export const dynamic = 'force-dynamic';
 export async function GET(request: Request) {
   const gate = await fundingRoute(request);
   if (gate.response) return gate.response;
-  return fundingResponse({ ok: true, deposits: await listWalletDeposits(gate.funding.deps) });
+  await lookForArrivals(gate.funding.deps);
+  return fundingResponse({ ok: true, deposits: await listDepositsWithReturns(gate.funding.deps) });
 }
 
 export async function POST(request: Request) {

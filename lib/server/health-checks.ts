@@ -9,6 +9,7 @@
  * Each network probe is bounded by a timeout so a dead dependency shows as
  * `ok: false` in a few seconds rather than hanging the page.
  */
+import { ownKybOn } from '@/lib/compliance/own-kyb';
 import { readdirSync } from 'node:fs';
 import path from 'node:path';
 
@@ -205,7 +206,7 @@ export function featureFlags(): Record<string, string | boolean> {
     LAUNCH_SCOPE: env.LAUNCH_SCOPE,
     NEXT_PUBLIC_DEMO_MODE: env.NEXT_PUBLIC_DEMO_MODE,
     FEATURE_ZKLOGIN: env.FEATURE_ZKLOGIN,
-    FEATURE_KYB_GATE: env.FEATURE_KYB_GATE,
+    FEATURE_KYB_GATE: env.FEATURE_KYB_GATE || ownKybOn(),
     FEATURE_DUAL_FUNDING: env.FEATURE_DUAL_FUNDING,
     OXWAL_CHAIN_MODE: env.OXWAL_CHAIN_MODE,
     CARD_FUNDING_ENABLED: env.CARD_FUNDING_ENABLED,

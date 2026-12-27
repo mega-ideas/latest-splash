@@ -26,10 +26,12 @@ import {
 } from '../funding/near-intents.ts';
 import { exactSixDecimals } from '../funding/bsc.ts';
 import { CHECKED_LANES, isPriceExposed, laneSwitchedOn, oneClickOriginOf, originReadable, type OriginChain } from '../funding/near-origins.ts';
+import { moveRefundWords, refundCause, topUpRefundWords, type RefundCause } from '../funding/refund-words.ts';
 import { checkLaneTokenList } from '../funding/route-tokens.ts';
 import { verifyOneClickQuote } from '../funding/near-intents-signature.ts';
 import { isProductionRuntime } from './runtime-mode.ts';
 import type { DrizzleDb } from './wallet-signing-store.ts';
+import { needSavedWallet } from './saved-wallet-lookup.ts';
 import * as store from './wallet-funding-store.ts';
 
 type Fetcher = typeof fetch;
@@ -306,6 +308,9 @@ export async function openNearDeposit(deps: NearDeps, intentId: string) {
   const { row, origin } = found;
   const now = deps.now();
   if (found.move) return refuse(409, 'receiving_move', 'This is a move from the receiving account. It has no address to send to.');
+  // The wallet the route gives money back to must still be one of the business's saved wallets, also when the address is already open.
+  const refund = await needSavedWallet(deps.db, deps.orgId, origin.chain, found.refundTo);
+  if (!refund.ok) return refuse(refund.status, refund.code, `${refund.error} Do not send to this top-up's address.`);
   if (found.deposit) {
     if (row.status !== 'awaiting_funds' || new Date(found.deposit.deadline).getTime() > now.getTime()) {
       return { ok: true as const, intentId: row.id, deposit: depositView(found.deposit, origin, row.amountMinor), opened: false };
@@ -371,7 +376,7 @@ export async function nearTopUpStatus(deps: NearDeps, intentId: string) {
     /** Present on a move out of the receiving account: whether the passkey has approved it. */
     move: found.move ? { approved: Boolean(found.move.approvedAt), amountIn: row.amountMinor.toString(), failure: row.status === 'failed' ? row.failure ?? null : null } : null,
   };
-  const none = { originTxIds: [] as string[], destinationTxIds: [] as string[], deliveredOutMinor: null as string | null, refundedIn: null as string | null };
+  const none = { originTxIds: [] as string[], destinationTxIds: [] as string[], deliveredOutMinor: null as string | null, refundedIn: null as string | null, refundCause: null as RefundCause | null };
   if (row.status === 'arrived') return { ...base, ...none, stage: 'arrived' as NearStage };
   if (row.status === 'arriving') return { ...base, ...none, stage: 'checking' as NearStage };
   if (!deposit) return { ...base, ...none, stage: 'not_opened' as NearStage };
@@ -396,13 +401,14 @@ export async function nearTopUpStatus(deps: NearDeps, intentId: string) {
     destinationTxIds: exec.destinationTxIds,
     deliveredOutMinor: exec.deliveredOutMinor === null ? null : exec.deliveredOutMinor.toString(),
     refundedIn: exec.refundedIn === null ? null : exec.refundedIn.toString(),
+    /** Why the money went back, by the route's own code; null unless it did. */
+    refundCause: stage === 'refunded' ? refundCause(exec.refundReason) : null,
   };
   if ((stage === 'refunded' || stage === 'failed') && row.status === 'awaiting_funds') {
-    const failure = stage === 'refunded' ? 'The route could not convert at the accepted price and returned the money to the sending wallet.' : 'The route did not complete this top-up.';
+    const failure = facts.refundCause ? (found.move ? moveRefundWords : topUpRefundWords)(facts.refundCause, origin.token).record : 'The route did not complete this top-up.';
     // A move the route returned: the coin is back in the receiving account, and its arrivals can be named again.
     const returned = stage === 'refunded' && found.move ? { instructions: { ...((row.instructions as Record<string, unknown> | null) ?? {}), move: { ...found.move, refunded: true } } } : {};
-    const moveFailure = stage === 'refunded' ? 'The route could not convert at the accepted price and returned the coin to your receiving account.' : failure;
-    await store.advanceIntent(deps.db, { orgId: deps.orgId, id: row.id, from: ['awaiting_funds'], to: 'failed', patch: { failure: found.move ? moveFailure : failure, ...returned }, now });
+    await store.advanceIntent(deps.db, { orgId: deps.orgId, id: row.id, from: ['awaiting_funds'], to: 'failed', patch: { failure, ...returned }, now });
   }
   return { ...base, ...facts, stage: (stage === 'waiting' && closed ? 'closed' : stage) as NearStage };
 }

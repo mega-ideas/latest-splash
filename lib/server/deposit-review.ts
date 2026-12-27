@@ -54,6 +54,7 @@ const REFUSED = 'deposit_review_refused';
 const MISSING_WORDS: Partial<Record<HoldReason, string>> = {
   source_unknown: 'The wallet or account it came from is not one of the business’s funding sources. The business adds and proves it first.',
   source_unverified: 'The business added the source but has not proven it yet.',
+  source_removed: 'The business removed this wallet from its saved wallets. It saves and proves it again, or sends the money back.',
   first_use_failed: 'The first payment from this source did not match the business, so it cannot be released here.',
   payer_mismatch: 'The payer is not the source this top-up named, so it cannot be released here.',
   origin_unconfirmed: 'Who paid on the other chain is not confirmed yet. Splashz keeps checking.',
@@ -86,6 +87,8 @@ export type HeldDepositWire = {
   clearedBefore: number;
   refusal: DecisionWire | null;
 };
+/** Money from a wallet that screening blocked. Staff only look at it: nobody can release it here, and the business cannot send it back. */
+export type BlockedDepositWire = { id: string; org: string; amount: string; arrivedAt: string; digest: string; from: { chain: string; address: string | null }; screening: { provider: string; detail: string | null; at: string | null } };
 export type DecisionWire = { by: string; at: string; reason: string; released: boolean };
 export type DecidedWire = DecisionWire & { id: string; org: string; amount: string };
 
@@ -104,7 +107,7 @@ function declaredOf(raw: unknown): HeldDepositWire['declared'] {
 }
 
 /** Every business's held money that waits for a person (longest wait first), what was refused and is still held, and what was decided lately. For Splash staff. */
-export async function listHeldDepositsForStaff(db: DrizzleDb, staff: StaffActor, env: NodeJS.ProcessEnv = process.env): Promise<{ ok: true; open: HeldDepositWire[]; refused: HeldDepositWire[]; decided: DecidedWire[] } | ReviewFailure> {
+export async function listHeldDepositsForStaff(db: DrizzleDb, staff: StaffActor, env: NodeJS.ProcessEnv = process.env): Promise<{ ok: true; open: HeldDepositWire[]; refused: HeldDepositWire[]; blocked: BlockedDepositWire[]; decided: DecidedWire[] } | ReviewFailure> {
   if (!canReviewDeposits(staff.role)) return NOT_ALLOWED();
   const rows = await db
     .select({ d: walletDeposits, i: fundingIntents, orgName: organizations.name, kybTier: organizations.kybTier, kybLifecycle: organizations.kybLifecycle })
@@ -159,12 +162,23 @@ export async function listHeldDepositsForStaff(db: DrizzleDb, staff: StaffActor,
     .where(inArray(walletAuthorityEvents.action, [RELEASED, REFUSED]))
     .orderBy(desc(walletAuthorityEvents.seq))
     .limit(50);
+  const stopped = await db
+    .select({ d: walletDeposits, orgName: organizations.name })
+    .from(walletDeposits)
+    .innerJoin(organizations, eq(organizations.id, walletDeposits.orgId))
+    .where(eq(walletDeposits.status, 'blocked'))
+    .orderBy(desc(walletDeposits.createdAt))
+    .limit(200);
   const isRefused = (w: HeldDepositWire) => w.seen.includes('review_refused');
   return {
     ok: true,
     // Ready to decide first; what waits for a fact comes after.
     open: all.filter((w) => !isRefused(w)).sort((a, b) => Number(a.missing.length > 0) - Number(b.missing.length > 0)),
     refused: all.filter(isRefused),
+    blocked: stopped.map(({ d, orgName }) => {
+      const screening = d.screening as KytScreening;
+      return { id: d.id, org: orgName, amount: amountOf(d.asset, d.amountMinor), arrivedAt: (d.arrivedAt ?? d.createdAt).toISOString(), digest: d.suiDigest, from: { chain: d.originChain ?? 'SUI', address: d.originAddress }, screening: { provider: screening.provider, detail: screening.detail ?? null, at: screening.screenedAt } };
+    }),
     decided: lately.map(({ e, orgName }) => ({ ...decisionOf(e), id: e.id, org: orgName, amount: String((e.detail as { amount?: unknown } | null)?.amount ?? '') })),
   };
 }
@@ -202,7 +216,7 @@ export async function decideHeldDepositForStaff(
   if ('ok' in deps) return fail(503, 'business_unreadable', 'This business could not be read just now, so nothing was decided. Try again.');
   const row = await store.getDeposit(deps.db, deps.orgId, input.depositId);
   if (!row) return fail(404, 'not_found', 'That deposit was not found.');
-  if (row.status !== 'held') return fail(409, 'already_decided', row.status === 'blocked' ? 'Screening blocked this deposit. It cannot be released.' : 'This money is already released.');
+  if (row.status !== 'held') return fail(409, 'already_decided', row.status === 'blocked' ? 'Screening blocked this deposit. It cannot be released.' : row.status === 'returned' ? 'The business already sent this money back.' : 'This money is already released.');
   const held = row.holdReasons as HoldReason[];
   if (forPerson(held).length === 0) return fail(409, 'not_for_review', `This one is not waiting for a person. ${missingWords(held).join(' ')}`);
   // A hold that was not on their screen: someone else refused it, or something new turned up.

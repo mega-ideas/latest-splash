@@ -64,7 +64,15 @@ export type SigningPurpose =
   /** Sky, 20 Dec 2026: the wallet sells a kept coin (suiUSDe) for USDC on DeepBook, at the minimum an owner accepted. */
   | 'held_conversion'
   /** BSC build spec section 5: a supplier paid on BNB Chain; the wallet pays the NEAR Intents quote's Sui deposit address, kind WALLET. */
-  | 'near_bsc_payout';
+  | 'near_bsc_payout'
+  /** Saved wallets (0106): the business's own USDC, to its own saved and proven wallet on Sui. */
+  | 'own_wallet_withdrawal'
+  /** Saved wallets (0106): a held deposit sent back to the wallet it came from. */
+  | 'deposit_return'
+  /** Any one owner stops the account with their own passkey (`freeze_account`, 0107). Moves no money. */
+  | 'freeze_account'
+  /** Lift an owner's stop: the wallet once there is one, any owner before that (`unfreeze_account`, 0107). */
+  | 'unfreeze_account';
 
 export type SigningStatus = 'collecting' | 'submitting' | 'unknown' | 'executed' | 'failed' | 'expired' | 'cancelled';
 
@@ -307,6 +315,19 @@ export async function readSigningRequest(db: DrizzleDb, orgId: string, id: strin
     .limit(1);
   if (rows.length === 0) return null;
   return toRequest(rows[0], await signersOf(db, id));
+}
+
+/** The newest request of this org made for one thing (its dedupe key), whatever became of it. */
+export async function signingRequestFor(db: DrizzleDb, orgId: string, purpose: SigningPurpose, dedupeKey: string): Promise<StoredRequest | null> {
+  const rows = await db
+    .select()
+    .from(walletSigningRequests)
+    .where(and(eq(walletSigningRequests.orgId, orgId), eq(walletSigningRequests.purpose, purpose), eq(walletSigningRequests.dedupeKey, dedupeKey)))
+    // One that may have moved money first, then the newest: two can share an instant.
+    .orderBy(sql`(${walletSigningRequests.status} in ('executed', 'submitting', 'unknown')) desc`, sql`${walletSigningRequests.createdAt} desc`)
+    .limit(1);
+  if (rows.length === 0) return null;
+  return toRequest(rows[0], await signersOf(db, rows[0].id));
 }
 
 /** This org's requests, newest first. */

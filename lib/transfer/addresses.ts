@@ -125,7 +125,7 @@ export function checkBankAccountNumber(raw: string): AddressCheck {
   const value = cleanPaste(raw);
   if (value === '') return fail('empty', 'Enter the account number.');
   if (/^0x[0-9a-fA-F]{20,64}$/.test(value)) {
-    return fail('sui_address_for_bank', 'That is a wallet address, not a bank account number. To pay a wallet, choose "A Sui wallet address".');
+    return fail('sui_address_for_bank', 'That is a wallet address, not a bank account number. To pay a wallet, choose "A wallet address".');
   }
   if (!BANK_ACCOUNT_LIKE.test(value)) return fail('bad_bank_account', 'An account number is digits only (dashes are fine), 6 to 34 characters.');
   const digits = value.replace(/-/g, '');

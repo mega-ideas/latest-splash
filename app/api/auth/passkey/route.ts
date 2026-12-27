@@ -8,6 +8,7 @@ import {
   PasskeyError,
   enrolPasskey,
   findCredential,
+  notePasskeyBackup,
   relyingPartyId,
   revokePasskey,
 } from '@/lib/auth/passkey';
@@ -19,6 +20,7 @@ import { readJsonBody } from '@/lib/server/http';
  *
  * GET  — what this account has on this origin, and the rpId to enrol against.
  * POST — record a newly created credential's public key.
+ * PATCH — what the device now says about where the passkey is kept.
  * DELETE — retire it.
  *
  * The POST body carries a public key the browser has just been given by the
@@ -36,11 +38,14 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 const enrolSchema = z.object({
-  /** WebAuthn credential id, base64url, as returned by the authenticator. */
+  /** The passkey's own name here: its Sui address, as the enrolment screen sends it. Not the browser's passkey id. */
   credentialId: z.string().trim().min(1).max(512),
   /** 33-byte compressed secp256r1 point, base64. Validated in lib/auth/passkey. */
   publicKey: z.string().trim().min(1).max(256),
+  /** What the device says about where the passkey is kept (lib/auth/passkey-backup.ts). */
+  backup: z.enum(['synced', 'this_device']).nullish(),
 });
+const backupSchema = z.object({ backup: z.enum(['synced', 'this_device']) });
 
 async function db() {
   const { getDb } = await import('@/lib/db/client');
@@ -84,6 +89,7 @@ export async function GET() {
         ? {
             id: credential.id,
             suiAddress: credential.suiAddress,
+            backup: credential.backup ?? null,
             // The public key is not returned. Nothing client-side needs it —
             // verification happens here — and it is the value the design
             // depends on retaining.
@@ -116,6 +122,7 @@ export async function POST(request: Request) {
       credentialId: parsed.data.credentialId,
       publicKey: parsed.data.publicKey,
       rpId: relyingPartyId(),
+      backup: parsed.data.backup,
     });
     return NextResponse.json(
       { enrolled: true, suiAddress: credential.suiAddress, rpId: credential.rpId },
@@ -127,6 +134,22 @@ export async function POST(request: Request) {
     }
     throw error;
   }
+}
+
+export async function PATCH(request: Request) {
+  const auth = await requireCustomerSession();
+  if (auth.response) return auth.response;
+  if (!process.env.DATABASE_URL) {
+    return NextResponse.json({ error: 'Passkey storage is not configured on this deployment' }, { status: 503 });
+  }
+  const parsed = backupSchema.safeParse(await readJsonBody(request));
+  if (!parsed.success) return NextResponse.json({ error: 'Say where the passkey is kept' }, { status: 400 });
+  const database = await db();
+  const userId = await sessionUserId(auth.session.email);
+  const credential = userId ? await findCredential(database, { userId, rpId: relyingPartyId() }) : null;
+  if (!credential) return NextResponse.json({ error: 'No passkey is set up.' }, { status: 404 });
+  await notePasskeyBackup(database, credential.id, parsed.data.backup);
+  return NextResponse.json({ backup: parsed.data.backup }, { headers: { 'Cache-Control': 'no-store' } });
 }
 
 export async function DELETE() {

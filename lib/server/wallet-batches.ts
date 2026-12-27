@@ -76,6 +76,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { and, asc, desc, eq, gte, inArray } from 'drizzle-orm';
 import { isValidSuiAddress, normalizeSuiAddress } from '@mysten/sui/utils';
 
+import { typedAsName } from '../business-name.ts';
 import { kybCases, organizations, suppliers, walletBatches, walletBatchRows, walletSigningRequests, walletTransfers } from '../db/schema.ts';
 import { BATCH_MAX_PAYMENTS, PROBLEM_TEXT, problemsOf, type SheetRow } from '../batch/sheet.ts';
 import { FEE_CEILING_BPS, BPS_DENOM } from '../fees/schedule.ts';
@@ -140,8 +141,8 @@ export type BatchDeps = TransferDeps & {
 /** Where a row is paid: in the owners' one Sui transaction, or as its own payment linked to the batch. */
 export type BatchRail = 'batch' | 'single';
 
-/** The bank-payout words the dashboard already uses (components/recipients, the landing's fee table). */
-export const BANK_ROW_CLOSED_TEXT = 'Bank payouts in pesos and rupiah open in Q1 2027, so this row cannot be paid yet. Remove it, or pay this supplier another way.';
+/** Names no currency: which ones open first is said in one place only (lib/server/help-facts.ts). */
+export const BANK_ROW_CLOSED_TEXT = 'Bank payouts open in Q1 2027, so this row cannot be paid yet. Remove it, or pay this supplier another way.';
 
 export type RowReview = {
   line: number;
@@ -335,7 +336,7 @@ async function payeeFromCell(deps: BatchDeps, saved: Saved[], cell: string): Pro
     if (accounts.length > 1) return { ok: false, code: 'ambiguous_recipient', error: 'More than one saved bank account has this name. Name the account by its label instead.' };
   }
   if (cell.trim().length >= 3) {
-    const found = (await deps.searchBusinesses(cell.trim().slice(0, 80))).filter((b) => b.id !== deps.orgId && same(b.name, cell));
+    const found = (await deps.searchBusinesses(cell.trim().slice(0, 80))).filter((b) => b.id !== deps.orgId && (same(b.name, cell) || typedAsName(cell)));
     if (found.length === 1) return { ok: true, payee: { kind: 'splash_business', businessId: found[0].id }, byName: true, saved: null };
   }
   return { ok: false, code: 'recipient_not_found', error: 'No saved recipient or Splashz business has this name. A batch pays only recipients you have saved: add it in Recipients first.' };

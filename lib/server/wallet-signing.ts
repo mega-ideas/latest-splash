@@ -140,6 +140,8 @@ export type SigningDeps = {
    */
   beforeSign?: (request: StoredRequest) => Promise<{ code: string; error: string } | null>;
   now?: () => Date;
+  /** Waits before a digest is read once more (tests pass their own). Default: a real wait. */
+  pause?: (ms: number) => Promise<void>;
   /** Override of WALLET_SPONSOR_DAILY_BUDGET_MIST (tests). */
   sponsorDailyBudgetMist?: bigint;
   /**
@@ -248,6 +250,8 @@ export function assertPurposeShape(purpose: SigningPurpose, d: WalletTxDescripti
     throw new WalletTxRefused(`this transaction is not a ${purpose.replace(/_/g, ' ')}: ${why}`, 'wrong_shape');
   };
   const sameSet = (a: string[], b: string[]) => [...a].sort().join() === [...b].sort().join();
+  // A payment made up from the wallet's coins (the describer's strict reader) is a single plain payment, never any other request.
+  if (purpose !== 'wallet_payment' && d.actions.some((x) => x.type === 'withdraw' && x.fromCoins !== undefined)) bad('it gathers the wallet’s coins, which only a single payment does');
   switch (purpose) {
     case 'open_business_account': {
       // One command, nothing else: the sender opens an account it will own,
@@ -284,6 +288,8 @@ export function assertPurposeShape(purpose: SigningPurpose, d: WalletTxDescripti
     case 'rotate_wallet':
     case 'confirm_wallet_rotation':
     case 'cancel_wallet_rotation':
+    case 'freeze_account':
+    case 'unfreeze_account':
       if (shape !== purpose) bad(shape);
       return;
     case 'wallet_membership':
@@ -386,6 +392,23 @@ export function assertPurposeShape(purpose: SigningPurpose, d: WalletTxDescripti
       const s = d.actions[1] as Extract<WalletAction, { type: 'send_funds' }>;
       if (!context.recipient || s.recipient !== normalizeSuiAddress(context.recipient)) bad("the transfer is not to the business's partner deposit address");
       if (context.amountMinor === undefined || s.amountMinor === null || BigInt(s.amountMinor) !== context.amountMinor) bad('the transfer is not the test amount');
+      return;
+    }
+    case 'own_wallet_withdrawal':
+    case 'deposit_return': {
+      // Saved wallets (0106): the business's own USDC to one address, of
+      // exactly the amount the server named: its saved wallet, or the wallet a
+      // held deposit came from. Coins may be gathered first; what is not sent
+      // goes back to the wallet itself and nowhere else.
+      const recipient = normalizeSuiAddress(context.recipient ?? bad('no destination was named'));
+      if (recipient === d.sender) bad('it pays the business wallet itself');
+      if (!d.actions.every((x) => x.type === 'send_funds' || x.type === 'split_balance' || x.type === 'discard_empty_balance' || FUNDS_GATHERING.has(x.type))) bad(shape);
+      const sends = d.actions.filter((x) => x.type === 'send_funds') as Array<Extract<WalletAction, { type: 'send_funds' }>>;
+      const out = sends.filter((s) => s.recipient !== d.sender);
+      if (out.length !== 1 || sends.length > 2) bad('it is not one transfer to one address');
+      if (out[0].recipient !== recipient) bad('the transfer is not to the address the server named');
+      if (d.actions.filter((x) => x.type === 'split_balance').length > 1) bad('it takes the money apart more than once');
+      if (context.amountMinor === undefined || out[0].amountMinor === null || BigInt(out[0].amountMinor) !== context.amountMinor) bad('the transfer is not the amount the server named');
       return;
     }
     case 'spend_policy': {
@@ -498,7 +521,7 @@ function assertGasless(d: WalletTxDescription) {
 
 /** What a request's bytes are decoded against: the org's ids, plus any existing intent read when it opened. */
 function expectationsFor(request: StoredRequest, expect: WalletTxExpectations): WalletTxExpectations {
-  const summary = request.summary as { openIntent?: OpenIntentExpectation; spend?: WalletTxExpectations['spend']; billing?: WalletTxExpectations['billing']; staffPay?: WalletTxExpectations['staffPay']; deepbookSwap?: DeepbookSwapExpectation } | null;
+  const summary = request.summary as { openIntent?: OpenIntentExpectation; spend?: WalletTxExpectations['spend']; billing?: WalletTxExpectations['billing']; staffPay?: WalletTxExpectations['staffPay']; deepbookSwap?: DeepbookSwapExpectation; usdcCoins?: string[] } | null;
   return {
     ...expect,
     ...(summary?.openIntent ? { openIntent: summary.openIntent } : {}),
@@ -507,6 +530,8 @@ function expectationsFor(request: StoredRequest, expect: WalletTxExpectations): 
     ...(summary?.staffPay ? { staffPay: summary.staffPay } : {}),
     // A conversion is decoded against the swap that was accepted, and only for that purpose.
     ...(request.purpose === 'held_conversion' && summary?.deepbookSwap ? { deepbookSwap: summary.deepbookSwap } : {}),
+    // The coins a payment may gather, as the server read them when it opened.
+    ...(request.purpose === 'wallet_payment' && summary?.usdcCoins ? { usdcCoins: summary.usdcCoins } : {}),
   };
 }
 
@@ -696,6 +721,8 @@ export async function openSigningRequest(
     billingTerms?: ShapeContext['billing'];
     /** For a conversion (purpose held_conversion): the one DeepBook swap the bytes must be. */
     conversion?: DeepbookSwapExpectation;
+    /** For a payment made up from the wallet's coins: their ids, as the server listed them from the chain by owner and coin type. */
+    usdcCoins?: string[];
     /** Opened by `onExecuted` once this request executes. Keys and weights only. */
     nextStep?: unknown;
     /** The plain-words summary the requester confirmed; stored with the request and shown to every signer. */
@@ -735,6 +762,7 @@ export async function openSigningRequest(
     ...(input.billing ? { billing: input.billing } : {}),
     ...(input.staffPay ? { staffPay: input.staffPay } : {}),
     ...(input.purpose === 'held_conversion' && input.conversion ? { deepbookSwap: input.conversion } : {}),
+    ...(input.purpose === 'wallet_payment' && input.usdcCoins ? { usdcCoins: input.usdcCoins } : {}),
   };
   // A conversion is read only as the swap an owner accepted, and that swap is never read for any other purpose.
   if ((input.purpose === 'held_conversion') !== Boolean(input.conversion)) {
@@ -768,7 +796,8 @@ export async function openSigningRequest(
     throw error;
   }
 
-  if (input.gasMode === 'sponsored') {
+  // An owner's stop is an emergency brake: a spent allowance never keeps it from being pulled.
+  if (input.gasMode === 'sponsored' && input.purpose !== 'freeze_account') {
     const used = await sponsoredBudgetSince(deps.db, input.orgId, new Date(now.getTime() - 24 * 60 * 60 * 1000));
     const daily = deps.sponsorDailyBudgetMist ?? WALLET_SPONSOR_DAILY_BUDGET_MIST;
     if (used + BigInt(description.gas.budget) > daily) {
@@ -784,7 +813,15 @@ export async function openSigningRequest(
     }
   }
 
-  const simulated = await deps.chain.simulate(input.transactionBytes);
+  let simulated: Awaited<ReturnType<WalletChain['simulate']>>;
+  try {
+    simulated = await deps.chain.simulate(input.transactionBytes);
+  } catch (error) {
+    // Another payment took one of the coins between reading them and now.
+    if (namesCoins(description) && moneyTaken(error)) return fail(409, 'money_used', MONEY_TAKEN_WORDS);
+    throw error;
+  }
+  if (!simulated.success && namesCoins(description) && moneyTaken(simulated.error)) return fail(409, 'money_used', MONEY_TAKEN_WORDS);
   if (!simulated.success) {
     const split = input.purpose === 'wallet_batch' ? ' A batch this large may be more than one transaction can carry: split it into smaller batches.' : '';
     return fail(422, 'simulation_failed', `the transaction would fail on chain, so nobody is asked to sign it: ${simulated.error ?? 'the dry run failed'}.${split}`);
@@ -820,6 +857,7 @@ export async function openSigningRequest(
       ...(input.billing ? { billing: input.billing } : {}),
       ...(input.staffPay ? { staffPay: input.staffPay } : {}),
       ...(input.conversion ? { deepbookSwap: input.conversion } : {}),
+      ...(input.purpose === 'wallet_payment' && input.usdcCoins ? { usdcCoins: input.usdcCoins } : {}),
       ...(input.summaryText ? { summaryText: input.summaryText } : {}),
     },
     nextStep: input.nextStep ?? null,
@@ -980,20 +1018,23 @@ async function submitWhenReady(deps: SigningDeps, request: StoredRequest, now: D
   }
 
   const signatures = [walletSignature];
+  let coins = false;
   try {
     const description = describeWalletTransaction(bytes, expectationsFor(request, deps.expect));
+    coins = namesCoins(description);
     if (request.gasMode === 'sponsored') {
       if (!deps.sponsor) throw new SponsorRefused('no gas sponsor is configured', 'no_sponsor');
       assertSponsorable(description, { sponsor: deps.sponsor.address, senders: [request.senderAddress] });
     }
     const simulated = await deps.chain.simulate(bytes);
     if (!simulated.success) {
-      await close('failed', { error: `the transaction would fail on chain now: ${simulated.error ?? 'the dry run failed'}` });
+      await close('failed', { error: coins && moneyTaken(simulated.error) ? MONEY_TAKEN_WORDS : `the transaction would fail on chain now: ${simulated.error ?? 'the dry run failed'}` });
       return;
     }
     if (request.gasMode === 'sponsored') signatures.push(await (deps.sponsor as WalletSponsor).sign(bytes));
   } catch (error) {
-    await close('failed', { error: error instanceof Error ? error.message : 'the transaction could not be prepared' });
+    // Nothing has been sent at this point. When another payment took one of the coins since this was opened, the bytes can never land.
+    await close('failed', { error: coins && moneyTaken(error) ? MONEY_TAKEN_WORDS : error instanceof Error ? error.message : 'the transaction could not be prepared' });
     return;
   }
 
@@ -1009,7 +1050,18 @@ async function submitWhenReady(deps: SigningDeps, request: StoredRequest, now: D
     // not seen them, the outcome is unknown, not failed. The request keeps
     // its digest and dedupe key, and the cron reads the digest until it is
     // final (reconcileSigningRequestsForStaff).
-    result = deps.chain.read ? await deps.chain.read(request.txDigest).catch(() => null) : null;
+    const seen = async () => (deps.chain.read ? deps.chain.read(request.txDigest).catch(() => null) : null);
+    result = await seen();
+    if (!result && coins && moneyTaken(error)) {
+      // A coin these bytes name was used in the moment before they were sent: they can never land. The one other reader of that
+      // coin could be this very transaction, landed and not yet indexed, so the digest is asked for once more before saying so.
+      await (deps.pause ?? ((ms) => new Promise<void>((done) => setTimeout(done, ms))))(TAKEN_RECHECK_MS);
+      result = await seen();
+      if (!result) {
+        await close('failed', { error: MONEY_TAKEN_WORDS });
+        return;
+      }
+    }
     if (!result && isDefiniteRejection(error)) {
       // The network refused these bytes and signatures outright (a signature
       // or validation error, not a timeout): the same bytes can never land, so
@@ -1036,6 +1088,33 @@ export function executeErrorText(error: unknown): string {
   const raw = error instanceof Error ? error.message : typeof error === 'string' ? error : 'the network did not answer';
   const text = raw.replace(/[a-z][a-z0-9+.-]*:\/\/\S*/gi, '[address]').replace(/\s+/g, ' ').trim();
   return text.length > 300 ? `${text.slice(0, 300)}…` : text || 'the network did not answer';
+}
+
+/** What a request closes with when another transaction used one of the coins it names. */
+export const MONEY_TAKEN_WORDS = 'Another payment used this money first. Nothing was sent. Start it again.';
+
+/** How long to wait before a digest is read once more, when the network says a coin was already used. */
+const TAKEN_RECHECK_MS = 2_000;
+
+/** Whether the bytes name coin objects of the sender's, each at one version: only then can another transaction use one of them first. */
+const namesCoins = (d: WalletTxDescription): boolean => d.actions.some((x) => x.type === 'coin_to_balance' || x.type === 'merge_coins' || (x.type === 'withdraw' && x.fromCoins !== undefined));
+
+/**
+ * Whether the network says a coin the bytes name is no longer the one they
+ * name: another transaction changed it, used it up, or holds it. A coin's
+ * version is part of the bytes, so the same bytes can never be accepted again.
+ * An answer that never came (a timeout, a dropped connection) is never this,
+ * whatever else its message mentions: its outcome stays unknown.
+ *
+ * These are the texts of Sui's ObjectVersionUnavailableForConsumption,
+ * ObjectNotFound (a coin merged into another is gone), and object lock
+ * conflict. The first says "unavailable", which isDefiniteRejection reads as a
+ * gateway error, so this is asked before it.
+ */
+export function moneyTaken(error: unknown): boolean {
+  const text = error instanceof Error ? `${error.name} ${error.message}` : String(error ?? '');
+  if (/time(d)? ?out|abort|ECONN|ENOTFOUND|EAI_AGAIN|socket|fetch failed|network ?error|deadline/i.test(text)) return false;
+  return /(unavailable|not available) for consumption|UnavailableForConsumption|could not find the referenced object|ObjectNotFound|already locked by a different transaction|reserved for another transaction|equivocated until|ObjectLockConflict/i.test(text);
 }
 
 /**

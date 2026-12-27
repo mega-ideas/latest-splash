@@ -10,7 +10,7 @@ import {
   sweepAccountEnabled,
 } from '@/lib/server/custody-phase';
 import { readJsonBody } from '@/lib/server/http';
-import { refuseOutsideLaunchScope } from '@/lib/server/launch-scope';
+import { refuseOutsideLaunchScope, refuseRecipientKindInScope } from '@/lib/server/launch-scope';
 import { RATE_LIMITS, enforceRateLimit } from '@/lib/server/rate-limit';
 import { buildRecipient, type RecipientRecord, type RecipientTier } from '@/lib/server/operations';
 import { listRecipientsFor, persistRecipient } from '@/lib/server/recipients-store';
@@ -66,6 +66,8 @@ export async function POST(request: Request) {
   if (body.deliveryKind !== undefined && body.deliveryKind !== 'BANK') {
     const route = await recipientRoute(request);
     if (!route.ok) return route.response;
+    const closed = refuseRecipientKindInScope(body.deliveryKind);
+    if (closed) return closed;
     const result = await createWalletRecipient(walletRecipientDeps(route.db, route.orgId), { body, requestedBy: route.authority.userId, requestedRole: route.authority.role });
     if (!result.ok) return NextResponse.json({ error: result.error, code: result.code }, { status: result.status, headers: NO_STORE });
     return NextResponse.json({ ...result.recipient, screening: result.screening }, { status: 201, headers: NO_STORE });

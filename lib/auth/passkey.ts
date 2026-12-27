@@ -5,6 +5,7 @@ import type { PgDatabase } from 'drizzle-orm/pg-core';
 
 import { passkeyCredentials } from '../db/schema.ts';
 import type * as schemaModule from '../db/schema.ts';
+import type { PasskeyBackup } from '../security/status.ts';
 
 /**
  * Passkey authority: enrolment, lookup, and verification of a signed approval.
@@ -53,6 +54,8 @@ export type EnrolledCredential = {
   publicKey: string;
   suiAddress: string;
   rpId: string;
+  /** Kept in their Google, Apple or password manager account, or on one device only. Null until the device said. */
+  backup?: PasskeyBackup | null;
 };
 
 /**
@@ -121,10 +124,14 @@ export async function suiAddressForPasskey(publicKeyB64: string): Promise<string
  * nothing and is refused, because "which key approved this" must have exactly
  * one answer. Enrolling on a different origin is a different credential and is
  * allowed.
+ *
+ * A passkey this person removed and now restores is the same key, so its own
+ * row is made active again: everything recorded against it (an approval, the
+ * receiving account it opened) still names it.
  */
 export async function enrolPasskey(
   db: DrizzleDb,
-  input: { userId: string; credentialId: string; publicKey: string; rpId: string },
+  input: { userId: string; credentialId: string; publicKey: string; rpId: string; backup?: PasskeyBackup | null },
 ): Promise<EnrolledCredential> {
   const suiAddress = await suiAddressForPasskey(input.publicKey);
 
@@ -143,6 +150,19 @@ export async function enrolPasskey(
     throw new PasskeyError('this account already has a passkey for this origin', 'already_enrolled');
   }
 
+  const [known] = await db
+    .select()
+    .from(passkeyCredentials)
+    .where(eq(passkeyCredentials.credentialId, input.credentialId))
+    .limit(1);
+  if (known) {
+    if (known.userId !== input.userId || known.rpId !== input.rpId || known.publicKey !== input.publicKey) {
+      throw new PasskeyError('That passkey is already used by another Splashz account. Pick another one, or set up a new passkey.', 'passkey_in_use');
+    }
+    await db.update(passkeyCredentials).set({ revokedAt: null, updatedAt: new Date(), ...seenBackup(input.backup) }).where(eq(passkeyCredentials.id, known.id));
+    return { id: known.id, userId: known.userId, credentialId: known.credentialId, publicKey: known.publicKey, suiAddress: known.suiAddress, rpId: known.rpId };
+  }
+
   // Unique per enrolment, not per (user, origin). Revocation is a tombstone,
   // so a deterministic id would collide with the retired row the moment
   // someone re-enrolled on the same origin — locking them out of the very
@@ -157,6 +177,7 @@ export async function enrolPasskey(
     publicKey: input.publicKey,
     suiAddress,
     rpId: input.rpId,
+    ...seenBackup(input.backup),
   });
 
   return { id, userId: input.userId, credentialId: input.credentialId, publicKey: input.publicKey, suiAddress, rpId: input.rpId };
@@ -187,8 +208,16 @@ export async function findCredential(
         publicKey: row.publicKey,
         suiAddress: row.suiAddress,
         rpId: row.rpId,
+        backup: row.backup,
       }
     : null;
+}
+
+const seenBackup = (backup: PasskeyBackup | null | undefined) => (backup ? { backup, backupSeenAt: new Date() } : {});
+
+/** What the device last said about whether this passkey is kept in the person's account. Words a reminder, gates nothing. */
+export async function notePasskeyBackup(db: DrizzleDb, id: string, backup: PasskeyBackup): Promise<void> {
+  await db.update(passkeyCredentials).set({ ...seenBackup(backup), updatedAt: new Date() }).where(eq(passkeyCredentials.id, id));
 }
 
 /** Retire a credential. A tombstone, so anchored approvals keep their referent. */

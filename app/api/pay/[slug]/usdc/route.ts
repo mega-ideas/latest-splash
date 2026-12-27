@@ -1,6 +1,5 @@
 import { NextResponse } from 'next/server';
 
-import { relyingPartyId } from '@/lib/auth/passkey';
 import { RATE_LIMITS, clientIp, enforceRateLimit } from '@/lib/server/rate-limit';
 import { checkInvoiceUsdcPayment, invoiceUsdcBySlug } from '@/lib/server/usdc-invoice-payments';
 
@@ -29,7 +28,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
   const row = await invoiceUsdcBySlug(db, slug);
   if (!row) return NextResponse.json({ error: 'Payment request not found' }, { status: 404 });
 
-  const result = await checkInvoiceUsdcPayment(db, row, { rpId: relyingPartyId() });
+  const result = await checkInvoiceUsdcPayment(db, row);
   const body = result.status === 'NOT_SEEN' ? { ...result, expectedMinor: result.expectedMinor.toString() } : result;
   return NextResponse.json(body, { headers: { 'Cache-Control': 'no-store' } });
 }

@@ -55,10 +55,11 @@
  */
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 
-import { and, desc, eq, gte, inArray, isNull, sql } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, isNull, ne, sql } from 'drizzle-orm';
 import { normalizeSuiAddress } from '@mysten/sui/utils';
 
 import {
+  fundingSources,
   memberships,
   organizations,
   passkeyCredentials,
@@ -207,8 +208,9 @@ export function crossChainSplashRefusal(source: WalletRecipientDeps['splashCross
  * Whether `address` is the business's own: its wallet (the deposit
  * watcher's, a withdrawal's, a signing request's sender), or a member's
  * passkey or zkLogin address (a signer, a consent, a credential, an
- * identity). A member's own wallet saved as a "supplier" is how an insider
- * would pay themselves.
+ * identity), or a Sui wallet the business saved as its own (0106). A
+ * member's own wallet saved as a "supplier" is how an insider would pay
+ * themselves.
  */
 export async function isOwnAddress(db: DrizzleDb, orgId: string, address: string): Promise<boolean> {
   const a = normalizeSuiAddress(address);
@@ -220,6 +222,7 @@ export async function isOwnAddress(db: DrizzleDb, orgId: string, address: string
     () => hit(db.select({ x: walletSigningSigners.requestId }).from(walletSigningSigners).where(and(eq(walletSigningSigners.orgId, orgId), eq(walletSigningSigners.address, a))).limit(1)),
     () => hit(db.select({ x: walletSingleSignerConsents.userId }).from(walletSingleSignerConsents).where(and(eq(walletSingleSignerConsents.orgId, orgId), eq(walletSingleSignerConsents.walletAddress, a))).limit(1)),
     () => hit(db.select({ x: walletIdentities.id }).from(walletIdentities).where(and(eq(walletIdentities.orgId, orgId), eq(walletIdentities.suiAddress, a))).limit(1)),
+    () => hit(db.select({ x: fundingSources.id }).from(fundingSources).where(and(eq(fundingSources.orgId, orgId), eq(fundingSources.kind, 'wallet'), eq(fundingSources.chain, 'SUI'), eq(fundingSources.address, a), ne(fundingSources.status, 'revoked'))).limit(1)),
     () =>
       hit(
         db

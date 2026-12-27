@@ -50,6 +50,14 @@ export type OperatorAlert =
       detail: unknown;
     }
   | {
+      /** A business wallet signed a transaction Splashz has no record of (lib/server/wallet-watch.ts). */
+      kind: 'wallet_unknown_send';
+      severity: 'critical';
+      orgId: string;
+      wallet: string;
+      digest: string;
+    }
+  | {
       /** A configured governance id (SPLASH_UPGRADE_WRAPPER_ID or
        *  SPLASH_COMPLIANCE_CONFIG_ID) does not resolve on chain to the
        *  canonical object of the canonical type, or the object could not be
@@ -95,6 +103,16 @@ export type OperatorAlert =
       detail: string;
       suiDigest: string | null;
       deliveryTxHash: string | null;
+    }
+  | {
+      /** Held money was sent back by the owners, and screening blocked its sender while the last signature
+       *  was on its way (lib/server/deposit-returns.ts). It cannot be called back: staff report it. */
+      kind: 'blocked_deposit_returned';
+      severity: 'critical';
+      orgId: string;
+      depositId: string;
+      amountMinor: string;
+      digest: string | null;
     }
   | {
       /** Who can use the staff console changed, or someone used the shared login (lib/server/staff-accounts.ts).

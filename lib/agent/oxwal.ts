@@ -5,12 +5,15 @@ import { copilotModel } from '../ai/model.ts';
 import { findSavedRecipient, listSavedRecipients } from './recipient-tools.ts';
 import { prepareBeneficiaryFromInvoice } from './invoice-intake.ts';
 import { liveHandoffDeps, prepareUsdcHandoff, usdcHandoffFor, type UsdcHandoff } from './usdc-handoff.ts';
+import { isAsking, matchHelp } from './help-match.ts';
+import { HELP, type HelpEntry, type HelpFacts } from '../../content/help.ts';
+import { BRAND } from '../../content/brand.ts';
+import { helpFacts, NO_SPLASH_BALANCE } from '../server/help-facts.ts';
 import {
   assertZekeLane,
   classifyLaneIntent,
   laneRefusalText,
   treasuryCustodyRefusal,
-  treasuryRedemptionText,
   ZekeLaneRefusal,
   assertZekeKindInScope,
   launchScopeRefusal,
@@ -43,7 +46,7 @@ import {
   TRUTHFUL_SPANS,
   type ClaimPattern,
 } from './zeke-claim-patterns.ts';
-import { gaslessEnabled, laneAccess } from '../payments/stablecoin-lane.ts';
+import { laneAccess } from '../payments/stablecoin-lane.ts';
 import { kindInScope, launchScope } from '../server/launch-scope.ts';
 import type { KybLifecycleState } from '../compliance/kyb-state.ts';
 import {
@@ -52,11 +55,9 @@ import {
   rememberAssistantName,
 } from './assistant-name.ts';
 import { estimateNettingSavedUsd, getUsdCorridorByCurrency } from '../fx/corridors.ts';
-import { formatRate, kindPrice, pricingLine, PRICING_FOOTNOTE } from '../fees/copy.ts';
-import { lastPublishedFees, quoteFeeState } from '../fees/fee-config.ts';
+import { quoteFeeState } from '../fees/fee-config.ts';
 import { buildFeeQuote } from '../fees/quote.ts';
 import { BANK_DESTINATION, destinationKind } from '../fees/destination.ts';
-import { FEE_CEILING_BPS } from '../fees/schedule.ts';
 import { getUsdyNetApyPct } from '../server/usdy.ts';
 import { checkMinimumSettlement } from '../policy/limits.ts';
 import { InMemoryProposalStore } from '../queue/proposal-state.ts';
@@ -143,6 +144,9 @@ export type OxwalAgentEvent =
    *  arrives as a delta: the money-moving limit, the read-only limit, or the
    *  first-recipient nudge. Machine-readable, so a surface can style it. */
   | { type: 'notice'; notice: ZekeNoticeKind }
+  /** A card under an answer: the page it is about, and a support ticket filled in
+   *  for the person to send. Zeke never sends one. */
+  | { type: 'help'; link?: { href: string; label: string }; support?: { subject: string; message: string } }
   | { type: 'done'; source: OxwalAnswerSource };
 
 export type CounterpartyRecord = {
@@ -227,13 +231,21 @@ function namedPrompt(assistantName: string): string {
  * so it overrides the prompt's lines about what verification unlocks: in a
  * USDC-only launch, verification raises USDC limits and unlocks nothing else.
  */
+/**
+ * The sheet as the model reads it (content/help.ts, filled with the facts in
+ * lib/server/help-facts.ts). An entry nobody has decided says so, and only so.
+ */
+export function helpSheet(facts: HelpFacts): string {
+  return [
+    'HELP SHEET (the only source for answers about Splashz). Support: ' + facts.supportEmail,
+    ...HELP.map((entry) => `Q: ${entry.q.en[0]}\nA${entry.status === 'undecided' ? ' (NOT SETTLED)' : ''}: ${entry.answer(facts)}`),
+  ].join('\n\n');
+}
+
 const STABLECOIN_SCOPE_PROMPT = [
   'This deployment is open for USDC on Sui only. USD in, local-currency payouts, USD-to-local conversion, payout runs, netting and Treasury are not open, and verifying a business does not open them: it only raises the USDC limits.',
-  'Do not offer to draft a payment, transfer, FX conversion, treasury move or netting settlement. Offer a USDC transfer to a saved wallet recipient (prepareUsdcTransfer) or an x402 payment instead.',
+  'Do not offer to draft a payment, transfer, FX conversion, treasury move or netting settlement. Paying many people at once from a sheet and x402 payments are not open either: say so, point to Send for one payment at a time, and never ask for a sheet. Offer a USDC transfer to a saved wallet recipient (prepareUsdcTransfer) instead.',
 ].join('\n');
-
-/** A scripted answer that has a USDC-only version for this launch. */
-const scoped = (full: string, stablecoin: string) => () => (launchScope() === 'stablecoin' ? stablecoin : full);
 
 export const OXWAL_SYSTEM_PROMPT = [
   'You are Zeke, an agentic finance command layer for Splashz.',
@@ -272,6 +284,13 @@ export const OXWAL_SYSTEM_PROMPT = [
   'Always populate explain.evidence with every datum used, marking trust accurately.',
   'Never invent a rate, balance, counterparty, invoice, liquidity figure, or netting figure.',
   'State confidence honestly. A proposal\'s explain.confidence is null when nothing measured it: never put a number on it, and if asked, say it was not measured.',
+  // Questions about Splashz (the help sheet below the rules).
+  'Answer questions about Splashz only from the HELP SHEET. If the answer is not on it, say you do not know and offer Support. Never fill a gap from your own knowledge: not a fee, a limit, a network, a country, a date or a licence.',
+  'An entry marked NOT SETTLED is not decided: say it is not settled yet and offer Support. Never state or guess an answer for it.',
+  'Answer in the language the person writes in. Keep every figure exactly as the sheet writes it.',
+  'For the reader\'s own company check, send them to Account setup (Settings → KYB).',
+  'Give no tax, legal or investment advice. Say that you cannot, and suggest an accountant, a lawyer or a qualified adviser.',
+  'When a person asks for a human, or you cannot help, say they can send Support a ticket. You never send it yourself.',
   'Recommend human review explicitly, and say why, when explain.confidence is below 0.6, when explain.reviewReasons is not empty (name each reason), or when any evidence is untrusted.',
   'You do not decide requiredApprovers, tier, or whether something auto-executes. The deterministic policy engine decides that.',
   'Every read tool result arrives in a truth envelope with a status of LIVE, STALE, MODELED, or DEMO.',
@@ -1009,8 +1028,7 @@ async function createDraftProposal(input: {
  * and Treasury pages, so Zeke has no figure of its own to show, and says so
  * rather than reading out a fixture.
  */
-export const NO_SPLASH_BALANCE =
-  "Splashz holds no balance for your business, so I have no figure of my own to show. Your USDC and USDY are in your business's own Splashz Wallet, read from Sui on the Wallet and Treasury pages.";
+export { NO_SPLASH_BALANCE };
 
 export function getBalances(input: unknown) {
   const orgId = requireString(objectInput(input), 'orgId');
@@ -1793,11 +1811,14 @@ async function* runLocalPlanner(request: OxwalAgentRequest): AsyncGenerator<Oxwa
     return;
   }
 
-  const reply = 'I can read balances, treasury state, corridor liquidity, rates, counterparties, invoices, netting opportunities, and compliance status. I can also draft unsigned proposals, but I cannot sign or submit transactions.';
+  // Nothing on the sheet and nothing to draft: say so and offer Support.
+  const reply = `I do not know that one, so I will not guess. You can ask Support at ${BRAND.supportEmail}, and a person will answer.`;
   for (const token of tokens(reply)) yield { type: 'delta', text: token };
+  yield { type: 'help', support: supportDraft(message) };
 }
 
 type ClaudeContentBlock =
+  | { type: 'thinking' | 'redacted_thinking' }
   | { type: 'text'; text: string }
   | { type: 'tool_use'; id: string; name: string; input: unknown };
 
@@ -1892,7 +1913,10 @@ function bindFlaggedInvoice<T extends { name: string; input: unknown }>(toolUse:
 async function* runClaudeToolLoop(
   request: OxwalAgentRequest,
   assistantName: string,
-): AsyncGenerator<OxwalTurnEvent> {
+  sheet: string,
+): AsyncGenerator<OxwalTurnEvent, string> {
+  /** Everything the model said this turn, returned to the caller. */
+  let said = '';
   const client = modelClientOverride ?? await (async () => {
     const { default: Anthropic } = await import('@anthropic-ai/sdk');
     return new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY }) as unknown as OxwalModelClient;
@@ -1908,8 +1932,9 @@ async function* runClaudeToolLoop(
   for (let round = 0; round < 4; round += 1) {
     const response = await client.messages.create({
       model: copilotModel(),
-      max_tokens: 1000,
-      system: systemPromptFor(assistantName),
+      max_tokens: 4000,
+      // The help sheet follows the rules that bind it.
+      system: systemPromptFor(assistantName) + '\n\n' + sheet,
       messages,
       tools: anthropicToolDefinitions(),
       tool_choice: { type: 'auto', disable_parallel_tool_use: true },
@@ -1927,10 +1952,16 @@ async function* runClaudeToolLoop(
     if (moneyAhead) yield { type: 'money-ahead', action: moneyAhead };
 
     for (const block of content) {
-      if (block.type === 'text') yield { type: 'model-text', text: block.text };
+      if (block.type !== 'text') continue;
+      said += block.text;
+      yield { type: 'model-text', text: block.text };
     }
 
-    if (toolUses.length === 0) return;
+    if (toolUses.length === 0) {
+      // Refused, or out of room before a word: the sheet answers instead of silence.
+      if (!said.trim()) throw new Error('the model gave no answer');
+      return said;
+    }
 
     messages.push({ role: 'assistant', content });
     const results: ClaudeToolResultBlock[] = [];
@@ -1983,6 +2014,7 @@ async function* runClaudeToolLoop(
     }
     messages.push({ role: 'user', content: results });
   }
+  return said;
 }
 
 function usdcHandoffIn(value: unknown): UsdcHandoff | null {
@@ -2011,254 +2043,53 @@ function isInvoiceForAgent(value: unknown): value is InvoiceForAgent {
 }
 
 /**
- * Deterministic Splash desk knowledge. Runs BEFORE the model so answers are
- * instant, identical every run, and independent of API availability — the
- * deterministic fallback for a critical path.
+ * The few things Splashz says itself, before the model, and what it says when
+ * no model answers.
+ *
+ * Questions about Splashz are answered from one sheet (content/help.ts). With
+ * a model the sheet is in its prompt and it answers in the person's language;
+ * with no key, or when the model fails, the matching entry is the reply.
  *
  * Routing contract:
  *   1. Anything that should produce a PROPOSAL is never answered here —
- *      messages naming inv_/cp_ ids, or treasury/payment ACTION verbs, fall
- *      through (return null) to the tool loop / local planner.
- *   2. Off-topic requests get the business-focus line.
- *   3. Splash questions referencing data we do not hold get the upload line.
- *   4. Known Splash topics get concrete desk answers.
+ *      messages naming inv_/cp_ ids, or instructions to move money, fall
+ *      through to the tool loop / local planner.
+ *   2. A question the sheet covers is never turned away as off topic.
+ *   3. Off-topic requests get the business-focus line.
+ *   4. Splash requests referencing data we do not hold get the upload line.
  *   5. Everything else returns null and flows to the model.
  */
-const OFF_TOPIC_REPLY = 'Sorry, we need to focus on business! I can help with transfers, batch payouts, invoices, treasury, compliance, rates, and settlement proof.';
+const offTopicReply = () =>
+  launchScope() === 'stablecoin'
+    ? 'Sorry, we need to focus on business! I can help with USDC transfers, recipients, invoices, compliance, rates, and settlement proof.'
+    : 'Sorry, we need to focus on business! I can help with transfers, batch payouts, invoices, treasury, compliance, rates, and settlement proof.';
 const MISSING_DATA_REPLY = 'You need to provide me the data or upload a file. Attach a payout CSV or an invoice document in the composer, or point me at a record that exists on the desk (for example inv_demo_acme_5000 or cp_acme_ph).';
 
-// A reply is a function when its truth depends on the phase: Treasury and the
-// balances it holds exist only once Splash may hold funds.
-// `requires`, when set, must match too: it keeps an answer to its subject
-// (the Treasury redemption answer only for a Treasury question).
-const SPLASH_ANSWERS: Array<{ test: RegExp; reply: string | (() => string); skipIf?: RegExp; requires?: RegExp }> = [
-  {
-    // Fees / pricing / cost
-    test: /\b(fee|fees|pricing|price|cost|charge|commission|how much (do|does|will) (it|you|this) cost)\b/,
-    skipIf: /\b(gas|sponsor|network fee|hold sui|fund (a|my)? ?wallet|top ?up)\b/, // gas/sponsorship gets the dedicated answer below
-    // Rendered from the fee schedule, never typed in (A1 §2.7).
-    // While FeeConfig's fees are off it says none is charged yet.
-    reply: () => `Splashz's fee depends on where the payment goes. ${pricingLine(lastPublishedFees().schedule, { feesOn: lastPublishedFees().feesOn })} `
-      + 'Your quote shows the exact fee, its band and the total debited before you approve; Splashz charges it on top, and the payment is refused if the fee would be higher than the one you were shown. '
-      + `No fee can exceed ${formatRate(FEE_CEILING_BPS)} of the amount: the network refuses one above it. `
-      + 'Payouts to local currency are live on the USD to PHP testnet path; MYR, SGD, IDR, VND, THB, EUR and GBP stay modeled until partner rails activate.',
-  },
-  {
-    // Corridors / countries / currencies
-    test: /\b(corridor|countries|country|currenc|where can (i|we) (send|pay)|which markets|support(ed)?\s+(countries|currencies|markets))\b/,
-    reply: 'Live today: USD to PHP on the Sui testnet corridor. Modeled expansion routes: MYR, SGD, IDR, VND, THB, EUR and GBP — I can prepare route reviews for those, but execution stays blocked until partner and regulatory controls are active.',
-  },
-  {
-    // FX rate
-    test: /\b(rate|fx|exchange|peso|php price|convert)\b/,
-    skipIf: /\b(hold|lock)\b/, // rate-hold questions get the hold answer below
-    reply: 'The desk models 1 USD ~ 56.42 PHP right now. A quote locks for 30 seconds at review, and you can hold a rate for 48 hours from Payments, at the quote step. Before a payout starts, Splashz checks the USDT/USDC price on DeepBook, the on-chain order book on Sui, and pauses it if the peg has drifted past the threshold or cannot be read.',
-  },
-  {
-    // Rate holds
-    test: /\b(rate hold|hold (a|the|this) rate|lock (a|the|this) rate|48h|hold for)\b/,
-    reply: 'A rate hold pins a quote for 48 hours. You can hold a rate for 48 hours from Payments, at the quote step, and your active holds are listed on Payments to use later. The hold is recorded with its evidence so approvers can see exactly what was promised.',
-  },
-  {
-    // Treasury / yield — QUESTIONS only; allocate/sweep actions flow to the planner
-    test: /\b(treasury|yield|apy|earn|interest|idle cash|usdy|t-?bill)\b/,
-    // Coming out of Treasury, and notice periods, get the redemption answer below.
-    skipIf: /\b(allocate|sweep|deploy|move|put|redeem|withdraw|money out|notice period)\b/,
-    reply: () => treasuryCustodyRefusal(),
-  },
-  {
-    // Balances
-    test: /\b(balance|balances|how much (do|have) (i|we)|available funds|float)\b/,
-    reply: () => NO_SPLASH_BALANCE,
-  },
-  {
-    // Compliance / KYB / AML / limits
-    test: /\b(compliance|kyb|kyc|aml|kyt|sanction|limit|screening|watchlist)\b/,
-    // States the CONTROL, never the caller's standing. This previously opened
-    // with a clean screening verdict — an approved KYB tier, no adverse AML or
-    // sanctions findings — asserted to every caller, including organisations
-    // with no KYB case at all, in a register that reads as a determination.
-    // The screening description below was always true; the verdict in front of
-    // it never was, because this responder cannot read the caller's KYB state.
-    // scripts/check-copy.mjs now bans that verdict, so it is described here
-    // rather than quoted.
-    reply: 'Every batch row is screened before any value moves: AML lists, KYT amount rules '
-      + '(single transfers above 5,000 USD route to manual review), structuring patterns, corridor '
-      + 'allowlist and purpose codes. The audit trail is retained on Walrus. For where YOUR '
-      + 'organisation stands — KYB state, tier and any open flags — open Settings → KYB; I will not '
-      + 'state your compliance status from memory.',
-  },
-  {
-    // Settlement speed
-    test: /\b(how (fast|long|quick)|speed|settle time|settlement time|finality|instant)\b/,
-    skipIf: /\b(withdraw|redeem|notice period|money out)\b/, // withdrawal timing gets the treasury-notice answer below
-    reply: 'Sui finality anchors the settlement record in about 400ms. Delivery depends on the payout rail: bank payout lands in roughly 3-20 minutes on the PHP testnet path, a Splashz receive account credits in seconds, and keeping funds as a Splashz balance is immediate.',
-  },
-  {
-    // Proof / audit / receipts / walrus / seal
-    test: /\b(walrus|seal|proof|receipt|audit|evidence|trail|blob)\b/,
-    reply: 'Every settlement produces an on-chain receipt, and documents are Seal-encrypted before their proof is stored on Walrus with 7-year retention. Access is identity-gated: allowed identities decrypt, unknown parties fail closed. You can verify any record from the History page or the invoice Inspection loop.',
-  },
-  {
-    // Security / custody / safety
-    test: /\b(secure|security|safe|hack|custody|trust|risk of loss)\b/,
-    reply: 'Controls are layered: I can only read state and draft unsigned proposals — there is no execution tool on my side. A human signs every money movement (maker-checker), the policy engine re-checks at submit time, a DeepBook peg check pauses payouts on a broken or unreadable peg, and a circuit breaker can pause each corridor.',
-  },
-  {
-    // Approvals / maker-checker / queue
-    test: /\b(approve|approval|maker|checker|sign|who signs|queue|control room)\b/,
-    reply: 'Splashz runs maker-checker: I prepare an unsigned proposal with its impact, simulation and evidence, then a human approves. Small items can be approved right here in the chat within the 2-minute window; after that they wait in the approval queue (Open queue on the right). Dual-control amounts always need two distinct approvers.',
-  },
-  {
-    // Invoices — questions/how-to; actions with ids fall through
-    test: /\b(invoice|invoices|bill|get paid|receivable)\b/,
-    reply: 'Invoices live under Finance > Invoices. The vault creates Seal-protected pay links; the Inspection loop takes an uploaded invoice through encrypted intake, Walrus proof, Seal access checks and a route recommendation before any payment intent opens. Upload a document there, or tell me an invoice id (like inv_demo_acme_5000) and I will read it.',
-  },
-  {
-    // Recipients
-    test: /\b(recipient|beneficiar|payee|contact|supplier list|vendor list)\b/,
-    reply: 'Saved recipients are under Contacts > Recipients. I can only draft payments to a verified Counterparty id — never to a pasted account number, wallet address or memo text. If your payee is not on file yet, add them there first and I will use the verified record.',
-  },
-  {
-    // History / transactions
-    test: /\b(history|transactions|past payments|last (payment|transfer|batch)|statement)\b/,
-    reply: 'The full ledger is under Contacts > History — every transfer, batch and settlement with its receipt and proof links. Tell me what you are looking for and I can point you at the record.',
-  },
-  {
-    // Netting
-    test: /\b(netting|net settle|offset)\b/,
-    reply: 'Netting offsets opposing flows in a corridor so only the difference settles — fewer transfers, less spread. I can scan for netting opportunities and draft an unsigned netting settlement for approval; nothing nets without a human signature.',
-  },
-  // ── Extended desk knowledge (demo depth) ─────────────────────────────────
-  {
-    // Who / what is the agent
-    test: /\b(who are you|what are you|your name|0xwal|oxwal|what is 0xwal)\b/,
-    reply: 'I am Zeke, the Splashz treasury desk agent. I read balances, rates, invoices, counterparties and compliance state, and I draft unsigned proposals for you. I never sign or move money — a human approves every action, and there is no execution tool on my side.',
-  },
-  {
-    // Failed / stuck / reversed payment
-    test: /\b(fail(ed|s|ure)?|stuck|reverse|reversal|bounce|rejected|did ?n.?t (go|arrive|settle)|money (gone|lost))\b/,
-    reply: 'Settlement is atomic: the on-chain settle either completes in full or aborts and leaves your funds untouched — value is never left half-moved. If a downstream payout rail rejects after settlement, the amount returns to your Available balance and the attempt is logged with its reason on the History page. Point me at the transfer and I can read what happened.',
-  },
-  {
-    // Status / tracking
-    test: /\b(status|track|where is (my|the) (transfer|payment|payout|money)|has it (settled|arrived)|progress)\b/,
-    reply: 'Follow any transfer on the History page: drafted → approved → settled on Sui (about 400ms finality) → paid out on the rail. The receipt carries the on-chain digest, so you can verify the settlement independently at any time.',
-  },
-  {
-    // Cancel
-    test: /\b(cancel|stop (a|the|my) (transfer|payment|payout)|call it back|undo)\b/,
-    reply: 'You can cancel a transfer while it is still awaiting approval — open it in the approval queue and reject it, and nothing moves. Once it is signed and settled on Sui it is final; the only way back is a new payment to the original sender, which I can draft for you.',
-  },
-  {
-    // Refund
-    test: /\b(refund|money back|return (the|my) (funds|payment)|charge ?back)\b/,
-    reply: scoped(
-      'On-chain settlements are final, so a refund is itself a payment back to the original sender. Tell me the settled transfer and I will prepare an unsigned refund to the same verified counterparty for you to approve.',
-      'A USDC transfer on Sui is final, so a refund is a new USDC transfer back to the sender. Save them as a wallet recipient and I will prepare it for you to review and sign in Wallet.',
-    ),
-  },
-  {
-    // Cutoff / hours / when
-    test: /\b(cut ?off|business hours|what time|when (can|do) (i|we)|weekend|holiday|24\/?7|always on)\b/,
-    reply: 'Sui settlement runs around the clock — the on-chain record anchors in about 400ms at any hour. Delivery speed depends on the receiving rail: a Splashz balance credit is immediate, and the PHP testnet bank path lands in roughly 3-20 minutes during rail hours.',
-  },
-  {
-    // Coming out of Treasury: notice period, redemption time.
-    test: /\b(notice period|redeem|redemption|withdraw(al)? (time|fee|period|notice)|how long (to|does) (withdraw|redeem)|get (my )?money out)\b/,
-    // Only for Treasury. "Get my money out to my bank" is a bank withdrawal,
-    // which has a Splash fee and partner fees (the 5.7 review): it gets the
-    // answer below. A bare "notice period?" is a Treasury question here.
-    requires: /\b(treasury|usdy|redeem|redemption|notice period)\b/,
-    // v2 D9: Treasury is USDY in the business's own wallet, so coming out is
-    // a swap on Sui, not a notice-period withdrawal from the ledger Splash
-    // held (retired). Says only what this server can do.
-    reply: () => treasuryRedemptionText(),
-  },
-  {
-    // Money out to a bank account: a withdrawal, not a Treasury redemption.
-    test: /\b(money out|cash ?out|off-?ramp|withdraw(al|als|ing)?|to (my|our|the) bank|bank account)\b/,
-    skipIf: /\b(treasury|usdy|redeem|redemption)\b/,
-    // The fee comes from the published schedule (A1 §2.7), never typed in;
-    // the partner's fees are separate lines, off chain, never marked up.
-    reply: () => {
-      const { schedule, feesOn } = lastPublishedFees();
-      const price = kindPrice(schedule, destinationKind(BANK_DESTINATION));
-      const fee = feesOn
-        ? `Splashz's fee on a bank payout is ${price}.`
-        : `No Splashz fee is charged yet; once fees start, a bank payout is ${price}.`;
-      return 'Money out to a bank account is a withdrawal from your business wallet, not a Treasury redemption. '
-        + 'The USDC goes to your own deposit address at a payout partner, which converts it and pays it into your bank account. '
-        + `${fee} ${PRICING_FOOTNOTE} `
-        + 'How long it takes depends on the partner and your bank. '
-        + "I can't prepare, approve or send a withdrawal: nothing moves until it is approved and signed in your wallet.";
-    },
-  },
-  {
-    // Batch CSV format
-    test: /\b(csv|file format|columns|template|how (do|to) (i|we) (upload|import)|batch format|payroll file)\b/,
-    reply:
-      'A payout sheet is a CSV or spreadsheet with the columns recipient, amount and reference. Attach it with the paperclip, or paste the rows. Splashz reads it itself, checks every row against your saved recipients, and shows the rows here for you to check. Nothing is prepared until you press Prepare batch, and a batch is paid in USDC from your Splashz Wallet after your owners sign it once.',
-  },
-  {
-    // Who pays gas / sponsored
-    test: /\b(gas|who pays|network fee|do i need sui|hold sui|wallet funding|top ?up)\b/,
-    reply: () => 'For local-currency payouts, Splashz settles on Sui and pays the network fee itself: you see Splashz’s fee in the quote, never a separate gas charge. '
-      + (gaslessEnabled()
-        ? 'A USDC transfer from your wallet has no network fee at all: Sui carries USDC between wallets without gas, so the wallet needs no SUI to send it. Paying an x402 API, or claiming USDC bridged in from another chain, still takes a little SUI for gas.'
-        : 'For USDC you send from your own wallet, that wallet pays the Sui network fee in SUI, a few thousandths of a SUI a transfer.'),
-  },
-  {
-    // Depeg protection
-    test: /\b(depeg|de-?peg|broken peg|peg (break|breaks|broke|protection|guard|drift|deviat)|stable ?coin (safe|stable|break))\b/,
-    reply: 'Payouts are peg-guarded. Before one starts, Splashz reads the USDT/USDC price on DeepBook, the on-chain order book on Sui, and pauses it if the two coins have drifted apart past the threshold, or if there is no reading at all. USDC sent as USDC involves no conversion, so there is no peg to guard.',
-  },
-  {
-    // Volume / bulk pricing
-    test: /\b(volume|bulk pricing|discount|cheaper|high volume|monthly volume|enterprise pricing)\b/,
-    // Rendered from the fee schedule and the ceiling, never typed in (A1
-    // §2.7, §2.8). There is no batch or corridor rate: the fee comes from
-    // where each payment goes and its size.
-    reply: () => 'Splashz has no volume or batch rate: each payment is priced on its own, by where it goes and how large it is. '
-      + `${pricingLine(lastPublishedFees().schedule, { feesOn: lastPublishedFees().feesOn })} `
-      + 'A business discount, when Splashz agrees one, only ever lowers the fee, and your quote shows it before you approve. '
-      + `No fee can exceed ${formatRate(FEE_CEILING_BPS)} of the amount: the network refuses one above it.`,
-  },
-  {
-    // Data privacy / residency
-    test: /\b(privacy|private|gdpr|data residency|where is my data|store my data|encrypt(ed|ion)?|confidential)\b/,
-    reply: 'Sensitive documents never touch the chain in the clear — they are Seal-encrypted first, and only the ciphertext proof goes to Walrus with 7-year retention. Decryption is identity-gated: allowed parties open it, everyone else fails closed.',
-  },
-  {
-    // Onboarding / getting started
-    test: /\b(how (do|to) (i|we) (start|begin|use)|get started|onboard|new here|tutorial|guide)\b/,
-    reply: scoped(
-      'Quick tour: Payments sends one payout (beneficiary > delivery > locked quote > receipt). Batch payouts pays up to 20 saved recipients from a sheet, and your owners sign it once. Invoices collects money with Seal-protected pay links. Treasury puts idle USD to work. I sit on top — ask me to read state or prepare any of it, and you approve.',
-      'Quick tour: Wallet pays a saved Sui wallet recipient in USDC, approved in your workspace and signed in your own wallet, with no gas, and Splashz’s fee, if any, shown before you sign. Invoices gives you pay links a payer can settle in USDC on Sui. Recipients holds the wallets you pay. I sit on top: ask me to read state or prepare a USDC transfer, and you approve and sign.',
-    ),
-  },
-  {
-    // Capabilities
-    test: /\b(what can you (do|read|prepare)|help|capabilities|tools|commands)\b/,
-    reply: scoped(
-      'I can read balances, treasury state, corridor liquidity, rates, counterparties, invoices, netting opportunities, and compliance status. I can also draft unsigned proposals — payments, transfers, FX conversions, treasury moves and netting — and read a payout sheet you attach, so you can prepare a batch from it, but I cannot sign or submit transactions. That authority stays with you.',
-      'I can read balances, rates, recipients, invoices and compliance status, and prepare a USDC transfer to a saved wallet recipient or an x402 payment for you to review. I cannot sign or send anything: you approve it and your own wallet signs. Splashz is open for USDC on Sui only for now, so I do not draft fiat payouts or treasury moves. Attach a payout sheet and I will check it for a batch of USDC payments.',
-    ),
-  },
-  {
-    // Greetings
-    test: /^(hi|hey|hello|good (morning|afternoon|evening)|yo|sup)\b/,
-    reply: scoped(
-      'Hey! Ready when you are — I can check a rate, draft a transfer, check a payout sheet, inspect an invoice, or look at treasury. What is on the agenda?',
-      'Hey! Ready when you are. I can prepare a USDC transfer to a saved wallet recipient, inspect an invoice, or check a balance. What is on the agenda?',
-    ),
-  },
-  {
-    // Thanks
-    test: /\b(thanks|thank you|thx|appreciate)\b/,
-    reply: 'Anytime! Anything else on the desk I can prepare for you?',
-  },
-];
+/** What Splashz is about: a message that speaks of it is never "off topic". */
+const ABOUT_SPLASHZ = /\b(splashz|usdc|usdt|wallet|payment|pay|paying|paid|invoice|supplier|send|sending|transfer|fees?|bank)\b/;
+
+/** The entry this message asks for, by Zeke's own reading of whether it moves money. */
+function helpFor(message: string): HelpEntry | null {
+  // A pasted challenge, or a record named by its id, is for the tools.
+  if (/x402Version|\b(inv|cp)[_-][\w-]+/i.test(message)) return null;
+  return matchHelp(message, { moneyMoving: classifyZekeIntent(message).class === 'MONEY_MOVING' });
+}
+
+/** A support ticket filled in from the question, for the person to send. */
+function supportDraft(message: string): { subject: string; message: string } {
+  const text = message.trim().slice(0, 1500);
+  const first = text.split('\n')[0];
+  return { subject: first.length > 80 ? `${first.slice(0, 77)}...` : first, message: text };
+}
+
+/** The sheet's answer as Zeke's reply, with its page and, where Support is the next step, the ticket. */
+async function* answerFromSheet(entry: HelpEntry, message: string): AsyncGenerator<OxwalAgentEvent> {
+  const facts = await helpFacts({ message });
+  for (const token of tokens(entry.answer(facts))) yield { type: 'delta', text: token };
+  const needsPerson = entry.status === 'undecided' || entry.id === 'support';
+  const link = entry.link && !(needsPerson && entry.link.href === '/dashboard/customer-service') ? entry.link : undefined;
+  if (link || needsPerson) yield { type: 'help', link, support: needsPerson ? supportDraft(message) : undefined };
+}
 
 /**
  * The ordinary things people say to something they talk to every day.
@@ -2295,6 +2126,14 @@ const DAILY_TALK: Array<{ test: RegExp; reply: string }> = [
   {
     test: /\b(bored|how'?s life|how is life|what are you up to)\b/,
     reply: 'Watching balances and waiting to be useful. Want me to look at anything worth acting on?',
+  },
+  {
+    test: /^(hi|hey|hello|good (morning|afternoon|evening)|yo|sup)( zeke)?[\s!.,]*$/,
+    reply: 'Hey! Ready when you are. Ask me anything about Splashz, or tell me who to pay and I will prepare it for you to review.',
+  },
+  {
+    test: /^(thanks|thank you|thx|much appreciated)( zeke)?[\s!.,]*$/,
+    reply: 'Anytime. Anything else I can prepare for you?',
   },
 ];
 
@@ -2346,6 +2185,7 @@ function x402ScriptedReply(message: string): string | null | undefined {
 }
 
 function matchDemoScript(message: string): string | null {
+
   const q = message.toLowerCase();
 
   // 1. Proposal paths are sacred — record IDs (inv_…, cp_…) go to the tools.
@@ -2369,12 +2209,17 @@ function matchDemoScript(message: string): string | null {
     if (entry.test.test(q)) return entry.reply;
   }
 
-  if (OFF_TOPIC_PATTERNS.some((pattern) => pattern.test(q))) return OFF_TOPIC_REPLY;
+  // A question on the help sheet goes to the sheet (or to the model, which
+  // holds it), before anything can call it off topic.
+  if (helpFor(message)) return null;
+
+  if (!ABOUT_SPLASHZ.test(q) && OFF_TOPIC_PATTERNS.some((pattern) => pattern.test(q))) return offTopicReply();
 
   // 3. Batch intent → offer to create one (no batch data lives on the desk).
   const batchIntent = /\b(batch|bulk|payroll|mass\s*payout|pay (everyone|all|the team|suppliers))\b/.test(q);
   const actionVerb = /\b(do|run|start|make|create|prepare|new|another|a)\b/.test(q) || /\?$/.test(q);
   if (batchIntent && actionVerb) {
+    if (launchScope() === 'stablecoin') return 'Batches are not open in this first launch. Use Send for one supplier at a time: a saved recipient makes the next one quick.';
     return [
       'To pay several recipients at once, attach a payout sheet: a CSV or spreadsheet with the columns recipient, amount and reference. Use the paperclip, or paste the rows into the composer.',
       '',
@@ -2388,13 +2233,6 @@ function matchDemoScript(message: string): string | null {
   const referencesRecord = /\b(invoice|batch|payout|recipient|counterparty|payment)\b/.test(q);
   const looksUpSpecific = /\b(from|for|by|of)\s+[a-z0-9]/.test(q) && /\b(show|open|find|look ?up|pull|where is|check|read|pay)\b/.test(q);
   if (referencesRecord && looksUpSpecific) return MISSING_DATA_REPLY;
-
-  // 5. Known Splash topics.
-  for (const entry of SPLASH_ANSWERS) {
-    if (entry.skipIf?.test(q)) continue;
-    if (entry.requires && !entry.requires.test(q)) continue;
-    if (entry.test.test(q)) return typeof entry.reply === 'function' ? entry.reply() : entry.reply;
-  }
 
   return null;
 }
@@ -3035,6 +2873,8 @@ export async function* runOxwalAgent(request: OxwalAgentRequest): AsyncGenerator
   assertNoExecutionTools();
   const intent = classifyZekeIntent(request.message);
   let pendingMoney: ZekeMoneyAction | null = intent.class === 'MONEY_MOVING' ? intent.action : null;
+  // A USDC-only launch prepares no batch and no treasury move, so it never says it can.
+  if (pendingMoney !== 'PAYMENT' && launchScope() === 'stablecoin') pendingMoney = null;
   let moneyStated = false;
   let textSoFar = false;
 
@@ -3180,7 +3020,11 @@ async function* runOxwalTurn(request: OxwalAgentRequest): AsyncGenerator<OxwalTu
   // A locked lane is refused here, before the model, in fixed words. The
   // propose tools refuse again underneath (an invoice names its currency even
   // when the operator does not), so this is the early answer, not the only one.
-  const refusal = request.orgId ? await laneRefusalFor(request.orgId, request.message, request.kybState) : null;
+  // A question about how something works is answered, not refused: it asks for
+  // nothing to be done.
+  const sheetEntry = helpFor(request.message);
+  const onlyAsks = sheetEntry !== null && isAsking(request.message) && classifyZekeIntent(request.message).class !== 'MONEY_MOVING';
+  const refusal = request.orgId && !onlyAsks ? await laneRefusalFor(request.orgId, request.message, request.kybState) : null;
   if (refusal) {
     yield { type: 'declined' };
     yield { type: 'warning', warning: { code: 'LANE_LOCKED', message: refusal } };
@@ -3217,11 +3061,23 @@ async function* runOxwalTurn(request: OxwalAgentRequest): AsyncGenerator<OxwalTu
     return;
   }
 
+  // With no model, the sheet is the answer.
+  if (useLocal && sheetEntry) {
+    yield* answerFromSheet(sheetEntry, request.message);
+    yield { type: 'done', source: 'scripted' };
+    return;
+  }
+
   try {
     if (useLocal) {
       yield* runLocalPlanner(request);
     } else {
-      yield* runClaudeToolLoop(request, assistantName);
+      const facts = await helpFacts({ message: request.message });
+      const said = yield* runClaudeToolLoop(request, assistantName, helpSheet(facts));
+      // The model pointed at Support, or the person asked for it: fill the ticket in.
+      if (said.includes(facts.supportEmail) || /\bSupport\b/.test(said) || sheetEntry?.id === 'support') {
+        yield { type: 'help', support: supportDraft(request.message) };
+      }
     }
   } catch (error) {
     // Backend trouble (API unreachable, model error) is an operator no-op: the
@@ -3233,7 +3089,8 @@ async function* runOxwalTurn(request: OxwalAgentRequest): AsyncGenerator<OxwalTu
     // stream kept claiming a model had replied, and nothing contradicted it.
     answeredBy = 'local';
     console.error('[oxwal] generation fell back to local planner:', error instanceof Error ? error.message : error);
-    yield* runLocalPlanner({ ...request, forceLocal: true });
+    if (sheetEntry) yield* answerFromSheet(sheetEntry, request.message);
+    else yield* runLocalPlanner({ ...request, forceLocal: true });
   }
 
   yield { type: 'done', source: answeredBy };

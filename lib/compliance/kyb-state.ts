@@ -44,11 +44,12 @@ export const KYB_LIFECYCLE_STATES: readonly KybLifecycleState[] = [
 /** Legal next states, regardless of actor. */
 const ALLOWED_TRANSITIONS: Record<KybLifecycleState, readonly KybLifecycleState[]> = {
   REGISTERED: ['KYB_SUBMITTED', 'REJECTED'],
-  KYB_SUBMITTED: ['KYB_PROVIDER_APPROVED', 'REJECTED'],
+  // Splashz's own check (lib/server/company-check.ts): staff may approve without a provider's verdict.
+  KYB_SUBMITTED: ['KYB_PROVIDER_APPROVED', 'KYB_ADMIN_APPROVED', 'REJECTED'],
   KYB_PROVIDER_APPROVED: ['KYB_ADMIN_APPROVED', 'REJECTED'],
   KYB_ADMIN_APPROVED: ['ACTIVE', 'SUSPENDED', 'REJECTED'],
   ACTIVE: ['SUSPENDED', 'REJECTED'],
-  SUSPENDED: ['ACTIVE', 'REJECTED'],
+  SUSPENDED: ['ACTIVE', 'KYB_ADMIN_APPROVED', 'REJECTED'],
   // Re-KYB after a decline: back to the start of the document flow, never
   // straight back to ACTIVE.
   REJECTED: ['KYB_SUBMITTED'],
@@ -114,16 +115,16 @@ export function kybGateReason(state: KybLifecycleState): string {
     case 'ACTIVE':
       return '';
     case 'REGISTERED':
-      return 'Verification has not started. Complete KYB to enable money movement.';
+      return 'Verification has not started. Finish your company check, and then money can move.';
     case 'KYB_SUBMITTED':
     case 'KYB_PROVIDER_APPROVED':
-      return 'Verification is in review. You can explore the desk; money movement unlocks once approval completes.';
+      return 'Verification is in review. You can look around now. Money can move once it is approved.';
     case 'KYB_ADMIN_APPROVED':
-      return 'Approved — activation is being finalised. Money movement unlocks shortly.';
+      return 'Your company is approved. Money can move once your business account is open and turned on.';
     case 'SUSPENDED':
-      return 'This workspace is suspended. Contact support to restore money movement.';
+      return 'Splashz has paused this business, so money cannot move. Contact support.';
     case 'REJECTED':
-      return 'Verification was declined. Re-submit KYB to continue.';
+      return 'Verification was declined. Send your company check again to continue.';
   }
 }
 

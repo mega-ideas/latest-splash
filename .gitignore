@@ -36,6 +36,8 @@
 # local dev admin session secret (generated when ADMIN_SESSION_SECRET is unset)
 .admin-session-secret.local
 .customer-session-secret.local
+# local dev key for company check documents (used when KYB_DOCUMENT_KEY is unset)
+.kyb-document-key.local
 
 # debug
 npm-debug.log*

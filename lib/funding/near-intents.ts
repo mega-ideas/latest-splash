@@ -301,7 +301,11 @@ export function oneClickRefusal(status: number, body: unknown): OneClickError {
   const minimum = /minimum swap amount is \$\s?([\d,]+(?:\.\d+)?)/i.exec(message);
   if (minimum) {
     const usd = Number(minimum[1].replace(/,/g, ''));
-    if (Number.isFinite(usd) && usd > 0) return new OneClickError(`The route's minimum for this is ${usd.toLocaleString('en-US')} US dollars.`, 'below_minimum', usd);
+    if (Number.isFinite(usd) && usd > 0) {
+      // Counted in US dollars at the coin's price: 100 USDT at 0.9992 is refused, 100.09 passes (NEAR's developers, 22 Dec 2026). One percent more clears it.
+      const enough = Math.ceil(usd + usd / 100);
+      return new OneClickError(`The route's minimum for this is ${usd.toLocaleString('en-US')} US dollars at the coin's current price. A dollar coin can be worth slightly less than a dollar, so enter about ${enough.toLocaleString('en-US')} US dollars' worth or more.`, 'below_minimum', usd);
+    }
   }
   return new OneClickError(`The route refused this request (${status}). No price was made.`, 'route_refused');
 }

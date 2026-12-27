@@ -38,6 +38,7 @@
  * which is what a fresh clone needs to boot.
  */
 import { DEFAULT_COPILOT_MODEL } from './ai/model.ts';
+import { ownKybOn, parseKybDocumentKey } from './compliance/own-kyb.ts';
 import { z } from 'zod';
 
 /* ── Shapes ───────────────────────────────────────────────────────────── */
@@ -257,6 +258,9 @@ export const envSchema = z.object({
   SPLASH_UPGRADE_DELAY_PACKAGE_ID: objectId,
   /** The one DelayedUpgradeCap that wraps splash_core's UpgradeCap. */
   SPLASH_UPGRADE_WRAPPER_ID: objectId,
+  /** The 2-of-3 governance multisig. The staff console prepares the transaction that verifies businesses for it to
+   *  sign, and refuses unless it owns the AdminCap (lib/server/governance-verify.ts). An address, never a key. */
+  SPLASH_GOVERNANCE_ADDRESS: objectId,
   ENOKI_API_KEY: optional,
   SUI_PEG_UPDATE_GAS_BUDGET: int(10_000_000, 1),
   SUI_RECORD_SETTLEMENT_GAS_BUDGET: int(10_000_000, 1),
@@ -371,6 +375,12 @@ export const envSchema = z.object({
 
   /* KYB and compliance. lib/compliance/*. */
   FEATURE_KYB_GATE: flag('false'),
+  /* Splashz's own company check (lib/compliance/own-kyb.ts). Always on in USDC-only
+     production, where 'false' is refused at boot. */
+  FEATURE_OWN_KYB: opt(z.enum(['true', 'false'])),
+  /* 32 bytes (64 hex characters or base64) that seal the company check's documents,
+     ID numbers and birth dates. Keep a copy: without it they cannot be read. */
+  KYB_DOCUMENT_KEY: optional,
   SUMSUB_APP_TOKEN: optional,
   SUMSUB_SECRET_KEY: optional,
   SUMSUB_LEVEL_NAME: withDefault(str, 'splash-kyb'),
@@ -438,7 +448,8 @@ export const envSchema = z.object({
    *  In production the route refuses without the partner key. */
   FUNDING_NEAR_INTENTS_ENABLED: flag('false'),
   NEAR_INTENTS_API_KEY: optional,
-  /** Emails allowed to use /dev/confidential-check (Phase 0 Part B), comma-separated. Blank: nobody. Never used in production. */
+  /** Emails that may open the developer page /dev/confidential-check, comma-separated. Blank: nobody. Production answers 404 whatever is here. */
+  CONFIDENTIAL_CHECK_ALLOWED_EMAILS: optional,
   NEAR_INTENTS_API_URL: httpsUrl,
   /** Where the paying wallet of such a top-up is read (lib/server/funding-near-origin.ts). Public nodes when unset. */
   TRON_API_URL: httpsUrl,
@@ -717,6 +728,21 @@ const DEMO_VALUES: Partial<Record<keyof Env, string[]>> = {
 
 type Issue = { key: string; message: string };
 
+/** What a signed session needs to be worth signing. */
+const SESSION_SECRET_MIN = 32;
+
+/** Does this connection string make the database prove who it is? */
+function verifiesDatabaseCertificate(url: string): boolean {
+  try {
+    const query = new URL(url).searchParams;
+    const mode = query.get('sslmode');
+    // pg 8 checks the certificate for `require` too, unless libpq's own reading of it was asked for.
+    return mode === 'verify-full' || mode === 'verify-ca' || (mode === 'require' && query.get('uselibpqcompat') !== 'true');
+  } catch {
+    return false;
+  }
+}
+
 function productionIssues(env: Env): Issue[] {
   const issues: Issue[] = [];
   const need = (key: keyof Env, why: string) => {
@@ -734,6 +760,17 @@ function productionIssues(env: Env): Issue[] {
   need('ADMIN_SESSION_SECRET', 'staff sessions would be signed with nothing, and lib/server/seal.ts falls back to a hard-coded dev key');
   need('CRON_SECRET', 'every /api/cron route would accept any caller');
   need('DATABASE_URL', 'authority and persistence require Postgres');
+  // A short session secret can be guessed, and every session is signed with it.
+  for (const key of ['CUSTOMER_SESSION_SECRET', 'ADMIN_SESSION_SECRET'] as const) {
+    const secret = env[key];
+    if (secret && secret.length < SESSION_SECRET_MIN) {
+      issues.push({ key, message: `must be at least ${SESSION_SECRET_MIN} characters` });
+    }
+  }
+  // Without this the database certificate is not checked (lib/db/client.ts), and anyone on the path could answer as the database.
+  if (env.DATABASE_URL && !verifiesDatabaseCertificate(env.DATABASE_URL)) {
+    issues.push({ key: 'DATABASE_URL', message: 'must carry sslmode=verify-full (or require), so the database certificate is checked; add sslrootcert=<CA file> when the host signs with its own CA (docs/DEPLOY-DIGITALOCEAN.md)' });
+  }
   need('SPLASH_PACKAGE_ID', 'nothing can be composed against 0x0');
   notDemo('ADMIN_PASSWORD');
   if (!env.NEXT_PUBLIC_APP_URL.startsWith('https://')) {
@@ -885,6 +922,16 @@ function productionIssues(env: Env): Issue[] {
     // Not ENOKI_API_KEY: nothing calls Enoki. USDC transfers carry no gas
     // (lib/payments/stablecoin-lane.ts, Gas) and settlement pays its own.
   }
+  if (stablecoinOnly) {
+    // Every payment writes a sealed record to Walrus first, and is refused without one (lib/server/payment-record.ts).
+    need('WALRUS_PUBLISHER_URL', 'every payment stores its sealed record on Walrus before it is sent');
+    need('WALRUS_AGGREGATOR_URL', 'every payment record must be readable again from Walrus');
+    // With no screening there is no verdict, and every payment and deposit is held (lib/compliance/kyt.ts).
+    const paidScreening = Boolean(env.CHAINALYSIS_SANCTIONS_API_KEY) || Boolean(env.ELLIPTIC_API_KEY && env.ELLIPTIC_API_SECRET);
+    if (!env.OFAC_SANCTIONS_LIST_ENABLED && !paidScreening) {
+      issues.push({ key: 'OFAC_SANCTIONS_LIST_ENABLED', message: 'no screening is set: set OFAC_SANCTIONS_LIST_ENABLED=true (free), or a paid key (CHAINALYSIS_SANCTIONS_API_KEY, or ELLIPTIC_API_KEY with ELLIPTIC_API_SECRET)' });
+    }
+  }
   if (env.CARD_FUNDING_ENABLED || (vendorsLive && env.FUNDING_PROVIDER_STRIPE_ENABLED)) {
     need('STRIPE_SECRET_KEY', env.CARD_FUNDING_ENABLED ? 'CARD_FUNDING_ENABLED=true' : 'Stripe funding is enabled and mocks are off');
   }
@@ -896,7 +943,21 @@ function productionIssues(env: Env): Issue[] {
   if (env.FEATURE_FUND_REFERRAL) {
     need('FUND_REFERRAL_URL', 'FEATURE_FUND_REFERRAL=true shows eligible businesses a referral link');
   }
-  if (env.FEATURE_KYB_GATE) {
+  const ownCheck = ownKybOn({
+    NODE_ENV: env.NODE_ENV,
+    LAUNCH_SCOPE: env.LAUNCH_SCOPE,
+    FEATURE_OWN_KYB: env.FEATURE_OWN_KYB,
+    FEATURE_KYB_GATE: env.FEATURE_KYB_GATE ? 'true' : 'false',
+  });
+  if (stablecoinOnly && env.FEATURE_OWN_KYB === 'false') {
+    issues.push({ key: 'FEATURE_OWN_KYB', message: 'must not be false: LAUNCH_SCOPE=stablecoin checks every company before it can move money' });
+  }
+  if (ownCheck && !parseKybDocumentKey(env.KYB_DOCUMENT_KEY)) {
+    issues.push({ key: 'KYB_DOCUMENT_KEY', message: 'must be 32 bytes (64 hex characters or base64): the company check is on and seals documents with it' });
+  }
+  // Sumsub is required only when the gate runs without the own check. With the
+  // own check on it is an extra, and one key without the other is a mistake.
+  if (env.FEATURE_KYB_GATE && (!ownCheck || env.SUMSUB_APP_TOKEN || env.SUMSUB_SECRET_KEY)) {
     need('SUMSUB_APP_TOKEN', 'FEATURE_KYB_GATE=true');
     need('SUMSUB_SECRET_KEY', 'FEATURE_KYB_GATE=true');
   }
@@ -968,6 +1029,15 @@ export function getEnv(): Env {
 }
 
 /**
+ * The USDC launch seals a record of every payment, so production needs a real
+ * Seal committee: without one the first payment is refused, so say it at start.
+ */
+export function sealIssues(env: Pick<Env, 'NODE_ENV' | 'LAUNCH_SCOPE'>, seal: { configured: boolean; source: string }): Issue[] {
+  if (env.NODE_ENV !== 'production' || env.LAUNCH_SCOPE !== 'stablecoin' || seal.configured) return [];
+  return [{ key: 'SEAL_CONFIG_FILE', message: `${seal.source} names no Seal committee: fill packageId, policyObjectId and servers in config/seal.production.json (config/README.md). Every payment is refused without it.` }];
+}
+
+/**
  * Boot-time check. Called from instrumentation.ts before anything else so a
  * bad environment refuses to start rather than failing on the first request
  * that happens to touch the bad key. Also runs the Seal loader, whose twelve
@@ -976,13 +1046,16 @@ export function getEnv(): Env {
 export async function validateEnvAtBoot(): Promise<Env> {
   const env = getEnv();
   const { getSealConfig } = await import('./server/seal-config.ts');
+  let seal: ReturnType<typeof getSealConfig>;
   try {
-    getSealConfig();
+    seal = getSealConfig();
   } catch (error) {
     throw new EnvValidationError(
       [{ key: 'SEAL_*', message: error instanceof Error ? error.message : String(error) }],
       env.NODE_ENV,
     );
   }
+  const issues = sealIssues(env, seal);
+  if (issues.length) throw new EnvValidationError(issues, env.NODE_ENV);
   return env;
 }
