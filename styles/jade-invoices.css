@@ -1,0 +1,240 @@
+/* Jade invoices page (handoff 19 Dec 2026, design/Dashboard-Invoices.dc.html).
+   Scoped under .jd. The hub (two doors, the list button, three totals), the
+   Get paid and Pay invoices flows inside a .dash-block with the shared
+   JadeStepper, and the list of invoices both ways. Colours are the Jade
+   tokens from styles/jade-dashboard.css; the few the design adds are here. */
+
+.jd {
+  --jd-inv-stack: #bfe3d9;
+  --jd-inv-door-sub: #cfe7e4;
+  --jd-inv-door-accent: #8df7dc;
+  --jd-inv-chip: #eef3f2;
+  --jd-inv-soft: #f1faf7;
+  --jd-inv-edge: #6f878b;
+  --jd-inv-bad: #a3361d;
+}
+
+/* ── Header ───────────────────────────────────────────────────────── */
+
+/* ── The two doors ───────────────────────────────────────────────── */
+.jd .jd-inv-door {
+  position: relative;
+  display: flex; flex-direction: column; justify-content: space-between; gap: 18px;
+  min-width: 0; min-height: 190px; padding: 24px;
+  border: 2px solid var(--jd-ink); border-radius: 24px;
+  background:
+    var(--jd-grain) 0 0 / 240px 240px repeat,
+    radial-gradient(420px 260px at 90% 0%, #1d6773 0%, rgba(21, 85, 97, 0) 72%),
+    var(--jd-teal);
+  color: #fff; text-align: left;
+  box-shadow: -8px 8px 0 var(--jd-inv-stack), -9px 9px 0 var(--jd-ink), -16px 20px 30px rgba(0, 0, 0, .18);
+  transition: transform .15s ease, box-shadow .15s ease;
+}
+.jd .jd-inv-door:hover { transform: translate(1px, -2px); box-shadow: -10px 10px 0 var(--jd-inv-stack), -11px 11px 0 var(--jd-ink), -18px 22px 32px rgba(0, 0, 0, .2); }
+.jd .jd-inv-door:focus-visible { outline: 3px solid var(--jd-ink); outline-offset: 4px; }
+.jd .jd-inv-door-icon {
+  display: grid; place-items: center; width: 52px; height: 52px; border-radius: 15px;
+  background: rgba(141, 247, 220, .16); color: var(--jd-inv-door-accent);
+}
+.jd .jd-inv-door-title { display: block; font-size: 26px; font-weight: 900; letter-spacing: -.03em; color: #fff; }
+.jd .jd-inv-door-body { display: block; margin-top: 6px; font-size: 15px; line-height: 1.5; color: var(--jd-inv-door-sub); }
+.jd .jd-inv-door-go { display: inline-flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 800; color: var(--jd-inv-door-accent); }
+
+.jd .jd-inv-badge {
+  display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px;
+  background: var(--jd-mint-bg); color: var(--jd-mint-ink);
+  font-size: 13px; font-weight: 800; white-space: nowrap;
+}
+.jd .jd-inv-badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+
+/* ── Totals ──────────────────────────────────────────────────────── */
+.jd .jd-inv-stat {
+  container-type: inline-size;
+  display: flex; flex-direction: column; gap: 14px;
+  min-width: 0; padding: 18px 20px;
+  border: 2px solid var(--jd-ink); border-radius: 20px; background: #fff;
+  box-shadow: -6px 6px 0 var(--jd-inv-stack), -7px 7px 0 var(--jd-ink), -14px 18px 30px rgba(0, 0, 0, .12);
+}
+.jd .jd-inv-stat-label { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 800; color: var(--jd-mint-ink); }
+.jd .jd-inv-stat-figure { display: flex; align-items: baseline; gap: 6px; min-width: 0; color: var(--jd-ink); }
+/* One line, never cut: the figure steps down with its length (--len) to fit its card. */
+.jd .jd-inv-stat-num {
+  font-size: 28px;
+  font-size: min(28px, calc(78cqi / (var(--len, 9) * .62)));
+  font-weight: 900; letter-spacing: -.035em; line-height: 1.1; color: var(--jd-ink);
+}
+.jd .jd-inv-stat-num .jd-inv-cents { font-size: .58em; letter-spacing: -.02em; }
+.jd .jd-inv-stat-unit { font-size: 13px; font-weight: 800; color: var(--jd-sub); }
+.jd .jd-inv-stat-sub { font-size: 14px; color: var(--jd-sub); }
+/* A total that could not be read: a quiet line and Try again, never a headline. */
+.jd .jd-inv-stat-off { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-height: 44px; font-size: 15px; color: var(--jd-sub); }
+.jd .jd-inv-stat-retry {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 4px;
+  font-size: 15px; font-weight: 800; color: var(--jd-ink); text-decoration: underline; text-underline-offset: 3px;
+}
+.jd .jd-inv-stat-retry:focus-visible { outline: 2px solid var(--jd-teal); outline-offset: 2px; border-radius: 8px; }
+/* A list or invoice that could not be read: the words in a soft red box (7:1), the way forward beside it. */
+.jd .jd-inv-problem { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.jd .jd-inv-problem-text {
+  display: flex; align-items: flex-start; gap: 8px; flex: 1 1 22rem; margin: 0; padding: 12px 14px;
+  border: 1.5px solid #e7b3a6; border-radius: 12px; background: #fdf0ec;
+  font-size: 15px; font-weight: 600; line-height: 1.45; color: #8c2a17;
+}
+
+/* ── Flow blocks ─────────────────────────────────────────────────── */
+.jd .dash-block.jd-inv-block {
+  box-shadow: -6px 6px 0 var(--jd-inv-stack), -7px 7px 0 var(--jd-ink), -14px 18px 30px rgba(0, 0, 0, .1);
+}
+.jd .jd-inv-h2 { font-size: 24px; font-weight: 900; letter-spacing: -.03em; line-height: 1.15; color: var(--jd-ink); }
+.jd .jd-inv-lead { margin-top: 6px; font-size: 15px; line-height: 1.55; color: var(--jd-sub); }
+.jd .jd-inv-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 12px; margin-top: 20px; padding-top: 14px; border-top: 1px solid var(--jd-line); }
+
+/* The peach Back button under a flow. */
+.jd .jd-inv-back {
+  display: inline-flex; align-items: center; gap: 10px;
+  min-height: 52px; padding: 0 22px 0 14px; border-radius: 15px;
+  border: 2px solid var(--jd-ink);
+  background:
+    var(--jd-grain-peach) 0 0 / 240px 240px repeat,
+    radial-gradient(160px 60px at 80% 0%, #ffd8c2 0%, rgba(255, 216, 194, 0) 70%),
+    var(--jd-peach);
+  box-shadow: 0 4px 0 var(--jd-ink);
+  font-size: 16px; font-weight: 800; color: var(--jd-ink);
+  transition: transform .12s ease, box-shadow .12s ease;
+}
+.jd .jd-inv-back:hover { transform: translateY(-1px); box-shadow: 0 5px 0 var(--jd-ink); }
+.jd .jd-inv-back:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--jd-ink); }
+.jd .jd-inv-back-dot { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--jd-ink); color: var(--jd-peach); }
+
+/* ── Fields ──────────────────────────────────────────────────────── */
+.jd .jd-inv-label { display: block; font-size: 14px; font-weight: 800; color: var(--jd-ink); }
+.jd .jd-inv-req { color: var(--jd-inv-bad); }
+.jd .jd-inv-input {
+  width: 100%; min-height: 48px; margin-top: 6px; padding: 0 14px;
+  border: 1.5px solid var(--jd-inv-edge); border-radius: 12px;
+  background: #fff; color: var(--jd-ink); font-size: 15px;
+}
+.jd textarea.jd-inv-input { padding: 12px 14px; line-height: 1.5; }
+.jd .jd-inv-input::placeholder { color: var(--jd-sub); }
+.jd .jd-inv-input:focus { outline: none; border-color: var(--jd-ink); box-shadow: 0 0 0 3px var(--jd-shadow); }
+.jd .jd-inv-input[aria-invalid="true"] { border-color: var(--jd-inv-bad); }
+.jd .jd-inv-input:disabled { background: var(--jd-inv-chip); }
+.jd .jd-inv-hint { margin-top: 6px; font-size: 13px; color: var(--jd-sub); }
+.jd .jd-inv-error { margin-top: 6px; font-size: 13px; font-weight: 700; color: var(--jd-inv-bad); }
+
+/* The mint note (what Zeke did, a check that passed). */
+.jd .jd-inv-note {
+  display: flex; gap: 14px; padding: 16px;
+  border: 1.5px solid var(--jd-inv-stack); border-radius: 16px; background: var(--jd-inv-soft);
+  color: var(--jd-text);
+}
+.jd .jd-inv-note b { display: block; font-size: 15px; font-weight: 900; color: var(--jd-ink); }
+.jd .jd-inv-note-icon {
+  display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 11px;
+  border: 2px solid var(--jd-ink); background: var(--jd-teal-deep); color: var(--jd-inv-door-accent);
+}
+.jd .jd-inv-note.is-wait { border-color: #ecd9a8; background: var(--jd-gold-bg); }
+.jd .jd-inv-note.is-bad { border-color: #f1c2b4; background: #fdf0eb; }
+
+/* The file drop zone. */
+.jd .jd-inv-drop {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+  min-height: 240px; padding: 28px; text-align: center;
+  border: 2px dashed var(--jd-inv-edge); border-radius: 18px; background: #f6fbf9;
+}
+.jd .jd-inv-drop.is-over { border-color: var(--jd-ink); background: var(--jd-mint-bg); }
+.jd .jd-inv-drop-icon { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 14px; background: var(--jd-teal); color: #fff; }
+.jd .jd-inv-drop b { font-size: 18px; font-weight: 900; color: var(--jd-ink); }
+.jd .jd-inv-drop:focus-within { border-color: var(--jd-ink); }
+
+/* Choice cards (the template choice, Who you pay). */
+.jd .jd-inv-option { padding: 16px; border: 2px solid var(--jd-line); border-radius: 16px; background: #fff; }
+.jd .jd-inv-option.is-on { border-color: var(--jd-ink); background: var(--jd-inv-soft); box-shadow: 0 4px 0 var(--jd-ink); }
+
+/* ── Lists ───────────────────────────────────────────────────────── */
+.jd .jd-inv-seg { display: inline-flex; gap: 4px; padding: 4px; border: 1.5px solid var(--jd-line); border-radius: 14px; background: var(--jd-inv-chip); }
+.jd .jd-inv-seg [role="tab"] {
+  min-height: 44px; padding: 0 16px; border: 2px solid transparent; border-radius: 10px;
+  font-size: 15px; font-weight: 800; color: var(--jd-ink); background: transparent;
+}
+.jd .jd-inv-seg [role="tab"][aria-selected="true"] { border-color: var(--jd-ink); background: #fff; }
+.jd .jd-inv-seg [role="tab"]:focus-visible { outline: 3px solid var(--jd-teal); outline-offset: 2px; }
+
+.jd .jd-inv-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.jd .jd-inv-chip {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; border-radius: 999px;
+  background: var(--jd-inv-chip); color: var(--jd-sub); font-size: 14px; font-weight: 800; white-space: nowrap;
+}
+.jd .jd-inv-chip::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.jd .jd-inv-chip[aria-pressed="true"] { background: var(--jd-teal-deep); color: #fff; }
+
+.jd .jd-inv-table { width: 100%; font-size: 15px; color: var(--jd-text); }
+.jd .jd-inv-table th { padding: 10px 16px; white-space: nowrap; }
+.jd .jd-inv-table td { padding: 14px 16px; vertical-align: middle; }
+.jd .jd-inv-table .jd-inv-num { font-family: var(--font-mono), ui-monospace, monospace; font-weight: 800; color: var(--jd-ink); white-space: nowrap; }
+.jd .jd-inv-table tbody tr.is-link { cursor: pointer; }
+.jd .jd-inv-table tbody tr.is-link:hover { background: var(--jd-inv-soft); }
+.jd .jd-inv-rowlink { min-height: 44px; background: transparent; font-weight: 800; color: var(--jd-ink); text-align: left; }
+.jd .jd-inv-rowlink:hover { text-decoration: underline; text-underline-offset: 3px; }
+.jd .jd-inv-search {
+  display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px;
+  border: 1.5px solid var(--jd-inv-edge); border-radius: 12px; background: #fff;
+}
+.jd .jd-inv-search:focus-within { border-color: var(--jd-ink); box-shadow: 0 0 0 3px var(--jd-shadow); }
+.jd .jd-inv-search input { min-width: 0; flex: 1; background: transparent; outline: none; font-size: 15px; color: var(--jd-ink); }
+.jd .jd-inv-search input::placeholder { color: var(--jd-sub); }
+
+.jd .jd-inv-act {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px;
+  border: 1.5px solid var(--jd-ink); border-radius: 10px; background: #fff;
+  font-size: 14px; font-weight: 800; color: var(--jd-ink); white-space: nowrap;
+}
+.jd .jd-inv-act:hover { background: var(--jd-mint-bg); }
+.jd .jd-inv-act.is-dark { background: var(--jd-teal-deep); color: #fff; }
+.jd .jd-inv-act:disabled { opacity: .55; }
+
+/* ── Preview paper and outcome screens ───────────────────────────── */
+.jd .jd-inv-paper {
+  padding: 24px; border: 1.5px solid var(--jd-line); border-radius: 18px; background: #fff;
+  box-shadow: -8px 8px 0 #d4ebe4;
+}
+.jd .jd-inv-paper-rule { border-top: 3px solid var(--jd-teal); }
+.jd .jd-inv-paper-link { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 12px; background: var(--jd-inv-soft); font-size: 14px; color: var(--jd-text); }
+
+.jd .jd-inv-done {
+  display: grid; place-items: center; width: 60px; height: 60px; border-radius: 14px;
+  border: 2px solid var(--jd-ink); background: var(--jd-mint-ink); color: #fff;
+  box-shadow: -4px 4px 0 var(--jd-inv-stack);
+}
+.jd .jd-inv-done.is-wait { background: var(--jd-gold); color: var(--jd-ink); }
+
+.jd .jd-inv-link-box {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 14px 16px;
+  border: 1.5px solid var(--jd-line); border-radius: 16px; background: var(--jd-inv-soft);
+}
+.jd .jd-inv-link-box input { flex: 1; min-width: 0; min-height: 44px; background: transparent; outline: none; font-family: var(--font-mono), ui-monospace, monospace; font-size: 15px; font-weight: 700; color: var(--jd-ink); }
+
+.jd .jd-inv-rows > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 16px; padding: 14px 0; border-top: 1px solid var(--jd-line); }
+.jd .jd-inv-rows dt { font-size: 15px; color: var(--jd-sub); }
+.jd .jd-inv-rows dd { font-size: 15px; font-weight: 800; color: var(--jd-ink); text-align: right; }
+.jd .jd-inv-rows dd small { display: block; font-size: 13px; font-weight: 500; color: var(--jd-sub); }
+
+/* ── Zeke's reading: one tint per field, shared by the mark and its row ── */
+.jd .jd-inv-sheet { max-height: 440px; overflow: auto; padding: 16px; border: 1.5px solid var(--jd-line); border-radius: 14px; background: #fff; }
+.jd .jd-inv-tint-payee { background: rgba(92, 158, 173, .25); }
+.jd .jd-inv-tint-invoiceNumber { background: rgba(239, 196, 111, .45); }
+.jd .jd-inv-tint-amount { background: rgba(111, 180, 160, .35); }
+.jd .jd-inv-tint-currency { background: rgba(111, 180, 160, .2); }
+.jd .jd-inv-tint-dueDate { background: rgba(217, 164, 65, .3); }
+.jd .jd-inv-tint-invoiceDate { background: rgba(50, 98, 115, .15); }
+.jd .jd-inv-tint-payeeCountry { background: rgba(92, 158, 173, .15); }
+
+/* Sheets (Mark as paid, Receipt) are portalled to <body>: the .jd scope
+   comes with them, over a dark scrim rather than the canvas. */
+.jd.jd-inv-scrim { background: rgba(12, 47, 55, .45); }
+
+@media (prefers-reduced-motion: reduce) {
+  .jd .jd-inv-door, .jd .jd-inv-back { transition: none; }
+}
+
+.jd .jd-inv-note.is-block { display: block; }

@@ -59,8 +59,8 @@ export default function RouteSetup({ destinations, depositAddress, onChanged, on
     <div className="space-y-4">
       <ol className="space-y-2" aria-label="Setting up withdrawals">
         {steps.map((step) => (
-          <li key={step.label} className="flex items-center gap-2.5 text-sm text-[#1F4452]">
-            {step.done ? <Check className="h-4 w-4 text-[var(--ok)]" aria-label="Done" /> : <Circle className="h-4 w-4 text-[#326273]" aria-label="To do" />}
+          <li key={step.label} className="flex items-center gap-2.5 text-sm text-[var(--ink-text)]">
+            {step.done ? <Check className="h-4 w-4 text-[var(--ok)]" aria-label="Done" /> : <Circle className="h-4 w-4 text-[var(--ink-body)]" aria-label="To do" />}
             <span className={step.done ? 'font-semibold' : ''}>{step.label}</span>
           </li>
         ))}
@@ -69,7 +69,7 @@ export default function RouteSetup({ destinations, depositAddress, onChanged, on
       {destinations.length === 0 || adding ? (
         <AddBank onAdded={() => { setAdding(false); onChanged(); }} onClose={destinations.length > 0 ? () => setAdding(false) : null} />
       ) : (
-        <ul className="space-y-1.5 text-[13px] text-[#1F4452]">
+        <ul className="space-y-1.5 text-[13px] text-[var(--ink-text)]">
           {destinations.map((d) => <li key={d.id}>{d.label} ••{d.last4}, held by {d.holderName}</li>)}
           <li><button type="button" onClick={() => setAdding(true)} className="min-h-11 font-semibold text-[var(--info)] underline underline-offset-2">Add another account</button></li>
         </ul>
@@ -84,7 +84,7 @@ export default function RouteSetup({ destinations, depositAddress, onChanged, on
             </>
           ) : (
             <>
-              {depositAddress ? <div className="flex items-center gap-2 rounded-xl bg-[#F6F0ED]/70 p-3"><Address value={depositAddress.address} /><CopyButton value={depositAddress.address} label="Copy the deposit address" /></div> : null}
+              {depositAddress ? <div className="jw-well flex items-center gap-2"><Address value={depositAddress.address} /><CopyButton value={depositAddress.address} label="Copy the deposit address" /></div> : null}
               {status === 'pending_test' ? (
                 <>
                   <Note>Check the address with a 1 USDC test deposit. Your owners sign it, and the partner confirms it arrived.</Note>
@@ -123,8 +123,8 @@ function AddBank({ onAdded, onClose }: { onAdded: () => void; onClose: (() => vo
   }
 
   return (
-    <div className="space-y-3 rounded-xl border border-[#326273]/15 bg-[#f4f8fa] p-4">
-      <h3 className="text-sm font-extrabold text-[#0c3e48]">Your bank account</h3>
+    <div className="space-y-3 rounded-xl border border-[var(--mint-slab)] bg-[var(--surface-soft-row)] p-4">
+      <h3 className="text-sm font-extrabold text-[var(--ink-outline)]">Your bank account</h3>
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Name for this account" htmlFor="rs-label"><TextInput id="rs-label" value={f.label} onChange={set('label')} placeholder="Operating account" maxLength={60} /></Field>
         <Field label="Name on the account" hint="Your registered company name" htmlFor="rs-holder"><TextInput id="rs-holder" value={f.holderName} onChange={set('holderName')} autoComplete="organization" /></Field>

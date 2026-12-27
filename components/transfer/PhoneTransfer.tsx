@@ -3,7 +3,7 @@
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ArrowLeft, ArrowRight, Check, CircleAlert, CircleHelp, Landmark, Loader2, Wallet, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, CircleAlert, CircleHelp, Landmark, Wallet, X } from 'lucide-react';
 
 import PhoneBar from '@/components/dashboard/PhoneBar';
 import { formatUsdc, kindPrice, walletChoicePrice } from '@/lib/fees/copy';
@@ -11,7 +11,8 @@ import { FEE_KIND } from '@/lib/fees/schedule';
 import { usePublishedFees } from '@/lib/fees/use-published-pricing';
 import { checkPayeeField } from '@/lib/transfer/addresses';
 import { BANK_BLANK, type BankErrors, type BankForm } from '@/lib/transfer/bank-form';
-import { BANK_COUNTRIES, PAYEE_CARDS, PURPOSE_OPTIONS, RELATIONSHIP_OPTIONS, SOURCE_OPTIONS, type PayeeKind } from '@/lib/transfer/payee';
+import { useExchangeOpen, useLaunchScope } from '@/components/dashboard/CustodyPhaseContext';
+import { BANK_COUNTRIES, payeeCardsFor, PURPOSE_OPTIONS, RELATIONSHIP_OPTIONS, SOURCE_OPTIONS, type PayeeKind } from '@/lib/transfer/payee';
 import { defaultScreen, nextScreen, prevScreen, progressOf, screenReady, screensFor, stepOf, type PhoneState, type Screen } from '@/lib/transfer/phone-steps';
 import type { Beneficiary, Context, SavedRecipient } from './api';
 import { useAmountPlan } from './amount-plan';
@@ -24,9 +25,10 @@ import RequirementsSheet from './RequirementsSheet';
 import StepReceipt from './StepReceipt';
 import StepReview from './StepReview';
 import TopUpPanel from './TopUpPanel';
+import { FlowState } from './ui';
 
 /** A control a thumb can hit and a phone will not zoom the page for: 56px tall, 17px type. */
-const PHONE_INPUT = 'h-14 w-full rounded-xl border border-[#326273]/25 bg-white px-4 text-[17px] text-[#0c3e48] outline-none transition-colors placeholder:text-[#326273] focus:border-[#0d6370] focus:ring-2 focus:ring-[#0d6370]/20';
+const PHONE_INPUT = 'ui-control h-14 w-full rounded-xl border border-[var(--jd-sub)]/70 bg-white px-4 text-[17px] text-[var(--jd-ink)] outline-none transition-colors placeholder:text-[var(--jd-sub)] focus:border-[var(--jd-teal)] focus:ring-2 focus:ring-[var(--jd-teal)]/20';
 
 /** One heading and one line of help per question. Review and the receipt carry their own. */
 const QUESTION: Record<Exclude<Screen, 'receipt' | 'review'>, { title: string; hint?: string }> = {
@@ -50,7 +52,7 @@ const QUESTION: Record<Exclude<Screen, 'receipt' | 'review'>, { title: string; h
 };
 
 export type PhoneTransferProps = {
-  ctxState: 'loading' | 'ok' | 'denied' | 'failed';
+  ctxState: 'loading' | 'ok' | 'signed_out' | 'denied' | 'failed';
   flow: Flow;
   patch: (change: Partial<Flow>) => void;
   go: (step: Flow['step']) => void;
@@ -150,9 +152,7 @@ export default function PhoneTransfer(props: PhoneTransferProps) {
     props.onRestart();
   }
 
-  if (ctxState === 'loading') return <p role="status" className="dash-surface flex items-center gap-2 p-4 text-sm text-[#326273]"><Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />Loading…</p>;
-  if (ctxState === 'denied') return <p role="alert" className="dash-surface p-4 text-sm font-medium text-[var(--error)]">You do not have a place in a business here yet, so there is nothing to pay from.</p>;
-  if (ctxState === 'failed') return <p role="alert" className="dash-surface p-4 text-sm font-medium text-[var(--error)]">Splashz could not load your business just now. Nothing was sent. Try again in a moment.</p>;
+  if (ctxState !== 'ok') return <div className="dash-surface p-4"><FlowState state={ctxState} onRetry={reload} /></div>;
 
   const paid = screen === 'receipt';
   // Once the request is made, what was asked is what is out for signature: no Back, so the draft cannot be changed under it.
@@ -169,19 +169,19 @@ export default function PhoneTransfer(props: PhoneTransferProps) {
             ) : (
               <button type="button" aria-label="Close and keep the draft" onClick={() => router.push('/dashboard')} className={ICON_BUTTON}><X className="h-5 w-5" aria-hidden="true" /></button>
             )}
-            <p className="text-[13px] font-bold text-[#0c3e48]" aria-live="polite">Question {progress.n} of {progress.of}</p>
+            <p className="text-[13px] font-bold text-[var(--jd-ink)]" aria-live="polite">Question {progress.n} of {progress.of}</p>
             <button type="button" aria-label="How it works" onClick={onHow} className={ICON_BUTTON}><CircleHelp className="h-5 w-5" aria-hidden="true" /></button>
           </div>
-          <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[#326273]/15" role="presentation">
-            <div className="h-full rounded-full bg-[#0d6370] transition-[width] motion-reduce:transition-none" style={{ width: `${(progress.n / progress.of) * 100}%` }} />
+          <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[var(--jd-sub)]/15" role="presentation">
+            <div className="h-full rounded-full bg-[var(--jd-teal)] transition-[width] motion-reduce:transition-none" style={{ width: `${(progress.n / progress.of) * 100}%` }} />
           </div>
         </div>
       ) : null}
 
       {screen !== 'review' && screen !== 'receipt' ? (
         <div className="mb-5">
-          <h1 ref={heading} tabIndex={-1} className="text-[26px] font-extrabold leading-tight tracking-[-0.01em] text-[#0c3e48] outline-none">{QUESTION[screen].title}</h1>
-          {QUESTION[screen].hint ? <p className="mt-1.5 text-[15px] leading-6 text-[#326273]">{QUESTION[screen].hint}</p> : null}
+          <h1 ref={heading} tabIndex={-1} className="text-[26px] font-extrabold leading-tight tracking-[-0.01em] text-[var(--jd-ink)] outline-none">{QUESTION[screen].title}</h1>
+          {QUESTION[screen].hint ? <p className="mt-1.5 text-[15px] leading-6 text-[var(--jd-sub)]">{QUESTION[screen].hint}</p> : null}
         </div>
       ) : null}
 
@@ -204,7 +204,7 @@ export default function PhoneTransfer(props: PhoneTransferProps) {
             {BANK_COUNTRIES.find((c) => c.country === form.country)?.access === 'pilot' ? (
               <PilotAccess country={form.country} />
             ) : (
-              <button type="button" onClick={() => setSheet(true)} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-[#0d6370]/40 bg-[#f4f8fa] px-4 text-sm font-bold text-[#0d6370] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0d6370]">
+              <button type="button" onClick={() => setSheet(true)} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-[var(--jd-teal)]/40 bg-[var(--jd-mint-bg)] px-4 text-sm font-bold text-[var(--jd-teal)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--jd-teal)]">
                 <CircleHelp className="h-4 w-4" aria-hidden="true" />
                 What&rsquo;s needed for {form.country}
               </button>
@@ -239,7 +239,7 @@ export default function PhoneTransfer(props: PhoneTransferProps) {
         ) : null}
         {screen === 'b.confirm' ? (
           <div className="space-y-3">
-            <dl className="divide-y divide-[#326273]/10 rounded-2xl border border-[#326273]/15 bg-white text-sm">
+            <dl className="divide-y divide-[var(--jd-sub)]/10 rounded-2xl border border-[var(--jd-sub)]/15 bg-white text-sm">
               <Fact label="Name on the account" value={form.holderName.trim()} />
               <Fact label="Country" value={BANK_COUNTRIES.find((c) => c.country === form.country)?.name ?? form.country} />
               {form.holder === 'business' ? <Fact label="Company registration number" value={form.registrationNumber.trim()} /> : null}
@@ -251,14 +251,14 @@ export default function PhoneTransfer(props: PhoneTransferProps) {
             {Object.keys(errors).filter((k) => k !== 'form').map((k) => (
               <p key={k} role="alert" className="text-sm font-medium text-[var(--error)]">{errors[k as keyof BankErrors]}</p>
             ))}
-            <p className="text-[13px] leading-5 text-[#326273]">The account number is stored encrypted, and only its last four digits are shown after it is saved.</p>
+            <p className="text-[13px] leading-5 text-[var(--jd-sub)]">The account number is stored encrypted, and only its last four digits are shown after it is saved.</p>
           </div>
         ) : null}
 
         {screen === 'amount' ? (
           <div className="space-y-5">
             <div>
-              <label htmlFor="pt-amt" className="text-sm font-semibold text-[#1F4452]">Amount to pay, in USDC</label>
+              <label htmlFor="pt-amt" className="text-sm font-semibold text-[var(--jd-text)]">Amount to pay, in USDC</label>
               <div className="relative mt-1.5">
                 <input
                   id="pt-amt"
@@ -268,26 +268,26 @@ export default function PhoneTransfer(props: PhoneTransferProps) {
                   onChange={(e) => patch({ amountText: e.target.value })}
                   placeholder="0.00"
                   aria-describedby="pt-amt-help"
-                  className="h-16 w-full rounded-xl border border-[#326273]/25 bg-white pl-4 pr-20 font-mono text-[28px] font-bold tabular-nums text-[#0c3e48] outline-none focus:border-[#0d6370] focus:ring-2 focus:ring-[#0d6370]/20"
+                  className="h-16 w-full rounded-xl border border-[var(--jd-sub)]/70 bg-white pl-4 pr-20 font-mono text-[28px] font-bold tabular-nums text-[var(--jd-ink)] outline-none focus:border-[var(--jd-teal)] focus:ring-2 focus:ring-[var(--jd-teal)]/20"
                 />
-                <span className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 font-mono text-sm font-bold text-[#326273]">USDC</span>
+                <span className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 font-mono text-sm font-bold text-[var(--jd-sub)]">USDC</span>
               </div>
               {flow.amountText && plan.amount === null ? <p role="alert" className="mt-1.5 text-[13px] font-medium text-[var(--error)]">Enter an amount above zero, with at most six decimals.</p> : null}
-              <p id="pt-amt-help" className="mt-1.5 text-[13px] leading-5 text-[#326273]">
+              <p id="pt-amt-help" className="mt-1.5 text-[13px] leading-5 text-[var(--jd-sub)]">
                 {plan.bank && flow.chosen?.kind === 'bank' ? `${flow.chosen.name} receives ${flow.chosen.currency}. The rate is quoted once your funds are in. ` : ''}
                 {plan.estimateUp !== null && plan.amount !== null ? `Splashz fee about ${formatUsdc(plan.estimateUp)} USDC. ` : ''}The exact fee is shown before you approve.
               </p>
             </div>
-            <div className="flex items-center gap-3 rounded-xl border border-[#326273]/15 bg-white p-4">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#eef4f5] text-[#145d6a]"><Wallet className="h-5 w-5" aria-hidden="true" /></span>
+            <div className="flex items-center gap-3 rounded-xl border border-[var(--jd-sub)]/15 bg-white p-4">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[var(--jd-mint-bg)] text-[var(--jd-teal)]"><Wallet className="h-5 w-5" aria-hidden="true" /></span>
               <div className="min-w-0 flex-1">
-                <p className="text-sm font-bold text-[#0c3e48]">Splashz Wallet · USDC</p>
-                <p className="text-[13px] text-[#326273]">Held by your business. Splashz has no key to it.</p>
+                <p className="text-sm font-bold text-[var(--jd-ink)]">Splashz Wallet · USDC</p>
+                <p className="text-[13px] text-[var(--jd-sub)]">Held by your business. Splashz has no key to it.</p>
               </div>
-              <p className="font-mono text-base font-bold tabular-nums text-[#0c3e48]">{balance.state === 'ok' ? formatUsdc(balance.usdcMinor) : balance.state === 'loading' ? '…' : 'Not available'}</p>
+              <p className="font-mono text-base font-bold tabular-nums text-[var(--jd-ink)]">{balance.state === 'ok' ? formatUsdc(balance.usdcMinor) : balance.state === 'loading' ? '…' : 'Not available'}</p>
             </div>
             {balance.state === 'off' || balance.state === 'none' || balance.state === 'unavailable' ? (
-              <p role="status" className="flex items-start gap-2 rounded-xl border border-[var(--warn)] bg-[var(--warn-bg)] p-4 text-sm leading-6 text-[#1F4452]">
+              <p role="status" className="flex items-start gap-2 rounded-xl border border-[var(--warn)] bg-[var(--warn-bg)] p-4 text-sm leading-6 text-[var(--jd-text)]">
                 <CircleAlert className="mt-1 h-4 w-4 shrink-0" aria-hidden="true" />
                 {balance.state === 'none' ? 'Your business has no Splashz Wallet yet. Set it up in Wallet, then come back; this draft is kept.' : balance.state === 'off' ? 'Business wallets are not switched on for this business here, so there is nothing to pay from.' : 'The wallet balance could not be read just now. Try again in a moment.'}
               </p>
@@ -301,7 +301,7 @@ export default function PhoneTransfer(props: PhoneTransferProps) {
                 <TopUpPanel shortByMinor={funds.shortByMinor} intentKey={flow.intentKey} existingIntentId={topUpId} onStarted={onTopUp} onArrived={reload} />
               </div>
             ) : null}
-            {funds?.enough ? <p role="status" className="text-sm font-semibold text-[#145d6a]">Your wallet covers this payment.</p> : null}
+            {funds?.enough ? <p role="status" className="text-sm font-semibold text-[var(--jd-teal)]">Your wallet covers this payment.</p> : null}
           </div>
         ) : null}
 
@@ -338,7 +338,7 @@ export default function PhoneTransfer(props: PhoneTransferProps) {
 /** The screens that are one text field: it takes focus (and the keyboard) itself. */
 const TEXT_SCREENS = new Set<Screen>(['b.name', 'b.registration', 'b.bank', 'b.account', 'b.city', 'reference']);
 
-const ICON_BUTTON = 'grid h-11 w-11 place-items-center rounded-xl border border-[#326273]/20 bg-white text-[#1F4452] transition-colors hover:border-[#0d6370] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0d6370]';
+const ICON_BUTTON = 'jd-pay-icon grid h-11 w-11 place-items-center rounded-xl border-2 border-[var(--jd-ink)] bg-white text-[var(--jd-ink)] transition-colors hover:border-[var(--jd-teal)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--jd-teal)]';
 
 /** The one action of a question screen: a 56px bar at the foot, clear of the home indicator. The tab bar steps aside for it. */
 function BottomBar({ label, disabled, onClick }: { label: string; disabled: boolean; onClick: () => void }) {
@@ -348,7 +348,7 @@ function BottomBar({ label, disabled, onClick }: { label: string; disabled: bool
         type="button"
         disabled={disabled}
         onClick={onClick}
-        className="flex min-h-14 w-full items-center justify-center gap-2 rounded-xl bg-[#0d6370] px-5 text-base font-bold text-white transition-colors hover:bg-[#073d49] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0d6370] disabled:cursor-not-allowed disabled:opacity-50"
+        className="ui-btn ui-btn-primary flex min-h-14 w-full items-center justify-center gap-2 rounded-xl bg-[var(--jd-gold)] px-5 text-base font-bold text-[var(--jd-ink)] disabled:cursor-not-allowed disabled:opacity-50"
       >
         {label}
         <ArrowRight className="h-5 w-5" aria-hidden="true" />
@@ -369,14 +369,14 @@ function Choice({ on, title, body, tags, onClick }: { on: boolean; title: string
       role="radio"
       aria-checked={on}
       onClick={onClick}
-      className={`flex min-h-14 w-full items-center gap-3 rounded-2xl border-[1.5px] bg-white p-4 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0d6370] ${on ? 'border-[#0d6370] shadow-[0_0_0_4px_rgba(13,99,112,0.1)]' : 'border-[#326273]/20 active:bg-[#eef4f5]'}`}
+      className="jd-pay-card bg-transparent flex min-h-14 w-full items-center gap-3 p-4 text-left"
     >
       <span className="min-w-0 flex-1">
-        <span className="block text-base font-extrabold text-[#0c3e48]">{title}</span>
-        {body ? <span className="mt-0.5 block text-[14px] leading-5 text-[#326273]">{body}</span> : null}
+        <span className="block text-base font-extrabold text-[var(--jd-ink)]">{title}</span>
+        {body ? <span className="mt-0.5 block text-[15px] leading-6 text-[var(--jd-sub)]">{body}</span> : null}
         {tags}
       </span>
-      <span className={`h-5 w-5 shrink-0 rounded-full border-2 ${on ? 'border-[6px] border-[#0d6370] bg-white' : 'border-[#326273]/40 bg-white'}`} aria-hidden="true" />
+      <span className={`jd-pay-ring h-5 w-5 shrink-0 rounded-full border-2 ${on ? 'border-[6px] border-[var(--jd-ink)] bg-white' : 'border-[var(--jd-sub)]/70 bg-white'}`} aria-hidden="true" />
     </button>
   );
 }
@@ -385,8 +385,8 @@ function TextQuestion({ id, label, hint, value, onChange, mono = false, error = 
   return (
     <div>
       <div className="flex items-baseline justify-between gap-2">
-        <label htmlFor={id} className="text-sm font-semibold text-[#1F4452]">{label}</label>
-        {hint ? <span className="text-[13px] text-[#326273]">{hint}</span> : null}
+        <label htmlFor={id} className="text-sm font-semibold text-[var(--jd-text)]">{label}</label>
+        {hint ? <span className="text-[13px] text-[var(--jd-sub)]">{hint}</span> : null}
       </div>
       <input id={id} autoFocus={autoFocus} value={value} onChange={(e) => onChange(e.target.value)} aria-invalid={error ? true : undefined} aria-describedby={error ? `${id}-err` : undefined} {...rest} className={`mt-1.5 ${PHONE_INPUT} ${mono ? 'font-mono' : ''}`} />
       {error ? <p id={`${id}-err`} role="alert" className="mt-1.5 flex items-start gap-1.5 text-[13px] font-medium text-[var(--error)]"><CircleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />{error}</p> : null}
@@ -397,22 +397,25 @@ function TextQuestion({ id, label, hint, value, onChange, mono = false, error = 
 function Fact({ label, value, mono = false }: { label: string; value: string; mono?: boolean }) {
   return (
     <div className="px-4 py-3">
-      <dt className="text-[13px] font-semibold text-[#326273]">{label}</dt>
-      <dd className={`mt-0.5 break-words text-base font-bold text-[#0c3e48] ${mono ? 'font-mono' : ''}`}>{value}</dd>
+      <dt className="text-[13px] font-semibold text-[var(--jd-sub)]">{label}</dt>
+      <dd className={`mt-0.5 break-words text-base font-bold text-[var(--jd-ink)] ${mono ? 'font-mono' : ''}`}>{value}</dd>
     </div>
   );
 }
 
 function Who({ flow, patch }: { flow: Flow; patch: (change: Partial<Flow>) => void }) {
   const fees = usePublishedFees();
+  const scope = useLaunchScope();
+  const exchangeOpen = useExchangeOpen();
+  const usdcOnly = scope === 'stablecoin';
   const price = (kind: PayeeKind): string | null => {
     if (!fees) return null;
-    if (kind === 'wallet') return walletChoicePrice(fees.schedule);
+    if (kind === 'wallet') return usdcOnly ? kindPrice(fees.schedule, FEE_KIND.WALLET) : walletChoicePrice(fees.schedule);
     return kindPrice(fees.schedule, kind === 'bank' ? FEE_KIND.BANK_PAYOUT : FEE_KIND.SPLASH_BUSINESS);
   };
   return (
     <Choices label="Payment type">
-      {PAYEE_CARDS.map((card) => {
+      {payeeCardsFor(scope, exchangeOpen).map((card) => {
         const cost = price(card.kind);
         return (
           <Choice
@@ -423,15 +426,15 @@ function Who({ flow, patch }: { flow: Flow; patch: (change: Partial<Flow>) => vo
             tags={
               <span className="mt-2 flex flex-wrap gap-1.5">
                 {card.kind === 'splash_business' ? <Image src="/splash-main-icon.png" alt="" width={16} height={16} className="h-4 w-4 object-contain" /> : null}
-                {card.tags.map((tag) => <span key={tag} className="rounded-full bg-[#eef4f5] px-2.5 py-1 text-[12px] font-semibold text-[#145d6a]">{tag}</span>)}
-                {cost ? <span className="rounded-full bg-[var(--ok-bg)] px-2.5 py-1 text-[12px] font-semibold text-[#145d6a]">{cost}</span> : null}
+                {card.tags.map((tag) => <span key={tag} className="rounded-full bg-[var(--jd-mint-bg)] px-2.5 py-1 text-[13px] font-semibold text-[var(--jd-teal)]">{tag}</span>)}
+                {cost ? <span className="rounded-full bg-[var(--ok-bg)] px-2.5 py-1 text-[13px] font-semibold text-[var(--jd-teal)]">{cost}</span> : null}
               </span>
             }
             onClick={() => patch({ payeeType: card.kind, chosen: null })}
           />
         );
       })}
-      <p className="pt-1 text-[13px] text-[#326273]">Paying many suppliers from a sheet? Use Batch payouts.</p>
+      {usdcOnly ? null : <p className="pt-1 text-[13px] text-[var(--jd-sub)]">Paying many suppliers from a sheet? Use Batch payouts.</p>}
     </Choices>
   );
 }
@@ -448,16 +451,16 @@ function Supplier({ flow, beneficiaries, owner, onChoose, onAdd }: { flow: Flow;
         </Choices>
       ) : null}
       {owner ? (
-        <button type="button" onClick={onAdd} className={`flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl border-[1.5px] px-4 text-base font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0d6370] ${beneficiaries.length === 0 ? 'border-[#0d6370] bg-[#0d6370] text-white' : 'border-[#326273]/25 bg-white text-[#0c3e48]'}`}>
+        <button type="button" onClick={onAdd} className={`flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl border-[1.5px] px-4 text-base font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--jd-teal)] ${beneficiaries.length === 0 ? 'border-[var(--jd-teal)] bg-[var(--jd-teal)] text-white' : 'border-[var(--jd-sub)]/25 bg-white text-[var(--jd-ink)]'}`}>
           <Landmark className="h-5 w-5" aria-hidden="true" />
           {beneficiaries.length === 0 ? 'Add a supplier’s bank account' : 'Add another supplier account'}
         </button>
       ) : (
-        <p className="rounded-xl border border-[#326273]/15 bg-white p-4 text-sm leading-6 text-[#1F4452]">
+        <p className="rounded-xl border border-[var(--jd-sub)]/15 bg-white p-4 text-sm leading-6 text-[var(--jd-text)]">
           Only an owner can add a supplier&rsquo;s bank account. Ask an owner to add it in Recipients, then come back to pay it.
         </p>
       )}
-      {chosenId ? <p role="status" className="flex items-center gap-2 text-sm font-semibold text-[#145d6a]"><Check className="h-4 w-4" aria-hidden="true" />Chosen. Continue to the amount.</p> : null}
+      {chosenId ? <p role="status" className="flex items-center gap-2 text-sm font-semibold text-[var(--jd-teal)]"><Check className="h-4 w-4" aria-hidden="true" />Chosen. Continue to the amount.</p> : null}
     </div>
   );
 }

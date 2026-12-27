@@ -1,0 +1,249 @@
+/* ─────────────────────────────────────────────────────────────────────
+   Jade recipients page (handoff 19 Dec 2026, design/Dashboard-Recipients)
+
+   The list, the four-step add flow, one recipient's page and the delete
+   step. Scoped under .jd; the frame's tokens and primitives (.dash-block,
+   .dash-btn, .jd-pill, .jd-table, JadeStepper) come from jade-dashboard.css.
+   The wallet form is shared with Transfer (step 2), so its fields read the
+   same on both pages.
+   ───────────────────────────────────────────────────────────────────── */
+
+.jd {
+  --jd-rc-field-edge: #6b8288;
+  --jd-rc-head: #f3f9f7;
+  --jd-rc-tint: #f1faf7;
+  --jd-rc-tile: #e4f4ef;
+  --jd-rc-del-bg: #fdf0ec;
+  --jd-rc-del-line: #e7b3a6;
+  --jd-rc-del-ink: #7a2e1f;
+  --jd-rc-del-text: #5a2a1f;
+  --jd-rc-del-btn: #a8402b;
+  --jd-rc-del-btn-edge: #6e2416;
+  --jd-rc-done: #0f8a6f;
+}
+
+/* ── Page header ───────────────────────────────────────────────────── */
+
+.jd .jd-rc-head .dash-title { font-size: 40px; line-height: 1; }
+.jd .jd-rc-head .dash-page-desc { margin-top: 8px; font-size: 15px !important; font-weight: 500; color: var(--jd-text) !important; }
+
+/* The one card the page lives in. */
+.jd .jd-rc-card { display: flex; flex-direction: column; gap: 16px; min-width: 0; padding: 20px 22px; }
+@media (max-width: 640px) { .jd .jd-rc-card { padding: 16px; } }
+
+/* ── List: filters, search, table ──────────────────────────────────── */
+
+.jd .jd-rc-seg {
+  display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 3px;
+  border: 1px solid rgba(12, 47, 55, .1); border-radius: 14px; background: #eef5f3;
+}
+.jd .jd-rc-seg-btn {
+  display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px;
+  border: 2px solid transparent; border-radius: 11px; background: transparent;
+  font-size: 14px; font-weight: 800; color: var(--jd-ink); white-space: nowrap;
+  transition: background-color .15s ease, border-color .15s ease;
+}
+.jd .jd-rc-seg-btn:hover { background: rgba(255, 255, 255, .7); }
+.jd .jd-rc-seg-btn[aria-pressed="true"] { border-color: var(--jd-ink); background: #fff; }
+
+.jd .jd-rc-add { min-height: 46px; padding: 0 18px; border-radius: 13px; font-size: 15px; }
+
+.jd .jd-rc-search { position: relative; display: block; }
+.jd .jd-rc-search svg { position: absolute; left: 14px; top: 50%; width: 16px; height: 16px; transform: translateY(-50%); color: var(--jd-sub); pointer-events: none; }
+.jd .jd-rc-search input { padding-left: 42px; }
+
+/* Text fields: the design's 50px field, with an edge that reads at 3:1. */
+.jd .jd-rc-input {
+  display: block; width: 100%; box-sizing: border-box; height: 50px; padding: 0 14px;
+  border: 1.5px solid var(--jd-rc-field-edge); border-radius: 13px; background: #fff;
+  box-shadow: -3px 3px 0 #e3f2ee;
+  font-size: 15px; color: var(--jd-ink); outline: none;
+}
+.jd .jd-rc-input::placeholder { color: #5b6d71; }
+.jd .jd-rc-input:focus { border-color: var(--jd-ink); box-shadow: -3px 3px 0 var(--jd-shadow), 0 0 0 3px rgba(21, 85, 97, .18); }
+.jd .jd-rc-input[aria-invalid="true"] { border-color: #b3261e; }
+.jd .jd-rc-input.is-mono { font-family: var(--font-mono), ui-monospace, monospace; font-size: 14px; }
+.jd select.jd-rc-input { appearance: none; padding-right: 40px; cursor: pointer; }
+
+.jd .jd-rc-table { width: 100%; border-collapse: collapse; }
+.jd .jd-rc-table thead tr { background: var(--jd-rc-head); }
+.jd .jd-rc-table th { padding: 10px 16px; font-family: inherit; font-size: 13px; font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--jd-sub); text-align: left; white-space: nowrap; }
+.jd .jd-rc-table td.is-tight { white-space: nowrap; }
+/* A long state wraps in its pill rather than pushing the actions off the card. */
+.jd .jd-rc-table td .jd-pill { white-space: normal; line-height: 1.35; }
+.jd .jd-rc-table td .jd-pill::before { flex: none; }
+.jd .jd-rc-table th.is-num, .jd .jd-rc-table td.is-num { text-align: right; }
+.jd .jd-rc-table td { padding: 12px 16px; border-top: 1px solid rgba(12, 47, 55, .08); font-size: 14px; color: var(--jd-ink); vertical-align: middle; }
+.jd .jd-rc-table tbody tr { transition: background-color .15s ease; }
+.jd .jd-rc-table tbody tr:hover { background: #f7fcfa; }
+.jd .jd-rc-mono { font-family: var(--font-mono), ui-monospace, monospace; font-weight: 700; white-space: nowrap; }
+.jd .jd-rc-name { font-size: 14px; font-weight: 800; color: var(--jd-ink); white-space: nowrap; }
+
+.jd .jd-rc-ini {
+  display: inline-grid; place-items: center; flex: none;
+  width: 34px; height: 34px; border: 2px solid #fff; border-radius: 50%;
+  background: #e3f2ee; color: #062a30; font-size: 13px; font-weight: 900;
+}
+.jd .jd-rc-ini.is-lg { width: 46px; height: 46px; font-size: 17px; }
+
+.jd .jd-rc-open {
+  display: inline-flex; align-items: center; min-height: 44px; padding: 0 6px;
+  font-size: 14px; font-weight: 800; color: var(--jd-mint-ink);
+}
+.jd .jd-rc-open:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+.jd .jd-rc-trash {
+  display: inline-grid; place-items: center; flex: none;
+  width: 44px; height: 44px; border: 1.5px solid var(--jd-rc-del-line); border-radius: 12px;
+  background: #fff; color: var(--jd-rc-del-btn);
+  transition: border-color .15s ease, background-color .15s ease;
+}
+.jd .jd-rc-trash:hover { border-color: var(--jd-rc-del-btn); background: var(--jd-rc-del-bg); }
+
+.jd .jd-rc-empty { padding: 28px 16px; text-align: center; }
+.jd .jd-rc-empty b { display: block; font-size: 15px; color: var(--jd-ink); }
+.jd .jd-rc-empty p { max-width: 30rem; margin: 6px auto 0; font-size: 14px; line-height: 1.55; color: var(--jd-sub); }
+
+/* A short line that says something happened. */
+.jd .jd-rc-status {
+  display: flex; align-items: center; gap: 10px; padding: 12px 14px;
+  border: 1.5px solid #bfe3d9; border-radius: 12px; background: #e4f4ef;
+  font-size: 14px; font-weight: 700; color: #0b6150;
+}
+
+/* ── Back link, section headings ───────────────────────────────────── */
+
+.jd .jd-rc-back {
+  align-self: flex-start; display: inline-flex; align-items: center; gap: 7px; min-height: 44px;
+  font-size: 14px; font-weight: 800; color: var(--jd-mint-ink);
+}
+.jd .jd-rc-back:hover { text-decoration: underline; text-underline-offset: 3px; }
+.jd .jd-rc-h2 { margin: 0; font-size: 24px; font-weight: 900; letter-spacing: -.03em; color: var(--jd-ink); }
+.jd .jd-rc-lede { margin: 6px 0 0; font-size: 15px; line-height: 1.55; color: var(--jd-sub); }
+
+/* ── Step 1: what kind of account ──────────────────────────────────── */
+
+.jd .jd-rc-types { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+.jd .jd-rc-type {
+  display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 16px;
+  border: 2px solid rgba(12, 47, 55, .14); border-radius: 16px; background: #fff;
+  color: var(--jd-ink); text-align: left;
+  transition: border-color .15s ease, transform .15s ease, box-shadow .15s ease;
+}
+.jd .jd-rc-type:hover { border-color: var(--jd-ink); }
+.jd .jd-rc-type[aria-pressed="true"] { border-color: var(--jd-ink); background: var(--jd-rc-tint); box-shadow: 0 4px 0 var(--jd-ink); }
+.jd .jd-rc-type[aria-disabled="true"] { border-style: dashed; cursor: default; }
+.jd .jd-rc-type[aria-disabled="true"]:hover { border-color: rgba(12, 47, 55, .14); }
+.jd .jd-rc-type-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.jd .jd-rc-tile { display: grid; place-items: center; flex: none; width: 38px; height: 38px; border-radius: 11px; background: var(--jd-rc-tile); color: var(--jd-teal); }
+.jd .jd-rc-type b { font-size: 16px; font-weight: 900; }
+.jd .jd-rc-type span.jd-rc-type-say { font-size: 13.5px; line-height: 1.45; color: var(--jd-sub); }
+
+.jd .jd-rc-aside {
+  display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px;
+  border: 1.5px solid #bfe3d9; border-radius: 16px; background: var(--jd-rc-tint);
+  font-size: 14px; line-height: 1.55; color: var(--jd-ink);
+}
+.jd .jd-rc-aside-icon {
+  display: grid; place-items: center; flex: 0 0 38px; height: 38px;
+  border: 2px solid #0b2a30; border-radius: 12px; background: var(--jd-teal); color: #fff;
+}
+.jd .jd-rc-aside b { display: block; font-size: 14px; font-weight: 900; }
+.jd .jd-rc-link { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; font-weight: 800; color: var(--jd-mint-ink); text-decoration: underline; text-underline-offset: 3px; }
+
+/* ── Step 2: the wallet form ───────────────────────────────────────── */
+
+.jd .jd-rc-form-frame { padding: 18px; border: 1.5px solid rgba(12, 47, 55, .14); border-radius: 16px; background: #fff; }
+.jd .jd-rc-fields { display: grid; gap: 14px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 640px) { .jd .jd-rc-fields { grid-template-columns: minmax(0, 1fr); } }
+.jd .jd-rc-fields .is-wide { grid-column: 1 / -1; }
+.jd .jd-rc-field { display: flex; flex-direction: column; gap: 7px; min-width: 0; }
+.jd .jd-rc-label { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.jd .jd-rc-label label { font-size: 14px; font-weight: 800; color: var(--jd-ink); }
+.jd .jd-rc-label span { font-size: 13px; color: var(--jd-sub); }
+.jd .jd-rc-control { position: relative; display: block; }
+.jd .jd-rc-control > svg { position: absolute; left: 14px; top: 17px; width: 16px; height: 16px; color: var(--jd-sub); pointer-events: none; }
+.jd .jd-rc-control > svg.is-chevron { left: auto; right: 14px; }
+.jd .jd-rc-control.has-icon .jd-rc-input { padding-left: 42px; }
+.jd .jd-rc-error { display: flex; align-items: flex-start; gap: 6px; margin: 0; font-size: 13px; font-weight: 600; color: #b3261e; }
+.jd .jd-rc-check { display: flex; align-items: flex-start; gap: 12px; min-height: 44px; font-size: 14px; color: var(--jd-ink); }
+.jd .jd-rc-check input { flex: none; width: 20px; height: 20px; margin-top: 2px; accent-color: var(--jd-teal); }
+
+/* The footer of a step: back on the left, the next step on the right. */
+.jd .jd-rc-foot {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+  padding-top: 12px; border-top: 1px solid rgba(12, 47, 55, .08);
+}
+.jd .jd-rc-btn { min-height: 46px; padding: 0 18px; border-radius: 13px; font-size: 15px; }
+.jd .jd-rc-btn:disabled { cursor: not-allowed; opacity: .7; }
+
+/* ── Step 3 and 4 ──────────────────────────────────────────────────── */
+
+.jd .jd-rc-tip { display: flex; gap: 9px; align-items: flex-start; font-size: 14px; line-height: 1.5; color: var(--jd-sub); }
+.jd .jd-rc-tip svg { flex: none; margin-top: 3px; color: var(--jd-mint-ink); }
+
+.jd .jd-rc-done {
+  display: grid; place-items: center; width: 58px; height: 58px;
+  border: 2px solid #0b2a30; border-radius: 18px; background: var(--jd-rc-done); color: #fff;
+  box-shadow: -4px 4px 0 #cfede6, -5px 5px 0 #0b2a30;
+}
+.jd .jd-rc-done.is-wait { background: var(--jd-gold); color: var(--jd-ink); }
+.jd .jd-rc-saved-title { margin: 0; font-size: 28px; font-weight: 900; letter-spacing: -.03em; color: var(--jd-ink); }
+
+/* ── One recipient ─────────────────────────────────────────────────── */
+
+.jd .jd-rc-who { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.jd .jd-rc-who-name { display: block; font-size: 16px; font-weight: 800; color: var(--jd-ink); }
+.jd .jd-rc-who-sub { display: block; font-size: 13px; color: var(--jd-sub); }
+.jd .jd-rc-dl > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 16px; padding: 12px 0; border-top: 1px solid rgba(12, 47, 55, .08); }
+.jd .jd-rc-dl dt { font-size: 14px; color: var(--jd-sub); }
+.jd .jd-rc-dl dd { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; min-width: 0; margin: 0; max-width: 100%; font-size: 15px; font-weight: 800; color: var(--jd-ink); text-align: right; }
+.jd .jd-rc-dl dd small { font-size: 13px; font-weight: 500; line-height: 1.45; color: var(--jd-sub); }
+.jd .jd-rc-addr { display: flex; align-items: center; gap: 8px; max-width: 100%; }
+/* The copy button beside an address or a proof link (components/wallet/parts CopyButton), as a Jade icon button. */
+.jd .jd-rc-addr > button {
+  flex: none; width: 44px; height: 44px; border: 2px solid var(--jd-ink); border-radius: 12px;
+  background: #fff; color: var(--jd-ink); box-shadow: -3px 3px 0 var(--jd-ink);
+  transition: transform .12s ease, box-shadow .12s ease;
+}
+.jd .jd-rc-addr > button:hover { border-color: var(--jd-ink); transform: translate(1px, -1px); box-shadow: -4px 4px 0 var(--jd-ink); }
+.jd .jd-rc-addr > button:active { transform: translate(-2px, 2px); box-shadow: -1px 1px 0 var(--jd-ink); }
+.jd .jd-rc-addr > button:focus-visible { outline: 2px solid var(--jd-teal); outline-offset: 2px; }
+.jd .jd-rc-addr code { min-width: 0; font-family: var(--font-mono), ui-monospace, monospace; font-size: 13px; font-weight: 700; word-break: break-all; color: var(--jd-ink); }
+.jd .jd-rc-sub-h { font-size: 14px; font-weight: 800; color: var(--jd-ink); }
+
+/* A plain panel (the proof link, approving). */
+.jd .jd-rc-panel { display: flex; flex-direction: column; gap: 12px; padding: 18px; border: 1.5px solid #bfe3d9; border-radius: 16px; background: var(--jd-rc-tint); font-size: 14px; line-height: 1.55; color: var(--jd-ink); }
+.jd .jd-rc-panel-title { display: flex; align-items: center; gap: 10px; font-size: 18px; font-weight: 900; color: var(--jd-ink); }
+
+/* Delete, and withdrawing a proof: the careful step. */
+.jd .jd-rc-del { border-color: var(--jd-rc-del-line); background: var(--jd-rc-del-bg); color: var(--jd-rc-del-text); }
+.jd .jd-rc-del .jd-rc-panel-title { color: var(--jd-rc-del-ink); }
+.jd .jd-rc-del-icon { display: grid; place-items: center; flex: 0 0 40px; height: 40px; border: 1.5px solid var(--jd-rc-del-line); border-radius: 12px; background: #fff; color: var(--jd-rc-del-btn); }
+.jd .jd-rc-del small { font-size: 13px; line-height: 1.5; color: #6e3d33; }
+.jd .jd-rc-del .jd-rc-link { color: var(--jd-rc-del-ink); }
+.jd .jd-rc-btn-del {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 46px; padding: 0 18px; border: 2px solid var(--jd-rc-del-btn-edge); border-radius: 13px;
+  background: var(--jd-rc-del-btn); color: #fff; font-size: 15px; font-weight: 800;
+  box-shadow: -3px 3px 0 var(--jd-rc-del-btn-edge);
+  transition: transform .12s ease, box-shadow .12s ease;
+}
+.jd .jd-rc-btn-del:hover { transform: translate(1px, -1px); box-shadow: -4px 4px 0 var(--jd-rc-del-btn-edge); }
+.jd .jd-rc-btn-del:active { transform: translate(-2px, 2px); box-shadow: -1px 1px 0 var(--jd-rc-del-btn-edge); }
+.jd .jd-rc-btn-del:disabled { cursor: not-allowed; opacity: .7; transform: none; }
+
+.jd .jd-rc-error-box { display: flex; align-items: flex-start; gap: 8px; padding: 12px 14px; border: 1.5px solid #e7b3a6; border-radius: 12px; background: #fdf0ec; font-size: 14px; font-weight: 600; color: #8c2a17; }
+
+/* Focus: visible on every control of the page. */
+.jd .jd-rc-seg-btn:focus-visible, .jd .jd-rc-type:focus-visible, .jd .jd-rc-open:focus-visible,
+.jd .jd-rc-trash:focus-visible, .jd .jd-rc-back:focus-visible, .jd .jd-rc-link:focus-visible,
+.jd .jd-rc-btn-del:focus-visible, .jd .jd-rc-check input:focus-visible {
+  outline: 2px solid var(--jd-teal); outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .jd .jd-rc-seg-btn, .jd .jd-rc-type, .jd .jd-rc-trash, .jd .jd-rc-btn-del, .jd .jd-rc-addr > button, .jd .jd-rc-table tbody tr { transition: none; }
+  .jd .jd-rc-addr > button:hover, .jd .jd-rc-addr > button:active { transform: none; }
+  .jd .jd-rc-btn-del:hover, .jd .jd-rc-btn-del:active { transform: none; }
+}

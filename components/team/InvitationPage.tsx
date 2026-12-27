@@ -66,21 +66,21 @@ export default function InvitationPage({ invitationId }: { invitationId: string 
 
   return (
     <div className="mx-auto w-full max-w-xl px-4 py-6 sm:py-10">
-      <section aria-labelledby="invitation-page-title" className="dash-surface space-y-4 p-4 sm:p-6">
-        <div className="flex items-center gap-2">
-          <MailOpen aria-hidden="true" className="h-5 w-5 shrink-0 text-[#0d6370]" />
-          <h1 id="invitation-page-title" className="text-lg font-extrabold text-[#0c3e48]">Your invitation</h1>
+      <section aria-labelledby="invitation-page-title" className="jd-tm jd-tm-card space-y-5 p-5 sm:p-7">
+        <div className="flex items-center gap-3">
+          <span className="jd-tm-mark" aria-hidden="true"><MailOpen className="h-5 w-5" /></span>
+          <h1 id="invitation-page-title" className="jd-tm-title">Your invitation</h1>
         </div>
 
         {shown.kind === 'loading' ? <Loading label="Opening your invitation" /> : null}
 
         {shown.kind === 'open' ? (
           <div className="space-y-4">
-            <p className="text-[15px] leading-6 text-[#1F4452]">
-              <span className="font-semibold">{shown.invitation.invitedByName}</span> ({shown.invitation.invitedByEmailMask}) invited you to join{' '}
-              <span className="font-semibold">{shown.invitation.businessName}</span> as {roleWithArticle(shown.invitation.role)}.
+            <p className="jd-tm-lead">
+              <b>{shown.invitation.invitedByName}</b> ({shown.invitation.invitedByEmailMask}) invited you to join{' '}
+              <b>{shown.invitation.businessName}</b> as {roleWithArticle(shown.invitation.role)}.
             </p>
-            <p className="text-[13px] leading-5 text-[#326273]">
+            <p className="text-[15px] leading-6 jd-tm-sub">
               {ROLE_SENTENCE[shown.invitation.role]} It ends <LocalTime value={shown.invitation.expiresAt} format="date" options={PLAIN_DATE} />. Opening this page did not accept it: you choose below.
             </p>
             {shown.invitation.blockedReason ? <Note>{shown.invitation.blockedReason}</Note> : null}
@@ -100,19 +100,19 @@ export default function InvitationPage({ invitationId }: { invitationId: string 
 
         {shown.kind === 'closed' ? (
           <div className="space-y-3">
-            <p role="status" className="text-[15px] leading-6 text-[#1F4452]">{shown.message}</p>
-            <Link href="/dashboard" className="inline-flex min-h-11 items-center text-sm font-semibold text-[#0d6370] underline underline-offset-2">Go to Home</Link>
+            <p role="status" className="text-[15px] leading-6 jd-tm-text">{shown.message}</p>
+            <Link href="/dashboard" className="ui-btn ui-btn-quiet">Go to Home</Link>
           </div>
         ) : null}
 
         {shown.kind === 'refused' ? (
           <div className="space-y-3">
-            <p role="alert" className="text-[15px] leading-6 text-[#1F4452]">{shown.message}</p>
+            <p role="alert" className="text-[15px] leading-6 jd-tm-text">{shown.message}</p>
             <div className="flex flex-wrap items-center gap-x-5">
               {shown.verify ? (
-                <Link href="/verify-email" className="inline-flex min-h-11 items-center text-sm font-semibold text-[#0d6370] underline underline-offset-2">Get a new confirmation email</Link>
+                <Link href="/verify-email" className="inline-flex min-h-11 items-center text-[15px] font-semibold jd-tm-link underline underline-offset-2">Get a new confirmation email</Link>
               ) : null}
-              <Link href="/dashboard" className="inline-flex min-h-11 items-center text-sm font-semibold text-[#0d6370] underline underline-offset-2">Go to Home</Link>
+              <Link href="/dashboard" className="ui-btn ui-btn-quiet">Go to Home</Link>
             </div>
           </div>
         ) : null}

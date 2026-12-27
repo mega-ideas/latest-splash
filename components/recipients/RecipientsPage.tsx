@@ -2,42 +2,63 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { ArrowUpRight, Plus, RefreshCw, Search, ShieldCheck } from 'lucide-react';
+import { CircleAlert, CircleCheck, Plus, RefreshCw, Search, Trash2 } from 'lucide-react';
 
-import DashPageHeader from '@/components/dashboard/DashPageHeader';
-import { useLaunchScope } from '@/components/dashboard/CustodyPhaseContext';
-import QuickLinksCard from '@/components/dashboard/QuickLinksCard';
+import { useExchangeOpen, useLaunchScope } from '@/components/dashboard/CustodyPhaseContext';
 import { call, errorText } from '@/components/transfer/api';
-import { PrimaryButton, QuietButton } from '@/components/transfer/ui';
-import { Card, Loading, Note, useLoad } from '@/components/wallet/parts';
+import { useLoad } from '@/components/wallet/parts';
 import type { Overview } from '@/components/wallet/types';
-import { Layers, Send } from 'lucide-react';
-import { buildEntries, countByKind, filterEntries, policyHolds, RECIPIENT_KINDS, type BankAccount, type PaidPayee, type RecipientKind } from '@/lib/recipients-page/view';
+import { actionsFor, buildEntries, filterEntries, policyHolds, type BankAccount, type Entry, type RecipientKind } from '@/lib/recipients-page/view';
 import { settingsWallet } from '@/lib/settings-page/wallet-gate';
+import { friendlyError, SIGN_IN_HREF, SIGNED_OUT_TEXT } from '@/lib/ui/friendly-error';
 import type { ClientRecipient } from '@/lib/recipients-page/wire';
 import NewRecipient from './NewRecipient';
-import RecipientCard from './RecipientCard';
+import RecipientCard, { countryName, initialsOf, pillClass, typeLabel, type PaidRow, type Payments } from './RecipientCard';
 
-type Loaded = { saved: ClientRecipient[]; beneficiaries: BankAccount[]; transfers: PaidPayee[] };
+type Loaded = { saved: ClientRecipient[]; beneficiaries: BankAccount[]; transfers: PaidRow[]; paidOk: boolean };
+type View = { at: 'list' } | { at: 'add' } | { at: 'open'; key: string; startWith: 'remove' | null };
+type Filter = 'all' | 'splash' | 'exchange' | 'wallet' | 'bank';
+
+const keyOf = (e: Pick<Entry, 'source' | 'id'>) => `${e.source}-${e.id}`;
+const KINDS: Record<Exclude<Filter, 'all'>, RecipientKind[]> = { splash: ['splash_business'], exchange: ['exchange'], wallet: ['self_custody', 'cross_chain'], bank: ['bank'] };
 
 /**
- * Recipients (v2 brief 5.9): everyone this business pays, by type, with where
- * each one stands before it can be paid. A bank account is verified with the
- * bank; a self-custody wallet is proven by the supplier; an exchange account
- * and an address on another chain are screened and approved by an owner; a
- * business on Splash is found by name. Each row says what is missing and who
- * can supply it. Nothing here pays anyone: that is Transfer's.
+ * The payments made to one recipient. The payments list names its payee, not
+ * the record, so a wallet is matched by name and shortened address, and a
+ * business on Splash by the name and wallet of the payment its row came from.
+ */
+function paymentsTo(entry: Entry, data: Loaded): Payments {
+  if (!data.paidOk) return null;
+  const name = entry.name.trim().toLowerCase();
+  if (entry.kind === 'splash_business') {
+    const from = data.transfers.find((t) => t.id === entry.id);
+    const masked = (from?.payeeMasked ?? '').toLowerCase();
+    return data.transfers.filter((t) => t.payeeKind === 'splash_business' && t.payeeName.trim().toLowerCase() === name && (t.payeeMasked ?? '').toLowerCase() === masked);
+  }
+  if (entry.kind === 'bank' || !entry.masked) return [];
+  return data.transfers.filter((t) => t.payeeKind === entry.kind && t.payeeName.trim().toLowerCase() === name && (t.payeeMasked ?? '').toLowerCase() === entry.masked.toLowerCase());
+}
+
+/**
+ * Recipients (v2 brief 5.9; Jade handoff 19 Dec 2026): everyone this business
+ * pays, by type, with where each one stands before it can be paid. A bank
+ * account is verified with the bank; a self-custody wallet is proven by the
+ * supplier; an exchange account and an address on another chain are screened
+ * and approved by an owner; a business on Splash is found by name. Nothing here
+ * pays anyone: that is Transfer's.
  *
  * Every list is the signed-in person's own business, read from the session.
  */
 export default function RecipientsPage() {
   const overview = useLoad<Overview>('/api/wallet/overview', 'Your role could not be read.');
-  const bankOpen = useLaunchScope() !== 'stablecoin';
+  const scope = useLaunchScope();
+  const bankOpen = scope !== 'stablecoin';
+  const exchangeOpen = useExchangeOpen();
   const [data, setData] = useState<Loaded | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
-  const [kind, setKind] = useState<RecipientKind | 'all'>('all');
+  const [filter, setFilter] = useState<Filter>('all');
   const [query, setQuery] = useState('');
-  const [adding, setAdding] = useState(false);
+  const [view, setView] = useState<View>({ at: 'list' });
   const [notice, setNotice] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -45,14 +66,14 @@ export default function RecipientsPage() {
     const [saved, banks, paid] = await Promise.all([
       call<ClientRecipient[]>('/api/recipients'),
       call<{ beneficiaries?: BankAccount[] }>('/api/wallet/payouts/beneficiaries'),
-      call<{ transfers?: PaidPayee[] }>('/api/wallet/transfers'),
+      call<{ transfers?: PaidRow[] }>('/api/wallet/transfers'),
     ]);
     if (!saved.ok || !Array.isArray(saved.body)) {
-      setProblem(errorText(saved, 'Your recipients could not be loaded.'));
+      setProblem(friendlyError(errorText(saved, 'Your recipients could not be loaded.'), saved));
       return;
     }
     setProblem(null);
-    setData({ saved: saved.body, beneficiaries: banks.ok ? banks.body?.beneficiaries ?? [] : [], transfers: paid.ok ? paid.body?.transfers ?? [] : [] });
+    setData({ saved: saved.body, beneficiaries: banks.ok ? banks.body?.beneficiaries ?? [] : [], transfers: paid.ok ? paid.body?.transfers ?? [] : [], paidOk: paid.ok });
   }, []);
 
   useEffect(() => {
@@ -70,131 +91,180 @@ export default function RecipientsPage() {
     return policyHolds(policy.data.policy, address);
   };
   const entries = useMemo(() => (data ? buildEntries(data) : []), [data]);
-  const counts = useMemo(() => countByKind(entries), [entries]);
-  const shown = useMemo(() => filterEntries(entries, { kind, query }), [entries, kind, query]);
+  const shown = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    const byName = new Set(filterEntries(entries, { kind: 'all', query }).map(keyOf));
+    return entries.filter((e) => (filter === 'all' || KINDS[filter].includes(e.kind)) && (byName.has(keyOf(e)) || (q !== '' && e.country !== '' && (countryName(e.country).toLowerCase().includes(q) || e.country.toLowerCase() === q))));
+  }, [entries, filter, query]);
   const canAdd = role === 'OWNER' || role === 'MAKER' || role === 'APPROVER';
 
-  return (
-    <div className="mx-auto w-full max-w-6xl space-y-5">
-      <DashPageHeader
-        kicker="Who you pay"
-        title="Recipients"
-        description="Everyone your business pays, and where each one stands before money can move. Payments are made in Transfer; what has been paid is in History."
-        actions={
-          canAdd ? (
-            <PrimaryButton type="button" onClick={() => setAdding((v) => !v)} aria-expanded={adding} className="!px-4 !text-[13px]">
-              <Plus className="h-4 w-4" aria-hidden="true" />
-              New recipient
-            </PrimaryButton>
-          ) : null
-        }
+  const filters: Array<{ id: Filter; label: string }> = [
+    { id: 'all', label: 'All' },
+    { id: 'splash', label: 'Splashz business' },
+    ...(bankOpen || exchangeOpen ? [{ id: 'exchange' as const, label: 'Exchange' }] : []),
+    { id: 'wallet', label: 'Wallet' },
+    ...(bankOpen ? [{ id: 'bank' as const, label: 'Bank' }] : []),
+  ];
+
+  const toList = () => {
+    setView({ at: 'list' });
+    window.scrollTo({ top: 0 });
+  };
+  const open = view.at === 'open' ? entries.find((e) => keyOf(e) === view.key) ?? null : null;
+
+  let body;
+  if (view.at === 'add') {
+    body = (
+      <NewRecipient
+        bankOpen={bankOpen}
+        exchangeOpen={exchangeOpen}
+        onClose={toList}
+        onSaved={() => void load()}
+        onOpen={(id) => setView({ at: 'open', key: `saved-${id}`, startWith: null })}
       />
+    );
+  } else if (view.at === 'open' && open && data) {
+    body = (
+      <RecipientCard
+        key={`${view.key}-${view.startWith ?? ''}`}
+        entry={open}
+        role={role}
+        onPolicy={onPolicyOf(open.address)}
+        payments={paymentsTo(open, data)}
+        startWith={view.startWith}
+        onBack={toList}
+        onChanged={() => {
+          void load();
+          policy.reload();
+        }}
+        onRemoved={(name) => {
+          setNotice(`${name} was deleted. Payments you have already made stay in History.`);
+          toList();
+          void load();
+          policy.reload();
+        }}
+      />
+    );
+  } else {
+    body = (
+      <section className="dash-block jd-rc-card" aria-label="Recipients">
+        {notice ? (
+          <p role="status" className="jd-rc-status">
+            <CircleCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span className="flex-1">{notice}</span>
+          </p>
+        ) : null}
 
-      {adding ? (
-        <NewRecipient
-          bankOpen={bankOpen}
-          onClose={() => setAdding(false)}
-          onSaved={(name) => {
-            setAdding(false);
-            setNotice(`${name} was saved. The row says what is left before it can be paid.`);
-            void load();
-          }}
-        />
-      ) : null}
-
-      {notice ? <p role="status" className="rounded-xl border border-[#5C9EAD]/25 bg-[#5C9EAD]/10 px-4 py-3 text-sm font-semibold text-[#1F4452]">{notice}</p> : null}
-
-      <section className="grid gap-5 xl:grid-cols-[1.6fr_1fr]">
-        <div className="space-y-4">
-          <div className="dash-surface space-y-3 p-3 sm:p-4">
-            <div role="group" aria-label="Type of recipient" className="flex flex-wrap gap-2">
-              {([{ id: 'all', label: 'All' }, ...RECIPIENT_KINDS.map((k) => ({ id: k.id, label: k.label }))] as Array<{ id: RecipientKind | 'all'; label: string }>).map((k) => {
-                const on = kind === k.id;
-                return (
-                  <button
-                    key={k.id}
-                    type="button"
-                    aria-pressed={on}
-                    onClick={() => setKind(k.id)}
-                    className={`inline-flex min-h-11 items-center gap-2 rounded-xl border px-3 text-[13px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0d6370] ${on ? 'border-[#0c3e48] bg-[#0c3e48] text-white' : 'border-[#326273]/20 bg-white text-[#1F4452] hover:border-[#0d6370]/60'}`}
-                  >
-                    {k.label}
-                    <span className={`rounded-full px-1.5 text-[12px] font-bold tabular-nums ${on ? 'bg-white/20 text-white' : 'bg-[#326273]/10 text-[#1F4452]'}`}>{counts[k.id]}</span>
-                  </button>
-                );
-              })}
-            </div>
-            <div className="relative">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#326273]" aria-hidden="true" />
-              <input
-                type="search"
-                aria-label="Search recipients by name, bank or address"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search by name, bank or address"
-                className="h-11 w-full rounded-xl border border-[#326273]/25 bg-white pl-10 pr-3 text-sm text-[#0c3e48] outline-none placeholder:text-[#326273] focus:border-[#0d6370] focus:ring-2 focus:ring-[#0d6370]/20"
-              />
-            </div>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div role="group" aria-label="Type of recipient" className="jd-rc-seg">
+            {filters.map((f) => {
+              const on = filter === f.id;
+              return (
+                <button key={f.id} type="button" aria-pressed={on} onClick={() => setFilter(f.id)} className="jd-rc-seg-btn min-h-11">
+                  {f.label}
+                </button>
+              );
+            })}
           </div>
-
-          {problem ? (
-            <div className="space-y-3">
-              <Note tone="error">{problem}</Note>
-              <QuietButton type="button" onClick={() => void load()}><RefreshCw className="h-4 w-4" aria-hidden="true" />Try again</QuietButton>
-            </div>
-          ) : !data ? (
-            <Loading label="Reading your recipients…" />
-          ) : shown.length === 0 ? (
-            <div className="dash-surface p-6 text-center">
-              <p className="text-sm font-bold text-[#0c3e48]">{entries.length === 0 ? 'No recipients yet' : 'No recipient matches'}</p>
-              <p className="mx-auto mt-1 max-w-md text-[13px] leading-5 text-[#326273]">
-                {entries.length === 0
-                  ? canAdd
-                    ? 'Save your first supplier here, or add a bank account in Transfer. Each one is checked before it can be paid.'
-                    : 'An owner or a staff member saves the business’s recipients.'
-                  : 'Try another type or a shorter search.'}
-              </p>
-            </div>
-          ) : (
-            <ul className="space-y-3" aria-label="Recipients">
-              {shown.map((entry) => (
-                <RecipientCard key={`${entry.source}-${entry.id}`} entry={entry} role={role} onPolicy={onPolicyOf(entry.address)} onChanged={() => { void load(); policy.reload(); }} />
-              ))}
-            </ul>
-          )}
+          {canAdd ? (
+            <button type="button" onClick={() => { setNotice(null); setView({ at: 'add' }); }} className="dash-btn dash-btn-gold jd-rc-add">
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              Add recipient
+            </button>
+          ) : null}
         </div>
 
-        <aside className="space-y-4">
-          <Card id="how-checked" title="How a recipient is checked">
-            <ul className="space-y-2.5 text-[13px] leading-5 text-[#326273]">
-              {RECIPIENT_KINDS.map((k) => (
-                <li key={k.id}>
-                  <span className="font-bold text-[#0c3e48]">{k.label}.</span> {k.blurb}
-                </li>
-              ))}
-            </ul>
-            <p className="mt-3 flex items-start gap-2 text-[13px] leading-5 text-[#1F4452]">
-              <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[var(--info)]" aria-hidden="true" />
-              <span>An address is screened before it is saved and again before every payment. A wallet or exchange address is paid only after an owner approves it.</span>
-            </p>
-          </Card>
+        <label className="jd-rc-search">
+          <span className="sr-only">Search recipients by name, country or address</span>
+          <Search aria-hidden="true" />
+          <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search by name, country or address" className="jd-rc-input" />
+        </label>
 
-          <section className="dash-block p-4" aria-labelledby="pay-links">
-            <h2 id="pay-links" className="text-sm font-extrabold text-[#0c3e48]">Pay a recipient</h2>
-            <p className="mt-0.5 text-[13px] text-[#326273]">Payments are made from your wallet, by your owners.</p>
-            <QuickLinksCard
-              className="mt-3"
-              links={[
-                { label: 'Make a transfer', href: '/dashboard/transfer', icon: Send },
-                { label: 'Pay many at once', href: '/dashboard/batch', icon: Layers },
-              ]}
-            />
-            <Link href="/dashboard/history" className="mt-3 inline-flex min-h-11 items-center gap-1 text-[13px] font-semibold text-[#1F4452] hover:underline">
-              What has been paid <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
-            </Link>
-          </section>
-        </aside>
+        {problem ? (
+          <div className="flex flex-col items-start gap-3">
+            <p role="alert" className="jd-rc-error-box">
+              <CircleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              {problem}
+            </p>
+            {problem === SIGNED_OUT_TEXT ? (
+              <Link href={SIGN_IN_HREF} className="dash-btn jd-rc-btn">Sign in again</Link>
+            ) : (
+              <button type="button" onClick={() => void load()} className="dash-btn dash-btn-ghost jd-rc-btn">
+                <RefreshCw className="h-4 w-4" aria-hidden="true" />
+                Try again
+              </button>
+            )}
+          </div>
+        ) : !data ? (
+          <p role="status" className="jd-rc-empty text-[14px] text-[var(--jd-sub)]">Reading your recipients…</p>
+        ) : shown.length === 0 ? (
+          <div className="jd-rc-empty" role="status">
+            <b>{entries.length === 0 ? 'No recipients yet' : 'No recipient matches'}</b>
+            <p>
+              {entries.length === 0
+                ? canAdd
+                  ? 'Add your first supplier. Each one is checked before it can be paid.'
+                  : 'An owner or a staff member saves the business’s recipients.'
+                : 'Try another type or a shorter search.'}
+            </p>
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="jd-rc-table">
+              <thead>
+                <tr>
+                  <th scope="col">Recipient</th>
+                  <th scope="col">Type</th>
+                  <th scope="col">Country</th>
+                  <th scope="col">Address</th>
+                  <th scope="col">Check</th>
+                  <th scope="col"><span className="sr-only">Actions</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                {shown.map((entry) => {
+                  const key = keyOf(entry);
+                  const canRemove = actionsFor(entry, role).includes('remove');
+                  return (
+                    <tr key={key}>
+                      <td>
+                        <span className="flex items-center gap-2.5">
+                          <span className="jd-rc-ini" aria-hidden="true">{initialsOf(entry.name)}</span>
+                          <span className="jd-rc-name">{entry.name}</span>
+                        </span>
+                      </td>
+                      <td className="is-tight">{typeLabel(entry)}</td>
+                      <td className="is-tight">{entry.country ? countryName(entry.country) : '—'}</td>
+                      <td>{entry.masked ? <span className="jd-rc-mono">{entry.masked}</span> : <span className="whitespace-nowrap text-[var(--jd-sub)]">Found by name</span>}</td>
+                      <td><span className={pillClass(entry.state.tone)}>{entry.state.label}</span></td>
+                      <td>
+                        <span className="flex items-center justify-end gap-2.5">
+                          <button type="button" onClick={() => setView({ at: 'open', key, startWith: null })} className="jd-rc-open" aria-label={`Open ${entry.name}`}>Open</button>
+                          {canRemove ? (
+                            <button type="button" onClick={() => setView({ at: 'open', key, startWith: 'remove' })} className="jd-rc-trash" aria-label={`Delete ${entry.name}`} title={`Delete ${entry.name}`}>
+                              <Trash2 className="h-4 w-4" aria-hidden="true" />
+                            </button>
+                          ) : null}
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
       </section>
+    );
+  }
+
+  return (
+    <div className="mx-auto w-full max-w-7xl space-y-5">
+      <header className="jd-rc-head">
+        <h1 className="dash-title">Recipients</h1>
+        <p className="dash-page-desc">Everyone you pay, checked before they are saved.</p>
+      </header>
+      {body}
     </div>
   );
 }

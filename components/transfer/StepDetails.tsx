@@ -23,13 +23,13 @@ export default function StepDetails(props: StepProps) {
   return (
     <div className="space-y-5">
       <div>
-        <h2 className="text-[22px] font-extrabold text-[#0c3e48]">{title}</h2>
-        <p className="mt-1 text-sm text-[#326273]">{hint}</p>
+        <h2 className="text-[22px] font-extrabold text-[var(--jd-ink)]">{title}</h2>
+        <p className="mt-1 text-sm text-[var(--jd-sub)]">{hint}</p>
       </div>
       {kind === 'bank' ? <DetailsBank flow={flow} patch={props.patch} ctx={props.ctx} beneficiaries={props.beneficiaries} reload={props.reload} /> : null}
       {kind === 'splash_business' ? <DetailsBusiness flow={flow} patch={props.patch} /> : null}
       {kind === 'wallet' ? <DetailsWallet flow={flow} patch={props.patch} recipients={props.recipients} reload={props.reload} /> : null}
-      <div className="flex flex-col-reverse gap-2 border-t border-[#326273]/10 pt-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col-reverse gap-2 border-t border-[var(--jd-sub)]/10 pt-4 sm:flex-row sm:items-center sm:justify-between">
         <QuietButton type="button" onClick={back}>
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
           Back

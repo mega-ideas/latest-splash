@@ -3,11 +3,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { CalendarClock, FileText, Pencil, Play, Plus, SkipForward, Square, Trash2 } from 'lucide-react';
+import { CalendarClock, ChevronDown, FileText, Pencil, Play, Plus, RefreshCw, SkipForward, Square, Trash2 } from 'lucide-react';
 
 import LocalTime from '@/components/LocalTime';
 import { call, errorText } from '@/components/transfer/api';
-import { PrimaryButton, QuietButton } from '@/components/transfer/ui';
+import { PrimaryButton, QuietButton, SignedOutState } from '@/components/transfer/ui';
 import { Loading, Note, Pill } from '@/components/wallet/parts';
 import { formatUsdc } from '@/lib/fees/copy';
 import { GRACE_DEFAULT_MINUTES, MODE_WORDS, RUN_STATE, dueInWords, runIsOpen } from '@/lib/schedule/rules';
@@ -15,6 +15,7 @@ import type { AutomaticStatus, RunView, ScheduleView } from '@/lib/schedule/view
 import AutomaticPanel from './AutomaticPanel';
 import RunWindow, { useNow, useSkew, windowIsOpen } from './RunWindow';
 import ScheduleForm from './ScheduleForm';
+import '@/styles/jade-schedule.css';
 
 type Loaded = { schedules: ScheduleView[]; automatic: AutomaticStatus | null; you: { role: string; owner: boolean; financeLead: boolean; canSchedule: boolean } };
 
@@ -32,7 +33,7 @@ const REFRESH_MS = 20_000;
 export default function ScheduledPayments() {
   const focus = useSearchParams().get('run');
   const [data, setData] = useState<Loaded | null>(null);
-  const [state, setState] = useState<'loading' | 'ok' | 'denied' | 'failed'>('loading');
+  const [state, setState] = useState<'loading' | 'ok' | 'signed_out' | 'denied' | 'failed'>('loading');
   const [formFor, setFormFor] = useState<{ open: boolean; editing: ScheduleView | null }>({ open: false, editing: null });
   const [notice, setNotice] = useState<{ tone: 'plain' | 'error'; text: string } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -41,7 +42,8 @@ export default function ScheduledPayments() {
 
   const load = useCallback(async () => {
     const answer = await call<Loaded>('/api/wallet/schedules');
-    if (answer.status === 401 || answer.status === 403) setState('denied');
+    if (answer.status === 401) setState('signed_out');
+    else if (answer.status === 403) setState('denied');
     else if (!answer.ok || !answer.body) setState((s) => (s === 'ok' ? s : 'failed'));
     else {
       setData(answer.body);
@@ -91,58 +93,53 @@ export default function ScheduledPayments() {
   const autoWhy = !data?.you.owner ? 'Only an owner can make a schedule pay automatically.' : !automatic?.payer.ready ? (automatic?.payer.reason ?? 'Automatic payments are not switched on for your business here yet.') : null;
 
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-4">
-      <header className="dash-reveal overflow-hidden rounded-2xl bg-[#0c3e48] text-white">
-        <div className="flex flex-col gap-4 p-5 md:flex-row md:items-start md:justify-between md:p-6">
-          <div className="min-w-0">
-            <span className="inline-flex rounded-md border border-white/25 px-2.5 py-1 font-mono text-[12px] font-bold uppercase tracking-[0.14em] text-white">Scheduled</span>
-            <h1 className="mt-3 text-3xl font-black tracking-tight md:text-4xl">Scheduled payments</h1>
-            <p className="mt-2 max-w-xl text-sm leading-6 text-white/85">Set a batch to be paid once, every week or every month. Your owners approve each run, or you let Splashz pay it inside limits they signed.</p>
-          </div>
-          {canSchedule ? (
-            <button
-              type="button"
-              onClick={() => setFormFor({ open: true, editing: null })}
-              className="inline-flex h-11 shrink-0 items-center gap-2 self-start whitespace-nowrap rounded-xl bg-[#efc46f] px-5 text-sm font-bold text-[#0c3e48] transition-colors hover:brightness-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-            >
-              <Plus className="h-4 w-4" aria-hidden="true" />
-              New schedule
-            </button>
-          ) : null}
+    <div className="jsc mx-auto w-full max-w-7xl space-y-5">
+      <header className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+        <div className="min-w-0">
+          <h1 className="dash-title">Scheduled payments</h1>
+          <p className="dash-page-desc mt-2 max-w-xl text-[16px] leading-6 text-[var(--jd-sub)]">Set a batch to be paid once, every week or every month. Your owners approve each run, or you let Splashz pay it inside limits they signed.</p>
         </div>
+        {canSchedule ? (
+          <PrimaryButton type="button" onClick={() => setFormFor({ open: true, editing: null })} className="shrink-0 self-start md:self-auto">
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            New schedule
+          </PrimaryButton>
+        ) : null}
       </header>
 
       <div role="status" className="empty:hidden">{notice ? notice.tone === 'error' ? <Note tone="error">{notice.text}</Note> : <Note tone="warn">{notice.text}</Note> : null}</div>
 
       {state === 'loading' ? (
         <Loading label="Reading your schedules…" />
+      ) : state === 'signed_out' ? (
+        <SignedOutState />
       ) : state === 'denied' ? (
         <Note tone="error">You do not have a place in a business here yet, so there is nothing scheduled.</Note>
       ) : state === 'failed' || !data ? (
         <div className="space-y-3">
-          <Note tone="error">Splashz could not load your schedules just now. Nothing was paid or changed. Try again in a moment.</Note>
-          <QuietButton type="button" onClick={() => void load()}>Try again</QuietButton>
+          <Note tone="error">Splashz could not load your schedules just now. Nothing was paid or changed.</Note>
+          <QuietButton type="button" onClick={() => void load()}><RefreshCw className="h-4 w-4" aria-hidden="true" />Try again</QuietButton>
         </div>
       ) : (
         <>
           {automatic ? <AutomaticPanel status={automatic} schedules={data.schedules} allowanceOpen={allowanceOpen} onAllowanceOpen={setAllowanceOpen} onChanged={() => void load()} /> : null}
 
           {data.schedules.length === 0 ? (
-            <section className="dash-surface p-8 text-center" aria-label="No schedules yet">
-              <span className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-[#5C9EAD]/10 text-[var(--info)]"><CalendarClock className="h-5 w-5" aria-hidden="true" /></span>
-              <p className="text-base font-bold text-[#0c3e48]">Nothing is scheduled</p>
-              <p className="mx-auto mt-1 max-w-md text-sm leading-6 text-[#326273]">Rent, a supplier, a payroll file: set it once. At the due time Splashz prepares it and asks your owners to approve, unless you chose to let it pay inside your limits.</p>
+            <section className="dash-block p-8 text-center" aria-label="No schedules yet">
+              <span className="jsc-badge mx-auto mb-4" aria-hidden="true"><CalendarClock className="h-6 w-6" /></span>
+              <h2 className="text-[19px] font-extrabold text-[var(--jd-ink)]">Nothing is scheduled</h2>
+              <p className="mx-auto mt-1.5 max-w-md text-[15px] leading-6 text-[var(--jd-sub)]">Rent, a supplier, a payroll file: set it once. At the due time Splashz prepares it and asks your owners to approve, unless you chose to let it pay inside your limits.</p>
               {canSchedule ? (
-                <PrimaryButton type="button" onClick={() => setFormFor({ open: true, editing: null })} className="mt-4">
+                <PrimaryButton type="button" onClick={() => setFormFor({ open: true, editing: null })} className="mt-5">
                   <Plus className="h-4 w-4" aria-hidden="true" />
                   Schedule a payment
                 </PrimaryButton>
               ) : (
-                <p className="mt-3 text-[13px] text-[#326273]">An owner or the Finance lead sets up scheduled payments.</p>
+                <p className="mt-3 text-[14px] text-[var(--jd-sub)]">An owner or the Finance lead sets up scheduled payments.</p>
               )}
             </section>
           ) : (
-            <ul className="space-y-4" aria-label="Schedules">
+            <ul className="space-y-5" aria-label="Schedules">
               {data.schedules.map((s) => (
                 <ScheduleCard
                   key={s.id}
@@ -215,11 +212,11 @@ function ScheduleCard({
     if (focused) ref.current?.scrollIntoView({ block: 'center' });
   }, [focused]);
   return (
-    <li ref={ref} className={`dash-surface p-4 sm:p-5 ${focused ? 'ring-2 ring-[#0d6370]' : ''}`} aria-label={s.name}>
+    <li ref={ref} className={`dash-block p-5 sm:p-6 ${focused ? 'jsc-focused' : ''}`} aria-label={s.name}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="text-lg font-extrabold text-[#0c3e48]">{s.name}</h2>
-          <p className="mt-0.5 text-sm text-[#326273]">{s.cadenceText}</p>
+          <h2 className="text-[20px] font-extrabold tracking-tight text-[var(--jd-ink)]">{s.name}</h2>
+          <p className="mt-0.5 text-[15px] text-[var(--jd-sub)]">{s.cadenceText}</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <Pill tone={s.mode === 'auto' ? 'ok' : 'wait'}>{s.mode === 'auto' ? 'Pays automatically' : MODE_WORDS.ask.label}</Pill>
@@ -227,30 +224,30 @@ function ScheduleCard({
         </div>
       </div>
 
-      <dl className="mt-3 grid gap-3 sm:grid-cols-3">
+      <dl className="mt-4 grid gap-4 rounded-2xl bg-[var(--jd-mint-bg)] p-4 sm:grid-cols-3">
         <div>
-          <dt className="font-mono text-[12px] font-bold uppercase tracking-[0.12em] text-[#145d6a]">Pays</dt>
-          <dd className="mt-0.5 text-sm font-bold tabular-nums text-[#0c3e48]">{s.itemCount} {s.itemCount === 1 ? 'payment' : 'payments'}, {usdc(s.totalMinor)}</dd>
-          <dd className="text-[13px] text-[#326273]">{BigInt(s.feeMinor) > 0n ? `Up to ${usdc(s.feeMinor)} in Splashz fees` : 'No Splashz fee'}</dd>
+          <dt className="text-[14px] font-bold text-[var(--jd-sub)]">Pays</dt>
+          <dd className="mt-0.5 text-[16px] font-extrabold tabular-nums text-[var(--jd-ink)]">{s.itemCount} {s.itemCount === 1 ? 'payment' : 'payments'}, {usdc(s.totalMinor)}</dd>
+          <dd className="text-[14px] text-[var(--jd-sub)]">{BigInt(s.feeMinor) > 0n ? `Up to ${usdc(s.feeMinor)} in Splashz fees` : 'No Splashz fee'}</dd>
         </div>
         <div>
-          <dt className="font-mono text-[12px] font-bold uppercase tracking-[0.12em] text-[#145d6a]">Next run</dt>
-          <dd className="mt-0.5 text-sm font-bold text-[#0c3e48]">{active && s.nextDueAt ? <LocalTime value={s.nextDueAt} /> : 'None coming'}</dd>
-          <dd className="text-[13px] text-[#326273]">{active && s.nextDueAt ? dueInWords(Date.parse(s.nextDueAt), now) : s.status === 'stopped' ? 'Stopped, so nothing starts' : 'It has run its last time'}</dd>
+          <dt className="text-[14px] font-bold text-[var(--jd-sub)]">Next run</dt>
+          <dd className="mt-0.5 text-[16px] font-extrabold text-[var(--jd-ink)]">{active && s.nextDueAt ? <LocalTime value={s.nextDueAt} /> : 'None coming'}</dd>
+          <dd className="text-[14px] text-[var(--jd-sub)]">{active && s.nextDueAt ? dueInWords(Date.parse(s.nextDueAt), now) : s.status === 'stopped' ? 'Stopped, so nothing starts' : 'It has run its last time'}</dd>
         </div>
         <div>
-          <dt className="font-mono text-[12px] font-bold uppercase tracking-[0.12em] text-[#145d6a]">Paid how</dt>
-          <dd className="mt-0.5 text-[13px] leading-5 text-[#326273]">{s.mode === 'auto' ? 'With no one present, inside your owners’ allowance. Anything outside it comes to you.' : 'Your owners approve each run with their passkeys. Nothing is paid before.'}</dd>
+          <dt className="text-[14px] font-bold text-[var(--jd-sub)]">Paid how</dt>
+          <dd className="mt-0.5 text-[14px] leading-5 text-[var(--jd-text)]">{s.mode === 'auto' ? 'With no one present, inside your owners’ allowance. Anything outside it comes to you.' : 'Your owners approve each run with their passkeys. Nothing is paid before.'}</dd>
         </div>
       </dl>
 
-      <details className="mt-3 group">
-        <summary className="inline-flex min-h-11 cursor-pointer items-center text-[13px] font-bold text-[#0d6370] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0d6370]">Who is paid ({s.itemCount})</summary>
-        <ul className="mt-1 divide-y divide-[#326273]/10 rounded-xl border border-[#326273]/12 bg-white">
+      <details className="jsc-fold mt-3">
+        <summary className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 text-[15px] font-bold text-[var(--jd-ink)]">Who is paid ({s.itemCount})<ChevronDown className="jsc-fold-chev h-4 w-4" aria-hidden="true" /></summary>
+        <ul className="mt-1 divide-y divide-[var(--jd-line)] rounded-2xl border-[1.5px] border-[var(--jd-line)] bg-white">
           {s.items.map((i) => (
-            <li key={i.position} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-3 py-2.5">
-              <span className="min-w-0 text-sm font-semibold text-[#0c3e48]">{i.name}<span className="ml-2 font-mono text-[12px] font-normal text-[#326273]">{i.masked}</span></span>
-              <span className="text-sm font-bold tabular-nums text-[#0c3e48]">{usdc(i.amountMinor)}{i.reference ? <span className="ml-2 font-mono text-[12px] font-normal text-[#326273]">{i.reference}</span> : null}</span>
+            <li key={i.position} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-3">
+              <span className="min-w-0 text-[15px] font-bold text-[var(--jd-ink)]">{i.name}<span className="ml-2 font-mono text-[13px] font-normal text-[var(--jd-sub)]">{i.masked}</span></span>
+              <span className="text-[15px] font-bold tabular-nums text-[var(--jd-ink)]">{usdc(i.amountMinor)}{i.reference ? <span className="ml-2 font-mono text-[13px] font-normal text-[var(--jd-sub)]">{i.reference}</span> : null}</span>
             </li>
           ))}
         </ul>
@@ -264,7 +261,7 @@ function ScheduleCard({
         </ul>
       ) : null}
 
-      <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-[#326273]/10 pt-4">
+      <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-[var(--jd-line)] pt-4">
         {active && s.can.skip && s.nextDueAt && !openRuns.some((r) => r.dueAt === s.nextDueAt) ? (
           <QuietButton type="button" onClick={() => onSkip()} disabled={busy === `${s.id}:skip`} aria-label={`Skip the next run of ${s.name}`}>
             <SkipForward className="h-4 w-4" aria-hidden="true" />
@@ -291,8 +288,8 @@ function ScheduleCard({
         ) : null}
         {s.can.delete ? (
           confirming ? (
-            <span className="inline-flex flex-wrap items-center gap-2" role="group" aria-label={`Delete ${s.name}`}>
-              <QuietButton type="button" onClick={onDelete} disabled={busy === `${s.id}:delete`} className="!border-[var(--error)] !text-[var(--error)]">Delete it</QuietButton>
+            <span className="inline-flex flex-wrap items-center gap-3" role="group" aria-label={`Delete ${s.name}`}>
+              <QuietButton type="button" onClick={onDelete} disabled={busy === `${s.id}:delete`} className="jsc-danger">Delete it</QuietButton>
               <QuietButton type="button" onClick={() => onConfirm(false)}>Keep it</QuietButton>
             </span>
           ) : (
@@ -302,7 +299,7 @@ function ScheduleCard({
             </QuietButton>
           )
         ) : null}
-        {!s.can.edit ? <span className="text-[13px] text-[#326273]">Only an owner changes a schedule that pays automatically.</span> : null}
+        {!s.can.edit ? <span className="text-[14px] text-[var(--jd-sub)]">Only an owner changes a schedule that pays automatically.</span> : null}
       </div>
     </li>
   );
@@ -316,41 +313,41 @@ function RunLine({ run, canSkip, canStop, busy, stopping, onSkip, onStop, highli
   const skew = useSkew(run.serverNowMs);
   const windowOpen = windowIsOpen(run.startsAt, now, skew, run.windowOpen);
   return (
-    <li className={`rounded-xl border p-3 ${highlight ? 'border-[#0d6370] bg-white' : 'border-[#326273]/12 bg-[#fffaf6]'}`}>
+    <li className={`rounded-2xl border-[1.5px] bg-white p-3.5 ${highlight ? 'border-[var(--jd-ink)]' : 'border-[var(--jd-line)]'}`}>
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           <Pill tone={run.tone}>{run.label}</Pill>
-          <span className="text-sm font-semibold text-[#0c3e48]"><LocalTime value={run.dueAt} /></span>
-          <span className="text-sm tabular-nums text-[#326273]">{usdc(run.totalMinor)}</span>
+          <span className="text-[15px] font-bold text-[var(--jd-ink)]"><LocalTime value={run.dueAt} /></span>
+          <span className="text-[15px] tabular-nums text-[var(--jd-sub)]">{usdc(run.totalMinor)}</span>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-3">
           {run.status === 'waiting_approval' ? (
-            <Link href="/dashboard/approve" className="inline-flex min-h-11 items-center text-[13px] font-bold text-[#0d6370] underline underline-offset-2">Review and approve</Link>
+            <Link href="/dashboard/approve" className="inline-flex min-h-11 items-center text-[15px] font-bold text-[var(--jd-mint-ink)] underline underline-offset-2">Review and approve</Link>
           ) : null}
           {run.receiptPath ? (
-            <Link href={run.receiptPath} className="inline-flex min-h-11 items-center gap-1.5 text-[13px] font-bold text-[#0d6370] hover:underline">
+            <Link href={run.receiptPath} className="inline-flex min-h-11 items-center gap-1.5 text-[15px] font-bold text-[var(--jd-mint-ink)] underline-offset-2 hover:underline">
               <FileText className="h-4 w-4" aria-hidden="true" />
               Open receipt
             </Link>
           ) : null}
           {run.canSkip && canSkip ? (
-            <QuietButton type="button" onClick={onSkip} disabled={busy} className="!h-11 !px-3 !text-[13px]">
+            <QuietButton type="button" onClick={onSkip} disabled={busy}>
               <SkipForward className="h-4 w-4" aria-hidden="true" />
               Skip this run
             </QuietButton>
           ) : null}
           {windowOpen && canStop ? (
-            <QuietButton type="button" onClick={onStop} disabled={stopping} className="!h-11 !px-3 !text-[13px]">
+            <QuietButton type="button" onClick={onStop} disabled={stopping}>
               <Square className="h-4 w-4" aria-hidden="true" />
               Stop schedule
             </QuietButton>
           ) : null}
         </div>
       </div>
-      <RunWindow startsAt={run.startsAt} windowOpen={run.windowOpen} serverNowMs={run.serverNowMs} className="mt-1.5 text-[13px] font-bold text-[#0c3e48]" />
-      <p className="mt-1.5 text-[13px] leading-5 text-[#326273]">{run.reason?.trim() ? run.reason : windowOpen ? 'It has fallen due. Nothing has been paid yet, and nothing is until the time above.' : state.says}</p>
+      <RunWindow startsAt={run.startsAt} windowOpen={run.windowOpen} serverNowMs={run.serverNowMs} className="mt-1.5 text-[14px] font-bold text-[var(--jd-ink)]" />
+      <p className="mt-1.5 text-[14px] leading-5 text-[var(--jd-sub)]">{run.reason?.trim() ? run.reason : windowOpen ? 'It has fallen due. Nothing has been paid yet, and nothing is until the time above.' : state.says}</p>
       {run.payments && run.payments.length > 0 && run.status !== 'paid' ? (
-        <ul className="mt-2 space-y-1 text-[13px] text-[#1F4452]">
+        <ul className="mt-2 space-y-1 text-[14px] text-[var(--jd-text)]">
           {run.payments.map((p) => (
             <li key={p.position}>{p.payeeName}: {p.status === 'paid' ? 'paid' : p.status === 'failed' ? 'not paid' : p.status === 'submitting' ? 'on its way' : 'waiting'}</li>
           ))}

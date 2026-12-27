@@ -5,6 +5,7 @@ import { TriangleAlert, UserRoundPlus } from 'lucide-react';
 
 import { call } from '@/components/transfer/api';
 import { ADD_APPROVER_PATH } from '@/lib/approve/wait';
+import '@/styles/jade-team.css';
 
 type Loaded = { warning: string | null; note: string | null };
 
@@ -33,19 +34,19 @@ export default function FewApprovers() {
   const { warning, note } = loaded;
   if (!warning && !note) return null;
   return (
-    <div role="status" data-testid="few-approvers" className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-[var(--warn)] bg-[var(--warn-bg)] p-3 text-[#1F4452]">
-      <p className="flex min-w-0 flex-1 basis-64 items-start gap-2 text-[13px] font-medium leading-5">
-        <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0 text-[#1F4452]" aria-hidden="true" />
+    <div role="status" data-testid="few-approvers" className="jd-tm flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-[var(--warn)] bg-[var(--warn-bg)] p-3 jd-tm-text">
+      <p className="flex min-w-0 flex-1 basis-64 items-start gap-2 text-[15px] font-medium leading-6">
+        <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0 jd-tm-text" aria-hidden="true" />
         <span>
           {warning ?? note}
-          {warning ? <span className="mt-1 block font-normal text-[#326273]">Owners sign for the business wallet, so add the new person as an owner.</span> : null}
-          {warning && note ? <span className="mt-1 block font-normal text-[#326273]">{note}</span> : null}
+          {warning ? <span className="mt-1 block font-normal jd-tm-sub">Owners sign for the business wallet, so add the new person as an owner.</span> : null}
+          {warning && note ? <span className="mt-1 block font-normal jd-tm-sub">{note}</span> : null}
         </span>
       </p>
       {warning ? (
         <a
           href={ADD_APPROVER_PATH}
-          className="inline-flex h-11 items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-[#326273]/25 bg-white px-4 text-sm font-semibold text-[#1F4452] transition-colors hover:border-[#0d6370] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0d6370]"
+          className="inline-flex h-11 items-center justify-center gap-2 whitespace-nowrap rounded-xl border jd-tm-edge bg-white px-4 text-[15px] font-semibold jd-tm-text transition-colors jd-tm-hover focus-visible:outline-2 focus-visible:outline-offset-2"
         >
           <UserRoundPlus className="h-4 w-4" aria-hidden="true" />
           Add another approver

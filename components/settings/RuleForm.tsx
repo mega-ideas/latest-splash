@@ -121,7 +121,7 @@ export default function RuleForm({ staff, policy, recipients, changing, initial,
       className="flex min-h-[28rem] flex-col gap-5"
     >
       <div className="space-y-2">
-        <p className="text-[13px] font-semibold text-[#1F4452]" aria-live="polite">
+        <p className="text-[15px] font-semibold text-[#1F4452]" aria-live="polite">
           Question {at + 1} of {steps.length}{personName && step.id !== 'who' ? ` for ${personName}` : ''}
         </p>
         <ol className="flex gap-1.5" aria-label="Questions">
@@ -139,7 +139,7 @@ export default function RuleForm({ staff, policy, recipients, changing, initial,
       <div ref={body} className="flex-1 space-y-4">
         <div className="space-y-1.5">
           <h3 id={`rule-q-${step.id}`} className="text-lg font-extrabold leading-snug text-[#0c3e48]">{step.question}</h3>
-          <p className="text-[13px] leading-5 text-[#326273]">{step.hint}</p>
+          <p className="text-[15px] leading-6 text-[#326273]">{step.hint}</p>
         </div>
 
         {step.id === 'who' ? (
@@ -158,7 +158,7 @@ export default function RuleForm({ staff, policy, recipients, changing, initial,
             <TextInput id="rule-per" icon={CircleDollarSign} inputMode="decimal" value={form.perPayment} onChange={(e) => set('perPayment', e.target.value)} autoComplete="off" aria-invalid={Boolean(errors.perPayment)} />
           </Field>
         ) : null}
-        {step.id === 'per_payment' && policyMax !== null ? <p className="text-[13px] text-[#326273]">The business’s own limit for any one payment is {formatUsdc(policyMax)} USDC.</p> : null}
+        {step.id === 'per_payment' && policyMax !== null ? <p className="text-[15px] text-[#326273]">The business’s own limit for any one payment is {formatUsdc(policyMax)} USDC.</p> : null}
 
         {step.id === 'cap' ? (
           <div className="space-y-4">
@@ -177,14 +177,14 @@ export default function RuleForm({ staff, policy, recipients, changing, initial,
 
         {step.id === 'recipients' ? (
           <div id="rule-recipients" data-step-focus tabIndex={-1} className="space-y-3 outline-none">
-            <p className="text-[13px] leading-5 text-[#326273]">The list is the business’s, so it is the same for everyone with a rule. A recipient is on it only after an owner verified it.</p>
+            <p className="text-[15px] leading-6 text-[#326273]">The list is the business’s, so it is the same for everyone with a rule. A recipient is on it only after an owner verified it.</p>
             {recipients.loading ? <Loading label="Reading your recipients…" /> : null}
             {recipients.error ? <Note tone="error">{recipients.error}</Note> : null}
             {recipients.allowed.length > 0 ? (
               <ul className="space-y-2" aria-label="Verified recipients">
                 {recipients.allowed.map((a) => (
-                  <li key={a.address} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#F6F0ED] px-3 py-2 text-sm text-[#1F4452]">
-                    <span className="min-w-0"><span className="font-semibold">{a.name ?? 'Not in your saved recipients'}</span> <span className="font-mono text-[13px] text-[#326273]">{short(a.address)}</span></span>
+                  <li key={a.address} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[var(--zeke-tint)] px-3 py-2 text-sm text-[#1F4452]">
+                    <span className="min-w-0"><span className="font-semibold">{a.name ?? 'Not in your saved recipients'}</span> <span className="font-mono text-[15px] text-[#326273]">{short(a.address)}</span></span>
                     <Pill tone="ok"><Check className="mr-1 h-3 w-3" aria-hidden="true" />{a.tag === 'exchange' ? 'Exchange' : 'Wallet'}</Pill>
                   </li>
                 ))}
@@ -192,7 +192,7 @@ export default function RuleForm({ staff, policy, recipients, changing, initial,
             ) : !recipients.loading ? <Note>No recipient is verified yet, so this person’s payments go to the owners until one is.</Note> : null}
             {recipients.offers.length > 0 ? (
               <fieldset className="space-y-2">
-                <legend className="text-[13px] font-semibold text-[#1F4452]">Also verify, with this rule</legend>
+                <legend className="text-[15px] font-semibold text-[#1F4452]">Also verify, with this rule</legend>
                 {recipients.offers.map((o) => (
                   <label key={o.id} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border border-[#326273]/20 bg-white px-3 py-2 text-sm text-[#1F4452] has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[#0d6370]">
                     <input
@@ -201,10 +201,10 @@ export default function RuleForm({ staff, policy, recipients, changing, initial,
                       onChange={(e) => setPicked((p) => (e.target.checked ? [...p, o.id] : p.filter((x) => x !== o.id)))}
                       className="h-5 w-5 shrink-0 accent-[#0d6370]"
                     />
-                    <span className="min-w-0"><span className="font-semibold">{o.name}</span> <span className="font-mono text-[13px] text-[#326273]">{short(o.address)}</span></span>
+                    <span className="min-w-0"><span className="font-semibold">{o.name}</span> <span className="font-mono text-[15px] text-[#326273]">{short(o.address)}</span></span>
                   </label>
                 ))}
-                <p className="text-[13px] leading-5 text-[#326273]">The owners verify them in the same request they sign for the rule.</p>
+                <p className="text-[15px] leading-6 text-[#326273]">The owners verify them in the same request they sign for the rule.</p>
               </fieldset>
             ) : null}
           </div>
@@ -222,23 +222,23 @@ export default function RuleForm({ staff, policy, recipients, changing, initial,
               <>
                 <section aria-labelledby="rule-alone" className="space-y-1.5">
                   <h4 id="rule-alone" className="text-sm font-extrabold text-[#0c3e48]">{personName ?? 'They'} can pay alone</h4>
-                  <ul className="list-disc space-y-1 pl-5 text-[13px] leading-5 text-[#1F4452]">
+                  <ul className="list-disc space-y-1 pl-5 text-[15px] leading-6 text-[#1F4452]">
                     {summary.alone.map((l) => <li key={l}>{l}</li>)}
                   </ul>
                 </section>
                 <section aria-labelledby="rule-owners" className="space-y-1.5">
                   <h4 id="rule-owners" className="text-sm font-extrabold text-[#0c3e48]">What needs the owners</h4>
-                  <ul className="list-disc space-y-1 pl-5 text-[13px] leading-5 text-[#1F4452]">
+                  <ul className="list-disc space-y-1 pl-5 text-[15px] leading-6 text-[#1F4452]">
                     {summary.approval.map((l) => <li key={l}>{l}</li>)}
                   </ul>
                 </section>
                 {summary.added && summary.added.length > 0 ? (
                   <section aria-labelledby="rule-added" className="space-y-1.5">
                     <h4 id="rule-added" className="text-sm font-extrabold text-[#0c3e48]">Added for everyone with a rule</h4>
-                    <ul className="list-disc space-y-1 pl-5 text-[13px] leading-5 text-[#1F4452]">
+                    <ul className="list-disc space-y-1 pl-5 text-[15px] leading-6 text-[#1F4452]">
                       {summary.added.map((l) => <li key={l}>{l}</li>)}
                     </ul>
-                    <p className="text-[13px] leading-5 text-[#326273]">The list is the business’s. Once the owners sign, every staff member and approver who has a rule can pay these recipients alone.</p>
+                    <p className="text-[15px] leading-6 text-[#326273]">The list is the business’s. Once the owners sign, every staff member and approver who has a rule can pay these recipients alone.</p>
                   </section>
                 ) : null}
                 {changing ? <Note>What was spent so far carries over to the new rule, so a change does not give a fresh allowance.</Note> : null}

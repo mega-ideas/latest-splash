@@ -11,12 +11,16 @@ import {
   Paperclip,
   Pencil,
   Search,
+  Send,
+  Upload,
 } from 'lucide-react';
 
+import { useLaunchScope } from '@/components/dashboard/CustodyPhaseContext';
 import { looksLikeSheet } from '@/lib/batch/sheet';
 import { pastedSheet, readSheetFile, SheetFileError, type SheetPayload } from '@/lib/batch/file';
 import { networkChip } from '@/lib/network-label';
 import { cn } from '@/lib/utils';
+import '@/styles/jade-zeke-phone.css';
 
 export type OxWalComposerChip = {
   label: string;
@@ -49,9 +53,11 @@ type OxWalComposerProps = {
    * Zeke page's larger composer (board "Zeke page · start"): a three-line
    * field, the attach button, what Zeke can see, and "Ask Zeke". `reply` is
    * one line and a send arrow, for a conversation already under way and for
-   * the floating Zeke.
+   * the floating Zeke. `dock` is the Zeke page's Jade composer (design
+   * Dashboard-Zeke): the attach button, one growing line and a gold send
+   * button, docked under the desk or the thread.
    */
-  variant?: 'bar' | 'desk' | 'reply';
+  variant?: 'bar' | 'desk' | 'reply' | 'dock';
   /** `desk` only: the parts of the workspace Zeke reads, shown as plain chips. */
   canSee?: string[];
   /** The assistant's current name. An owner can rename it (lib/agent/assistant-name.ts). */
@@ -86,7 +92,9 @@ export default function OxWalComposer({
   const fieldId = useId();
   // Only CSV and Excel payout sheets can be attached (accept below), and
   // nothing here takes a dropped file, so no default copy promises either.
-  const fieldPlaceholder = placeholder ?? `Ask ${assistantName}, or attach a payout sheet`;
+  // Paying many at once is closed in a USDC-only launch, so no sheet is asked for or read there.
+  const sheets = useLaunchScope() !== 'stablecoin';
+  const fieldPlaceholder = placeholder ?? (sheets ? `Ask ${assistantName}, or attach a payout sheet` : `Ask ${assistantName} anything`);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [parsing, setParsing] = useState(false);
   const [parseError, setParseError] = useState<string | null>(null);
@@ -115,7 +123,7 @@ export default function OxWalComposer({
 
   function submit() {
     // Rows pasted from a spreadsheet are a sheet, not a question: they go to the sheet reader, never to the model.
-    if (onSheet && looksLikeSheet(value)) {
+    if (sheets && onSheet && looksLikeSheet(value)) {
       if (readingSheet) return;
       // The text stays in the box until the sheet has been read: if it was a question after all, or the read failed, nothing the person typed is lost.
       const pasted = value;
@@ -163,17 +171,15 @@ export default function OxWalComposer({
     </div>
   );
 
-  const attachButton = (size: 'sm' | 'md') => (
+  /* The desk composer's attach button, in the Jade phone style. */
+  const deskAttach = (
     <button
       type="button"
       aria-label="Attach a payout sheet (CSV or Excel)"
       title="Attach a payout sheet (CSV or Excel)"
       disabled={disabled}
       onClick={() => fileInputRef.current?.click()}
-      className={cn(
-        'grid shrink-0 place-items-center rounded-[var(--r-md)] border border-[var(--line-strong)] bg-[var(--surface)] text-[var(--slate)] transition hover:border-[#0d6370] hover:text-[var(--ink)] disabled:cursor-not-allowed disabled:opacity-45 focus-ring',
-        size === 'sm' ? 'h-10 w-10' : 'h-11 w-11',
-      )}
+      className="zkp-icon-btn is-boxed focus-ring"
     >
       <Paperclip className="h-[18px] w-[18px]" aria-hidden="true" />
     </button>
@@ -188,10 +194,7 @@ export default function OxWalComposer({
             event.preventDefault();
             submit();
           }}
-          className={cn(
-            'rounded-[14px] border-[1.5px] border-[#0d6370]/45 bg-[var(--surface)] shadow-[0_0_0_4px_rgba(13,99,112,0.07)] transition focus-within:border-[#0d6370]',
-            disabled && 'opacity-75',
-          )}
+          className={cn('zkp-composer', disabled && 'is-busy')}
         >
           <label htmlFor={fieldId} className="sr-only">
             Ask {assistantName}
@@ -201,6 +204,7 @@ export default function OxWalComposer({
             id={fieldId}
             rows={3}
             value={value}
+            maxLength={4000}
             onChange={(event) => onChange(event.target.value)}
             onKeyDown={(event) => {
               // Enter asks; Shift+Enter is a new line, as in any chat.
@@ -211,22 +215,19 @@ export default function OxWalComposer({
             }}
             disabled={disabled}
             placeholder={fieldPlaceholder}
-            className="block w-full resize-none border-0 bg-transparent px-[18px] pb-1.5 pt-4 text-base font-medium text-[var(--ink)] outline-none placeholder:text-[var(--ink-muted)] disabled:cursor-not-allowed"
+            className="zkp-composer-field"
           />
-          <div className="flex flex-wrap items-center justify-between gap-3 px-3 pb-3 pt-1">
+          <div className="zkp-composer-foot">
             <div className="flex min-w-0 flex-wrap items-center gap-2">
-              {attachButton('sm')}
+              {sheets && deskAttach}
               {canSee.length > 0 && (
                 <>
-                  <span id={`${fieldId}-sees`} className="pl-1 text-[12px] font-medium text-[var(--ink-muted)]">
+                  <span id={`${fieldId}-sees`} className="zkp-sees">
                     {assistantName} can see
                   </span>
-                  <ul aria-labelledby={`${fieldId}-sees`} className="flex flex-wrap gap-1.5">
+                  <ul aria-labelledby={`${fieldId}-sees`} className="zkp-sees-list">
                     {canSee.map((item) => (
-                      <li
-                        key={item}
-                        className="rounded-[var(--r-pill)] bg-[var(--zeke-tint)] px-2.5 py-1 text-[12px] font-semibold text-[#0c3e48]"
-                      >
+                      <li key={item}>
                         {item}
                       </li>
                     ))}
@@ -237,10 +238,69 @@ export default function OxWalComposer({
             <button
               type="submit"
               disabled={disabled || (!hasValue)}
-              className="inline-flex h-11 shrink-0 items-center gap-2 rounded-[var(--r-md)] bg-[#0c3e48] px-4 text-sm font-bold text-white transition hover:bg-[#0d6370] active:translate-y-px disabled:cursor-not-allowed disabled:opacity-40 focus-ring"
+              className="zkp-ask focus-ring"
             >
               {`Ask ${assistantName}`}
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+        </form>
+      </div>
+    );
+  }
+
+  if (variant === 'dock') {
+    return (
+      <div className={cn('w-full', className)}>
+        {fileInput}
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            submit();
+          }}
+          className={cn('zk-composer', disabled && 'is-busy')}
+        >
+          {attachment}
+          <div className="zk-composer-row">
+            {sheets && (
+              <button
+                type="button"
+                aria-label="Attach a payout sheet (CSV or Excel)"
+                title="Attach a payout sheet (CSV or Excel)"
+                disabled={disabled}
+                onClick={() => fileInputRef.current?.click()}
+                className="zk-composer-attach focus-ring"
+              >
+                <Upload className="h-[18px] w-[18px]" aria-hidden="true" />
+              </button>
+            )}
+            <label htmlFor={fieldId} className="sr-only">
+              Ask {assistantName}
+            </label>
+            <textarea
+              id={fieldId}
+              rows={1}
+              value={value}
+              maxLength={4000}
+              onChange={(event) => onChange(event.target.value)}
+              onKeyDown={(event) => {
+                // Enter asks; Shift+Enter is a new line, as in any chat.
+                if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+                  event.preventDefault();
+                  if (!disabled && hasValue) submit();
+                }
+              }}
+              disabled={disabled}
+              placeholder={fieldPlaceholder}
+              className="zk-composer-field"
+            />
+            <button
+              type="submit"
+              aria-label={`Send to ${assistantName}`}
+              disabled={disabled || !hasValue}
+              className="zk-composer-send focus-ring"
+            >
+              <Send className="h-[18px] w-[18px]" aria-hidden="true" />
             </button>
           </div>
         </form>
@@ -257,13 +317,10 @@ export default function OxWalComposer({
             event.preventDefault();
             submit();
           }}
-          className={cn(
-            'rounded-[14px] border border-[#0d6370]/35 bg-[var(--surface)] transition focus-within:border-[#0d6370]',
-            disabled && 'opacity-75',
-          )}
+          className={cn('zkp-composer is-reply', disabled && 'is-busy')}
         >
           {attachment}
-          <div className="flex items-center gap-2 py-1.5 pl-4 pr-1.5">
+          <div className="zkp-reply-row">
             <label htmlFor={fieldId} className="sr-only">
               {fieldPlaceholder}
             </label>
@@ -271,26 +328,29 @@ export default function OxWalComposer({
               id={fieldId}
               ref={inputRef}
               value={value}
+              maxLength={4000}
               onChange={(event) => onChange(event.target.value)}
               disabled={disabled}
               placeholder={fieldPlaceholder}
-              className="min-w-0 flex-1 bg-transparent py-2 text-[15px] font-medium text-[var(--ink)] outline-none placeholder:text-[var(--ink-muted)] disabled:cursor-not-allowed"
+              className="zkp-reply-field"
             />
-            <button
-              type="button"
-              aria-label="Attach a payout sheet (CSV or Excel)"
-              title="Attach a payout sheet (CSV or Excel)"
-              disabled={disabled}
-              onClick={() => fileInputRef.current?.click()}
-              className="grid h-10 w-10 shrink-0 place-items-center rounded-[var(--r-md)] text-[var(--slate)] transition hover:bg-[var(--zeke-tint)] hover:text-[var(--ink)] disabled:cursor-not-allowed disabled:opacity-45 focus-ring"
-            >
-              <Paperclip className="h-[18px] w-[18px]" aria-hidden="true" />
-            </button>
+            {sheets && (
+              <button
+                type="button"
+                aria-label="Attach a payout sheet (CSV or Excel)"
+                title="Attach a payout sheet (CSV or Excel)"
+                disabled={disabled}
+                onClick={() => fileInputRef.current?.click()}
+                className="zkp-icon-btn focus-ring"
+              >
+                <Paperclip className="h-[18px] w-[18px]" aria-hidden="true" />
+              </button>
+            )}
             <button
               type="submit"
               aria-label={`Send to ${assistantName}`}
               disabled={disabled || (!hasValue)}
-              className="grid h-10 w-10 shrink-0 place-items-center rounded-[var(--r-md)] bg-[#0c3e48] text-white transition hover:bg-[#0d6370] disabled:cursor-not-allowed disabled:opacity-40 focus-ring"
+              className="zkp-send focus-ring"
             >
               <ArrowRight className="h-[18px] w-[18px]" aria-hidden="true" />
             </button>
@@ -345,23 +405,26 @@ export default function OxWalComposer({
 
         {/* Input row. */}
         <div className={cn('flex items-center gap-2 px-2.5 py-2', compact && 'py-1.5')}>
-          <button
-            type="button"
-            aria-label="Attach a payout sheet (CSV or Excel)"
-            title="Attach a payout sheet (CSV or Excel)"
-            disabled={disabled}
-            onClick={() => fileInputRef.current?.click()}
-            className={cn(
-              'grid shrink-0 place-items-center rounded-[var(--r-md)] border border-[var(--line-strong)] text-[var(--slate)] transition hover:border-[var(--teal)] hover:text-[var(--ink)] disabled:cursor-not-allowed disabled:opacity-45',
-              compact ? 'h-8 w-8' : 'h-9 w-9',
-            )}
-          >
-            <Paperclip className={compact ? 'h-4 w-4' : 'h-[18px] w-[18px]'} />
-          </button>
+          {sheets && (
+            <button
+              type="button"
+              aria-label="Attach a payout sheet (CSV or Excel)"
+              title="Attach a payout sheet (CSV or Excel)"
+              disabled={disabled}
+              onClick={() => fileInputRef.current?.click()}
+              className={cn(
+                'grid shrink-0 place-items-center rounded-[var(--r-md)] border border-[var(--line-strong)] text-[var(--slate)] transition hover:border-[var(--teal)] hover:text-[var(--ink)] disabled:cursor-not-allowed disabled:opacity-45',
+                compact ? 'h-8 w-8' : 'h-9 w-9',
+              )}
+            >
+              <Paperclip className={compact ? 'h-4 w-4' : 'h-[18px] w-[18px]'} />
+            </button>
+          )}
 
           <input
             ref={inputRef}
             value={value}
+            maxLength={4000}
             onChange={(event) => onChange(event.target.value)}
             disabled={disabled}
             placeholder={fieldPlaceholder}

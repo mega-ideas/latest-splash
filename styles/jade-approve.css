@@ -1,0 +1,218 @@
+/* ─────────────────────────────────────────────────────────────────────
+   Jade Approve (handoff 19 Dec 2026, design/Dashboard-Approvals.dc.html)
+
+   /dashboard/approve and /dashboard/approve/[id]: the wallet requests that
+   wait for this person's passkey, what waits on others, and the one request
+   opened to sign. The phone "Approve" tab and the Wallet signing list open
+   these; desktop's /queue (styles/jade-approvals.css) is the same look: 2px
+   ink cards on a hard mint shadow, the Jade button, sentence-case labels.
+
+   Scoped under .jd-ap, the components' own root, so it holds outside the
+   dashboard frame too. Colours are the Jade tokens written out (as in
+   jade-approvals.css) so the contrast audit reads them. Every word reads at
+   4.5:1 on its surface, every icon and edge at 3:1, nothing under 13px,
+   body 15px, every control 44px tall (the passkey button 56px).
+   ───────────────────────────────────────────────────────────────────── */
+
+.jd-ap { color: #1d3b42; }
+.jd-ap :is(button, a, summary):focus-visible { outline: 2px solid #155561; outline-offset: 2px; }
+
+/* ── Page head ────────────────────────────────────────────────────── */
+
+.jd-ap .jd-ap-head { display: flex; flex-direction: column; gap: 8px; }
+.jd-ap .jd-ap-title { margin: 0; font-size: clamp(30px, 2.8vw, 40px); font-weight: 900; line-height: 1.05; letter-spacing: -.035em; color: #0c2f37; }
+.jd-ap .jd-ap-title.is-small { font-size: clamp(24px, 2.2vw, 30px); letter-spacing: -.03em; outline: none; }
+.jd-ap .jd-ap-desc { margin: 0; max-width: 62ch; font-size: 15px; font-weight: 500; line-height: 1.55; color: #1d3b42; }
+
+/* ── Cards ────────────────────────────────────────────────────────── */
+
+.jd-ap .jd-ap-card {
+  position: relative; min-width: 0; overflow: hidden;
+  border: 2px solid #0c2f37; border-radius: 20px; background: #fff;
+  box-shadow: -6px 6px 0 #bfe3d9, -7px 7px 0 #0c2f37;
+}
+.jd-ap .jd-ap-card.is-quiet { border-width: 1.5px; border-color: rgba(12, 47, 55, .28); box-shadow: -4px 4px 0 #cfe9e1; }
+.jd-ap .jd-ap-card.is-pad { padding: 18px 20px; }
+.jd-ap .jd-ap-card-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 16px 20px; border-bottom: 1px solid rgba(12, 47, 55, .1);
+}
+.jd-ap .jd-ap-h2 { margin: 0; font-size: 18px; font-weight: 900; letter-spacing: -.02em; color: #0c2f37; }
+.jd-ap .jd-ap-h3 { margin: 0; font-size: 16px; font-weight: 800; color: #0c2f37; }
+.jd-ap .jd-ap-count {
+  display: inline-flex; align-items: center; justify-content: center; min-width: 30px; height: 30px; padding: 0 9px;
+  border: 2px solid #0c2f37; border-radius: 999px; background: #5be6c4; color: #0c2f37;
+  font-size: 14px; font-weight: 900; font-variant-numeric: tabular-nums;
+}
+.jd-ap .jd-ap-count.is-zero { background: #eef3f2; }
+
+/* ── Request rows ─────────────────────────────────────────────────── */
+
+.jd-ap .jd-ap-list { display: flex; flex-direction: column; gap: 12px; margin: 0; padding: 16px; list-style: none; }
+.jd-ap .jd-ap-row {
+  display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; gap: 4px 14px;
+  min-height: 72px; padding: 14px 16px; border: 1.5px solid rgba(12, 47, 55, .22); border-radius: 16px; background: #fff;
+  color: #0c2f37; text-decoration: none;
+  transition: border-color .12s ease, box-shadow .12s ease;
+}
+.jd-ap a.jd-ap-row:hover { border-color: #0c2f37; box-shadow: -3px 3px 0 #bfe3d9; }
+.jd-ap .jd-ap-row.is-static { grid-template-columns: minmax(0, 1fr); align-items: start; }
+.jd-ap .jd-ap-avatar {
+  display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px;
+  background: #e3f5ef; color: #09715a;
+}
+.jd-ap .jd-ap-avatar.is-warn { background: #fde6df; color: #a3361d; }
+.jd-ap .jd-ap-row-main { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.jd-ap .jd-ap-row-title { font-size: 16px; font-weight: 900; letter-spacing: -.01em; color: #0c2f37; }
+.jd-ap .jd-ap-row-text { font-size: 15px; font-weight: 600; line-height: 1.5; color: #0c2f37; }
+.jd-ap .jd-ap-text { margin: 0; font-size: 15px; font-weight: 500; line-height: 1.55; color: #1d3b42; }
+.jd-ap .jd-ap-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0; font-size: 14px; font-weight: 600; line-height: 1.5; color: #4a636a; }
+.jd-ap .jd-ap-meta svg { flex: none; color: #4a636a; }
+.jd-ap .jd-ap-warn { display: flex; align-items: flex-start; gap: 6px; font-size: 14px; font-weight: 700; line-height: 1.5; color: #a3361d; }
+.jd-ap .jd-ap-warn svg { flex: none; margin-top: 3px; }
+.jd-ap .jd-ap-go {
+  display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 14px;
+  border: 2px solid #0c2f37; border-radius: 12px; background: #fff; color: #0c2f37;
+  font-size: 14px; font-weight: 800; white-space: nowrap; box-shadow: -3px 3px 0 #0c2f37;
+}
+.jd-ap .jd-ap-row:hover .jd-ap-go { background: #0f4650; color: #fff; }
+@media (max-width: 639.98px) {
+  .jd-ap .jd-ap-list { padding: 12px; }
+  .jd-ap .jd-ap-row { grid-template-columns: minmax(0, 1fr); padding: 14px; }
+  .jd-ap .jd-ap-row .jd-ap-avatar { display: none; }
+  .jd-ap .jd-ap-go { justify-self: start; }
+}
+
+/* Signature marks: one per signature needed, filled when it is in. */
+.jd-ap .jd-ap-marks { display: inline-flex; gap: 3px; }
+.jd-ap .jd-ap-mark { width: 18px; height: 8px; border-radius: 999px; border: 1.5px solid #0c2f37; background: #fff; }
+.jd-ap .jd-ap-mark.is-on { background: #12a383; }
+
+.jd-ap .jd-ap-pill {
+  display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px;
+  font-size: 13px; font-weight: 800; white-space: nowrap;
+}
+.jd-ap .jd-ap-pill.is-time { background: #eef3f2; color: #1d3b42; }
+.jd-ap .jd-ap-pill.is-wait { background: #fdf1d8; color: #6b4d0e; }
+
+/* ── Empty, loading, errors, notes ────────────────────────────────── */
+
+.jd-ap .jd-ap-empty { display: flex; flex-direction: column; align-items: center; padding: 36px 20px; text-align: center; }
+.jd-ap .jd-ap-empty-icon {
+  display: grid; place-items: center; width: 52px; height: 52px; margin-bottom: 12px;
+  border: 2px solid #0c2f37; border-radius: 16px; background: #e3f5ef; color: #09715a;
+  box-shadow: -3px 3px 0 #0c2f37;
+}
+.jd-ap .jd-ap-empty-title { margin: 0; font-size: 17px; font-weight: 900; color: #0c2f37; }
+.jd-ap .jd-ap-empty-text { margin: 6px 0 0; max-width: 34rem; font-size: 15px; font-weight: 500; line-height: 1.55; color: #1d3b42; }
+
+.jd-ap .jd-ap-alert {
+  display: flex; align-items: flex-start; gap: 8px; margin: 0; padding: 12px 14px;
+  border: 1.5px solid #a3361d; border-left-width: 4px; border-radius: 12px; background: #fff;
+  font-size: 15px; font-weight: 600; line-height: 1.5; color: #0c2f37;
+}
+.jd-ap .jd-ap-alert svg { flex: none; margin-top: 3px; color: #a3361d; }
+.jd-ap .jd-ap-note {
+  margin: 0; padding: 12px 14px; border: 1.5px solid rgba(9, 113, 90, .45); border-left-width: 4px; border-radius: 12px;
+  background: #e3f5ef; font-size: 15px; font-weight: 700; line-height: 1.5; color: #0c2f37;
+}
+.jd-ap .jd-ap-status { margin: 0; font-size: 14px; font-weight: 600; line-height: 1.5; color: #1d3b42; }
+.jd-ap .jd-ap-status.is-bad { color: #a3361d; }
+.jd-ap .jd-ap-loading { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 15px; font-weight: 600; color: #1d3b42; }
+.jd-ap .jd-ap-skel { height: 72px; border-radius: 16px; background: #cfe6df; }
+@media (prefers-reduced-motion: no-preference) {
+  .jd-ap .jd-ap-skel { animation: jd-ap-breathe 1.4s ease-in-out infinite; }
+}
+@keyframes jd-ap-breathe { 50% { background: #e4f1ed; } }
+
+.jd-ap .jd-ap-confirm { display: flex; flex-direction: column; gap: 12px; padding: 14px; border: 1.5px solid #a3361d; border-radius: 14px; background: #fff; }
+.jd-ap .jd-ap-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+
+/* ── Buttons: the Jade button ─────────────────────────────────────── */
+
+.jd-ap-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  min-height: 44px; padding: 0 16px; border: 2px solid #0c2f37; border-radius: 12px;
+  background: #fff; color: #0c2f37;
+  font-size: 15px; font-weight: 800; white-space: nowrap; cursor: pointer; text-decoration: none;
+  box-shadow: -3px 3px 0 #0c2f37;
+  transition: transform .12s ease, box-shadow .12s ease, background-color .12s ease;
+}
+.jd-ap-btn:hover:not(:disabled) { transform: translate(1px, -1px); box-shadow: -4px 4px 0 #0c2f37; }
+.jd-ap-btn:active:not(:disabled) { transform: translate(-2px, 2px); box-shadow: -1px 1px 0 #0c2f37; }
+.jd-ap-btn:disabled { cursor: not-allowed; opacity: .55; box-shadow: -2px 2px 0 #0c2f37; }
+.jd-ap-btn:focus-visible { outline: 2px solid #155561; outline-offset: 2px; }
+.jd-ap-btn.is-primary { background: #0f4650; color: #fff; }
+.jd-ap-btn.is-primary:hover:not(:disabled) { background: #155561; }
+.jd-ap-btn.is-danger { border-color: #a3361d; color: #a3361d; box-shadow: -3px 3px 0 #a3361d; }
+.jd-ap-btn.is-danger:hover:not(:disabled) { background: #fde6df; box-shadow: -4px 4px 0 #a3361d; }
+.jd-ap-btn.is-danger-solid { background: #a3361d; color: #fff; }
+.jd-ap-btn.is-sign { width: 100%; min-height: 56px; border-radius: 14px; background: #0f4650; color: #fff; font-size: 16px; }
+.jd-ap-btn.is-sign:hover:not(:disabled) { background: #155561; }
+.jd-ap-textbtn {
+  display: inline-flex; align-items: center; min-height: 44px; padding: 0 4px; border: 0; background: none; cursor: pointer;
+  font-size: 15px; font-weight: 800; color: #0b6b56; text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 2px;
+}
+.jd-ap-textbtn.is-danger { color: #a3361d; }
+.jd-ap-textbtn:focus-visible { outline: 2px solid #155561; outline-offset: 2px; border-radius: 6px; }
+.jd-ap-barcode { font-size: 14px; font-weight: 600; color: #1d3b42; }
+.jd-ap-barcode b { font-family: var(--font-mono), ui-monospace, monospace; font-weight: 800; color: #0c2f37; }
+@media (prefers-reduced-motion: reduce) {
+  .jd-ap-btn, .jd-ap .jd-ap-row { transition: none; }
+  .jd-ap-btn:hover:not(:disabled), .jd-ap-btn:active:not(:disabled) { transform: none; }
+}
+
+.jd-ap .jd-ap-back { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-size: 15px; font-weight: 800; color: #0b6b56; }
+.jd-ap .jd-ap-back:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+/* ── The sign screen (phone): what the passkey signs ──────────────── */
+
+.jd-ap .jd-ap-hero {
+  padding: 20px; border: 2px solid #0c2f37; border-radius: 20px; background: #0f4650; color: #fff;
+  box-shadow: -6px 6px 0 #bfe3d9, -7px 7px 0 #0c2f37;
+}
+.jd-ap .jd-ap-hero-label { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 14px; font-weight: 700; color: #d4f3ea; }
+.jd-ap .jd-ap-hero-label svg { color: #5be6c4; }
+.jd-ap .jd-ap-amount { margin: 4px 0 0; font-family: var(--font-mono), ui-monospace, monospace; font-size: 36px; font-weight: 800; line-height: 1.05; color: #fff; font-variant-numeric: tabular-nums; }
+.jd-ap .jd-ap-amount small { margin-left: 8px; font-size: 16px; font-weight: 700; color: #bdebdf; }
+.jd-ap .jd-ap-headline { margin: 4px 0 0; font-size: 24px; font-weight: 900; line-height: 1.2; letter-spacing: -.02em; color: #fff; }
+.jd-ap .jd-ap-hero-to { margin: 12px 0 0; font-size: 16px; font-weight: 700; color: #fff; overflow-wrap: anywhere; }
+.jd-ap .jd-ap-hero-sub { margin: 4px 0 0; font-size: 14px; font-weight: 600; color: #bdebdf; }
+.jd-ap .jd-ap-hero-foot { display: flex; flex-direction: column; gap: 4px; margin-top: 16px; padding-top: 12px; border-top: 1px solid rgba(255, 255, 255, .22); font-size: 14px; line-height: 1.5; color: #d4f3ea; }
+.jd-ap .jd-ap-hero-foot p { margin: 0; overflow-wrap: anywhere; }
+.jd-ap .jd-ap-hero-foot b { font-family: var(--font-mono), ui-monospace, monospace; font-weight: 800; color: #fff; }
+
+.jd-ap .jd-ap-facts { margin: 0; }
+.jd-ap .jd-ap-fact { padding: 12px 18px; }
+.jd-ap .jd-ap-facts > * { border-color: rgba(12, 47, 55, .1); }
+.jd-ap .jd-ap-fact dt { font-size: 14px; font-weight: 700; color: #4a636a; }
+.jd-ap .jd-ap-fact dd { margin: 2px 0 0; min-width: 0; font-size: 15px; color: #0c2f37; }
+.jd-ap .jd-ap-strong { display: block; font-size: 16px; font-weight: 800; color: #0c2f37; }
+.jd-ap .jd-ap-num { display: block; font-family: var(--font-mono), ui-monospace, monospace; font-size: 16px; font-weight: 800; color: #0c2f37; font-variant-numeric: tabular-nums; }
+.jd-ap .jd-ap-addr { display: block; margin-top: 2px; font-family: var(--font-mono), ui-monospace, monospace; font-size: 14px; line-height: 1.5; color: #0c2f37; overflow-wrap: anywhere; }
+.jd-ap .jd-ap-small { display: block; margin-top: 2px; font-size: 14px; line-height: 1.5; color: #4a636a; }
+
+.jd-ap .jd-ap-details > summary {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  min-height: 56px; padding: 8px 18px; cursor: pointer; list-style: none;
+  font-size: 15px; font-weight: 800; color: #0c2f37;
+}
+.jd-ap .jd-ap-details > summary::-webkit-details-marker { display: none; }
+.jd-ap .jd-ap-details > summary svg { flex: none; color: #4a636a; transition: transform .15s ease; }
+.jd-ap .jd-ap-details[open] > summary svg { transform: rotate(180deg); }
+@media (prefers-reduced-motion: reduce) { .jd-ap .jd-ap-details > summary svg { transition: none; } }
+.jd-ap .jd-ap-steps { display: flex; flex-direction: column; gap: 12px; margin: 0; padding: 14px 18px; border-top: 1px solid rgba(12, 47, 55, .1); list-style: none; }
+.jd-ap .jd-ap-step { font-size: 15px; line-height: 1.55; color: #0c2f37; }
+.jd-ap .jd-ap-step.is-bad { font-weight: 700; color: #a3361d; }
+.jd-ap .jd-ap-step dl { margin: 4px 0 0; display: flex; flex-direction: column; gap: 4px; }
+.jd-ap .jd-ap-step dt { font-size: 14px; color: #4a636a; }
+.jd-ap .jd-ap-step dd { margin: 0; font-family: var(--font-mono), ui-monospace, monospace; font-size: 14px; line-height: 1.5; color: #0c2f37; word-break: break-all; }
+
+.jd-ap .jd-ap-code { padding: 16px 18px; border: 2px solid #0c2f37; border-radius: 16px; background: #e3f5ef; }
+.jd-ap .jd-ap-code h2 { margin: 0; font-size: 14px; font-weight: 800; color: #0c2f37; }
+.jd-ap .jd-ap-code-value { margin: 4px 0 0; font-family: var(--font-mono), ui-monospace, monospace; font-size: 22px; font-weight: 800; letter-spacing: .06em; color: #0c2f37; }
+.jd-ap .jd-ap-code p:last-child { margin: 6px 0 0; font-size: 15px; line-height: 1.5; color: #1d3b42; }
+
+/* What the owner who asked said it is for. */
+.jd-ap .jd-ap-asked-label { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 14px; font-weight: 800; color: #09715a; }
+.jd-ap .jd-ap-asked-list { display: flex; flex-direction: column; gap: 6px; margin: 8px 0 0; padding: 0; list-style: none; font-size: 15px; line-height: 1.55; color: #1d3b42; }

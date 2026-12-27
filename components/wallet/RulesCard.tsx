@@ -27,7 +27,7 @@ function Body({ view, owner }: { view: SpendViewFacts; owner: boolean }) {
   const s = rulesSummary(view, { owner });
   return (
     <div className="space-y-3">
-      <p className="text-[13px] leading-5 text-[#326273]">
+      <p className="text-[13px] leading-5 text-[var(--ink-body)]">
         {s.threshold ? `A payment above ${s.threshold} needs an owner’s approval, whoever makes it.` : 'No spending policy is set yet, so staff payments go to your owners.'}
       </p>
       {s.reissueNeeded ? <Note tone="warn">The wallet&rsquo;s signers changed and some rules were not reissued under the new wallet. Until they are reissued they cannot pay. {owner ? 'Reissue them in Settings.' : 'An owner reissues them in Settings.'}</Note> : null}
@@ -38,17 +38,17 @@ function Body({ view, owner }: { view: SpendViewFacts; owner: boolean }) {
       ) : (
         <ul className="space-y-2">
           {s.rules.map((r, i) => (
-            <li key={`${r.name}-${i}`} className="rounded-xl border border-[#326273]/12 bg-white p-3 text-[13px]">
+            <li key={`${r.name}-${i}`} className="rounded-xl border border-[var(--mint-slab)] bg-white p-3 text-[13px]">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-sm font-bold text-[#0c3e48]">{r.name}</span>
+                <span className="text-sm font-bold text-[var(--ink-outline)]">{r.name}</span>
                 <Pill tone={r.tone}>{r.state}</Pill>
               </div>
-              <p className="mt-0.5 text-[#326273]">Up to {r.perPayment} a payment{r.window ? `. ${r.window}.` : '.'}</p>
+              <p className="mt-0.5 text-[var(--ink-body)]">Up to {r.perPayment} a payment{r.window ? `. ${r.window}.` : '.'}</p>
             </li>
           ))}
         </ul>
       )}
-      <Link href="/dashboard/settings#rules" className="inline-flex min-h-11 items-center text-[13px] font-semibold text-[#0d6370] hover:underline">
+      <Link href="/dashboard/settings#rules" className="inline-flex min-h-11 items-center text-[13px] font-semibold text-[var(--teal-base)] hover:underline">
         {owner ? 'Give, change or take back a rule in Settings' : 'See your rule in Settings'}
       </Link>
     </div>

@@ -96,7 +96,7 @@ export default function PolicyCard({ owner, spend, onChanged }: { owner: boolean
               ['Payments to one recipient add up over', view.window],
             ].map(([label, value]) => (
               <div key={label} className="rounded-xl border border-[#326273]/12 bg-white p-3">
-                <dt className="text-[13px] font-semibold text-[#1F4452]">{label}</dt>
+                <dt className="text-[15px] font-semibold text-[#1F4452]">{label}</dt>
                 <dd className="mt-1 text-lg font-extrabold tabular-nums text-[#0c3e48]">{value}</dd>
               </div>
             ))}
@@ -106,7 +106,7 @@ export default function PolicyCard({ owner, spend, onChanged }: { owner: boolean
         )}
 
         {owner && !editing ? (
-          <QuietButton type="button" onClick={() => { setError(null); setEditing(true); }} className="!h-10 !text-[13px]">{creating ? 'Set the spending policy' : 'Change the limits'}</QuietButton>
+          <QuietButton type="button" onClick={() => { setError(null); setEditing(true); }} className="!h-11 !text-[15px]">{creating ? 'Set the spending policy' : 'Change the limits'}</QuietButton>
         ) : null}
 
         {owner && editing ? (
@@ -133,7 +133,7 @@ export default function PolicyCard({ owner, spend, onChanged }: { owner: boolean
                 </>
               ) : null}
             </div>
-            {!creating ? <p className="text-[13px] leading-5 text-[#326273]">Fill in only what you want to change. The window is 1 to 720 hours (up to 30 days).</p> : null}
+            {!creating ? <p className="text-[15px] leading-6 text-[#326273]">Fill in only what you want to change. The window is 1 to 720 hours (up to 30 days).</p> : null}
             {errors.form ? <p role="alert" className="text-sm font-medium text-[var(--error)]">{errors.form}</p> : null}
             {error ? <Note tone="error">{error}</Note> : null}
             <div className="flex flex-wrap gap-2">
@@ -146,17 +146,17 @@ export default function PolicyCard({ owner, spend, onChanged }: { owner: boolean
         {view ? (
           <div className="space-y-3 border-t border-[#326273]/10 pt-4">
             <h3 className="flex items-center gap-2 text-sm font-extrabold text-[#0c3e48]"><ShieldCheck className="h-4 w-4 text-[var(--info)]" aria-hidden="true" />Recipients staff may pay alone</h3>
-            <p className="text-[13px] leading-5 text-[#326273]">You can allow a saved recipient that is screened, approved by an owner and, for a wallet, proven by the supplier. Staff can pay it alone only while it stays that way. A bank account is allowed per beneficiary{view.bankAccounts > 0 ? ` (${view.bankAccounts} on the policy now)` : ''}.</p>
+            <p className="text-[15px] leading-6 text-[#326273]">You can allow a saved recipient that is screened, approved by an owner and, for a wallet, proven by the supplier. Staff can pay it alone only while it stays that way. A bank account is allowed per beneficiary{view.bankAccounts > 0 ? ` (${view.bankAccounts} on the policy now)` : ''}.</p>
             {saved.loading ? <Loading label="Reading your recipients…" /> : null}
             {offers.allowed.length === 0 && !saved.loading ? <Note>No recipient is allowed yet, so staff ask the owners for each payment.</Note> : null}
             {offers.allowed.length > 0 ? (
               <ul className="space-y-2" aria-label="Allowed recipients">
                 {offers.allowed.map((a) => (
-                  <li key={a.address} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#F6F0ED] px-3 py-2 text-sm text-[#1F4452]">
-                    <span className="min-w-0"><span className="font-semibold">{a.name ?? 'Not in your saved recipients'}</span> <span className="font-mono text-[13px] text-[#326273]">{`${a.address.slice(0, 6)}…${a.address.slice(-4)}`}</span></span>
+                  <li key={a.address} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[var(--zeke-tint)] px-3 py-2 text-sm text-[#1F4452]">
+                    <span className="min-w-0"><span className="font-semibold">{a.name ?? 'Not in your saved recipients'}</span> <span className="font-mono text-[15px] text-[#326273]">{`${a.address.slice(0, 6)}…${a.address.slice(-4)}`}</span></span>
                     <span className="flex items-center gap-2">
                       <Pill tone="ok"><Check className="mr-1 h-3 w-3" aria-hidden="true" />{a.tag === 'exchange' ? 'Exchange' : 'Wallet'}</Pill>
-                      {owner ? <QuietButton type="button" disabled={busy} className="!h-10 !text-[13px]" aria-label={`Stop allowing ${a.name ?? a.address}`} onClick={() => void recipients({ remove: [a.address] })}>Stop allowing</QuietButton> : null}
+                      {owner ? <QuietButton type="button" disabled={busy} className="!h-11 !text-[15px]" aria-label={`Stop allowing ${a.name ?? a.address}`} onClick={() => void recipients({ remove: [a.address] })}>Stop allowing</QuietButton> : null}
                     </span>
                   </li>
                 ))}
@@ -167,7 +167,7 @@ export default function PolicyCard({ owner, spend, onChanged }: { owner: boolean
                 {offers.offers.map((o) => (
                   <li key={o.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#326273]/12 bg-white px-3 py-2 text-sm text-[#1F4452]">
                     <span className="min-w-0 font-semibold">{o.name}</span>
-                    <PrimaryButton type="button" disabled={busy} className="!h-10 !text-[13px]" aria-label={`Allow staff to pay ${o.name}`} onClick={() => void recipients({ add: [{ address: o.address, tag: o.tag }] })}>Allow staff to pay</PrimaryButton>
+                    <PrimaryButton type="button" disabled={busy} className="!h-11 !text-[15px]" aria-label={`Allow staff to pay ${o.name}`} onClick={() => void recipients({ add: [{ address: o.address, tag: o.tag }] })}>Allow staff to pay</PrimaryButton>
                   </li>
                 ))}
               </ul>

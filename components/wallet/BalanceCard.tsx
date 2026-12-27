@@ -2,21 +2,20 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
-import { ArrowDownToLine, ArrowRight, ArrowUpFromLine, ShieldCheck } from 'lucide-react';
+import { ArrowDownToLine, ArrowRight, ArrowUpFromLine, Eye as EyeIcon, EyeOff, ShieldCheck } from 'lucide-react';
 
 import { usePhone } from '@/components/dashboard/Device';
 import { formatUsdc } from '@/lib/fees/copy';
-import { OPEN_SECTION_EVENT, sectionFromHash } from '@/lib/wallet-page/phone';
-import { Address, CopyButton, Note } from './parts';
+import { sectionFromHash } from '@/lib/wallet-page/phone';
+import { Address, CopyButton, Note, useStoredFlag } from './parts';
 import type { Overview } from './types';
 
-const PHONE_ACTION = 'flex min-h-[72px] flex-col items-center justify-center gap-1.5 rounded-2xl border border-[#326273]/15 bg-white px-1 py-2 text-center text-[13px] font-semibold text-[#0c3e48] transition-colors active:bg-[#eef4f5] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0d6370]';
+const PHONE_ACTION = 'flex min-h-[72px] flex-col items-center justify-center gap-1.5 rounded-2xl border border-[var(--mint-slab)] bg-white px-1 py-2 text-center text-[13px] font-semibold text-[var(--ink-outline)] transition-colors active:bg-[var(--surface-soft-row)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--mint-jade-text)]';
 
-/** Open a folded section of the phone's Wallet page, and say so in the address so Back and a shared link both find it. */
+/** Open Add funds or Withdraw as its own page. It goes in the address as a new entry, so the phone's Back returns to the Wallet. */
 function openSection(id: string) {
   if (sectionFromHash(id) === null) return;
-  window.history.replaceState(null, '', `#${id}`);
-  window.dispatchEvent(new CustomEvent(OPEN_SECTION_EVENT, { detail: id }));
+  window.location.hash = id;
 }
 
 /**
@@ -58,7 +57,7 @@ export default function BalanceCard({ overview, actions }: { overview: Overview;
             <dd>
               <p className="mt-1.5 font-mono text-2xl font-semibold tabular-nums">{formatUsdc(BigInt(b.availableMinor))}<span className="ml-1 text-xs text-[var(--ink-faint)]">USDC to spend</span></p>
               <div className="jade-bar mt-2" aria-hidden="true"><i style={{ width: share(available) }} /></div>
-              <p className="mt-1.5 text-[12.5px] text-[var(--ink-faint)]">Ready to send now.</p>
+              <p className="mt-1.5 text-[13px] text-[var(--ink-faint)]">Ready to send now.</p>
             </dd>
           </div>
           <div className="jade-tile jade-tile-held px-4 py-3">
@@ -73,7 +72,7 @@ export default function BalanceCard({ overview, actions }: { overview: Overview;
                 <dd>
                   <p className="mt-1.5 font-mono text-2xl font-semibold tabular-nums">{formatUsdc(held)}<span className="ml-1 text-xs text-[var(--ink-sub)]">USDC</span></p>
                   <div className="jade-bar mt-2" aria-hidden="true"><i style={{ width: share(held) }} /></div>
-                  <p className="mt-1.5 text-[12.5px] font-semibold text-[var(--warn-ink)]">{held > 0n ? 'Screened first; not spent until it clears.' : 'Nothing on hold.'}</p>
+                  <p className="mt-1.5 text-[13px] font-semibold text-[var(--warn-ink)]">{held > 0n ? 'Screened first; not spent until it clears.' : 'Nothing on hold.'}</p>
                 </dd>
               </>
             )}
@@ -89,15 +88,7 @@ export default function BalanceCard({ overview, actions }: { overview: Overview;
           <a href="#funding-history" className="font-semibold text-[var(--mint-bright)] underline underline-offset-2">See why</a>
         </p>
       ) : null}
-      {overview.wallet ? (
-        <div className="mt-4 rounded-xl bg-white p-3 text-[var(--ink-text)]">
-          <p className="text-[12px] font-semibold text-[#326273]">Wallet address on Sui</p>
-          <div className="mt-1 flex items-center gap-2">
-            <Address value={overview.wallet} />
-            <CopyButton value={overview.wallet} label="Copy the wallet address" />
-          </div>
-        </div>
-      ) : null}
+      {overview.wallet ? <WalletAddress value={overview.wallet} /> : null}
       {phone ? (
         // On a phone the three things a person does with a wallet are one row of large targets under the balance.
         <div className={`mt-4 grid ${phoneColumns} gap-2`} role="group" aria-label="Wallet actions">
@@ -108,7 +99,7 @@ export default function BalanceCard({ overview, actions }: { overview: Overview;
       ) : (
         <div className="mt-4 flex flex-wrap gap-2.5">
           {actions.addFunds ? <a href="#top-up" className="dash-btn dash-btn-gold inline-flex min-h-11 items-center !px-4 !py-2 !text-[14px]"><ArrowDownToLine className="h-4 w-4" aria-hidden="true" />Add funds</a> : null}
-          {actions.withdraw ? <a href="#withdraw" className="jade-on-dark inline-flex min-h-11 items-center gap-2 px-4 py-2 text-[14px]"><ArrowUpFromLine className="h-4 w-4" aria-hidden="true" />Withdraw to your bank</a> : null}
+          {actions.withdraw ? <a href="#withdraw" className="jade-on-dark inline-flex min-h-11 items-center gap-2 px-4 py-2 text-[14px]"><ArrowUpFromLine className="h-4 w-4" aria-hidden="true" />Withdraw</a> : null}
           <Link href="/dashboard/transfer" className="jade-on-dark inline-flex min-h-11 items-center gap-2 px-4 py-2 text-[14px]">Send a payment<ArrowRight className="h-4 w-4" aria-hidden="true" /></Link>
         </div>
       )}
@@ -117,5 +108,42 @@ export default function BalanceCard({ overview, actions }: { overview: Overview;
         Held by your business. Splashz has no key to it.
       </p>
     </section>
+  );
+}
+
+/** The start and end of an address with the middle covered, so it can be told apart but not read off a shared screen. */
+function masked(address: string): string {
+  return address.length > 12 ? `${address.slice(0, 6)}••••••••${address.slice(-4)}` : '••••••••';
+}
+
+/**
+ * The wallet's address, with an eye to hide it on a shared screen (Sky,
+ * 20 Dec 2026). The choice is kept on this device. Hidden or not, the copy
+ * button copies the full address.
+ */
+function WalletAddress({ value }: { value: string }) {
+  const [hidden, setHidden] = useStoredFlag('splash.wallet.address-hidden', false);
+  const Eye = hidden ? EyeOff : EyeIcon;
+  return (
+    <div className="mt-4 rounded-xl bg-white p-3 text-[var(--ink-text)]">
+      <p className="text-[13px] font-semibold text-[var(--ink-body)]">Address</p>
+      <div className="mt-1 flex items-center gap-2">
+        {hidden ? (
+          <code aria-label="Address hidden" className="min-w-0 flex-1 break-all font-mono text-sm leading-5 tracking-wider text-[var(--ink-outline)]">{masked(value)}</code>
+        ) : (
+          <span className="min-w-0 flex-1"><Address value={value} /></span>
+        )}
+        <button
+          type="button"
+          onClick={() => setHidden(!hidden)}
+          aria-pressed={hidden}
+          aria-label={hidden ? 'Show the address' : 'Hide the address'}
+          className="jw-icon-btn"
+        >
+          <Eye className="h-4 w-4" aria-hidden="true" />
+        </button>
+        <CopyButton value={value} label="Copy the wallet address" />
+      </div>
+    </div>
   );
 }

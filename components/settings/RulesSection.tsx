@@ -104,14 +104,14 @@ export default function RulesSection({ owner, spend, loading, error, onRetry, st
       id="rules"
       title="Spending rules"
       aside={owner && spend?.policy && free.length > 0 ? (
-        <QuietButton type="button" onClick={() => { setProblem(null); setForm({ mode: 'give' }); }} className="!h-10 !text-[13px]">
+        <QuietButton type="button" onClick={() => { setProblem(null); setForm({ mode: 'give' }); }} className="!h-11 !text-[15px]">
           <Plus className="h-4 w-4" aria-hidden="true" />
           Give a rule
         </QuietButton>
       ) : null}
     >
       <div className="space-y-4">
-        <p className="text-[13px] leading-5 text-[#326273]">{rulesIntro({ owner, thresholdMinor: spend?.policy?.secondApprovalThresholdMinor ?? null })}</p>
+        <p className="text-[15px] leading-6 text-[#326273]">{rulesIntro({ owner, thresholdMinor: spend?.policy?.secondApprovalThresholdMinor ?? null })}</p>
 
         {state === 'loading' ? <Loading label={loading ? 'Reading the rules from the chain…' : 'Reading your team…'} /> : null}
         {state === 'error' ? (
@@ -133,10 +133,10 @@ export default function RulesSection({ owner, spend, loading, error, onRetry, st
               <li key={a.id} className="space-y-2">
                 <Note tone="warn">{a.text}</Note>
                 {owner && a.id === 'reissue' ? (
-                  <QuietButton type="button" disabled={busy} onClick={() => void ask('/api/wallet/spending-rules/reissue', { method: 'POST', body: {} })} className="!h-10 !text-[13px]">Reissue the rules under the new wallet</QuietButton>
+                  <QuietButton type="button" disabled={busy} onClick={() => void ask('/api/wallet/spending-rules/reissue', { method: 'POST', body: {} })} className="!h-11 !text-[15px]">Reissue the rules under the new wallet</QuietButton>
                 ) : null}
                 {owner && a.id === 'orphaned' ? (
-                  <QuietButton type="button" disabled={busy} onClick={() => void ask('/api/wallet/spending-rules/orphaned', { method: 'POST', body: {} })} className="!h-10 !text-[13px]">Take back those rules</QuietButton>
+                  <QuietButton type="button" disabled={busy} onClick={() => void ask('/api/wallet/spending-rules/orphaned', { method: 'POST', body: {} })} className="!h-11 !text-[15px]">Take back those rules</QuietButton>
                 ) : null}
               </li>
             ))}
@@ -148,7 +148,7 @@ export default function RulesSection({ owner, spend, loading, error, onRetry, st
         {owner && alerts.data && alerts.data.alerts.length > 0 ? (
           <ul className="space-y-2" aria-label="Payments near the approval threshold">
             {alerts.data.alerts.map((a) => (
-              <li key={a.id} className="rounded-xl border border-[var(--warn)] bg-[var(--warn-bg)] p-3 text-[13px] leading-5 text-[#1F4452]">
+              <li key={a.id} className="rounded-xl border border-[var(--warn)] bg-[var(--warn-bg)] p-3 text-[15px] leading-6 text-[#1F4452]">
                 <p className="flex items-start gap-2 font-semibold"><BellRing className="mt-0.5 h-4 w-4 shrink-0 text-[var(--warn-ink)]" aria-hidden="true" /><span>{a.summary}</span></p>
                 <p className="mt-1 pl-6 [overflow-wrap:anywhere]">{a.detail}</p>
               </li>
@@ -178,7 +178,7 @@ export default function RulesSection({ owner, spend, loading, error, onRetry, st
                     <h3 className="text-sm font-bold text-[#0c3e48]">{l.name}</h3>
                     <Pill tone={l.state.tone}>{l.state.label}</Pill>
                   </div>
-                  <p className="mt-0.5 text-[13px] text-[#326273]">Up to {l.perPayment} a payment</p>
+                  <p className="mt-0.5 text-[15px] text-[#326273]">Up to {l.perPayment} a payment</p>
                   {l.usage || l.left ? (
                     <div className="mt-2 space-y-1">
                       {l.usage ? (
@@ -186,13 +186,13 @@ export default function RulesSection({ owner, spend, loading, error, onRetry, st
                           <div role="progressbar" aria-label={`${l.name}: ${l.usage.text}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={l.usage.percent} className="h-1.5">
                             <div className="h-full rounded-full bg-[#0d6370]" style={{ width: `${l.usage.percent}%` }} />
                           </div>
-                          <p className="text-[13px] text-[#1F4452]">{l.usage.text}</p>
+                          <p className="text-[15px] text-[#1F4452]">{l.usage.text}</p>
                         </>
                       ) : null}
-                      <p className="text-[13px] text-[#326273]">{[l.left, renews].filter(Boolean).join('. ')}.</p>
+                      <p className="text-[15px] text-[#326273]">{[l.left, renews].filter(Boolean).join('. ')}.</p>
                     </div>
                   ) : null}
-                  <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[13px] text-[#326273]">
+                  <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[15px] text-[#326273]">
                     {l.ends ? <span className="inline-flex items-center gap-1"><CalendarClock className="h-3.5 w-3.5" aria-hidden="true" />{l.ends}{l.endsIn ? `, ${l.endsIn.replace(/^Ends /, '')}` : ''}</span> : null}
                     {l.lifetime ? <span>{l.lifetime}</span> : null}
                     {l.paidInAll ? <span>{l.paidInAll}</span> : null}
@@ -201,15 +201,15 @@ export default function RulesSection({ owner, spend, loading, error, onRetry, st
                   <div className="mt-3 grid gap-3 border-t border-[#326273]/10 pt-3 md:grid-cols-2">
                     {summary.alone.length > 0 ? (
                       <section aria-label={`What ${l.name} can pay alone`} className="space-y-1">
-                        <h4 className="text-[13px] font-extrabold text-[#0c3e48]">Can pay alone</h4>
-                        <ul className="list-disc space-y-1 pl-5 text-[13px] leading-5 text-[#1F4452]">
+                        <h4 className="text-[15px] font-extrabold text-[#0c3e48]">Can pay alone</h4>
+                        <ul className="list-disc space-y-1 pl-5 text-[15px] leading-6 text-[#1F4452]">
                           {summary.alone.map((s) => <li key={s}>{s}</li>)}
                         </ul>
                       </section>
                     ) : null}
                     <section aria-label={`What needs the owners for ${l.name}`} className="space-y-1">
-                      <h4 className="text-[13px] font-extrabold text-[#0c3e48]">{summary.alone.length > 0 ? 'Needs the owners' : 'Now'}</h4>
-                      <ul className="list-disc space-y-1 pl-5 text-[13px] leading-5 text-[#1F4452]">
+                      <h4 className="text-[15px] font-extrabold text-[#0c3e48]">{summary.alone.length > 0 ? 'Needs the owners' : 'Now'}</h4>
+                      <ul className="list-disc space-y-1 pl-5 text-[15px] leading-6 text-[#1F4452]">
                         {summary.approval.map((s) => <li key={s}>{s}</li>)}
                       </ul>
                     </section>
@@ -220,7 +220,7 @@ export default function RulesSection({ owner, spend, loading, error, onRetry, st
                       {!l.orphaned ? (
                         <QuietButton
                           type="button"
-                          className="!h-10 !text-[13px]"
+                          className="!h-11 !text-[15px]"
                           aria-label={`Change the rule for ${l.name}`}
                           onClick={() => {
                             setProblem(null);
@@ -230,7 +230,7 @@ export default function RulesSection({ owner, spend, loading, error, onRetry, st
                           Change
                         </QuietButton>
                       ) : null}
-                      <QuietButton type="button" className="!h-10 !text-[13px] text-[var(--error)]" aria-label={`Take back the rule for ${l.name}`} onClick={() => { setProblem(null); setRevoking(l); }}>Take back</QuietButton>
+                      <QuietButton type="button" className="!h-11 !text-[15px] text-[var(--error)]" aria-label={`Take back the rule for ${l.name}`} onClick={() => { setProblem(null); setRevoking(l); }}>Take back</QuietButton>
                     </div>
                   ) : null}
                 </li>
@@ -293,7 +293,7 @@ function RevokeBody({ name }: { name: string }) {
         <h3 className="text-sm font-extrabold text-[#0c3e48]">What stays</h3>
         <ul className="list-disc space-y-1 pl-5">{words.stays.map((s) => <li key={s}>{s}</li>)}</ul>
       </section>
-      <p className="text-[13px] leading-5 text-[#326273]">{words.note}</p>
+      <p className="text-[15px] leading-6 text-[#326273]">{words.note}</p>
     </div>
   );
 }

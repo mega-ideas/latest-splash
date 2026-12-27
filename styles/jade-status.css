@@ -1,0 +1,82 @@
+/* The not-found and global error pages, in the Jade colours of the dashboard
+   (styles/jade-dashboard.css). Self-contained: the global error page replaces
+   the root layout, so nothing else may be loaded when it shows. */
+
+.jd-status {
+  --js-teal: #155561;
+  --js-teal-deep: #0f4650;
+  --js-ink: #0c2f37;
+  --js-sub: #3f575d; /* 7.7:1 on white */
+  --js-canvas: #d5e5e8;
+  --js-mint-bg: #e3f5ef;
+  --js-shadow: #9fd3c4;
+
+  box-sizing: border-box;
+  min-height: 100vh;
+  min-height: 100dvh;
+  margin: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px 16px;
+  background: var(--js-canvas);
+  color: var(--js-ink);
+  font-family: var(--font-sans, ui-sans-serif, system-ui, sans-serif);
+  -webkit-font-smoothing: antialiased;
+}
+
+.jd-status-card {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 520px;
+  padding: 32px 24px 28px;
+  border-radius: 24px;
+  background: #fff;
+  box-shadow: 0 10px 0 var(--js-shadow);
+  text-align: left;
+}
+
+.jd-status-brand { display: flex; align-items: center; gap: 10px; font-size: 17px; font-weight: 800; }
+.jd-status-brand img { display: block; width: 32px; height: 32px; }
+
+/* The number stands up off the card: stacked shadows on one lighting angle. */
+.jd-status-code {
+  margin: 24px 0 8px;
+  font-size: clamp(64px, 20vw, 112px);
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  color: var(--js-teal);
+  text-shadow: 1px 1px 0 var(--js-shadow), 2px 2px 0 var(--js-shadow), 3px 3px 0 var(--js-shadow),
+    4px 4px 0 var(--js-shadow), 5px 5px 0 var(--js-shadow), 6px 6px 0 var(--js-shadow);
+}
+
+.jd-status-title { margin: 20px 0 8px; font-size: 26px; font-weight: 800; line-height: 1.2; }
+.jd-status-text { margin: 0; font-size: 16px; line-height: 1.55; color: var(--js-sub); }
+.jd-status-ref { margin: 16px 0 0; font-size: 13px; color: var(--js-sub); overflow-wrap: anywhere; }
+
+.jd-status-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 24px; }
+
+.jd-status-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 20px;
+  border: 2px solid var(--js-teal);
+  border-radius: 12px;
+  background: var(--js-teal);
+  color: #fff;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 800;
+  text-decoration: none;
+  cursor: pointer;
+}
+.jd-status-btn:hover { background: var(--js-teal-deep); border-color: var(--js-teal-deep); }
+.jd-status-btn.is-quiet { background: #fff; color: var(--js-teal-deep); }
+.jd-status-btn.is-quiet:hover { background: var(--js-mint-bg); }
+.jd-status-btn:focus-visible { outline: 3px solid var(--js-ink); outline-offset: 3px; }
+
+@media (min-width: 640px) {
+  .jd-status-card { padding: 40px 40px 36px; }
+}

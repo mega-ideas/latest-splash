@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  ArrowRight,
   BadgeCheck,
   Building2,
   Clock3,
@@ -19,6 +20,7 @@ import {
 import ApprovalFlow from '@/components/approvals/ApprovalFlow';
 import DashPageHeader from '@/components/dashboard/DashPageHeader';
 import LocalTime from '@/components/LocalTime';
+import '@/styles/jade-profile.css';
 
 // Mirrors lib/server/customer-profile.ts (client copy of the wire types).
 type AccountTier = 'TIER_1' | 'TIER_2' | 'TIER_3';
@@ -71,7 +73,7 @@ const tierName = (tier: AccountTier | string | undefined) =>
   TIERS.find((t) => t.id === tier)?.name ?? String(tier ?? '');
 
 const fieldValue = (field: string, value: unknown) =>
-  field === 'tier' ? tierName(value as AccountTier) : String(value || '—');
+  field === 'tier' ? tierName(value as AccountTier) : String(value || 'Not set');
 
 export default function ProfilePage() {
   const [profile, setProfile] = useState<Profile | null>(null);
@@ -84,9 +86,12 @@ export default function ProfilePage() {
   // The exact request awaiting a WhatsApp approval; the retry sends it unchanged.
   const [approvalFor, setApprovalFor] = useState<Record<string, unknown> | null>(null);
 
+  // A failed read is said in words with a retry, never an endless spinner.
+  const [loadFailed, setLoadFailed] = useState(false);
+
   const load = useCallback(async () => {
-    const response = await fetch('/api/profile', { cache: 'no-store' });
-    if (!response.ok) return;
+    const response = await fetch('/api/profile', { cache: 'no-store' }).catch(() => null);
+    if (!response || !response.ok) { setLoadFailed(true); return; }
     const body = await response.json() as { profile: Profile; pendingRequest: ChangeRequest | null; history: ChangeRequest[] };
     setProfile(body.profile);
     setPending(body.pendingRequest);
@@ -155,9 +160,27 @@ export default function ProfilePage() {
   }
 
   if (!profile || !merged) {
+    if (loadFailed) {
+      return (
+        <div className="jd-pf mx-auto w-full max-w-6xl space-y-6">
+          <DashPageHeader title="Profile" />
+          <section className="jd-pf-card" aria-labelledby="profile-failed-title">
+            <div>
+              <h2 id="profile-failed-title" className="jd-pf-h2">Your profile did not load</h2>
+              <p role="alert" className="jd-pf-sub">Nothing has changed. Check your connection and try again.</p>
+            </div>
+            <div>
+              <button type="button" onClick={() => { setLoadFailed(false); void load(); }} className="jd-pf-btn is-primary">Try again</button>
+            </div>
+          </section>
+        </div>
+      );
+    }
     return (
-      <div className="flex min-h-[40vh] items-center justify-center text-[#326273]">
-        <Loader2 className="mr-2 h-5 w-5 animate-spin" /> Loading profile…
+      <div className="jd-pf">
+        <p role="status" className="jd-pf-loading">
+          <Loader2 className="h-5 w-5 motion-safe:animate-spin" aria-hidden="true" /> Loading profile…
+        </p>
       </div>
     );
   }
@@ -165,197 +188,191 @@ export default function ProfilePage() {
   const locked = Boolean(pending);
 
   return (
-    <div className="mx-auto w-full max-w-6xl space-y-4">
+    <div className="jd-pf mx-auto w-full max-w-6xl space-y-6">
       <DashPageHeader
-        kicker="Your account"
         title="Profile"
-        description="Review your details anytime. Edits are saved for admin review first — nothing changes until our side approves it."
+        description="Review your details anytime. Edits go to our admin team first, and nothing changes until they approve it."
       />
 
       {message && (
-        <div className={`rounded-xl border px-4 py-3 text-sm font-medium ${
-          message.kind === 'ok'
-            ? 'border-[#5C9EAD]/30 bg-[#5C9EAD]/10 text-[#1F4452]'
-            : 'border-[var(--gold-light)] bg-[var(--gold-tint)] text-[#1F4452]'
-        }`}>
+        <p role={message.kind === 'error' ? 'alert' : 'status'} className={message.kind === 'ok' ? 'jd-pf-msg is-ok' : 'jd-pf-msg is-bad'}>
           {message.text}
-        </div>
+        </p>
       )}
 
       {approvalFor ? (
-        <section className="dash-block p-5" aria-labelledby="profile-approval-title">
-          <h2 id="profile-approval-title" className="text-lg font-bold text-[#1F4452]">Approve this change</h2>
-          <p className="mt-1 text-[13px] leading-5 text-[#326273]/90">
-            Your workspace approves profile changes with a WhatsApp code and a passkey. The code goes to your confirmed number, or to the main admin if you have none.
-          </p>
-          <div className="mt-4">
-            <ApprovalFlow purpose="PROFILE_CHANGE" payload={approvalFor} onApproved={() => void submitForReview(approvalFor)} />
+        <section className="jd-pf-card" aria-labelledby="profile-approval-title">
+          <div>
+            <h2 id="profile-approval-title" className="jd-pf-h2">Approve this change</h2>
+            <p className="jd-pf-sub">
+              Your workspace approves profile changes with a WhatsApp code and a passkey. The code goes to your confirmed number, or to the main admin if you have none.
+            </p>
           </div>
-          <button type="button" onClick={() => setApprovalFor(null)} className="dash-btn-ghost mt-4 !px-4 !py-2 !text-[13px]">Cancel</button>
+          <ApprovalFlow purpose="PROFILE_CHANGE" payload={approvalFor} onApproved={() => void submitForReview(approvalFor)} />
+          <div>
+            <button type="button" onClick={() => setApprovalFor(null)} className="jd-pf-btn">Cancel</button>
+          </div>
         </section>
       ) : null}
 
       {/* ── Pending review ticket ────────────────────────────── */}
       {pending && (
-        <section className="overflow-hidden rounded-2xl border border-[var(--gold-light)] bg-white shadow-[6px_7px_0_rgba(12,62,72,0.08)]">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-dashed border-[#326273]/20 bg-[var(--gold-tint)] px-5 py-3">
-            <div className="flex items-center gap-2 text-sm font-bold text-[var(--gold-ink)]">
-              <Clock3 className="h-4 w-4" />
+        <section className="jd-pf-card is-wait" aria-labelledby="profile-pending-title">
+          <div className="jd-pf-wait-head">
+            <h2 id="profile-pending-title" className="jd-pf-h3 inline-flex items-center gap-2">
+              <Clock3 className="h-5 w-5" aria-hidden="true" />
               Waiting for admin approval
-            </div>
-            <div className="text-[13px] font-medium text-[#326273]/90">
+            </h2>
+            <span className="jd-pf-small">
               Submitted <LocalTime value={pending.submittedAt} />
-            </div>
+            </span>
           </div>
-          <div className="grid gap-2 p-5">
+          <dl className="jd-pf-changes">
             {Object.entries(pending.changes).map(([field, next]) => (
-              <div key={field} className="grid items-center gap-2 rounded-xl bg-[#F6F0ED] px-4 py-3 text-sm sm:grid-cols-[140px_1fr_auto_1fr]">
-                <span className="text-xs font-semibold uppercase tracking-[0.1em] text-[#326273]/90">{FIELD_LABELS[field] ?? field}</span>
-                <span className="font-medium text-[#326273]/90 line-through decoration-[var(--gold-light)]">
+              <div key={field} className="jd-pf-change">
+                <dt>{FIELD_LABELS[field] ?? field}</dt>
+                <dd className="jd-pf-was m-0">
+                  <span className="sr-only">Was </span>
                   {fieldValue(field, (pending.before as Record<string, unknown>)[field])}
-                </span>
-                <span aria-hidden="true" className="hidden text-[var(--info)] sm:block">→</span>
-                <span className="font-bold text-[#326273]">{fieldValue(field, next)}</span>
+                </dd>
+                <span aria-hidden="true" className="jd-pf-arrow"><ArrowRight className="h-4 w-4" /></span>
+                <dd className="jd-pf-now m-0">
+                  <span className="sr-only">Becomes </span>
+                  {fieldValue(field, next)}
+                </dd>
               </div>
             ))}
-            {pending.note && (
-              <p className="px-1 pt-1 text-[13px] text-[#326273]/90">Note to reviewer: “{pending.note}”</p>
-            )}
-            <div className="pt-2">
-              <button
-                type="button"
-                onClick={cancelPending}
-                disabled={busy}
-                className="inline-flex items-center gap-2 rounded-lg border border-[#326273]/15 bg-white px-4 py-2 text-[13px] font-semibold text-[#326273] transition-colors hover:bg-[#F6F0ED] disabled:opacity-50"
-              >
-                <Undo2 className="h-3.5 w-3.5" />
-                Withdraw request
-              </button>
-            </div>
+          </dl>
+          {pending.note && <p className="jd-pf-sub">Note to reviewer: “{pending.note}”</p>}
+          <div>
+            <button type="button" onClick={cancelPending} disabled={busy} className="jd-pf-btn">
+              <Undo2 className="h-4 w-4" aria-hidden="true" />
+              Withdraw request
+            </button>
           </div>
         </section>
       )}
 
-      <section className="grid gap-4 lg:grid-cols-[340px_minmax(0,1fr)]">
-        {/* ── Profile of record ─────────────────────────────── */}
-        <div className="dash-surface h-fit p-6">
-          <div className="flex items-center gap-4">
-            <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#1F4452] text-lg font-bold text-white">
-              {profile.displayName.split(/\s+/).slice(0, 2).map((p) => p[0]?.toUpperCase()).join('') || 'S'}
+      <section className="jd-pf-card" aria-label="Your details">
+        <div className="jd-pf-grid">
+          {/* ── Profile of record ─────────────────────────────── */}
+          <div className="jd-pf-record h-fit">
+            <div className="jd-pf-who">
+              <span className="jd-pf-ini" aria-hidden="true">
+                {profile.displayName.split(/\s+/).slice(0, 2).map((p) => p[0]?.toUpperCase()).join('') || 'S'}
+              </span>
+              <div className="min-w-0">
+                <span className="jd-pf-name">{profile.displayName}</span>
+                <span className="jd-pf-org">{profile.organization}</span>
+              </div>
             </div>
-            <div className="min-w-0">
-              <div className="truncate text-lg font-bold text-[#326273]">{profile.displayName}</div>
-              <div className="truncate text-[13px] font-medium text-[#326273]/90">{profile.organization}</div>
-            </div>
+
+            <span className="jd-pf-tier">
+              <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+              {tierName(profile.tier)}
+            </span>
+
+            <dl className="jd-pf-facts">
+              <RecordRow icon={Mail} label="Email (sign-in)" value={profile.email} />
+              <RecordRow icon={Phone} label="Phone" value={profile.phone || 'Not set'} />
+              <RecordRow icon={Globe2} label="Country" value={COUNTRIES.find(([c]) => c === profile.country)?.[1] ?? profile.country} />
+              <RecordRow icon={Building2} label="Timezone" value={profile.timezone || 'Not set'} />
+            </dl>
+
+            <p className="jd-pf-foot">
+              <BadgeCheck className="h-4 w-4" aria-hidden="true" />
+              <span>
+                This is your profile of record, the version our admin team has approved.
+                {profile.updatedAt && new Date(profile.updatedAt).getTime() > 0
+                  ? <> Last approved change <LocalTime value={profile.updatedAt} format="date" />.</>
+                  : ' No approved changes yet.'}
+              </span>
+            </p>
           </div>
 
-          <div className="mt-5 inline-flex items-center gap-2 rounded-lg bg-[#5C9EAD]/12 px-3 py-2 text-[13px] font-bold text-[#326273]">
-            <ShieldCheck className="h-4 w-4 text-[var(--info)]" />
-            {tierName(profile.tier)}
-          </div>
-
-          <dl className="mt-5 space-y-3 text-sm">
-            <RecordRow icon={Mail} label="Email (sign-in)" value={profile.email} />
-            <RecordRow icon={Phone} label="Phone" value={profile.phone || 'Not set'} />
-            <RecordRow icon={Globe2} label="Country" value={COUNTRIES.find(([c]) => c === profile.country)?.[1] ?? profile.country} />
-            <RecordRow icon={Building2} label="Timezone" value={profile.timezone || 'Not set'} />
-          </dl>
-
-          <p className="mt-5 border-t border-[#326273]/10 pt-4 text-[13px] leading-5 text-[#326273]/90">
-            <BadgeCheck className="mr-1 inline h-3.5 w-3.5 text-[var(--info)]" />
-            This is your profile of record — the version our admin team has approved.
-            {profile.updatedAt && new Date(profile.updatedAt).getTime() > 0
-              ? <> Last approved change <LocalTime value={profile.updatedAt} format="date" />.</>
-              : ' No approved changes yet.'}
-          </p>
-        </div>
-
-        {/* ── Edit form (maker side) ────────────────────────── */}
-        <form
-          className="dash-surface p-6"
-          onSubmit={(event) => { event.preventDefault(); void submitForReview(); }}
-        >
-          <div className="flex items-center gap-3">
-            <UserRound className="text-[var(--info)]" />
+          {/* ── Edit form (maker side) ────────────────────────── */}
+          <form
+            className="jd-pf-form"
+            aria-labelledby="profile-edit-title"
+            onSubmit={(event) => { event.preventDefault(); void submitForReview(); }}
+          >
             <div>
-              <h2 className="text-xl font-bold text-[#326273]">Edit details</h2>
-              <p className="text-[13px] text-[#326273]/90">
+              <h2 id="profile-edit-title" className="jd-pf-h2 inline-flex items-center gap-2">
+                <UserRound className="h-6 w-6" aria-hidden="true" />
+                Edit details
+              </h2>
+              <p className="jd-pf-sub">
                 {locked
                   ? 'Editing is paused while your current request is in review.'
                   : 'Change what you need, then save it for review.'}
               </p>
             </div>
-          </div>
 
-          <fieldset disabled={locked || busy} className="mt-5 grid gap-4 disabled:opacity-60 sm:grid-cols-2">
-            <TextField label="Display name" value={merged.displayName} onChange={(v) => edit('displayName', v)} />
-            <TextField label="Organization" value={merged.organization} onChange={(v) => edit('organization', v)} />
-            <TextField label="Phone" value={merged.phone} placeholder="+60 12 345 6789" onChange={(v) => edit('phone', v)} />
-            <label className="block">
-              <span className="text-xs font-semibold uppercase tracking-[0.1em] text-[#326273]/90">Country</span>
-              <select
-                value={merged.country}
-                onChange={(event) => edit('country', event.target.value)}
-                className="mt-1 w-full rounded-lg border border-[#326273]/15 bg-[#F6F0ED] px-3 py-2.5 text-sm font-medium text-[#326273] focus:border-[#5C9EAD] focus:outline-none"
-              >
-                {COUNTRIES.map(([code, name]) => <option key={code} value={code}>{name}</option>)}
-              </select>
-            </label>
-            <TextField label="Timezone" value={merged.timezone} placeholder="Asia/Kuala_Lumpur" onChange={(v) => edit('timezone', v)} className="sm:col-span-2" />
-          </fieldset>
+            <fieldset disabled={locked || busy} className="jd-pf-fields">
+              <TextField label="Display name" value={merged.displayName} onChange={(v) => edit('displayName', v)} />
+              <TextField label="Organization" value={merged.organization} onChange={(v) => edit('organization', v)} />
+              <TextField label="Phone" value={merged.phone} placeholder="+60 12 345 6789" onChange={(v) => edit('phone', v)} />
+              <label className="jd-pf-field">
+                <span className="jd-pf-label">Country</span>
+                <select
+                  value={merged.country}
+                  onChange={(event) => edit('country', event.target.value)}
+                  className="jd-pf-input"
+                >
+                  {COUNTRIES.map(([code, name]) => <option key={code} value={code}>{name}</option>)}
+                </select>
+              </label>
+              <TextField label="Timezone" value={merged.timezone} placeholder="Asia/Kuala_Lumpur" onChange={(v) => edit('timezone', v)} className="is-wide" />
+            </fieldset>
 
-          {/* Tier request */}
-          <div className="mt-6">
-            <div className="text-xs font-semibold uppercase tracking-[0.1em] text-[#326273]/90">Account tier</div>
-            <p className="mt-1 text-[13px] text-[#326273]/90">Request a different tier — upgrades apply only after compliance approves.</p>
-            <div className="mt-3 grid gap-2 lg:grid-cols-3">
-              {TIERS.map((tier) => {
-                const selected = merged.tier === tier.id;
-                const current = profile.tier === tier.id;
-                return (
-                  <button
-                    key={tier.id}
-                    type="button"
-                    disabled={locked || busy}
-                    onClick={() => edit('tier', tier.id)}
-                    className={`rounded-xl border p-4 text-left transition-all disabled:opacity-60 ${
-                      selected
-                        ? 'border-[#5C9EAD] bg-[#5C9EAD]/8 shadow-[inset_0_0_0_1px_#5C9EAD]'
-                        : 'border-[#326273]/12 bg-white hover:border-[#5C9EAD]/50'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-sm font-bold text-[#326273]">{tier.name}</span>
-                      {current && <span className="rounded-full bg-[#326273]/10 px-2 py-0.5 text-[13px] font-bold text-[#1F4452]">Current</span>}
-                    </div>
-                    <p className="mt-1.5 text-[13px] leading-4 text-[#326273]/90">{tier.blurb}</p>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
+            {/* Tier request */}
+            <fieldset className="m-0 min-w-0 border-0 p-0">
+              <legend className="jd-pf-label">Account tier</legend>
+              <p className="jd-pf-sub">Request a different tier. Upgrades apply only after compliance approves.</p>
+              <div className="jd-pf-tiers mt-3">
+                {TIERS.map((tier) => {
+                  const selected = merged.tier === tier.id;
+                  const current = profile.tier === tier.id;
+                  return (
+                    <button
+                      key={tier.id}
+                      type="button"
+                      aria-pressed={selected}
+                      disabled={locked || busy}
+                      onClick={() => edit('tier', tier.id)}
+                      className="jd-pf-tier-opt"
+                    >
+                      <span className="flex items-center justify-between gap-2">
+                        <b>{tier.name}</b>
+                        {current && <span className="jd-pf-current">Current</span>}
+                      </span>
+                      <span>{tier.blurb}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </fieldset>
 
-          {/* Note + submit */}
-          <div className="mt-6 space-y-3">
-            <label className="block">
-              <span className="text-xs font-semibold uppercase tracking-[0.1em] text-[#326273]/90">Note to reviewer (optional)</span>
+            {/* Note + submit */}
+            <label className="jd-pf-field">
+              <span className="jd-pf-label">Note to reviewer (optional)</span>
               <textarea
                 value={note}
                 disabled={locked || busy}
                 onChange={(event) => setNote(event.target.value)}
                 rows={2}
-                placeholder="Anything that helps us review faster — e.g. why you need Tier 1."
-                className="mt-1 w-full resize-none rounded-lg border border-[#326273]/15 bg-[#F6F0ED] px-3 py-2.5 text-sm text-[#326273] focus:border-[#5C9EAD] focus:outline-none disabled:opacity-60"
+                placeholder="Anything that helps us review faster, such as why you need Tier 1."
+                className="jd-pf-input"
               />
             </label>
 
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="jd-pf-actions">
               <button
                 type="submit"
                 disabled={locked || busy || dirtyFields.length === 0}
-                className="inline-flex items-center gap-2 rounded-lg bg-[#326273] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#264e5b] disabled:cursor-not-allowed disabled:opacity-50"
+                className="jd-pf-btn is-primary"
               >
-                {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+                {busy ? <Loader2 className="h-4 w-4 motion-safe:animate-spin" aria-hidden="true" /> : <Save className="h-4 w-4" aria-hidden="true" />}
                 Save for review
               </button>
               {dirtyFields.length > 0 && !locked && (
@@ -363,40 +380,50 @@ export default function ProfilePage() {
                   <button
                     type="button"
                     onClick={() => { setDraft({}); setMessage(null); }}
-                    className="text-[13px] font-semibold text-[#326273]/90 underline-offset-2 hover:underline"
+                    className="jd-pf-link"
                   >
                     Discard changes
                   </button>
-                  <span className="text-[13px] font-medium text-[#326273]/90">
+                  <span className="jd-pf-small">
                     {dirtyFields.length} field{dirtyFields.length > 1 ? 's' : ''} will be sent for approval
                   </span>
                 </>
               )}
             </div>
-          </div>
-        </form>
+          </form>
+        </div>
       </section>
 
       {/* ── Past requests ───────────────────────────────────── */}
       {history.length > 0 && (
-        <section className="dash-surface p-6">
-          <h2 className="text-sm font-semibold uppercase tracking-[0.1em] text-[#326273]/90">Review history</h2>
-          <div className="mt-3 space-y-2">
-            {history.map((request) => (
-              <div key={request.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-xl bg-[#F6F0ED] px-4 py-3 text-[13px]">
-                <StateBadge state={request.state} />
-                <span className="font-medium text-[#326273]">
-                  {Object.keys(request.changes).map((f) => FIELD_LABELS[f] ?? f).join(', ')}
-                </span>
-                <span className="text-[#326273]/90">
-                  <LocalTime value={request.submittedAt} format="date" />
-                  {request.decidedAt ? <> → decided <LocalTime value={request.decidedAt} format="date" /></> : ''}
-                </span>
-                {request.decisionReason && (
-                  <span className="basis-full text-[#326273]/90">Reviewer: “{request.decisionReason}”</span>
-                )}
-              </div>
-            ))}
+        <section className="jd-pf-card" aria-labelledby="profile-history-title">
+          <h2 id="profile-history-title" className="jd-pf-h2">Review history</h2>
+          <div className="jd-pf-table-wrap">
+            <table className="jd-pf-table">
+              <thead>
+                <tr>
+                  <th scope="col">Result</th>
+                  <th scope="col">What changed</th>
+                  <th scope="col">Asked</th>
+                  <th scope="col">Decided</th>
+                </tr>
+              </thead>
+              <tbody>
+                {history.map((request) => (
+                  <tr key={request.id}>
+                    <td><StateBadge state={request.state} /></td>
+                    <td>
+                      {Object.keys(request.changes).map((f) => FIELD_LABELS[f] ?? f).join(', ')}
+                      {request.decisionReason && (
+                        <span className="jd-pf-small block">Reviewer: “{request.decisionReason}”</span>
+                      )}
+                    </td>
+                    <td className="is-sub"><LocalTime value={request.submittedAt} format="date" /></td>
+                    <td className="is-sub">{request.decidedAt ? <LocalTime value={request.decidedAt} format="date" /> : 'Not yet'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         </section>
       )}
@@ -406,11 +433,11 @@ export default function ProfilePage() {
 
 function RecordRow({ icon: Icon, label, value }: { icon: typeof Mail; label: string; value: string }) {
   return (
-    <div className="flex items-start gap-3">
-      <Icon className="mt-0.5 h-4 w-4 shrink-0 text-[var(--info)]" />
+    <div className="jd-pf-fact">
+      <Icon className="h-4 w-4" aria-hidden="true" />
       <div className="min-w-0">
-        <dt className="text-[12px] font-semibold uppercase tracking-[0.12em] text-[#326273]/90">{label}</dt>
-        <dd className="truncate text-sm font-medium text-[#326273]">{value}</dd>
+        <dt>{label}</dt>
+        <dd>{value}</dd>
       </div>
     </div>
   );
@@ -424,13 +451,13 @@ function TextField({ label, value, onChange, placeholder, className = '' }: {
   className?: string;
 }) {
   return (
-    <label className={`block ${className}`}>
-      <span className="text-xs font-semibold uppercase tracking-[0.1em] text-[#326273]/90">{label}</span>
+    <label className={`jd-pf-field ${className}`}>
+      <span className="jd-pf-label">{label}</span>
       <input
         value={value}
         placeholder={placeholder}
         onChange={(event) => onChange(event.target.value)}
-        className="mt-1 w-full rounded-lg border border-[#326273]/15 bg-[#F6F0ED] px-3 py-2.5 text-sm font-medium text-[#326273] placeholder-[#326273]/30 focus:border-[#5C9EAD] focus:outline-none"
+        className="jd-pf-input"
       />
     </label>
   );
@@ -438,10 +465,10 @@ function TextField({ label, value, onChange, placeholder, className = '' }: {
 
 function StateBadge({ state }: { state: ChangeRequest['state'] }) {
   const styles: Record<ChangeRequest['state'], string> = {
-    PENDING: 'bg-[var(--gold-tint)] text-[var(--gold-ink)]',
-    APPROVED: 'bg-[#5C9EAD]/15 text-[#0d6370]',
-    REJECTED: 'bg-red-100 text-red-700',
-    CANCELLED: 'bg-[#326273]/10 text-[#1F4452]',
+    PENDING: 'jd-pf-pill is-wait',
+    APPROVED: 'jd-pf-pill is-ok',
+    REJECTED: 'jd-pf-pill is-bad',
+    CANCELLED: 'jd-pf-pill is-off',
   };
   const icons: Record<ChangeRequest['state'], typeof BadgeCheck> = {
     PENDING: Clock3,
@@ -451,8 +478,8 @@ function StateBadge({ state }: { state: ChangeRequest['state'] }) {
   };
   const Icon = icons[state];
   return (
-    <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-bold ${styles[state]}`}>
-      <Icon className="h-3 w-3" />
+    <span className={styles[state]}>
+      <Icon className="h-3.5 w-3.5" aria-hidden="true" />
       {state.charAt(0) + state.slice(1).toLowerCase()}
     </span>
   );

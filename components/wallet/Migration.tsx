@@ -44,7 +44,7 @@ export default function Migration({ onChanged }: { onChanged: () => void }) {
   const [pending, setPending] = useState<{ id: string; message: string; row: MigrationRow } | null>(null);
 
   if (data.loading) return <Card id="migration" title="Move to your business wallet"><Loading label="Looking for USDC in personal wallets…" /></Card>;
-  if (!data.data) return <Card id="migration" title="Move to your business wallet"><Note>{data.error}</Note></Card>;
+  if (!data.data) return <Card id="migration" title="Move to your business wallet"><div className="space-y-3"><Note tone="error">{data.error}</Note><QuietButton type="button" onClick={data.reload}>Try again</QuietButton></div></Card>;
   const { you, members } = data.data;
   const viewer = { userId: you.userId, authority: you.authority };
   const rows = migrationRows(members, viewer);
@@ -103,7 +103,7 @@ export default function Migration({ onChanged }: { onChanged: () => void }) {
   return (
     <Card id="migration" title="Move to your business wallet">
       <div className="space-y-3">
-        <p className="text-[13px] leading-5 text-[#326273]">
+        <p className="jw-sub">
           USDC that sits in a team member&rsquo;s own Splashz passkey wallet can be moved into the business wallet. Each person signs their own move on their own device. Only USDC is moved.
         </p>
         {request ? (
@@ -113,27 +113,27 @@ export default function Migration({ onChanged }: { onChanged: () => void }) {
         ) : (
           <ul className="space-y-2">
             {rows.map((r) => (
-              <li key={r.address} className="rounded-xl border border-[#326273]/15 bg-white p-3">
+              <li key={r.address} className="rounded-xl border border-[var(--mint-slab)] bg-white p-3">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="text-sm font-bold text-[#0c3e48]">{r.mine ? 'Your personal wallet' : `${names.get(r.userId) ?? 'A member'}’s personal wallet`}</p>
-                    <p className="font-mono text-[13px] tabular-nums text-[#326273]">{r.amount} USDC at {shortAddress(r.address)}</p>
+                    <p className="jw-h">{r.mine ? 'Your personal wallet' : `${names.get(r.userId) ?? 'A member'}’s personal wallet`}</p>
+                    <p className="font-mono text-sm tabular-nums text-[var(--ink-body)]">{r.amount} USDC at {shortAddress(r.address)}</p>
                   </div>
                   {r.action === 'move' ? <PrimaryButton type="button" disabled={busy !== null} onClick={() => void move(r)}><ArrowRight className="h-4 w-4" aria-hidden="true" />{busy === r.address ? 'Preparing…' : 'Move to the business wallet'}</PrimaryButton> : null}
                   {r.action === 'sign_off' ? <QuietButton type="button" disabled={busy !== null} onClick={() => void prepareSignOff(r)}><Fingerprint className="h-4 w-4" aria-hidden="true" />{busy === r.address ? 'Preparing…' : 'Sign off their move'}</QuietButton> : null}
                 </div>
-                {r.action === 'ask' ? <p className="mt-2 text-[13px] text-[#326273]">{you.authority === 'person_in_charge' ? 'Someone else with the highest authority signs off your move: an owner, or another person in charge.' : 'An owner or the person in charge signs this off first. Ask them to open this page.'}</p> : null}
-                {r.action === 'wait' ? <p className="mt-2 text-[13px] text-[#326273]">{names.get(r.userId) ?? 'They'} can move this themselves{members.find((m) => m.address === r.address)?.clearance === 'signed_off' ? ': it is signed off' : ' once it is signed off'}.</p> : null}
-                {r.action === 'other_site' ? <p className="mt-2 text-[13px] text-[#326273]">This passkey belongs to another site, so it cannot sign here. Its holder moves it from that site.</p> : null}
+                {r.action === 'ask' ? <p className="mt-2 text-[13px] text-[var(--ink-body)]">{you.authority === 'person_in_charge' ? 'Someone else with the highest authority signs off your move: an owner, or another person in charge.' : 'An owner or the person in charge signs this off first. Ask them to open this page.'}</p> : null}
+                {r.action === 'wait' ? <p className="mt-2 text-[13px] text-[var(--ink-body)]">{names.get(r.userId) ?? 'They'} can move this themselves{members.find((m) => m.address === r.address)?.clearance === 'signed_off' ? ': it is signed off' : ' once it is signed off'}.</p> : null}
+                {r.action === 'other_site' ? <p className="mt-2 text-[13px] text-[var(--ink-body)]">This passkey belongs to another site, so it cannot sign here. Its holder moves it from that site.</p> : null}
               </li>
             ))}
           </ul>
         )}
         {pending ? (
-          <div className="space-y-3 rounded-xl border border-[#0d6370]/30 bg-[#f4f8fa] p-4" role="group" aria-label="Sign-off statement">
-            <p className="text-sm font-bold text-[#0c3e48]">You are signing this statement</p>
-            <pre className="whitespace-pre-wrap break-all rounded-lg bg-white p-3 font-mono text-[13px] leading-5 text-[#0c3e48]">{pending.message}</pre>
-            <p className="text-[13px] leading-5 text-[#326273]">This sign-off is for the wallet above, not for an amount: it covers whatever the wallet holds when it is used, until it expires. Check the From and To addresses match what you expect.</p>
+          <div className="jw-soft space-y-3" role="group" aria-label="Sign-off statement">
+            <p className="jw-h">You are signing this statement</p>
+            <pre className="whitespace-pre-wrap break-all rounded-lg bg-white p-3 font-mono text-[13px] leading-5 text-[var(--ink-outline)]">{pending.message}</pre>
+            <p className="jw-sub">This sign-off is for the wallet above, not for an amount: it covers whatever the wallet holds when it is used, until it expires. Check the From and To addresses match what you expect.</p>
             <div className="flex flex-wrap gap-2">
               <PrimaryButton type="button" disabled={busy !== null} onClick={() => void signOff()}><Fingerprint className="h-4 w-4" aria-hidden="true" />{busy === pending.row.address ? 'Waiting for your passkey…' : 'Sign with your passkey'}</PrimaryButton>
               <QuietButton type="button" disabled={busy !== null} onClick={() => setPending(null)}>Cancel</QuietButton>
@@ -179,14 +179,14 @@ export function PersonInCharge({ given, onChanged }: { given?: InCharge; onChang
   }
 
   return (
-    <div className="space-y-2 rounded-xl bg-[#f4f8fa] p-3">
-      <h3 className="text-[13px] font-extrabold text-[#0c3e48]">Person in charge</h3>
-      <p className="text-[13px] leading-5 text-[#326273]">Someone you trust to sign off a team member&rsquo;s move, next to the owners. They move no money and sign nothing on the wallet.</p>
+    <div className="jw-soft space-y-2 !p-3">
+      <h3 className="jw-h">Person in charge</h3>
+      <p className="jw-sub">Someone you trust to sign off a team member&rsquo;s move, next to the owners. They move no money and sign nothing on the wallet.</p>
       {view.inCharge.length > 0 ? (
         <ul className="space-y-1.5">
           {view.inCharge.map((m) => (
-            <li key={m.userId} className="flex flex-wrap items-center justify-between gap-2 text-sm text-[#1F4452]">
-              <span className="font-semibold">{m.name} <span className="font-normal text-[#326273]">({titleWithRole(m)})</span></span>
+            <li key={m.userId} className="flex flex-wrap items-center justify-between gap-2 text-sm text-[var(--ink-text)]">
+              <span className="font-semibold">{m.name} <span className="font-normal text-[var(--ink-body)]">({titleWithRole(m)})</span></span>
               <QuietButton type="button" disabled={busy} onClick={() => void act(m.userId, false)}>Take back</QuietButton>
             </li>
           ))}

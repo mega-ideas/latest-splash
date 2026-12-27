@@ -1,0 +1,89 @@
+/*
+  Payments (route /dashboard/transfer, components/transfer/) in the Jade frame.
+  Design: public/_previews/handoff/design/Dashboard-Transfer.dc.html.
+  Imported by components/transfer/ui.tsx, so the shared Modal finds the same
+  tokens when it is portalled to <body>, outside .jd.
+
+  Contrast, measured on the real backgrounds:
+    ink #0c2f37 on white 14.2:1, on mint-bg #e3f5ef 12.6:1, on gold #efc46f 8.7:1, on gold-bg 12.7:1
+    text #1d3b42 on white 12.0:1, on gold-bg 10.7:1; sub #4a636a on white 6.4:1, on mint-bg 5.7:1
+    teal #155561 on white 8.4:1, on mint-bg 7.4:1
+    input and card edge (sub at 70%) on white 3.2:1; chosen card edge ink 14.2:1
+*/
+
+/* The frame's tokens, at zero specificity: .jd sets the same values and wins inside the frame. */
+:where(:root) {
+  --jd-teal: #155561;
+  --jd-teal-deep: #0f4650;
+  --jd-ink: #0c2f37;
+  --jd-text: #1d3b42;
+  --jd-sub: #3f575d;
+  --jd-mint: #5be6c4;
+  --jd-mint-ink: #09715a;
+  --jd-mint-bg: #e3f5ef;
+  --jd-gold: #efc46f;
+  --jd-gold-bg: #fdf1d8;
+  --jd-line: rgba(12, 47, 55, .14);
+  --jd-shadow: #9fd3c4;
+}
+
+/* ── The pop-up (ui.tsx Modal): an ink edge on a hard mint shadow ───── */
+.jd-modal { border: 2px solid var(--jd-ink); border-bottom-width: 0; box-shadow: -6px 6px 0 var(--jd-shadow); }
+@media (min-width: 640px) { .jd-modal { border-bottom-width: 2px; border-radius: 18px; } }
+.jd-modal > div:first-child { border-bottom: 1px solid var(--jd-line); }
+.jd-modal h2 { font-weight: 900; letter-spacing: -.02em; }
+.jd-modal-close { border: 2px solid var(--jd-ink) !important; color: var(--jd-ink) !important; }
+
+/* ── The flow (.jd-pay on TransferFlow) ─────────────────────────────── */
+.jd .jd-pay :is(button, a, input, select, textarea):focus-visible { outline: 2px solid var(--jd-teal); outline-offset: 2px; }
+
+/* The step asks its question; the line under it is body text. */
+.jd .jd-pay .jd-flow-body h2 { font-size: 24px; font-weight: 900; letter-spacing: -.025em; line-height: 1.15; color: var(--jd-ink); }
+.jd .jd-pay .jd-flow-body h2 + p { margin-top: 6px; font-size: 15px; line-height: 1.5; color: var(--jd-sub); }
+.jd .jd-pay .jd-flow-body h3 { color: var(--jd-ink); }
+
+/* Buttons: the Jade button. Primary is gold (Continue, Approve and send), quiet is white. */
+.jd .jd-pay .ui-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  height: auto; min-height: 46px; padding: 0 18px;
+  border: 2px solid var(--jd-ink); border-radius: 13px;
+  font-size: 15px; font-weight: 800; white-space: nowrap;
+  box-shadow: -3px 3px 0 var(--jd-ink);
+  transition: transform .12s ease, box-shadow .12s ease, background-color .12s ease;
+}
+.jd .jd-pay .ui-btn-primary { background: var(--jd-gold); color: var(--jd-ink); }
+.jd .jd-pay .ui-btn-primary:hover:not(:disabled) { background: #f3cf86; }
+.jd .jd-pay .ui-btn-quiet { background: #fff; color: var(--jd-ink); }
+.jd .jd-pay .ui-btn-quiet:hover:not(:disabled) { border-color: var(--jd-ink); }
+.jd .jd-pay .ui-btn:hover:not(:disabled) { transform: translate(1px, -1px); box-shadow: -4px 4px 0 var(--jd-ink); }
+.jd .jd-pay .ui-btn:active:not(:disabled) { transform: translate(-2px, 2px); box-shadow: -1px 1px 0 var(--jd-ink); }
+.jd .jd-pay .ui-btn:disabled { cursor: not-allowed; opacity: .5; box-shadow: none; }
+
+/* Inputs: one height, a readable edge, a teal ring on focus. */
+.jd .jd-pay .ui-control { border-radius: 12px; font-size: 16px; color: var(--jd-ink); }
+.jd .jd-pay .ui-control:focus { border-color: var(--jd-teal); box-shadow: 0 0 0 3px rgba(21, 85, 97, .18); }
+
+/* Choice cards (who, what kind of address, which saved account). */
+.jd .jd-pay .jd-pay-card { border: 2px solid rgba(74, 99, 106, .7); border-radius: 16px; background: #fff; transition: border-color .12s ease, box-shadow .12s ease, transform .12s ease; }
+.jd .jd-pay .jd-pay-card:hover { border-color: var(--jd-ink); }
+.jd .jd-pay .jd-pay-card:is([aria-checked="true"], [aria-pressed="true"]) { border-color: var(--jd-ink); background: var(--jd-mint-bg); box-shadow: -4px 4px 0 var(--jd-shadow); }
+
+/* The first answer did not load: a card that says what to do. */
+.jd .jd-pay .jd-pay-state { display: flex; gap: 14px; align-items: flex-start; padding: 18px; border: 2px solid var(--jd-ink); border-radius: 16px; background: var(--jd-gold-bg); }
+.jd .jd-pay .jd-pay-state b { display: block; font-size: 17px; font-weight: 900; color: var(--jd-ink); }
+.jd .jd-pay .jd-pay-state p { margin-top: 4px; font-size: 15px; line-height: 1.5; color: var(--jd-text); }
+
+@media (prefers-reduced-motion: reduce) {
+  .jd .jd-pay .ui-btn, .jd .jd-pay .jd-pay-card { transition: none; }
+  .jd .jd-pay .ui-btn:hover, .jd .jd-pay .ui-btn:active { transform: none; }
+}
+
+/* app/globals.css fades the edge of anything with bg-white inside the dashboard (.fintech-dashboard-main [class~="bg-white"]);
+   these edges carry meaning, so they are set again here at a higher specificity. */
+.jd .jd-pay .ui-control { border-color: rgba(74, 99, 106, .7); }
+.jd .jd-pay .ui-control:focus { border-color: var(--jd-teal); }
+.jd .jd-pay .jd-pay-ring { border-color: rgba(74, 99, 106, .7); box-shadow: none; }
+.jd .jd-pay .jd-pay-ring[class*="border-[6px]"] { border-color: var(--jd-ink); }
+.jd .jd-pay .jd-pay-icon { border-color: var(--jd-ink); box-shadow: none; }
+
+/* Choice cards carry bg-transparent so app/globals.css's filled-button rule (any button without a bg- class) leaves them alone; the colour above wins. */

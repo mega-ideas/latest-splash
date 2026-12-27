@@ -7,6 +7,7 @@ import { toast } from 'sonner';
 
 import SplashLoading from '@/components/SplashLoading';
 import IsometricAuthShell from '@/components/auth/IsometricAuthShell';
+import { PENDING_SIGN_IN_KEY } from '@/lib/auth/begin-sign-in';
 import { PROVIDER_NAME, isSignInProvider, type PendingSignIn } from '@/lib/auth/sign-in-providers';
 
 /**
@@ -25,7 +26,9 @@ import { PROVIDER_NAME, isSignInProvider, type PendingSignIn } from '@/lib/auth/
  * write a link to this page.
  */
 
-type Failure = { message: string; code?: string };
+type Failure = { message: string; code?: string; connect?: boolean };
+
+const SECURITY = '/dashboard/settings/security#sign-in';
 
 const RESTART = 'This sign-in link is incomplete. Start again from the sign-in page.';
 
@@ -59,12 +62,13 @@ export default function ZkLoginCallbackPage() {
       // Whatever happens next, the fragment does not stay in history.
       window.history.replaceState(null, '', window.location.pathname);
 
-      const pending = readPending(sessionStorage.getItem('splash.zklogin.pending'));
-      sessionStorage.removeItem('splash.zklogin.pending');
+      const pending = readPending(sessionStorage.getItem(PENDING_SIGN_IN_KEY));
+      sessionStorage.removeItem(PENDING_SIGN_IN_KEY);
 
       if (oauthError) {
         const name = pending ? PROVIDER_NAME[pending.provider] : 'The';
         setFailure({
+          connect: pending?.connect === true,
           message: oauthError === 'access_denied'
             ? `${name} sign-in was cancelled.`
             : `${name} sign-in did not go through. Try again, or use email and password. If your company blocks it, ask your admin.`,
@@ -77,6 +81,29 @@ export default function ZkLoginCallbackPage() {
       }
 
       try {
+        // From "Connect" on the Security page: the person is signed in, and this adds a second way in. No new session.
+        if (pending.connect === true) {
+          const res = await fetch('/api/auth/identities', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              jwt,
+              provider: pending.provider,
+              ephemeralPublicKey: pending.ephemeralPublicKey,
+              maxEpoch: pending.maxEpoch,
+              randomness: pending.randomness,
+            }),
+          });
+          const body = (await res.json().catch(() => ({}))) as { error?: string; code?: string };
+          if (!res.ok) {
+            setFailure({ message: body.error ?? `Your ${PROVIDER_NAME[pending.provider]} account was not connected.`, code: body.code, connect: true });
+            return;
+          }
+          toast.success(`${PROVIDER_NAME[pending.provider]} is connected. You can sign in with it from now on.`);
+          router.replace(SECURITY);
+          return;
+        }
+
         const res = await fetch('/api/auth/zklogin', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -108,12 +135,21 @@ export default function ZkLoginCallbackPage() {
         // onboarding step. The step is on Home now: Account setup stays on the
         // rail, with its progress, until setup is complete, and the read-only
         // banner links to verification.
-        router.replace('/dashboard');
+        router.replace('/welcome');
       } catch {
         setFailure({ message: 'Sign-in could not be completed. Check your connection and try again.' });
       }
     })();
   }, [router]);
+
+  if (failure?.connect) {
+    return (
+      <IsometricAuthShell eyebrow="Security" title="Nothing was connected" description="You are still signed in. Nothing on your account changed.">
+        <p className="iso-auth-error" role="alert">{failure.message}</p>
+        <Link href={SECURITY} className="iso-auth-submit iso-auth-return">Back to Security</Link>
+      </IsometricAuthShell>
+    );
+  }
 
   if (failure) {
     const needsAccount = failure.code === 'no_account';
@@ -122,10 +158,6 @@ export default function ZkLoginCallbackPage() {
         eyebrow="Business workspace"
         title={needsAccount ? 'Create your account first' : 'Sign-in did not complete'}
         description="You are not signed in yet."
-        art="/isometric/payment-intent.svg"
-        artAlt="Isometric atomic payment intent"
-        visualTitle="Settlement without limbo"
-        visualCopy="Every payment completes or returns safely."
       >
         <p className="iso-auth-error" role="alert">{failure.message}</p>
         <Link href={needsAccount ? '/signup' : '/login'} className="iso-auth-submit iso-auth-return">

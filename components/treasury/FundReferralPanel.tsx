@@ -92,28 +92,28 @@ export default function FundReferralPanel({ label, canAnswer }: { label: string;
   const showForm = canAnswer && (!assessment || editing) && !referral?.linked;
 
   return (
-    <section className="dash-surface overflow-hidden" aria-labelledby="fund-title">
-      <div className="border-b border-[#326273]/8 px-5 py-3">
-        <h2 id="fund-title" className="text-sm font-semibold text-[#1F4452]">A fund for sophisticated investors</h2>
-        <p className="mt-0.5 max-w-2xl text-[13px] leading-5 text-[#326273]">
+    <section className="dash-block overflow-hidden" aria-labelledby="fund-title">
+      <div className="border-b border-[var(--jd-line)] bg-[var(--jd-mint-bg)] px-5 py-4">
+        <h2 id="fund-title" className="text-[17px] font-black text-[var(--jd-ink)]">A fund for sophisticated investors</h2>
+        <p className="mt-0.5 max-w-2xl text-[13px] leading-5 text-[var(--jd-sub)]">
           {capitalise(name)} offers a fund to businesses that are sophisticated investors. Splashz refers eligible businesses; it does not sell or advise on the fund, and the fund manager makes its own checks.
         </p>
       </div>
 
       <div className="space-y-4 p-5">
         {loadError && <p role="alert" className="text-[13px] font-medium text-[var(--error)]">{loadError}</p>}
-        {!referral && !loadError && <p className="text-[13px] text-[#326273]">Loading…</p>}
+        {!referral && !loadError && <p className="text-[13px] text-[var(--jd-sub)]">Loading…</p>}
 
         {referral && assessment && !editing && (
-          <div className={cn('rounded-lg px-3 py-2.5 text-[13px]', assessment.outcome === 'eligible' ? 'bg-[var(--ok-bg)] text-[#1F4452]' : 'bg-[#F6F0ED] text-[#1F4452]')}>
+          <div className={cn('rounded-lg px-3 py-2.5 text-[13px]', assessment.outcome === 'eligible' ? 'bg-[var(--jd-mint-bg)] text-[var(--jd-ink)]' : 'bg-[var(--jd-gold-bg)] text-[var(--jd-ink)]')}>
             <p className="flex items-center gap-1.5 font-semibold">
-              {assessment.outcome === 'eligible' ? <CheckCircle2 size={14} className="text-[var(--ok)]" aria-hidden="true" /> : null}
+              {assessment.outcome === 'eligible' ? <CheckCircle2 size={14} className="text-[var(--jd-mint-ink)]" aria-hidden="true" /> : null}
               {assessment.outcome === 'eligible' ? `Eligible: ${assessment.categoryLabel}` : 'Not eligible'}
             </p>
-            {assessment.outcome !== 'eligible' && <p className="mt-0.5 text-[#326273]">{assessment.reason}</p>}
-            <p className="mt-0.5 text-[12px] text-[#326273]">Answered <LocalTime value={assessment.assessedAt} format="date" /></p>
+            {assessment.outcome !== 'eligible' && <p className="mt-0.5 text-[var(--jd-sub)]">{assessment.reason}</p>}
+            <p className="mt-0.5 text-[13px] text-[var(--jd-sub)]">Answered <LocalTime value={assessment.assessedAt} format="date" /></p>
             {(referral.assessments?.length ?? 0) > 1 && (
-              <div className="mt-1.5 border-t border-[#326273]/10 pt-1.5 text-[12px] text-[#326273]">
+              <div className="mt-1.5 border-t border-[var(--jd-line)] pt-1.5 text-[13px] text-[var(--jd-sub)]">
                 <p className="font-semibold">Earlier answers, kept on record</p>
                 <ul className="mt-0.5 space-y-0.5">
                   {referral.assessments!.slice(1).map((a) => (
@@ -125,7 +125,7 @@ export default function FundReferralPanel({ label, canAnswer }: { label: string;
               </div>
             )}
             {canAnswer && !referral.linked && (
-              <button type="button" onClick={() => { setEditing(true); setAnswers({}); }} className="mt-1 inline-flex min-h-11 items-center text-[13px] font-semibold text-[#145d6a] underline decoration-1 underline-offset-2">
+              <button type="button" onClick={() => { setEditing(true); setAnswers({}); }} className="mt-1 inline-flex min-h-11 items-center text-[13px] font-semibold text-[var(--jd-mint-ink)] underline decoration-1 underline-offset-2">
                 Answer again
               </button>
             )}
@@ -133,7 +133,7 @@ export default function FundReferralPanel({ label, canAnswer }: { label: string;
         )}
 
         {referral && !assessment && !canAnswer && (
-          <p className="text-[13px] text-[#326273]">An owner answers the eligibility questions for the business.</p>
+          <p className="text-[13px] text-[var(--jd-sub)]">An owner answers the eligibility questions for the business.</p>
         )}
 
         {referral && showForm && (
@@ -145,22 +145,22 @@ export default function FundReferralPanel({ label, canAnswer }: { label: string;
             }}
             className="space-y-3"
           >
-            <p className="text-[13px] text-[#326273]">Answer for the business. Every question needs an answer.</p>
+            <p className="text-[13px] text-[var(--jd-sub)]">Answer for the business. Every question needs an answer.</p>
             {FUND_QUESTIONS.map((q) => (
-              <fieldset key={q.id} className="rounded-lg border border-[#326273]/12 px-3 py-2.5">
+              <fieldset key={q.id} className="rounded-xl border-[1.5px] border-[var(--jd-line)] px-3 py-2.5">
                 {/* A floated legend sits inside the box: a long question no longer straddles the border. */}
-                <legend className="float-left w-full text-[13px] font-medium leading-5 text-[#1F4452]">{q.question}</legend>
-                {q.help && <p className="clear-left pt-1 text-[12px] leading-5 text-[#326273]">{q.help}</p>}
+                <legend className="float-left w-full text-[13px] font-medium leading-5 text-[var(--jd-ink)]">{q.question}</legend>
+                {q.help && <p className="clear-left pt-1 text-[13px] leading-5 text-[var(--jd-sub)]">{q.help}</p>}
                 <div className="clear-left flex gap-2 pt-2">
                   {([[true, q.id === 'declaration' ? 'I confirm' : 'Yes'], [false, q.id === 'declaration' ? 'I do not' : 'No']] as const).map(([value, text]) => (
                     <label key={String(value)} className={cn(
                       'inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-md border px-3 text-[13px] font-semibold',
-                      answers[q.id] === value ? 'border-[#237284] bg-[#237284]/8 text-[#0c3e48]' : 'border-[#326273]/20 text-[#326273]',
+                      answers[q.id] === value ? 'border-[var(--jd-ink)] bg-[var(--jd-mint-bg)] text-[var(--jd-ink)]' : 'border-[var(--jd-line)] text-[var(--jd-sub)]',
                     )}>
                       <input
                         type="radio"
                         name={q.id}
-                        className="accent-[#237284]"
+                        className="accent-[var(--jd-teal)]"
                         checked={answers[q.id] === value}
                         onChange={() => setAnswers((a) => ({ ...a, [q.id]: value }))}
                       />
@@ -171,11 +171,11 @@ export default function FundReferralPanel({ label, canAnswer }: { label: string;
               </fieldset>
             ))}
             <div className="flex flex-wrap items-center gap-3">
-              <button type="submit" disabled={!complete || busy} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-[#237284] px-4 text-sm font-semibold text-white transition hover:bg-[#145d6a] disabled:opacity-50">
+              <button type="submit" disabled={!complete || busy} className="dash-btn dash-btn-gold jd-tr-btn disabled:opacity-50">
                 {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null} Check eligibility
               </button>
               {editing && (
-                <button type="button" onClick={() => setEditing(false)} className="inline-flex min-h-11 items-center px-2 text-[13px] font-semibold text-[#326273]">Keep my answers</button>
+                <button type="button" onClick={() => setEditing(false)} className="inline-flex min-h-11 items-center px-2 text-[13px] font-semibold text-[var(--jd-sub)]">Keep my answers</button>
               )}
             </div>
           </form>
@@ -189,12 +189,12 @@ export default function FundReferralPanel({ label, canAnswer }: { label: string;
                 target="_blank"
                 rel="noopener noreferrer"
                 onClick={() => { if (canAnswer) void post({ action: 'opened' }); }}
-                className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-[#C99A2E] px-4 text-sm font-semibold text-[#073d49] transition hover:bg-[#C99A2E]/85"
+                className="dash-btn dash-btn-gold jd-tr-btn"
               >
                 Open the referral <ExternalLink size={14} aria-hidden="true" />
               </a>
             ) : (
-              <p className="text-[13px] text-[#326273]">The referral link is not set up on this server.</p>
+              <p className="text-[13px] text-[var(--jd-sub)]">The referral link is not set up on this server.</p>
             )}
             {canAnswer && (
               <form
@@ -205,14 +205,14 @@ export default function FundReferralPanel({ label, canAnswer }: { label: string;
                 className="flex flex-wrap items-end gap-2"
               >
                 <div>
-                  <label htmlFor="fund-reference" className="text-[12px] font-semibold uppercase tracking-wide text-[#326273]">Your account reference</label>
+                  <label htmlFor="fund-reference" className="text-[14px] font-extrabold text-[var(--jd-ink)]">Your account reference</label>
                   <input
                     id="fund-reference"
                     value={reference}
                     onChange={(e) => setReference(e.target.value.replace(/[^A-Za-z0-9-]/g, '').slice(0, 40))}
                     autoComplete="off"
                     placeholder="From the fund manager"
-                    className="mt-1 block min-h-11 w-56 rounded-lg border border-[#326273]/20 bg-white px-3 font-mono text-[13px] text-[#1F4452] placeholder-[#326273]/60"
+                    className="mt-1 block min-h-11 w-56 rounded-lg jd-tr-input bg-white px-3 font-mono text-[14px] text-[var(--jd-ink)] placeholder-[var(--jd-sub)]"
                   />
                 </div>
                 <button type="submit" disabled={busy || reference.length < 4} className="dash-btn-ghost inline-flex min-h-11 items-center !px-4 !text-[13px] disabled:opacity-50">
@@ -225,18 +225,18 @@ export default function FundReferralPanel({ label, canAnswer }: { label: string;
 
         {referral?.linked && referral.holding && (
           'unavailable' in referral.holding ? (
-            <p className="rounded-lg bg-[#F6F0ED] px-3 py-2.5 text-[13px] text-[#326273]">{referral.holding.unavailable}</p>
+            <p className="rounded-xl bg-[var(--jd-gold-bg)] px-3 py-2.5 text-[13px] text-[var(--jd-sub)]">{referral.holding.unavailable}</p>
           ) : (
-            <div className="rounded-lg border border-[#326273]/12 px-3 py-2.5">
-              <p className="flex items-center gap-1.5 text-[13px] font-semibold text-[#1F4452]">
+            <div className="rounded-xl border-[1.5px] border-[var(--jd-line)] px-3 py-2.5">
+              <p className="flex items-center gap-1.5 text-[13px] font-semibold text-[var(--jd-ink)]">
                 <ShieldCheck size={14} className="text-[var(--info)]" aria-hidden="true" /> Your holding, read-only
-                {referral.holding.sandbox && <span className="rounded-full bg-[var(--warn-bg)] px-2 py-0.5 text-[12px] font-semibold text-[var(--warn-ink)]">Sandbox figures</span>}
+                {referral.holding.sandbox && <span className="rounded-full bg-[var(--warn-bg)] px-2 py-0.5 text-[13px] font-semibold text-[var(--warn-ink)]">Sandbox figures</span>}
               </p>
               <dl className="mt-2 grid grid-cols-2 gap-2 text-[13px]">
-                <div><dt className="text-[#326273]">Units</dt><dd className="dash-num font-mono font-semibold text-[#1F4452]">{referral.holding.units}</dd></div>
-                <div><dt className="text-[#326273]">Value</dt><dd className="dash-num font-mono font-semibold text-[#1F4452]">{referral.holding.currency} {referral.holding.value}</dd></div>
+                <div><dt className="text-[var(--jd-sub)]">Units</dt><dd className="dash-num font-mono font-semibold text-[var(--jd-ink)]">{referral.holding.units}</dd></div>
+                <div><dt className="text-[var(--jd-sub)]">Value</dt><dd className="dash-num font-mono font-semibold text-[var(--jd-ink)]">{referral.holding.currency} {referral.holding.value}</dd></div>
               </dl>
-              <p className="mt-1 text-[12px] text-[#326273]">Account {referral.holding.reference} · as of <LocalTime value={referral.holding.asOf} /></p>
+              <p className="mt-1 text-[13px] text-[var(--jd-sub)]">Account {referral.holding.reference} · as of <LocalTime value={referral.holding.asOf} /></p>
             </div>
           )
         )}

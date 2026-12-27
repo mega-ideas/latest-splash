@@ -148,26 +148,26 @@ export default function ApprovalCodeCard() {
   };
 
   return (
-    <section aria-labelledby={`${inputId}-title`} className="rounded-lg border border-[#326273]/16 bg-white/80 p-4 md:p-5">
-      <form onSubmit={onSubmit} className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-        <div className="min-w-0 md:max-w-md">
-          <div className="flex items-center gap-2">
-            <KeyRound className="h-4 w-4 text-[var(--info)]" aria-hidden="true" />
-            <h2 id={`${inputId}-title`} className="text-sm font-bold text-[#1F4452]">
+    <section aria-labelledby={`${inputId}-title`} className="jd-aq-card is-quiet jd-aq-code bg-white/80">
+      <form onSubmit={onSubmit} className="jd-aq-code-form">
+        <div className="jd-aq-code-copy">
+          <span className="jd-aq-icon is-ok" aria-hidden="true">
+            <KeyRound className="h-[18px] w-[18px]" />
+          </span>
+          <div className="min-w-0">
+            <h2 id={`${inputId}-title`} className="jd-aq-h2">
               Approve with a code
             </h2>
+            <p id={helpId} className="jd-aq-lead">
+              For a payment someone asked you to approve: enter the code from that WhatsApp message. It works once,
+              only for you, for 30 minutes.
+            </p>
           </div>
-          <p id={helpId} className="mt-1 text-[13px] font-medium leading-5 text-[#326273]/90">
-            For a payment someone asked you to approve: enter the code from that WhatsApp message. It works once,
-            only for you, for 30 minutes.
-          </p>
         </div>
 
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
-          <label htmlFor={inputId} className="flex flex-col gap-1">
-            <span className="font-mono text-[12px] font-semibold uppercase tracking-[0.14em] text-[#326273]/90">
-              Approval code
-            </span>
+        <div className="jd-aq-code-fields">
+          <label htmlFor={inputId} className="jd-aq-label">
+            Approval code
             <input
               id={inputId}
               value={code}
@@ -178,15 +178,11 @@ export default function ApprovalCodeCard() {
               pattern="[0-9 ]*"
               maxLength={12}
               disabled={busy !== null}
-              className="h-11 w-full rounded-md border border-[#326273]/70 bg-white px-3 font-mono text-lg tracking-[0.3em] text-[#1F4452] tabular-nums outline-none transition focus:border-[#5C9EAD] focus-ring disabled:opacity-60 sm:w-44"
+              className="jd-aq-input is-code bg-white disabled:opacity-60"
             />
           </label>
-          <div className="flex gap-2">
-            <button
-              type="submit"
-              disabled={!canAnswer}
-              className="inline-flex h-11 flex-1 items-center justify-center gap-1.5 rounded-md bg-[#1F4452] px-4 text-[13px] font-bold text-white transition hover:bg-[#326273] focus-ring disabled:cursor-not-allowed disabled:opacity-45 sm:flex-none"
-            >
+          <div className="jd-aq-code-actions">
+            <button type="submit" disabled={!canAnswer} className="jd-aq-btn is-primary">
               {busy === 'APPROVE' ? (
                 <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
               ) : (
@@ -194,12 +190,7 @@ export default function ApprovalCodeCard() {
               )}
               Approve
             </button>
-            <button
-              type="button"
-              onClick={() => void answer('REJECT')}
-              disabled={!canAnswer}
-              className="inline-flex h-11 flex-1 items-center justify-center gap-1.5 rounded-md border border-[var(--error)] px-4 text-[13px] font-bold text-[var(--error)] transition hover:bg-[var(--error-bg)] focus-ring disabled:cursor-not-allowed disabled:opacity-45 sm:flex-none"
-            >
+            <button type="button" onClick={() => void answer('REJECT')} disabled={!canAnswer} className="jd-aq-btn is-danger">
               {busy === 'REJECT' ? (
                 <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
               ) : (
@@ -213,8 +204,8 @@ export default function ApprovalCodeCard() {
 
       <div aria-live="polite">
         {result && (
-          <div className={`mt-4 rounded-md border px-3 py-2.5 ${resultTone[result.tone]}`}>
-            <p className="text-[13px] font-bold leading-5">{result.message}</p>
+          <div className={`jd-aq-result ${resultTone[result.tone]}`}>
+            <p>{result.message}</p>
             {result.tally && result.tally.total > 0 && <TallyMarks tally={result.tally} />}
           </div>
         )}

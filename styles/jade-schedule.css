@@ -1,0 +1,58 @@
+/* ─────────────────────────────────────────────────────────────────────
+   Jade scheduled payments (handoff 19 Dec 2026, design/Dashboard-Transfer*)
+
+   The Scheduled tab (components/schedule/*) inside the Jade frame. Words take
+   the Jade tokens through Tailwind classes in the components; this sheet does
+   the Jade buttons on the shared ui-btn hooks, the pop-ups (a portal outside
+   .jd, so they carry their own tokens), and the small states. Every word reads
+   at 4.5:1 on its surface, every edge and icon at 3:1, nothing under 13px,
+   every control 44px.
+   ───────────────────────────────────────────────────────────────────── */
+
+/* ── Buttons on the shared hooks (components/transfer/ui) ──────────────
+   Primary is the gold Jade button (New schedule, Ask my owners to sign);
+   quiet is the white one. 2px ink edge on a hard ink shadow that presses in. */
+:is(.jd .jsc, .jsc-modal) .ui-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  height: auto; min-height: 46px; padding: 0 18px;
+  border: 2px solid var(--jd-ink); border-radius: 13px;
+  font-size: 15px; font-weight: 800; white-space: nowrap; text-decoration: none;
+  box-shadow: -3px 3px 0 var(--jd-ink);
+  transition: transform .12s ease, box-shadow .12s ease, background-color .12s ease;
+}
+:is(.jd .jsc, .jsc-modal) .ui-btn-quiet { background: #fff; color: var(--jd-ink); }
+:is(.jd .jsc, .jsc-modal) .ui-btn-quiet:hover { background: #fff; border-color: var(--jd-ink); }
+:is(.jd .jsc, .jsc-modal) .ui-btn-primary { background: var(--jd-gold); color: var(--jd-ink); }
+:is(.jd .jsc, .jsc-modal) .ui-btn-primary:hover { background: #f3cf86; }
+:is(.jd .jsc, .jsc-modal) .ui-btn:hover:not(:disabled) { transform: translate(1px, -1px); box-shadow: -4px 4px 0 var(--jd-ink); }
+:is(.jd .jsc, .jsc-modal) .ui-btn:active:not(:disabled) { transform: translate(-2px, 2px); box-shadow: -1px 1px 0 var(--jd-ink); }
+:is(.jd .jsc, .jsc-modal) .ui-btn:disabled { cursor: not-allowed; opacity: .5; }
+/* A confirm that deletes or takes something back says so in red, on white (6.2:1). */
+:is(.jd .jsc, .jsc-modal) .ui-btn.jsc-danger { border-color: var(--error); color: var(--error); box-shadow: -3px 3px 0 var(--error); }
+
+.jd .jsc :is(button, a, input, select, textarea, summary):focus-visible,
+.jsc-modal :is(button, a, input, select, textarea, summary):focus-visible { outline: 2px solid var(--jd-teal); outline-offset: 2px; }
+
+/* The run a notice linked to: a teal ring on the whole card. */
+.jd .jsc .jsc-focused { outline: 3px solid var(--jd-teal); outline-offset: 3px; }
+
+/* The empty state's mark. */
+.jd .jsc .jsc-badge {
+  display: grid; place-items: center; width: 56px; height: 56px; border-radius: 16px;
+  border: 2px solid var(--jd-ink); background: var(--jd-mint-bg); color: var(--jd-ink); box-shadow: -3px 3px 0 var(--jd-ink);
+}
+
+/* "Who is paid": a fold whose chevron turns. */
+.jd .jsc .jsc-fold > summary { list-style: none; }
+.jd .jsc .jsc-fold > summary::-webkit-details-marker { display: none; }
+.jd .jsc .jsc-fold[open] .jsc-fold-chev { transform: rotate(180deg); }
+.jd .jsc .jsc-fold-chev { transition: transform .15s ease; }
+
+@media (prefers-reduced-motion: reduce) {
+  :is(.jd .jsc, .jsc-modal) .ui-btn, .jd .jsc .jsc-fold-chev { transition: none; }
+}
+
+/* The pop-ups use the shared Modal (components/transfer/ui), already Jade with its own tokens
+   (styles/jade-transfer.css): Esc, close X, backdrop click, focus trap and return, a margin from
+   the top and a body that scrolls inside. Only the buttons inside are dressed here, through .jsc-modal. */
+.jsc-modal { color: var(--jd-text); }

@@ -1,10 +1,13 @@
 'use client';
 
+import '@/styles/jade-floating-zeke.css';
+import '@/styles/jade-zeke-cards.css';
+
 import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
-import { ChevronDown, Maximize2, Sparkles, X } from 'lucide-react';
+import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
+import { ArrowRight, ChevronDown, Maximize2, Minus, Sparkles, X } from 'lucide-react';
 
 import { cn } from '../lib/utils';
 import { zekeGreeting } from '../lib/agent/zeke-desk';
@@ -16,6 +19,8 @@ import {
 import { stashThreadHandoff } from '../lib/oxwal/thread-handoff';
 import { useOxwalThread } from '../lib/oxwal/use-oxwal-thread';
 import { useZekeDesk } from '../lib/oxwal/use-zeke-desk';
+import { useLaunchScope } from './dashboard/CustodyPhaseContext';
+import SafetyReminder from './security/SafetyReminder';
 import OxWalComposer from './oxwal/OxWalComposer';
 import SheetStatus from './oxwal/SheetStatus';
 import ThreadRow, { StreamingRow, ThinkingRow } from './oxwal/ThreadView';
@@ -37,11 +42,11 @@ import ZekeGreeting, { type ZekeGreetingChip } from './oxwal/ZekeGreeting';
  * With a greeting that says what is waiting, from the workspace's own desk
  * snapshot (GET /api/oxwal/desk), and asks what to look at. Its suggestions
  * are inside that first message (v2 brief 5.3), not a fixed row of buttons.
- * The fixed strip under the header that listed what Zeke reads, prepares and
- * cannot do is gone:
- * the limit is said in the conversation instead, in the greeting itself
- * (ZEKE_LIMIT in lib/agent/zeke-desk.ts), so it is the first thing anyone
- * reads before asking the panel to pay someone.
+ * The limit is said in the conversation, in the greeting itself (ZEKE_LIMIT
+ * in lib/agent/zeke-desk.ts), so it is the first thing anyone reads before
+ * asking the panel to pay someone. Until something is asked, three starters
+ * under it offer what the Zeke page's desk offers (STARTERS in
+ * app/dashboard/zeke/page.tsx), each a question Zeke already answers.
  *
  * The count on the trigger and on the Approvals chip is what this person can
  * approve (snapshot.forViewer), not the workspace's: under maker-checker a
@@ -55,9 +60,12 @@ import ZekeGreeting, { type ZekeGreetingChip } from './oxwal/ZekeGreeting';
  * this panel starts clean, so the conversation lives in one place.
  *
  * It is a non-modal panel: the page behind it stays usable, so there is no
- * focus trap. Escape closes it and gives focus back to its trigger, but only
- * when focus is inside the panel. Another dialog open on the page (the
- * queue's reject confirmation, the phone nav drawer) keeps its own Escape.
+ * focus trap. Opening it puts focus in the message field; Escape closes it
+ * and gives focus back to its trigger, but only when focus is inside the
+ * panel. Another dialog open on the page (the queue's reject confirmation,
+ * the phone nav drawer) keeps its own Escape. Minimise folds it to its header
+ * and keeps the conversation; close hides it, and the conversation is still
+ * there when it opens again.
  *
  * ─── What it deliberately will not do ───────────────────────────────────────
  *
@@ -66,8 +74,9 @@ import ZekeGreeting, { type ZekeGreetingChip } from './oxwal/ZekeGreeting';
  * reading is the failure maker-checker exists to prevent. Prepared work shows
  * as a line and a link to the queue.
  *
- * The panel is also draggable, because it otherwise covers the bottom-right of
- * whatever the operator is trying to read while asking about it.
+ * The panel is also draggable by its header, because it otherwise covers the
+ * bottom-right of whatever the operator is trying to read while asking about
+ * it. Styles: styles/jade-floating-zeke.css.
  */
 
 /**
@@ -81,13 +90,20 @@ const GREETING_CHIPS: ZekeGreetingChip[] = [
   { label: 'Treasury', prompt: 'What is my treasury position?' },
 ];
 
-const NUDGES = ['Hi!', 'Can I help?', 'Ready to splash it?'];
+/** Three of the Zeke page's starters, word for word what that desk sends. */
+const STARTERS = [
+  { label: 'Prepare a payment', prompt: 'I want to prepare a payment. What do you need from me?' },
+  { label: 'Build a batch from a payout sheet', prompt: 'I want to prepare a batch of payouts. What do you need from me?' },
+  { label: 'Review my latest invoice', prompt: 'Review my latest invoice' },
+];
 
 export default function FloatingCopilot() {
+  const usdcOnly = useLaunchScope() === 'stablecoin';
   const pathname = usePathname();
+  const panelId = useId();
   const [open, setOpen] = useState(false);
+  const [minimised, setMinimised] = useState(false);
   const [input, setInput] = useState('');
-  const [nudge, setNudge] = useState<string | null>(null);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const [pending, setPending] = useState<OxwalPendingSnapshot>({
     count: 0,
@@ -115,7 +131,7 @@ export default function FloatingCopilot() {
     // replayed history on every turn costs latency the desk can absorb and a
     // floating widget cannot.
     historyTurns: 6,
-    // See the note above — no signing from a floating panel.
+    // See the note above: no signing from a floating panel.
     allowInlineApproval: false,
   });
 
@@ -129,7 +145,7 @@ export default function FloatingCopilot() {
   const awayFromDesk = pathname !== '/queue';
   const hasReminder = waiting > 0 && awayFromDesk;
 
-  const chips = GREETING_CHIPS.map((chip) =>
+  const chips = GREETING_CHIPS.filter((chip) => !usdcOnly || chip.label !== 'Treasury').map((chip) =>
     chip.label === 'Approvals' && forViewer && forViewer.waiting > 0
       ? { ...chip, label: `Approvals (${forViewer.waiting})` }
       : chip,
@@ -160,6 +176,10 @@ export default function FloatingCopilot() {
     triggerRef.current?.focus();
   }
 
+  function focusField() {
+    panelRef.current?.querySelector<HTMLTextAreaElement>('textarea')?.focus();
+  }
+
   useEffect(() => {
     // Hydration-safe initial read, then live subscription.
     const timeout = setTimeout(() => setPending(readPendingProposals()), 0);
@@ -170,41 +190,21 @@ export default function FloatingCopilot() {
     };
   }, []);
 
-  const nudgeTimeoutRef = useRef<number | null>(null);
   const dragRef = useRef<{ x: number; y: number; offsetX: number; offsetY: number } | null>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
 
-  // A brief, low-pressure prompt appears while the chat is closed. When
-  // payments are waiting and the operator is away from the desk, the reminder
-  // takes priority over small talk.
+  // Opening (or unfolding) puts focus in the message field.
   useEffect(() => {
-    const showNudge = () => {
-      if (open) return;
-      setNudge((current) => {
-        if (hasReminder) {
-          return waiting === 1 ? '1 approval waiting for you' : `${waiting} approvals waiting for you`;
-        }
-        const choices = NUDGES.filter((item) => item !== current);
-        return choices[Math.floor(Math.random() * choices.length)] ?? NUDGES[0];
-      });
-      if (nudgeTimeoutRef.current) window.clearTimeout(nudgeTimeoutRef.current);
-      nudgeTimeoutRef.current = window.setTimeout(() => setNudge(null), hasReminder ? 6000 : 3000);
-    };
-    const interval = window.setInterval(showNudge, hasReminder ? 20_000 : 45_000);
-    return () => {
-      window.clearInterval(interval);
-      if (nudgeTimeoutRef.current) window.clearTimeout(nudgeTimeoutRef.current);
-    };
-  }, [open, hasReminder, waiting]);
-
-  // Focus the input when the panel opens.
-  useEffect(() => {
-    if (open) setTimeout(() => inputRef.current?.focus(), 150);
-  }, [open]);
+    if (!open || minimised) return;
+    const timeout = setTimeout(focusField, 60);
+    return () => clearTimeout(timeout);
+  }, [open, minimised]);
 
   function startDrag(event: ReactPointerEvent<HTMLDivElement>) {
     if ((event.target as HTMLElement).closest('button, a')) return;
+    // A phone-width panel is a full-height sheet: nothing to drag.
+    if (window.matchMedia('(max-width: 640px)').matches) return;
     event.currentTarget.setPointerCapture(event.pointerId);
     dragRef.current = { x: event.clientX, y: event.clientY, offsetX: offset.x, offsetY: offset.y };
   }
@@ -228,96 +228,98 @@ export default function FloatingCopilot() {
     dragRef.current = null;
   }
 
+  // The Zeke page is Zeke itself: no launcher there or on anything under it.
+  const onZekePage = pathname === '/dashboard/zeke' || Boolean(pathname?.startsWith('/dashboard/zeke/'));
+
+  // While the launcher shows, the page keeps room under its last row so the
+  // pill never sits on a card or a button (Home's quick actions, Treasury's
+  // borrow card). The class lives on body; styles/jade-floating-zeke.css
+  // turns it into padding on the dashboard's main.
+  useEffect(() => {
+    if (onZekePage) return;
+    document.body.classList.add('fz-clear');
+    return () => document.body.classList.remove('fz-clear');
+  }, [onZekePage]);
+
   function send(text: string) {
     void submitPrompt(text);
     setInput('');
   }
 
   if (pathname === '/dashboard/zeke') return null;
+  if (onZekePage) return null;
+
+  const nothingAsked = thread.length === 0 && !isSending;
 
   return (
     <>
-      {/* ── Chat panel (slides up above the button) ── */}
+      {/* ── Chat panel (opens above the launcher) ── */}
       <div
+        ref={panelRef}
+        id={panelId}
         role="dialog"
         aria-label={`${assistantName} chat`}
         onKeyDown={onPanelKeyDown}
         aria-hidden={!open}
         inert={!open}
-        className={cn(
-          'fixed bottom-[76px] right-4 z-50 flex w-[min(400px,calc(100vw-2rem))] flex-col overflow-hidden rounded-[18px] border border-[#0c3e48]/12 bg-[#fffdf9] shadow-[0_24px_60px_rgba(8,54,64,0.28)] transition-all duration-200 origin-bottom-right',
-          open
-            ? 'opacity-100 scale-100 pointer-events-auto'
-            : 'opacity-0 scale-95 pointer-events-none',
-        )}
-        style={{ height: 'min(560px, calc(100dvh - 96px))', translate: `${offset.x}px ${offset.y}px` }}
+        className={cn('fz-panel', !open && 'is-closed', minimised && 'is-min')}
+        style={{ translate: `${offset.x}px ${offset.y}px` }}
       >
-        {/* Panel header */}
         <div
-          className="flex shrink-0 cursor-grab touch-none items-center justify-between bg-gradient-to-r from-[#0c3e48] to-[#0d6370] px-4 py-3 active:cursor-grabbing"
+          className="fz-head"
           onPointerDown={startDrag}
           onPointerMove={moveDrag}
           onPointerUp={stopDrag}
           onPointerCancel={stopDrag}
         >
-          <div className="flex items-center gap-2.5">
-            <div className="grid h-9 w-9 shrink-0 place-items-center overflow-hidden rounded-full bg-[radial-gradient(circle_at_50%_35%,#eaf6f1,#cfe8e0)] ring-2 ring-[var(--zeke-mint)]/60">
-              <Image
-                src="/cinematic/agent-bot-cut.png"
-                alt=""
-                width={64}
-                height={64}
-                className="h-6 w-auto"
-              />
-            </div>
-            <div>
-              <div className="text-sm font-bold text-white">{assistantName}</div>
-              <div className="flex items-center gap-1.5 text-[13px] text-white/85">
-                <span
-                  className={cn(
-                    'h-1.5 w-1.5 rounded-full',
-                    isSending ? 'animate-pulse bg-[#efc46f]' : 'bg-[var(--zeke-mint)]',
-                  )}
-                  aria-hidden="true"
-                />
-                {isSending ? 'Working…' : 'Online'}
-              </div>
-            </div>
+          <span className="fz-head-face" aria-hidden="true">
+            <Image src="/cinematic/agent-bot-cut.png" alt="" width={80} height={80} className="h-[32px] w-auto" />
+          </span>
+          <div className="fz-head-text">
+            <h2 className="fz-head-name">
+              {assistantName}
+              {/* The AI marker is separate from the name so that renaming the
+                  assistant cannot remove it. */}
+              <span className="fz-ai">
+                <Sparkles size={9} /> AI
+              </span>
+            </h2>
           </div>
-          <div className="flex items-center gap-1">
-            {/* The AI marker is separate from the name so that renaming the
-                assistant cannot remove it. */}
-            <span className="mr-1 flex items-center gap-1 font-mono text-[12px] uppercase tracking-[0.12em] text-white/85">
-              <Sparkles size={9} /> AI
-            </span>
+          <div className="fz-head-actions">
             <Link
               href="/dashboard/zeke"
               onClick={expandToPage}
-              className="grid h-9 w-9 place-items-center rounded-md text-white/85 transition-colors hover:bg-white/10 hover:text-white focus-ring"
+              className="fz-icon-btn"
               aria-label={thread.length > 0 ? `Continue on the ${assistantName} page` : `Open the ${assistantName} page`}
               title={thread.length > 0 ? `Continue on the ${assistantName} page` : `Open the ${assistantName} page`}
             >
-              <Maximize2 size={15} aria-hidden="true" />
+              <Maximize2 size={17} aria-hidden="true" />
             </Link>
             <button
               type="button"
-              onClick={closePanel}
-              className="grid h-9 w-9 place-items-center rounded-md text-white/85 transition-colors hover:bg-white/10 hover:text-white focus-ring"
-              aria-label={`Close ${assistantName}`}
+              onClick={() => setMinimised((current) => !current)}
+              className="fz-icon-btn"
+              aria-label={minimised ? `Show the ${assistantName} chat` : `Minimise ${assistantName}`}
+              title={minimised ? `Show the ${assistantName} chat` : `Minimise ${assistantName}`}
             >
-              <X size={16} aria-hidden="true" />
+              {minimised ? <ChevronDown size={19} aria-hidden="true" className="rotate-180" /> : <Minus size={19} aria-hidden="true" />}
+            </button>
+            <button
+              type="button"
+              onClick={closePanel}
+              className="fz-icon-btn"
+              aria-label={`Close ${assistantName}`}
+              title={`Close ${assistantName}`}
+            >
+              <X size={19} aria-hidden="true" />
             </button>
           </div>
+          <p className="fz-head-line">Looks things up and drafts payments for approval.</p>
         </div>
 
         {/* Messages. The greeting is the first of them, its chips inside it. */}
         <SheetStatus thread={thread} />
-        <div
-          ref={threadRef}
-          className="flex-1 space-y-3 overflow-y-auto p-4"
-          style={{ scrollbarWidth: 'none' }}
-          aria-live="polite"
-        >
+        <div ref={threadRef} className="fz-thread" aria-live="polite" hidden={minimised}>
           <ZekeGreeting
             text={zekeGreeting(snapshot)}
             chips={chips}
@@ -325,6 +327,22 @@ export default function FloatingCopilot() {
             onNavigate={() => setOpen(false)}
             disabled={isSending}
           />
+
+          {nothingAsked && (
+            <div className="fz-starters">
+              <p className="fz-starters-label" id={`${panelId}-starters`}>Or start with</p>
+              <ul aria-labelledby={`${panelId}-starters`}>
+                {STARTERS.filter((starter) => !usdcOnly || !starter.label.startsWith('Build a batch')).map((starter) => (
+                  <li key={starter.label}>
+                    <button type="button" className="fz-starter" onClick={() => send(starter.prompt)}>
+                      {starter.label}
+                      <ArrowRight size={17} aria-hidden="true" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
 
           {thread.map((item) => (
             <ThreadRow
@@ -343,9 +361,9 @@ export default function FloatingCopilot() {
           {isSending && !streamingText && <ThinkingRow compact />}
         </div>
 
-        <div className="shrink-0 border-t border-[#326273]/10 bg-[#fffdf9] p-3">
+        <div className="fz-compose" hidden={minimised}>
           <OxWalComposer
-            variant="reply"
+            variant="dock"
             value={input}
             onChange={setInput}
             onSubmit={() => send(input)}
@@ -354,79 +372,48 @@ export default function FloatingCopilot() {
             chips={[]}
             disabled={isSending}
             assistantName={assistantName}
-            placeholder={`Ask ${assistantName}, or attach a payout sheet`}
-            inputRef={inputRef}
+            placeholder={usdcOnly ? `Ask ${assistantName} anything` : `Ask ${assistantName}, or attach a payout sheet`}
           />
         </div>
       </div>
 
-      {/* ── Floating trigger: the Zeke robot mascot ── */}
-      <div className="fixed bottom-4 right-4 z-50 flex items-end gap-2.5">
-        {/* Nudge bubble (closed only) */}
-        {!open && nudge && (
-          <span className="mb-2 animate-[copilot-nudge_.3s_ease] rounded-2xl rounded-br-sm bg-[#0c3e48] px-3.5 py-2 text-sm font-medium tracking-tight text-white shadow-[0_10px_24px_rgba(8,54,64,0.3)]">
-            {nudge}
-          </span>
-        )}
-
+      {/* ── Launcher: Zeke's face in the Jade pill (handoff 19 Dec 2026) ── */}
+      <div className={cn('fz-dock', open && 'is-open')}>
+        {!open && <SafetyReminder name={assistantName} />}
         <button
           ref={triggerRef}
           type="button"
           onClick={() => {
-            setNudge(null);
             const opening = !open;
             setOpen(opening);
+            setMinimised(false);
             // Opening re-reads what is waiting, so the greeting is current.
             if (opening) void refresh();
           }}
-          aria-label={open ? `Close ${assistantName}` : `Open ${assistantName}`}
           aria-expanded={open}
-          className={cn(
-            'group relative grid h-16 w-16 place-items-center rounded-full ring-1 transition-all duration-200 hover:-translate-y-1',
-            'bg-[radial-gradient(circle_at_50%_35%,#eaf6f1,#cfe8e0)] ring-[#0c3e48]/12',
-            'shadow-[0_14px_30px_rgba(8,54,64,0.32)] hover:shadow-[0_20px_40px_rgba(8,54,64,0.4)]',
-          )}
+          aria-controls={panelId}
+          className="fz-launch group"
         >
-          {/* Robot mascot — floats gently, tips forward on hover.
-              Rendered at 54px, so declare ~2x intrinsic size: asking for the
-              512px source made Next serve a 640px/48KB variant for a 54px
-              avatar, which stalled the image optimizer and left it blank. */}
-          <Image
-            src="/cinematic/agent-bot-cut.png"
-            alt=""
-            width={128}
-            height={128}
-            priority
-            className={cn(
-              'h-[54px] w-auto origin-bottom drop-shadow-[0_4px_6px_rgba(8,54,64,0.28)] transition-transform duration-200',
-              open
-                ? 'scale-90'
-                : 'motion-safe:animate-[copilot-bob_3s_ease-in-out_infinite] group-hover:-rotate-6',
-            )}
-          />
-
-          {/* Collapse chevron badge (open only) */}
-          {open && (
-            <span className="absolute -bottom-1 -right-1 grid h-6 w-6 place-items-center rounded-full bg-[#0c3e48] text-white ring-2 ring-[#eaf6f1]">
-              <ChevronDown size={14} />
-            </span>
-          )}
-
-          {/* Closed-state indicator: approval count when work is waiting,
-              otherwise the ambient pulse dot */}
-          {!open && hasReminder && (
-            <span className="absolute -right-0.5 -top-0.5 grid h-5 min-w-5 place-items-center rounded-full bg-[var(--gold-light)] px-1 font-mono text-[13px] font-bold text-[#073d49] ring-2 ring-white/80">
-              {waiting > 9 ? '9+' : waiting}
-            </span>
-          )}
-          {!open && !hasReminder && (
-            <span className="absolute right-1 top-1" aria-hidden="true">
-              <span className="relative flex h-3 w-3">
-                <span className="absolute inline-flex h-full w-full motion-safe:animate-ping rounded-full bg-[var(--zeke-mint)] opacity-60" />
-                <span className="relative inline-flex h-3 w-3 rounded-full bg-[#0d6370] ring-2 ring-white/70" />
-              </span>
-            </span>
-          )}
+          {/* Rendered at ~40px, so the intrinsic size stays small: asking for
+              the 512px source once made Next serve a 640px variant for a tiny
+              avatar. */}
+          <span className="fz-launch-face" aria-hidden="true">
+            <Image
+              src="/cinematic/agent-bot-cut.png"
+              alt=""
+              width={80}
+              height={80}
+              priority
+              className="h-[34px] w-auto"
+            />
+          </span>
+          <span>
+            <b>{open ? `Close ${assistantName}` : `Ask ${assistantName}`}</b>
+            <small>
+              <span aria-hidden="true" className={cn('jd-dot', hasReminder && 'is-wait')} />
+              {hasReminder ? `${waiting > 9 ? '9+' : waiting} waiting for you` : 'Ready to help'}
+            </small>
+          </span>
         </button>
       </div>
     </>

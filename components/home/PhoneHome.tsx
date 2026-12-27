@@ -1,5 +1,6 @@
 'use client';
 
+import { useLaunchScope } from '@/components/dashboard/CustodyPhaseContext';
 import Link from 'next/link';
 import { AlertTriangle, ArrowRight, Bot, ChevronRight, Fingerprint, Layers, Send, ShieldCheck, WalletMinimal, type LucideIcon } from 'lucide-react';
 
@@ -10,6 +11,8 @@ import { walletActions } from '@/lib/team/view';
 import { formatUsdcMinor, type HomePaymentRow, type HomeSummary } from '@/lib/dashboard/home';
 import { cn } from '@/lib/utils';
 import { Figure, FigureError, FigureSkeleton, PaymentPill } from './parts';
+import type { HomeNext } from '@/lib/dashboard/home-next';
+import NextUp from './NextUp';
 import WalletBody from './WalletBody';
 import type { WalletState } from './wallet-state';
 
@@ -32,6 +35,8 @@ export type PhoneHomeProps = {
   kyb: { blocked: boolean; text: string } | null;
   approvalNote: { text: string; warn: boolean } | null;
   ownNote: string | null;
+  /** The one thing to do next, or null. A request that waits for a passkey has its own card here. */
+  next: HomeNext | null;
 };
 
 /**
@@ -43,26 +48,31 @@ export type PhoneHomeProps = {
  * the desktop); this component only arranges them. The one thing it asks for
  * itself is whether Add funds is offered to this person (an owner grants it).
  */
-export default function PhoneHome({ workspace, summary, summaryFailed, onRetrySummary, wallet, onRetryWallet, waiting, kyb, approvalNote, ownNote }: PhoneHomeProps) {
+export default function PhoneHome({ workspace, summary, summaryFailed, onRetrySummary, wallet, onRetryWallet, waiting, kyb, approvalNote, ownNote, next }: PhoneHomeProps) {
   // Add funds is offered only to someone an owner let use it; until the server has said, it is not shown.
   const access = useTeamAccess();
-  const quick = ACTIONS.filter((a) => !a.href.includes('#top-up') || walletActions(access).addFunds);
+  const usdcOnly = useLaunchScope() === 'stablecoin';
+  const quick = ACTIONS.filter((a) => (!a.href.includes('#top-up') || walletActions(access).addFunds) && !(usdcOnly && a.href === '/dashboard/batch'));
   return (
     <div className="space-y-4" data-testid="phone-home">
       <header className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h1 className="dash-title text-[28px] leading-tight">Home</h1>
-          <p className="mt-0.5 truncate text-[13px] font-medium text-[#326273]">
-            {workspace ?? 'Your workspace'}
-            {summary ? (
-              <>
-                {' · Updated '}
-                <LocalTime value={summary.generatedAt} format="time" locale="en-GB" options={{ hour: '2-digit', minute: '2-digit' }} />
-              </>
-            ) : null}
-          </p>
+          {/* The business name stays here on a phone: the rail's business chip is behind the menu. */}
+          {workspace || summary ? (
+            <p className="mt-0.5 truncate text-[13px] font-medium text-[var(--jd-text)]">
+              {workspace}
+              {workspace && summary ? ' · ' : null}
+              {summary ? (
+                <>
+                  {'Figures as of '}
+                  <LocalTime value={summary.generatedAt} format="time" locale="en-GB" options={{ hour: '2-digit', minute: '2-digit' }} />
+                </>
+              ) : null}
+            </p>
+          ) : null}
         </div>
-        <StatusBadge status={kyb ? (kyb.blocked ? 'pending' : 'verified') : 'pending'} />
+        {kyb ? <StatusBadge status={kyb.blocked ? 'pending' : 'verified'} /> : null}
       </header>
 
       {kyb?.blocked ? (
@@ -76,10 +86,12 @@ export default function PhoneHome({ workspace, summary, summaryFailed, onRetrySu
         </div>
       ) : null}
 
-      <section aria-labelledby="ph-wallet" aria-busy={wallet.kind === 'loading'} className="dash-block dash-block-accent p-5">
-        <h2 id="ph-wallet" className="dash-kicker">Splashz Wallet</h2>
+      <section aria-labelledby="ph-wallet" aria-busy={wallet.kind === 'loading'} className="dash-block jd-wallet-card p-5">
+        <h2 id="ph-wallet" className="text-[15px] font-extrabold text-white">Splashz Wallet</h2>
         <WalletBody wallet={wallet} onRetry={onRetryWallet} large />
       </section>
+
+      {waiting ? null : <NextUp next={next} />}
 
       <nav aria-label="Quick actions">
         <ul className={cn('grid gap-2', quick.length === 4 ? 'grid-cols-4' : 'grid-cols-3')}>
@@ -87,7 +99,7 @@ export default function PhoneHome({ workspace, summary, summaryFailed, onRetrySu
             <li key={href}>
               <Link
                 href={href}
-                className="flex min-h-[76px] flex-col items-center justify-center gap-1.5 rounded-2xl border border-[#326273]/15 bg-white px-1 py-2 text-center text-[12px] font-semibold leading-tight text-[#1F4452] transition-colors active:bg-[#eef4f5] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0d6370]"
+                className="flex min-h-[76px] flex-col items-center justify-center gap-1.5 rounded-2xl border border-[#326273]/15 bg-white px-1 py-2 text-center text-[13px] font-semibold leading-tight text-[#1F4452] transition-colors active:bg-[#eef4f5] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0d6370]"
               >
                 <span className="grid h-9 w-9 place-items-center rounded-xl bg-[#0d6370]/10 text-[#0d6370]">
                   <Icon size={18} aria-hidden="true" />
@@ -153,7 +165,7 @@ export default function PhoneHome({ workspace, summary, summaryFailed, onRetrySu
                 {summary.sentThisMonth.payments} settled {summary.sentThisMonth.payments === 1 ? 'payment' : 'payments'}
               </p>
               {summary.sentThisMonth.notCounted + summary.sentThisMonth.unreadable > 0 ? (
-                <p className="mt-1 text-[12px] font-medium text-[#326273]">
+                <p className="mt-1 text-[13px] font-medium text-[#326273]">
                   {summary.sentThisMonth.notCounted + summary.sentThisMonth.unreadable} not counted.
                 </p>
               ) : null}

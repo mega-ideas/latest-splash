@@ -89,35 +89,35 @@ export default function StepReceipt({ refId, onNew }: { refId: string; onNew: ()
       </div>
     );
   }
-  if (!data) return <p role="status" className="flex items-center gap-2 text-sm text-[#326273]"><Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />Loading the receipt…</p>;
+  if (!data) return <p role="status" className="flex items-center gap-2 text-sm text-[var(--jd-sub)]"><Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />Loading the receipt…</p>;
   const { receipt, rows } = data;
 
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-[22px] font-extrabold text-[#0c3e48]">{receipt.final ? 'Paid' : 'On its way'}</h2>
-        <p className="mt-1 text-sm text-[#326273]">{receipt.final ? 'Keep this receipt, or hand it to your supplier or accountant.' : 'The payment has not settled yet. This page updates when it has; the receipt is final then.'}</p>
+        <h2 className="text-[22px] font-extrabold text-[var(--jd-ink)]">{receipt.final ? 'Paid' : 'On its way'}</h2>
+        <p className="mt-1 text-sm text-[var(--jd-sub)]">{receipt.final ? 'Keep this receipt, or hand it to your supplier or accountant.' : 'The payment has not settled yet. This page updates when it has; the receipt is final then.'}</p>
       </div>
 
-      <article aria-label="Payment receipt" className="overflow-hidden rounded-2xl border border-[#326273]/15 bg-white">
-        <header className="flex items-center justify-between gap-3 border-b border-[#326273]/10 bg-[#0c3e48] px-4 py-3 text-white">
+      <article aria-label="Payment receipt" className="overflow-hidden rounded-2xl border border-[var(--jd-sub)]/15 bg-white">
+        <header className="flex items-center justify-between gap-3 border-b border-[var(--jd-sub)]/10 bg-[var(--jd-ink)] px-4 py-3 text-white">
           <span className="text-sm font-bold">Payment receipt</span>
           {receipt.final ? (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--ok-bg)] px-2.5 py-1 text-[12px] font-bold text-[#145d6a]"><BadgeCheck className="h-3.5 w-3.5" aria-hidden="true" />Verified on Sui</span>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--ok-bg)] px-2.5 py-1 text-[13px] font-bold text-[var(--jd-teal)]"><BadgeCheck className="h-3.5 w-3.5" aria-hidden="true" />Verified on Sui</span>
           ) : (
-            <span className="rounded-full bg-[var(--gold-tint)] px-2.5 py-1 text-[12px] font-bold text-[#0c3e48]">Not final</span>
+            <span className="rounded-full bg-[var(--gold-tint)] px-2.5 py-1 text-[13px] font-bold text-[var(--jd-ink)]">Not final</span>
           )}
         </header>
-        <dl className="divide-y divide-[#326273]/10 text-sm">
+        <dl className="divide-y divide-[var(--jd-sub)]/10 text-sm">
           {rows.map((row) => (
             <div key={row.label} className="flex flex-col gap-0.5 px-4 py-3 sm:flex-row sm:items-baseline sm:justify-between sm:gap-6">
-              <dt className="text-[#326273]">{row.label}</dt>
-              <dd className="min-w-0 break-words font-mono font-bold tabular-nums text-[#0c3e48] sm:text-right">{row.value}</dd>
+              <dt className="text-[var(--jd-sub)]">{row.label}</dt>
+              <dd className="min-w-0 break-words font-mono font-bold tabular-nums text-[var(--jd-ink)] sm:text-right">{row.value}</dd>
             </div>
           ))}
         </dl>
         {receipt.verifyUrl ? (
-          <a href={receipt.verifyUrl} target="_blank" rel="noopener noreferrer" className="flex min-h-11 items-center justify-between gap-3 border-t border-[#326273]/10 px-4 py-3 text-sm font-bold text-[#0d6370] hover:bg-[#f4f8fa] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#0d6370]">
+          <a href={receipt.verifyUrl} target="_blank" rel="noopener noreferrer" className="flex min-h-11 items-center justify-between gap-3 border-t border-[var(--jd-sub)]/10 px-4 py-3 text-sm font-bold text-[var(--jd-teal)] hover:bg-[var(--jd-mint-bg)] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--jd-teal)]">
             Check this payment on Sui
             <ExternalLink className="h-4 w-4" aria-hidden="true" />
           </a>
@@ -126,7 +126,7 @@ export default function StepReceipt({ refId, onNew }: { refId: string; onNew: ()
 
       {receipt.final ? (
         <section aria-labelledby="share-h" className="space-y-3">
-          <h3 id="share-h" className="text-base font-extrabold text-[#0c3e48]">Share</h3>
+          <h3 id="share-h" className="text-base font-extrabold text-[var(--jd-ink)]">Share</h3>
           <div className="flex flex-wrap gap-2">
             <QuietButton
               type="button"
@@ -164,12 +164,12 @@ export default function StepReceipt({ refId, onNew }: { refId: string; onNew: ()
             >
               {link ? <Check className="h-4 w-4" aria-hidden="true" /> : <Copy className="h-4 w-4" aria-hidden="true" />}Copy link
             </QuietButton>
-            <a href={`${base}/receipt?format=pdf`} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-[#326273]/25 bg-white px-4 text-sm font-semibold text-[#1F4452] transition-colors hover:border-[#0d6370] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0d6370]">
+            <a href={`${base}/receipt?format=pdf`} className="ui-btn ui-btn-quiet inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-[var(--jd-sub)]/25 bg-white px-4 text-sm font-semibold text-[var(--jd-text)] transition-colors hover:border-[var(--jd-teal)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--jd-teal)]">
               <FileText className="h-4 w-4" aria-hidden="true" />PDF
             </a>
           </div>
           {shares.live > 0 ? (
-            <div className="flex flex-col gap-2 rounded-xl border border-[#326273]/15 bg-[#f4f8fa] p-3 text-sm text-[#1F4452] sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-col gap-2 rounded-xl border border-[var(--jd-sub)]/15 bg-[var(--jd-mint-bg)] p-3 text-sm text-[var(--jd-text)] sm:flex-row sm:items-center sm:justify-between">
               <p>{shares.live === 1 ? '1 link to this receipt is live.' : `${shares.live} links to this receipt are live.`} Anyone who has one can open it without signing in.</p>
               {shares.canRevoke ? (
                 <QuietButton type="button" disabled={busy === 'stop'} onClick={() => void stopSharing()}>
@@ -200,13 +200,13 @@ export default function StepReceipt({ refId, onNew }: { refId: string; onNew: ()
               {busy === 'accountant' ? 'Sending…' : 'Send to accountant'}
             </PrimaryButton>
           </form>
-          {note ? <p role="status" className="break-words text-sm text-[#1F4452]">{note}</p> : null}
+          {note ? <p role="status" className="break-words text-sm text-[var(--jd-text)]">{note}</p> : null}
         </section>
       ) : null}
 
       <EInvoice base={base} data={data} onChange={load} />
 
-      <div className="flex justify-end border-t border-[#326273]/10 pt-4">
+      <div className="flex justify-end border-t border-[var(--jd-sub)]/10 pt-4">
         <PrimaryButton type="button" onClick={onNew}>Make another payment</PrimaryButton>
       </div>
     </div>
@@ -236,27 +236,27 @@ function EInvoice({ base, data, onChange }: { base: string; data: ReceiptAnswer;
   }
 
   return (
-    <section aria-labelledby="einv-h" className="space-y-3 rounded-2xl border border-[#326273]/15 bg-white p-4 sm:p-5">
-      <h3 id="einv-h" className="text-base font-extrabold text-[#0c3e48]">Self-billed e-invoice (MyInvois)</h3>
+    <section aria-labelledby="einv-h" className="space-y-3 rounded-2xl border border-[var(--jd-sub)]/15 bg-white p-4 sm:p-5">
+      <h3 id="einv-h" className="text-base font-extrabold text-[var(--jd-ink)]">Self-billed e-invoice (MyInvois)</h3>
       {!offer.offered ? (
-        <p className="text-sm leading-6 text-[#1F4452]">Splashz does not have this supplier&rsquo;s country on file, so it cannot tell whether a self-billed e-invoice applies. Ask Splashz support to add it.</p>
+        <p className="text-sm leading-6 text-[var(--jd-text)]">Splashz does not have this supplier&rsquo;s country on file, so it cannot tell whether a self-billed e-invoice applies. Ask Splashz support to add it.</p>
       ) : made && !open ? (
         <div className="space-y-3">
-          <p className="text-sm leading-6 text-[#1F4452]">Your file is ready ({made.fileName}). Download it, then upload it in MyInvois. Splashz does not submit it for you.</p>
+          <p className="text-sm leading-6 text-[var(--jd-text)]">Your file is ready ({made.fileName}). Download it, then upload it in MyInvois. Splashz does not submit it for you.</p>
           <div className="flex flex-wrap gap-2">
-            <a href={`${base}/e-invoice?download=1`} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-[#326273]/25 bg-white px-4 text-sm font-semibold text-[#1F4452] hover:border-[#0d6370] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0d6370]">
+            <a href={`${base}/e-invoice?download=1`} className="ui-btn ui-btn-quiet inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-[var(--jd-sub)]/25 bg-white px-4 text-sm font-semibold text-[var(--jd-text)] hover:border-[var(--jd-teal)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--jd-teal)]">
               <Download className="h-4 w-4" aria-hidden="true" />Download the file
             </a>
-            <a href={EINVOICE_GUIDELINE.portal} target="_blank" rel="noopener noreferrer" className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#0d6370] px-5 text-sm font-bold text-white hover:bg-[#073d49] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0d6370]">
+            <a href={EINVOICE_GUIDELINE.portal} target="_blank" rel="noopener noreferrer" className="ui-btn ui-btn-primary inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[var(--jd-teal)] px-5 text-sm font-bold text-white hover:bg-[var(--jd-teal-deep)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--jd-teal)]">
               <ExternalLink className="h-4 w-4" aria-hidden="true" />Open MyInvois
             </a>
             <QuietButton type="button" onClick={() => setOpen(true)}>Correct the details</QuietButton>
           </div>
-          <p className="text-[13px] leading-5 text-[#326273]">A corrected file replaces this one. If you already filed this one in MyInvois, cancel it there first.</p>
+          <p className="text-[13px] leading-5 text-[var(--jd-sub)]">A corrected file replaces this one. If you already filed this one in MyInvois, cancel it there first.</p>
         </div>
       ) : !open ? (
         <>
-          <p className="text-sm leading-6 text-[#1F4452]">For a Malaysian business paying a supplier outside Malaysia, LHDN asks you to issue the e-invoice yourself. Splashz makes the file; you upload it in MyInvois.</p>
+          <p className="text-sm leading-6 text-[var(--jd-text)]">For a Malaysian business paying a supplier outside Malaysia, LHDN asks you to issue the e-invoice yourself. Splashz makes the file; you upload it in MyInvois.</p>
           <QuietButton type="button" onClick={() => setOpen(true)}>Make the e-invoice file</QuietButton>
         </>
       ) : (
@@ -293,7 +293,7 @@ function EInvoice({ base, data, onChange }: { base: string; data: ReceiptAnswer;
             <PrimaryButton type="submit" disabled={busy}>{busy ? 'Making the file…' : 'Make the file'}</PrimaryButton>
             <QuietButton type="button" onClick={() => setOpen(false)}>Cancel</QuietButton>
           </div>
-          <p className="text-[13px] leading-5 text-[#326273]">Splashz fills in none of these for you. The file follows {EINVOICE_GUIDELINE.version}, checked {EINVOICE_GUIDELINE.checkedOn}.</p>
+          <p className="text-[13px] leading-5 text-[var(--jd-sub)]">Splashz fills in none of these for you. The file follows {EINVOICE_GUIDELINE.version}, checked {EINVOICE_GUIDELINE.checkedOn}.</p>
         </form>
       )}
     </section>

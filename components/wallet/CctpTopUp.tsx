@@ -32,8 +32,10 @@ async function included(eth: Eip1193, hash: string): Promise<boolean> {
  * Circle confirms; Splash sends the last step on Sui and pays its fee. The
  * destination is the business wallet the top-up was made for: it is shown
  * here and checked against the transaction before the wallet is asked.
+ * The wallet that is connected must be the saved one it was made for: USDC
+ * that has left the other chain cannot be stopped, only held on arrival.
  */
-export default function CctpTopUp({ intentId, destination, chainLabel, wait, burn, onArrived }: { intentId: string; destination: string; chainLabel: string; wait: string | null; burn: CctpBurnPlan; onArrived: (mintedMinor: string | null) => void }) {
+export default function CctpTopUp({ intentId, destination, chainLabel, wait, burn, from: savedFrom, onArrived }: { intentId: string; destination: string; chainLabel: string; wait: string | null; burn: CctpBurnPlan; /** The saved wallet this top-up was made for: the only one it is sent from. */ from: { label: string; address: string } | null; onArrived: (mintedMinor: string | null) => void }) {
   const [status, setStatus] = useState<Status>({});
   const [account, setAccount] = useState<string | null>(null);
   const [step, setStep] = useState<'idle' | 'connecting' | 'approving' | 'burning' | 'reporting'>('idle');
@@ -119,6 +121,15 @@ export default function CctpTopUp({ intentId, destination, chainLabel, wait, bur
       const accounts = (await eth.request({ method: 'eth_requestAccounts' })) as string[];
       const from = accounts?.[0];
       if (!from) throw Object.assign(new Error('no account'), { code: 4001 });
+      // Before anything is allowed or sent: another wallet's money would arrive and then be held.
+      if (!savedFrom || from.toLowerCase() !== savedFrom.address.toLowerCase()) {
+        setAccount(null);
+        setStep('idle');
+        setError(savedFrom
+          ? `Your wallet is open on ${short(from)}, which is not the wallet this top-up is from. Choose ${short(savedFrom.address)} (${savedFrom.label}) in it, then try again. Nothing was sent.`
+          : 'This top-up does not say which of your saved wallets it is from, so nothing was sent. Start over and choose one.');
+        return;
+      }
       setAccount(from);
       await eth.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: burn.chainIdHex }] });
       const on = (await eth.request({ method: 'eth_chainId' })) as string;
@@ -149,7 +160,7 @@ export default function CctpTopUp({ intentId, destination, chainLabel, wait, bur
   const amount = `${formatUsdc(BigInt(burn.amountMinor))} USDC`;
   const working = step !== 'idle';
   const rows: Array<{ label: string; detail: string; state: 'done' | 'now' | 'next' }> = [
-    { label: 'Connect your wallet', detail: account ? `${short(account)} · ${chainLabel}` : `On ${chainLabel}`, state: account || stage !== 'awaiting_burn' ? 'done' : step === 'connecting' ? 'now' : 'next' },
+    { label: 'Connect your wallet', detail: account ? `${short(account)}, on ${chainLabel}` : savedFrom ? `${savedFrom.label}, ${short(savedFrom.address)}, on ${chainLabel}` : `On ${chainLabel}`, state: account || stage !== 'awaiting_burn' ? 'done' : step === 'connecting' ? 'now' : 'next' },
     { label: `Allow exactly ${amount}`, detail: 'Circle’s contract may take this amount and no more.', state: allowed || stage !== 'awaiting_burn' ? 'done' : step === 'approving' ? 'now' : 'next' },
     { label: 'Send it to your Splashz Wallet', detail: `Leaves ${chainLabel}. You pay ${chainLabel}’s network fee.`, state: stage !== 'awaiting_burn' ? 'done' : step === 'burning' || step === 'reporting' ? 'now' : 'next' },
     { label: 'Circle confirms', detail: wait ? `${wait.charAt(0).toUpperCase()}${wait.slice(1)} from ${chainLabel}. You can close this page.` : 'You can close this page.', state: stage === 'attesting' ? 'now' : stage === 'ready_to_mint' || stage === 'checking' || stage === 'arrived' ? 'done' : 'next' },
@@ -158,21 +169,21 @@ export default function CctpTopUp({ intentId, destination, chainLabel, wait, bur
   ];
 
   return (
-    <div className="space-y-3 rounded-xl border border-[#326273]/15 bg-white p-4" aria-live="polite">
-      <p className="text-sm font-bold text-[#0c3e48]">{stage === 'arrived' ? 'It is in your Splashz Wallet' : stage === 'checking' ? 'Arrived, being checked' : `Sending ${amount} from ${chainLabel}`}</p>
-      <div className="text-[13px] text-[#1F4452]">
+    <div className="space-y-3 jw-panel" aria-live="polite">
+      <p className="jw-h">{stage === 'arrived' ? 'It is in your Splashz Wallet' : stage === 'checking' ? 'Arrived, being checked' : `Sending ${amount} from ${chainLabel}`}</p>
+      <div className="text-[13px] text-[var(--ink-text)]">
         <p>It can only arrive at your Splashz Wallet. Check this address when your wallet asks:</p>
         <div className="mt-1"><Address value={destination} /></div>
       </div>
-      <ol className="divide-y divide-[#326273]/10">
+      <ol className="divide-y divide-[var(--mint-slab)]">
         {rows.map((r) => (
           <li key={r.label} className="flex items-start gap-3 py-2.5">
-            <span className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full ${r.state === 'done' ? 'bg-[var(--mint-jade)] text-white' : r.state === 'now' ? 'bg-[var(--warn-bg)] text-[var(--warn-ink)]' : 'border border-[#326273]/25 text-transparent'}`} aria-hidden="true">
+            <span className={`jw-dot ${r.state === 'done' ? 'jw-dot-done' : r.state === 'now' ? 'jw-dot-now' : 'jw-dot-next'}`} aria-hidden="true">
               {r.state === 'done' ? <Check className="h-3.5 w-3.5" strokeWidth={3} /> : <Clock3 className="h-3.5 w-3.5" />}
             </span>
             <span className="min-w-0">
-              <span className="block text-sm font-semibold text-[#0c3e48]">{r.label}<span className="sr-only">: {r.state === 'done' ? 'done' : r.state === 'now' ? 'in progress' : 'not started'}</span></span>
-              <span className="block text-[13px] text-[#326273]">{r.detail}</span>
+              <span className="block text-sm font-semibold text-[var(--ink-outline)]">{r.label}<span className="sr-only">: {r.state === 'done' ? 'done' : r.state === 'now' ? 'in progress' : 'not started'}</span></span>
+              <span className="block jw-sub">{r.detail}</span>
             </span>
           </li>
         ))}

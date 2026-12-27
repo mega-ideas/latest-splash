@@ -1,25 +1,49 @@
 /*
- * Fit the browser (Sky, 20 Dec 2026): the landing and the notes are drawn for
- * a 1440 x 900 window. On a smaller laptop window the whole page scales down
- * with it, so it fits without scrolling past the fold. Phones and tablets
- * (under 1024px) are untouched: they have their own layouts. Larger windows
- * stay at 1: nothing is blown up. Every other page is left as it is.
+ * Fit the browser (Sky, 20 Dec 2026): every page is drawn for a 1440 x 900
+ * window. On a smaller laptop window the whole page scales down with it, so
+ * sign-in, the landing page and the dashboard fit without scrolling past the
+ * fold. Phones and tablets (under 1024px) are untouched: they have their own
+ * layouts. Larger windows stay at 1: nothing is blown up.
  *
  * --fit is the smaller of the width step and the height step. It is a plain
- * number, so a full-height box can undo it: calc(100vh / var(--fit)) is drawn
- * full height. The browser's own zoom (Ctrl +) still works on top of this.
+ * number, so a full-height box can undo it: 100vh inside a page zoomed to
+ * 0.88 is drawn 88% tall, and calc(100vh / var(--fit)) is drawn full height.
+ * The browser's own zoom (Ctrl +) still works on top of this.
  */
 :root { --fit-w: 1; --fit-h: 1; --fit: 1; }
 
 @media (min-width: 1024px) {
-  :root:has(.jl) { --fit: min(var(--fit-w), var(--fit-h)); zoom: var(--fit); }
+  :root { --fit: min(var(--fit-w), var(--fit-h)); zoom: var(--fit); }
 }
-@media (min-width: 1024px) and (max-width: 1151.98px) { :root:has(.jl) { --fit-w: .82; } }
-@media (min-width: 1152px) and (max-width: 1279.98px) { :root:has(.jl) { --fit-w: .86; } }
-@media (min-width: 1280px) and (max-width: 1365.98px) { :root:has(.jl) { --fit-w: .9; } }
-@media (min-width: 1366px) and (max-width: 1439.98px) { :root:has(.jl) { --fit-w: .94; } }
+@media (min-width: 1024px) and (max-width: 1151.98px) { :root { --fit-w: .82; } }
+@media (min-width: 1152px) and (max-width: 1279.98px) { :root { --fit-w: .86; } }
+@media (min-width: 1280px) and (max-width: 1365.98px) { :root { --fit-w: .9; } }
+@media (min-width: 1366px) and (max-width: 1439.98px) { :root { --fit-w: .94; } }
 
-@media (min-width: 1024px) and (max-height: 699.98px) { :root:has(.jl) { --fit-h: .82; } }
-@media (min-width: 1024px) and (min-height: 700px) and (max-height: 767.98px) { :root:has(.jl) { --fit-h: .85; } }
-@media (min-width: 1024px) and (min-height: 768px) and (max-height: 819.98px) { :root:has(.jl) { --fit-h: .88; } }
-@media (min-width: 1024px) and (min-height: 820px) and (max-height: 879.98px) { :root:has(.jl) { --fit-h: .94; } }
+@media (min-width: 1024px) and (max-height: 699.98px) { :root { --fit-h: .82; } }
+@media (min-width: 1024px) and (min-height: 700px) and (max-height: 767.98px) { :root { --fit-h: .85; } }
+@media (min-width: 1024px) and (min-height: 768px) and (max-height: 819.98px) { :root { --fit-h: .88; } }
+@media (min-width: 1024px) and (min-height: 820px) and (max-height: 879.98px) { :root { --fit-h: .94; } }
+
+/* Full-height boxes stay full height under the zoom. Unlayered, so these win over Tailwind's utilities. */
+@media (min-width: 1024px) {
+  .min-h-screen { min-height: calc(100vh / var(--fit)); }
+  .h-screen { height: calc(100vh / var(--fit)); }
+  .min-h-svh { min-height: calc(100svh / var(--fit)); }
+  .min-h-dvh { min-height: calc(100dvh / var(--fit)); }
+  .max-h-\[100dvh\] { max-height: calc(100dvh / var(--fit)); }
+  .max-h-\[92dvh\] { max-height: calc(92dvh / var(--fit)); }
+  .min-h-\[70vh\] { min-height: calc(70vh / var(--fit)); }
+  .min-h-\[40vh\] { min-height: calc(40vh / var(--fit)); }
+}
+
+/* Sign in and sign up: the card was 780px tall at least, plus the 78px bar and
+   its margins, so it only fit a 920px window. It now takes the room the window
+   has (header and margins off), and the illustration shrinks first. */
+@media (min-width: 1024px) {
+  .iso-auth-frame { padding-top: clamp(16px, 3vh, 30px); }
+  .iso-auth-shell { min-height: min(780px, calc(100svh / var(--fit) - 78px - 3vh - 48px)); }
+  .iso-auth-visual { padding: clamp(32px, 5vh, 52px) 56px clamp(28px, 4vh, 44px); gap: clamp(12px, 2vh, 22px); }
+  .iso-auth-art { flex: 1 1 160px; min-height: 0; }
+  .iso-auth-art img { max-height: calc(100svh / var(--fit) - 520px); width: auto; min-height: 140px; object-fit: contain; }
+}

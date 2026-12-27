@@ -8,6 +8,7 @@ import { Note } from '@/components/wallet/parts';
 import type { MembershipRole } from '@/lib/membership-roles';
 import { INVITE_EMAIL_WORDS } from '@/lib/team/invitation-email';
 import { ADD_CHOICES, INVITATION_DAYS, ROLE_NAME, ROLE_SENTENCE, roleChoicesFor, roleWithArticle, type Manager } from '@/lib/team/view';
+import '@/styles/jade-team.css';
 
 type Mode = 'invite' | 'direct';
 
@@ -71,16 +72,16 @@ export default function AddPersonForm({ manager, onChanged }: { manager: Manager
 
   return (
     <form
-      className="space-y-4 rounded-xl border border-[#326273]/15 p-3 sm:p-4"
+      className="jd-tm space-y-4 rounded-xl border jd-tm-edge p-3 sm:p-4"
       onSubmit={(e) => {
         e.preventDefault();
         if (ready) void submit();
       }}
     >
-      <h3 className="text-[13px] font-extrabold text-[#0c3e48]">Add a person</h3>
+      <h3 className="text-[15px] font-extrabold jd-tm-ink">Add a person</h3>
 
       <fieldset className="space-y-2">
-        <legend className="text-[13px] font-semibold text-[#1F4452]">How do you want to add them?</legend>
+        <legend className="text-[15px] font-semibold jd-tm-text">How do you want to add them?</legend>
         <div className="grid gap-2 sm:grid-cols-2">
           {(['invite', 'direct'] as const).map((m) => {
             const text = ADD_CHOICES[m];
@@ -88,14 +89,14 @@ export default function AddPersonForm({ manager, onChanged }: { manager: Manager
             return (
               <label
                 key={m}
-                className={`flex min-h-11 cursor-pointer items-start gap-3 rounded-xl border p-3 transition-colors focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[#0d6370] ${
-                  chosen ? 'border-[#0d6370] bg-[#f4f8fa]' : 'border-[#326273]/20 bg-white hover:border-[#0d6370]/60'
+                className={`flex min-h-11 cursor-pointer items-start gap-3 rounded-xl border p-3 transition-colors focus-within:outline-2 focus-within:outline-offset-2 jd-tm-focus-within ${
+                  chosen ? 'jd-tm-edge-on jd-tm-tile-on' : 'jd-tm-edge bg-white jd-tm-hover'
                 }`}
               >
-                <input type="radio" name="team-add-mode" value={m} checked={chosen} onChange={() => setMode(m)} className="mt-1 h-4 w-4 shrink-0 accent-[#0d6370]" />
+                <input type="radio" name="team-add-mode" value={m} checked={chosen} onChange={() => setMode(m)} className="mt-1 h-4 w-4 shrink-0 jd-tm-accent" />
                 <span className="min-w-0">
-                  <span className="block text-sm font-bold text-[#0c3e48]">{text.title}</span>
-                  <span className="mt-0.5 block text-[13px] leading-5 text-[#326273]">{text.body}</span>
+                  <span className="block text-[15px] font-bold jd-tm-ink">{text.title}</span>
+                  <span className="mt-0.5 block text-[15px] leading-6 jd-tm-sub">{text.body}</span>
                 </span>
               </label>
             );
@@ -113,15 +114,15 @@ export default function AddPersonForm({ manager, onChanged }: { manager: Manager
           </SelectInput>
         </Field>
       </div>
-      <p className="text-[13px] leading-5 text-[#326273]">{ROLE_SENTENCE[role]}</p>
+      <p className="text-[15px] leading-6 jd-tm-sub">{ROLE_SENTENCE[role]}</p>
 
       {mode === 'direct' ? (
-        <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-xl bg-[#F6F0ED] px-3 py-2.5 text-[13px] font-semibold leading-5 text-[#1F4452]">
-          <input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} className="mt-0.5 h-5 w-5 shrink-0 accent-[#0d6370]" />
+        <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-xl jd-tm-tile px-3 py-2.5 text-[15px] font-semibold leading-6 jd-tm-text">
+          <input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} className="mt-0.5 h-5 w-5 shrink-0 jd-tm-accent" />
           {ADD_CHOICES.direct.confirm}
         </label>
       ) : (
-        <p className="text-[13px] leading-5 text-[#326273]">
+        <p className="text-[15px] leading-6 jd-tm-sub">
           This works for any email, even one that has no Splashz account yet. The invitation waits until that email has signed up and verified, and you see the same answer either way.
         </p>
       )}

@@ -1,0 +1,138 @@
+/* ─────────────────────────────────────────────────────────────────────
+   Jade security page: /dashboard/settings/security, the passkey that
+   signs this person's approvals (app/dashboard/settings/security,
+   components/auth/PasskeyEnrolment.tsx).
+
+   One calm column: a back link, the page title, one card with the
+   passkey's status and its one action, then a short glossary on the
+   canvas. Scoped under .jd .jd-sec; the tokens and primitives
+   (.dash-block, .dash-btn, .jd-pill) come from jade-dashboard.css.
+   Body text is 16px, labels 15px, nothing is under 14px, every target is 44px.
+   On the canvas every word is dark ink; the explanations sit in a white card.
+   ───────────────────────────────────────────────────────────────────── */
+
+.jd .jd-sec {
+  --jd-sec-link: #0b6b56;
+  --jd-sec-tile: #f3f9f7;
+  --jd-sec-bad-bg: #fde6df;
+  --jd-sec-bad-ink: #8f2f19;
+  display: flex; flex-direction: column; gap: 22px;
+}
+
+/* ── Back link and title ───────────────────────────────────────────── */
+
+.jd .jd-sec-back {
+  display: inline-flex; align-self: flex-start; align-items: center; gap: 8px;
+  min-height: 44px; padding: 0 4px; margin-left: -4px;
+  font-size: 15px; font-weight: 700; color: var(--jd-ink);
+  text-decoration: underline; text-underline-offset: 4px; text-decoration-color: rgba(12, 47, 55, .35);
+}
+.jd .jd-sec-back svg { width: 18px; height: 18px; }
+.jd .jd-sec-back:hover { text-decoration-color: currentColor; }
+
+/* On the green canvas every word is dark ink: green on green read as part of
+   the backdrop. Green stays only as the small shield icon. */
+.jd .jd-sec-top .dash-kicker { display: inline-flex; align-items: center; gap: 8px; font-size: 15px; color: var(--jd-ink); }
+.jd .jd-sec-top .dash-kicker svg { width: 18px; height: 18px; color: var(--jd-mint-ink); }
+.jd .jd-sec-top .dash-title { margin-top: 8px; font-size: clamp(30px, 3.4vw, 40px); line-height: 1.1; text-shadow: none; }
+.jd .jd-sec-desc { max-width: 60ch; margin-top: 10px; font-size: 16px; line-height: 1.55; font-weight: 500; color: var(--jd-ink); }
+
+/* ── The card ──────────────────────────────────────────────────────── */
+
+.jd .jd-sec-card { padding: 26px 28px; }
+@media (max-width: 640px) { .jd .jd-sec-card { padding: 18px; } }
+
+.jd .jd-sec-passkey { display: flex; flex-direction: column; gap: 16px; }
+
+.jd .jd-sec-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: 14px; }
+.jd .jd-sec-icon {
+  display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px;
+  border: 2px solid var(--jd-ink); background: var(--jd-mint-bg); color: var(--jd-ink);
+}
+.jd .jd-sec-icon svg { width: 22px; height: 22px; }
+.jd .jd-sec-head h2 { font-size: 24px; line-height: 1.15; font-weight: 900; letter-spacing: -.02em; color: var(--jd-ink); }
+.jd .jd-sec-lede { margin-top: 4px; font-size: 16px; line-height: 1.5; color: var(--jd-text); }
+.jd .jd-sec-status { padding-top: 4px; }
+.jd .jd-sec-status .jd-pill { font-size: 14px; padding: 4px 12px; }
+@media (max-width: 560px) {
+  .jd .jd-sec-head { grid-template-columns: auto minmax(0, 1fr); }
+  .jd .jd-sec-status { grid-column: 2; padding-top: 0; }
+}
+
+.jd .jd-sec-text { max-width: 64ch; font-size: 16px; line-height: 1.6; color: var(--jd-text); }
+.jd .jd-sec-text strong { font-weight: 800; color: var(--jd-ink); }
+.jd .jd-sec-quiet { color: var(--jd-sub); }
+
+/* What is set up: two plain rows. */
+.jd .jd-sec-facts {
+  display: grid; gap: 0; border: 1.5px solid var(--jd-line); border-radius: 14px; background: var(--jd-sec-tile);
+}
+.jd .jd-sec-facts > div { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 12px; padding: 12px 16px; }
+.jd .jd-sec-facts > div + div { border-top: 1px solid var(--jd-line); }
+.jd .jd-sec-facts dt { font-size: 15px; line-height: 1.5; font-weight: 700; color: var(--jd-sub); }
+.jd .jd-sec-facts dd { min-width: 0; font-size: 16px; line-height: 1.5; font-weight: 600; color: var(--jd-ink); overflow-wrap: anywhere; }
+.jd .jd-sec-address { font-family: var(--font-mono), ui-monospace, monospace; font-size: 15px !important; line-height: 1.5; }
+@media (max-width: 560px) { .jd .jd-sec-facts > div { grid-template-columns: minmax(0, 1fr); gap: 2px; } }
+
+.jd .jd-sec-actions { display: flex; flex-wrap: wrap; gap: 12px; }
+.jd .jd-sec-btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 46px; padding: 0 20px; font-size: 15px; font-weight: 800;
+}
+.jd .jd-sec-btn:focus-visible,
+.jd .jd-sec-back:focus-visible,
+.jd .jd-sec-words a:focus-visible { outline: 3px solid var(--jd-teal); outline-offset: 3px; border-radius: 8px; }
+.jd .jd-sec-btn:disabled { cursor: progress; opacity: .7; transform: none; }
+
+/* Restoring an older passkey: secondary, below a hairline. */
+.jd .jd-sec-restore { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; margin-top: 6px; padding-top: 20px; border-top: 1px solid var(--jd-line); }
+.jd .jd-sec-restore h3 { font-size: 17px; font-weight: 800; color: var(--jd-ink); }
+
+.jd .jd-sec-error {
+  padding: 12px 14px; border: 1.5px solid rgba(143, 47, 25, .35); border-radius: 12px;
+  background: var(--jd-sec-bad-bg); font-size: 15px; font-weight: 600; line-height: 1.5; color: var(--jd-sec-bad-ink);
+}
+
+/* ── What these words mean ─────────────────────────────────────────── */
+
+/* A white card like the passkey's, so the words never sit on the green canvas. */
+.jd .jd-sec-words h2 { font-size: 20px; line-height: 1.2; font-weight: 900; letter-spacing: -.01em; color: var(--jd-ink); }
+.jd .jd-sec-words dl { display: grid; gap: 0; margin-top: 14px; }
+.jd .jd-sec-words dl > div { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 12px; padding: 14px 0; }
+.jd .jd-sec-words dl > div + div { border-top: 1px solid var(--jd-line); }
+.jd .jd-sec-words dt { font-size: 16px; line-height: 1.5; font-weight: 800; color: var(--jd-ink); }
+.jd .jd-sec-words dd { max-width: 62ch; font-size: 16px; line-height: 1.6; color: var(--jd-ink); }
+.jd .jd-sec-words a {
+  /* Inline padding widens the tap area to 44px without moving the line. */
+  padding: 11px 0;
+  font-weight: 800; color: var(--jd-sec-link); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 2px;
+}
+.jd .jd-sec-words a:hover { color: var(--jd-ink); }
+@media (max-width: 560px) { .jd .jd-sec-words dl > div { grid-template-columns: minmax(0, 1fr); gap: 4px; } }
+
+/* ── Where the passkey is kept, and the ways to sign in (28 Dec 2026) ── */
+
+.jd .jd-sec-h2 { font-size: 24px; line-height: 1.15; font-weight: 900; letter-spacing: -.02em; color: var(--jd-ink); }
+.jd .jd-sec-card > .jd-sec-text { margin-top: 6px; }
+.jd .jd-sec-card > .jd-sec-error { margin-top: 12px; }
+.jd .jd-sec-tip { max-width: 64ch; padding: 12px 16px; border-radius: 12px; background: var(--jd-gold-bg); font-size: 16px; line-height: 1.55; color: var(--jd-ink); }
+.jd .jd-sec-tip strong { font-weight: 800; }
+.jd .jd-sec-backup { display: grid; gap: 8px; padding: 16px 18px 18px; border: 1.5px solid var(--jd-line); border-radius: 14px; background: var(--jd-sec-tile); scroll-margin-top: 100px; }
+.jd .jd-sec-backup[data-state="this_device"], .jd .jd-sec-backup[data-state="unknown"] { background: var(--jd-gold-bg); border-color: rgba(138, 90, 0, .35); }
+.jd .jd-sec-backup h3 { font-size: 18px; line-height: 1.3; font-weight: 900; color: var(--jd-ink); }
+.jd .jd-sec-backup .jd-sec-actions { margin-top: 4px; }
+.jd .jd-sec-backup .jd-sec-quiet { color: var(--jd-text); }
+.jd .jd-sec-backup a { font-weight: 800; color: var(--jd-ink); text-decoration: underline; text-underline-offset: 3px; }
+.jd .jd-sec-list { display: grid; gap: 4px; margin-left: 20px; list-style: decimal; font-size: 16px; line-height: 1.55; color: var(--jd-ink); }
+
+.jd .jd-sec-ways { margin-top: 14px; border-top: 1px solid var(--jd-line); }
+.jd .jd-sec-ways li { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; gap: 14px; min-height: 68px; padding: 10px 0; }
+.jd .jd-sec-ways li + li { border-top: 1px solid var(--jd-line); }
+.jd .jd-sec-way-mark { display: grid; place-items: center; width: 44px; height: 44px; border: 1.5px solid var(--jd-line); border-radius: 12px; background: #fff; color: var(--jd-ink); }
+.jd .jd-sec-ways b { display: block; font-size: 16px; line-height: 1.35; font-weight: 800; color: var(--jd-ink); }
+.jd .jd-sec-ways small { display: block; font-size: 15px; line-height: 1.4; color: var(--jd-sub); overflow-wrap: anywhere; }
+@media (max-width: 480px) {
+  .jd .jd-sec-ways li { grid-template-columns: 44px minmax(0, 1fr); }
+  .jd .jd-sec-ways li > :last-child { grid-column: 2; justify-self: start; }
+}
+.jd .jd-sec #passkey, .jd .jd-sec #sign-in { scroll-margin-top: 92px; }

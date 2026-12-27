@@ -1,415 +1,517 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
-import { CheckCircle2, FileUp, Loader2, ShieldCheck } from 'lucide-react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
+import { ArrowLeft, Check, FileUp, Loader2, Plus, ShieldCheck, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 
 import LocalTime from '@/components/LocalTime';
-import StatusBadge from '@/components/StatusBadge';
+import SumsubCheck from '@/components/SumsubCheck';
+import {
+  checkForm,
+  COUNTRY_CODES,
+  RUN_FROM_CODES,
+  WAR_CODES,
+  companyRefusal,
+  countryRefusal,
+  documentLabel,
+  emptyForm,
+  MAX_DOCUMENT_BYTES,
+  MAX_PEOPLE,
+  personField,
+  VOLUME_BANDS,
+  type CheckPerson,
+  type CompanyForm,
+  type DocumentKind,
+  type FieldErrors,
+} from '@/lib/compliance/company-check';
+import '@/styles/jade-kyb.css';
 
-type UploadResponse = {
-  kybCaseId: string;
-  state: 'SUBMITTED';
-  documents: { name: string; sha256: string; storageKey: string; virusScanResult: string }[];
+type DocumentWire = { id: string; kind: DocumentKind; personId: string | null; fileName: string; sizeBytes: number };
+type View = {
+  id: string | null;
+  status: 'none' | 'draft' | 'submitted' | 'more_needed' | 'approved' | 'rejected';
+  lifecycle: string;
+  editable: boolean;
+  note: string | null;
+  submittedAt: string | null;
+  form: CompanyForm;
+  documents: DocumentWire[];
+  sumsub: boolean;
 };
+type Failure = { error?: string; fields?: FieldErrors };
 
-type KybCaseStatus = {
-  id: string;
-  businessName: string;
-  registrationNumber: string;
-  state: 'SUBMITTED' | 'IN_REVIEW' | 'NEEDS_INFORMATION' | 'APPROVED' | 'REJECTED';
-  riskTier: string;
-  corridorAccess: string;
-  submittedAt: string;
-  updatedAt: string;
-  sumsubApplicantId: string | null;
-  reviewNotes: string | null;
-  decisionReason: string | null;
-  documents: { name: string; kind: string; type: string; size: number; sha256: string; virusScanResult: string; uploadedAt: string }[];
-};
+const OPEN_STATES = ['KYB_ADMIN_APPROVED', 'ACTIVE'];
 
-type SumsubResponse = {
-  configured: boolean;
-  provider?: 'sumsub' | 'sandbox';
-  /** A labelled sandbox session outside production: there is nothing to open. */
-  sandbox?: boolean;
-  applicantId?: string | null;
-  externalUserId?: string;
-  levelName?: string;
-  accessToken?: string;
-  expiresAt?: string;
-  error?: string;
-};
-
-type SumsubBuilder = {
-  withConf: (config: Record<string, unknown>) => SumsubBuilder;
-  withOptions: (options: Record<string, unknown>) => SumsubBuilder;
-  on: (event: string, callback: (payload: unknown) => void) => SumsubBuilder;
-  build: () => { launch: (selector: string) => void };
-};
-
-declare global {
-  interface Window {
-    snsWebSdk?: {
-      init: (accessToken: string, refreshToken: () => Promise<string>) => SumsubBuilder;
-    };
+function standing(view: View): { pill: 'unverified' | 'pending' | 'verified' | 'failed'; word: string; headline: string; explain: string } {
+  if (view.lifecycle === 'SUSPENDED') return { pill: 'failed', word: 'Paused', headline: 'This business is paused', explain: 'Splashz has paused this business, so money cannot move. Contact support.' };
+  if (view.lifecycle === 'ACTIVE') return { pill: 'verified', word: 'Approved', headline: 'Approved. Payments are open', explain: 'Your company is checked. You can add money and send it.' };
+  if (view.lifecycle === 'KYB_ADMIN_APPROVED') return { pill: 'verified', word: 'Approved', headline: 'Your company is approved', explain: 'Open your business account to finish. Money can move after that.' };
+  if (view.status === 'rejected' || view.lifecycle === 'REJECTED') return { pill: 'failed', word: 'Not approved', headline: 'Not approved', explain: 'Read the reason below. You can correct your details and send them again.' };
+  if (view.status === 'more_needed') return { pill: 'pending', word: 'More needed', headline: 'Splashz needs more from you', explain: 'Read the note below, add what is asked and send it again.' };
+  if (view.status === 'submitted' || view.lifecycle === 'KYB_SUBMITTED' || view.lifecycle === 'KYB_PROVIDER_APPROVED') {
+    return { pill: 'pending', word: 'In review', headline: 'In review', explain: 'Splashz staff are checking your company. Payments stay closed until they approve it. We email you when they decide.' };
   }
+  return { pill: 'unverified', word: 'Not sent yet', headline: 'Tell us about your company', explain: 'Fill in the form and add the documents. No money can move until Splashz approves your company.' };
 }
 
-const sumsubScriptId = 'sumsub-websdk-builder';
+function countryOptions(): { code: string; name: string }[] {
+  const names = new Intl.DisplayNames(['en'], { type: 'region' });
+  return COUNTRY_CODES.map((code) => ({ code, name: names.of(code) ?? code })).sort((a, b) => a.name.localeCompare(b.name, 'en'));
+}
 
 export default function KybSettings() {
-  const [businessName, setBusinessName] = useState('Acme Trading Sdn Bhd');
-  const [ssmNumber, setSsmNumber] = useState('202401012345');
-  const [form9, setForm9] = useState<File | null>(null);
-  const [directorId, setDirectorId] = useState<File | null>(null);
-  const [kybCaseId, setKybCaseId] = useState<string | null>(null);
-  const [sumsubApplicantId, setSumsubApplicantId] = useState<string | null>(null);
-  const [sumsubLevel, setSumsubLevel] = useState<string | null>(null);
-  const [sumsubStatus, setSumsubStatus] = useState<'idle' | 'starting' | 'ready' | 'completed' | 'unconfigured' | 'failed'>('idle');
-  const [sumsubError, setSumsubError] = useState<string | null>(null);
-  const [status, setStatus] = useState<'unverified' | 'pending' | 'verified' | 'failed'>('unverified');
-  const [caseStatus, setCaseStatus] = useState<KybCaseStatus | null>(null);
-  const [submitting, setSubmitting] = useState(false);
+  const [view, setView] = useState<View | null>(null);
+  const [form, setForm] = useState<CompanyForm>(emptyForm);
+  const [errors, setErrors] = useState<FieldErrors>({});
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [busy, setBusy] = useState<'save' | 'send' | 'file' | null>(null);
+  const formRef = useRef<HTMLFormElement>(null);
+  const countries = useMemo(() => countryOptions(), []);
 
-  async function loadSumsubScript() {
-    if (window.snsWebSdk) return;
-
-    await new Promise<void>((resolve, reject) => {
-      const existing = document.getElementById(sumsubScriptId) as HTMLScriptElement | null;
-
-      if (existing) {
-        existing.addEventListener('load', () => resolve(), { once: true });
-        existing.addEventListener('error', () => reject(new Error('Sumsub WebSDK failed to load')), { once: true });
-        return;
-      }
-
-      const script = document.createElement('script');
-      script.id = sumsubScriptId;
-      script.src = 'https://static.sumsub.com/idensic/static/sns-websdk-builder.js';
-      script.async = true;
-      script.onload = () => resolve();
-      script.onerror = () => reject(new Error('Sumsub WebSDK failed to load'));
-      document.body.appendChild(script);
-    });
-  }
-
-  async function requestSumsubSession(caseId: string) {
-    const response = await fetch('/api/kyb/sumsub', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      // The server sends the case's own business name and number, not these.
-      body: JSON.stringify({ kybCaseId: caseId }),
-    });
-
-    const body = (await response.json()) as SumsubResponse;
-
-    if (body.configured === false) return body;
+  const load = useCallback(async (keepTyped: boolean) => {
+    const response = await fetch('/api/company-check', { cache: 'no-store' });
+    const body = (await response.json().catch(() => ({}))) as View & Failure;
     if (!response.ok) {
-      throw new Error(body.error ?? 'Sumsub KYB session failed');
-    }
-
-    return body;
-  }
-
-  const applyCaseStatus = useCallback((record: KybCaseStatus) => {
-    setCaseStatus(record);
-    setKybCaseId(record.id);
-    setSumsubApplicantId(record.sumsubApplicantId);
-
-    if (record.state === 'APPROVED') {
-      setStatus('verified');
+      setLoadError(body.error ?? 'Your company check could not be loaded. Reload the page.');
       return;
     }
-
-    if (record.state === 'REJECTED') {
-      setStatus('failed');
-      return;
-    }
-
-    setStatus('pending');
+    setLoadError(null);
+    setView(body);
+    if (!keepTyped) setForm(body.form);
   }, []);
 
-  const syncLatestCaseStatus = useCallback(async (showToast = false) => {
-    const params = new URLSearchParams({ businessName, registrationNumber: ssmNumber });
-    const response = await fetch(`/api/kyb/cases/latest?${params.toString()}`, { cache: 'no-store' });
-    const body = await response.json() as { case?: KybCaseStatus | null; error?: string };
-
-    if (!response.ok) {
-      throw new Error(body.error ?? 'Latest KYB status refresh failed');
-    }
-
-    if (body.case) {
-      applyCaseStatus(body.case);
-      if (showToast) toast.success(`KYB status: ${String(body.case.state ?? 'unknown').replace('_', ' ').toLowerCase()}`);
-    } else if (showToast) {
-      toast.error('No KYB case found for this business yet');
-    }
-  }, [applyCaseStatus, businessName, ssmNumber]);
-
   useEffect(() => {
-    const timeout = setTimeout(() => void syncLatestCaseStatus(), 0);
-    const interval = window.setInterval(() => {
-      void syncLatestCaseStatus();
-    }, 6000);
+    const timer = setTimeout(() => void load(false), 0);
+    return () => clearTimeout(timer);
+  }, [load]);
 
-    return () => {
-      clearTimeout(timeout);
-      window.clearInterval(interval);
-    };
-  }, [syncLatestCaseStatus]);
+  const set = <K extends keyof CompanyForm>(key: K, value: CompanyForm[K]) => {
+    setForm((current) => ({ ...current, [key]: value, ...(key === 'country' ? { runFrom: '' } : {}) }));
+    setErrors((current) => {
+      const next = { ...current };
+      delete next[key];
+      if (key === 'country' || key === 'runFrom') {
+        delete next.runFrom;
+        const refused = companyRefusal(key === 'country' ? String(value) : form.country, key === 'runFrom' ? String(value) : '');
+        if (refused) next[refused.field] = refused.message;
+      }
+      return next;
+    });
+  };
 
-  async function refreshCaseStatus() {
-    if (!kybCaseId) {
-      await syncLatestCaseStatus(true);
+  const setPerson = (id: string, field: keyof CheckPerson, value: string) => {
+    setForm((current) => ({ ...current, people: current.people.map((p) => (p.id === id ? { ...p, [field]: value } : p)) }));
+    setErrors((current) => {
+      const next = { ...current };
+      delete next[personField(id, field)];
+      const refused = field === 'nationality' ? countryRefusal(value) : null;
+      if (refused) next[personField(id, field)] = refused;
+      return next;
+    });
+  };
+
+  const addPerson = () =>
+    set('people', [
+      ...form.people,
+      { id: `p_${crypto.randomUUID().slice(0, 12)}`, role: 'director', fullName: '', dateOfBirth: '', nationality: '', idNumber: '', sharePercent: '' },
+    ]);
+
+  const showErrors = (next: FieldErrors) => {
+    setErrors(next);
+    // After the messages are drawn, go to the first field that has one.
+    requestAnimationFrame(() => {
+      const target = formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"], [data-invalid="true"]');
+      target?.scrollIntoView({ block: 'center' });
+      target?.focus({ preventScroll: true });
+    });
+  };
+
+  async function write(method: 'PUT' | 'POST'): Promise<boolean> {
+    const response = await fetch('/api/company-check', { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ form }) });
+    if (response.ok) return true;
+    const body = (await response.json().catch(() => ({}))) as Failure;
+    if (body.fields) showErrors(body.fields);
+    toast.error(body.error ?? 'That did not work. Try again.');
+    return false;
+  }
+
+  async function run(kind: 'save' | 'send' | 'file', work: () => Promise<void>) {
+    setBusy(kind);
+    try {
+      await work();
+    } catch {
+      toast.error('Splashz could not be reached. Check your connection and try again.');
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  const saveDraft = () =>
+    run('save', async () => {
+      if (!(await write('PUT'))) return;
+      await load(true);
+      toast.success('Draft saved');
+    });
+
+  const send = (event: React.FormEvent) => {
+    event.preventDefault();
+    const found = checkForm(form, view?.documents ?? []);
+    if (Object.keys(found).length) {
+      showErrors(found);
+      toast.error('Some details are missing. Check the marked fields.');
       return;
     }
+    void run('send', async () => {
+      if (!(await write('POST'))) return;
+      setErrors({});
+      await load(false);
+      toast.success('Sent. Splashz will email you when it has been checked.');
+    });
+  };
 
-    try {
-      const response = await fetch(`/api/kyb/cases/${kybCaseId}`, { cache: 'no-store' });
-      const body = await response.json() as { case?: KybCaseStatus; error?: string };
-
-      if (!response.ok || !body.case) {
-        throw new Error(body.error ?? 'KYB case refresh failed');
-      }
-
-      applyCaseStatus(body.case);
-      toast.success(`KYB status: ${String(body.case.state ?? 'unknown').replace('_', ' ').toLowerCase()}`);
-    } catch (error) {
-      const message = error instanceof Error ? error.message : 'KYB case refresh failed';
-      toast.error(message);
-    }
-  }
-
-  async function refreshUploadedCase(caseId: string) {
-    const response = await fetch(`/api/kyb/cases/${caseId}`, { cache: 'no-store' });
-    const body = await response.json() as { case?: KybCaseStatus };
-
-    if (response.ok && body.case) {
-      applyCaseStatus(body.case);
-    }
-  }
-
-  async function startSumsub(caseId: string) {
-    setSumsubStatus('starting');
-    setSumsubError(null);
-
-    try {
-      const session = await requestSumsubSession(caseId);
-
-      if (!session.configured || session.sandbox) {
-        setSumsubStatus('unconfigured');
-        setSumsubError(session.error ?? 'Sumsub environment variables are not configured');
+  const upload = (file: File, kind: DocumentKind, personId: string | null) =>
+    run('file', async () => {
+      if (file.size > MAX_DOCUMENT_BYTES) {
+        toast.error('Each file can be 5 MB at most.');
         return;
       }
-
-      if (!session.accessToken) {
-        throw new Error('Sumsub access token was not returned');
+      // The draft goes first: a person's ID is filed against a person the server has.
+      if (!(await write('PUT'))) return;
+      const data = new FormData();
+      data.append('file', file);
+      data.append('kind', kind);
+      if (personId) data.append('personId', personId);
+      const response = await fetch('/api/company-check/documents', { method: 'POST', body: data });
+      if (!response.ok) {
+        const body = (await response.json().catch(() => ({}))) as Failure;
+        toast.error(body.error ?? 'The file could not be added. Try again.');
+        return;
       }
+      setErrors((current) => {
+        const next = { ...current };
+        delete next[personId ? personField(personId, 'document') : `documents.${kind}`];
+        return next;
+      });
+      await load(true);
+      toast.success('File added');
+    });
 
-      setSumsubApplicantId(session.applicantId ?? session.externalUserId ?? null);
-      setSumsubLevel(session.levelName ?? null);
-      await loadSumsubScript();
-
-      if (!window.snsWebSdk) {
-        throw new Error('Sumsub WebSDK is unavailable');
+  const removeDocument = (id: string) =>
+    run('file', async () => {
+      const response = await fetch(`/api/company-check/documents/${id}`, { method: 'DELETE' });
+      if (!response.ok) {
+        const body = (await response.json().catch(() => ({}))) as Failure;
+        toast.error(body.error ?? 'The file could not be removed.');
+        return;
       }
+      await load(true);
+    });
 
-      window.snsWebSdk
-        .init(session.accessToken, async () => {
-          const refreshed = await requestSumsubSession(caseId);
+  const header = (
+    <header className="kyb-head">
+      <Link href="/dashboard/setup" className="kyb-back focus-ring">
+        <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+        Account setup
+      </Link>
+      <h1 className="dash-title">Company check</h1>
+      <p className="kyb-desc">Splashz checks every company before money can move. Not available to US persons.</p>
+    </header>
+  );
 
-          if (!refreshed.accessToken) {
-            throw new Error('Sumsub token refresh failed');
-          }
-
-          return refreshed.accessToken;
-        })
-        .withConf({ lang: 'en' })
-        .withOptions({ addViewportTag: false, adaptIframeHeight: true })
-        .on('idCheck.onApplicantStatusChanged', () => {
-          setSumsubStatus('completed');
-          toast.success('Sumsub KYB status updated');
-        })
-        .on('idCheck.onError', (payload) => {
-          setSumsubStatus('failed');
-          setSumsubError(JSON.stringify(payload));
-        })
-        .build()
-        .launch('#sumsub-websdk-container');
-
-      setSumsubStatus('ready');
-      toast.success('Sumsub KYB verification ready');
-    } catch (error) {
-      const message = error instanceof Error ? error.message : 'Sumsub verification failed';
-      setSumsubStatus('failed');
-      setSumsubError(message);
-      toast.error(message);
-    }
+  if (!view) {
+    return (
+      <div className="kyb">
+        {header}
+        <p className="kyb-card kyb-text" role="status">{loadError ?? 'Loading your company check…'}</p>
+      </div>
+    );
   }
 
-  async function submitKyb(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  const now = standing(view);
+  const approved = OPEN_STATES.includes(view.lifecycle);
+  const editable = view.editable;
+  const sent = view.status === 'submitted' || view.status === 'approved';
+  const steps = [
+    { label: 'Details and documents sent', done: sent || approved, current: !sent && !approved },
+    { label: 'Checked by Splashz', done: approved, current: sent && !approved },
+    { label: 'Ready to pay', done: view.lifecycle === 'ACTIVE', current: view.lifecycle === 'KYB_ADMIN_APPROVED' },
+  ];
 
-    if (!form9 || !directorId) {
-      toast.error('Upload Form 9 and Director ID');
-      return;
-    }
+  const documents = (kind: DocumentKind, personId: string | null, errorKey: string, label: string) => (
+    <DocumentField
+      label={label}
+      files={view.documents.filter((d) => d.kind === kind && (personId === null || d.personId === personId))}
+      error={errors[errorKey]}
+      locked={!editable}
+      disabled={!editable || busy !== null}
+      onAdd={(file) => void upload(file, kind, personId)}
+      onRemove={(id) => void removeDocument(id)}
+    />
+  );
 
-    setSubmitting(true);
-    setStatus('pending');
+  const countrySelect = (props: { value: string; onChange: (value: string) => void }) =>
+    function countryControl(aria: AriaProps) {
+      return (
+        <select {...aria} className="kyb-input" value={props.value} disabled={!editable} onChange={(event) => props.onChange(event.target.value)}>
+          <option value="">Choose a country</option>
+          {countries.map((country) => (
+            <option key={country.code} value={country.code}>{country.name}</option>
+          ))}
+        </select>
+      );
+    };
 
-    try {
-      const formData = new FormData();
-      formData.append('businessName', businessName);
-      formData.append('ssmNumber', ssmNumber);
-      formData.append('documents', form9);
-      formData.append('documents', directorId);
-
-      const upload = await fetch('/api/kyb/upload', { method: 'POST', body: formData });
-
-      if (!upload.ok) {
-        throw new Error('KYB upload failed');
-      }
-
-      const uploaded = (await upload.json()) as UploadResponse;
-      setKybCaseId(uploaded.kybCaseId);
-      setStatus('pending');
-      toast.success(`KYB case ${uploaded.kybCaseId} submitted to staff review`);
-      await refreshUploadedCase(uploaded.kybCaseId);
-      await startSumsub(uploaded.kybCaseId);
-      setSubmitting(false);
-    } catch (error) {
-      const message = error instanceof Error ? error.message : 'KYB submission failed';
-      setStatus('failed');
-      setSubmitting(false);
-      toast.error(message);
-    }
-  }
+  const textInput = (key: 'legalName' | 'registrationNumber' | 'addressLine' | 'city' | 'postcode' | 'businessActivity' | 'website' | 'sourceOfFunds', autoComplete = 'off') =>
+    function textControl(aria: AriaProps) {
+      return (
+        <input {...aria} className="kyb-input" value={form[key]} disabled={!editable} autoComplete={autoComplete} onChange={(event) => set(key, event.target.value)} />
+      );
+    };
 
   return (
-    <div className="grid gap-8 lg:grid-cols-[0.9fr_1.1fr]">
-      <section className="space-y-6">
-        <div>
-          <div className="mb-3 inline-flex rounded-full bg-[#5C9EAD]/10 px-3 py-1 text-xs font-bold uppercase tracking-wide text-[#5C9EAD]">KYB Identity Layer</div>
-          <h1 className="text-4xl font-extrabold text-[#326273]">Verify your Malaysian business.</h1>
-          <p className="mt-3 max-w-xl text-[#326273]/70">Upload company documents, submit them for compliance review, and unlock protected settlement flows after approval.</p>
-        </div>
+    <div className="kyb">
+      {header}
 
-        <div className="rounded-2xl border border-[#326273]/10 bg-white p-6">
-          <div className="flex items-center justify-between gap-4">
+      <div className="kyb-grid">
+        <section aria-labelledby="kyb-status-title" className="kyb-card">
+          <div className="kyb-card-head">
+            <h2 id="kyb-status-title">Where your check stands</h2>
+            <span className={`kyb-pill is-${now.pill}`}>{now.word}</span>
+          </div>
+          <p className="kyb-lead" role="status">{now.headline}</p>
+          <p className="kyb-text">{now.explain}</p>
+          {view.note && <p className="kyb-note-text">{view.note}</p>}
+          <ol className="kyb-steps" aria-label="Steps of the company check">
+            {steps.map((step) => (
+              <li key={step.label} className={step.done ? 'is-done' : step.current ? 'is-current' : undefined}>
+                <span className="kyb-step-mark" aria-hidden="true">{step.done ? <Check className="h-3.5 w-3.5" /> : null}</span>
+                <span>{step.label}</span>
+                <span className="sr-only">{step.done ? ', done' : step.current ? ', in progress' : ', not yet'}</span>
+              </li>
+            ))}
+          </ol>
+          {view.submittedAt && <p className="kyb-text">Sent on <LocalTime value={view.submittedAt} /></p>}
+          {view.lifecycle === 'KYB_ADMIN_APPROVED' && (
+            <Link href="/dashboard/wallet" className="kyb-btn focus-ring">Open your business account</Link>
+          )}
+          {view.sumsub && view.id && view.status === 'submitted' && <SumsubCheck caseId={view.id} />}
+          <div className="kyb-safe">
+            <ShieldCheck className="h-5 w-5 shrink-0" aria-hidden="true" />
+            <span>Your documents, ID numbers and dates of birth are stored encrypted. We never ask for documents by email or WhatsApp.</span>
+          </div>
+        </section>
+
+        {(editable || view.status !== 'none') && (
+          <form ref={formRef} onSubmit={send} noValidate aria-label="Company check" className="kyb-card kyb-form">
             <div>
-              <div className="text-sm text-[#326273]/60">Verification status</div>
-              <div className="mt-1 font-bold text-[#326273]">{status === 'verified' ? 'Ready for payout execution' : 'Waiting for compliance review'}</div>
+              <h2>Company</h2>
+              <p className="kyb-text">{editable ? 'As written on your company registration.' : 'What you sent. It cannot be changed now.'}</p>
             </div>
-            <StatusBadge status={status} />
-          </div>
-          <div className="mt-5 h-2 overflow-hidden rounded-full bg-[#326273]/10">
-            <div className="h-full rounded-full bg-[#5C9EAD] transition-all" style={{ width: status === 'verified' ? '100%' : status === 'pending' ? '68%' : status === 'failed' ? '28%' : '18%' }} />
-          </div>
-          {kybCaseId && (
-            <div className="mt-4 rounded-xl bg-[#F6F0ED] p-3 text-xs text-[#326273]/70">
-              <div className="break-all font-mono">KYB case: {kybCaseId}</div>
-              <div className="mt-2 flex flex-wrap items-center gap-2">
-                <button type="button" onClick={() => void refreshCaseStatus()} className="rounded-lg border border-[#5C9EAD]/40 px-3 py-1.5 font-bold text-[#326273] hover:border-[#5C9EAD]">
-                  Refresh admin decision
-                </button>
-                {caseStatus && <span className="font-bold uppercase tracking-wide text-[#5C9EAD]">{caseStatus.state.replace('_', ' ')}</span>}
-              </div>
+            <Field label="Company legal name" error={errors.legalName}>{textInput('legalName', 'organization')}</Field>
+            <Field label="Registration number" error={errors.registrationNumber}>{textInput('registrationNumber')}</Field>
+            <Field label="Country of registration" error={errors.country}>{countrySelect({ value: form.country, onChange: (value) => set('country', value) })}</Field>
+            {WAR_CODES.includes(form.country) ? (
+              <Field label="Where the company is run from" error={errors.runFrom}>
+                {(aria) => (
+                  <select {...aria} className="kyb-input" value={form.runFrom} disabled={!editable} onChange={(event) => set('runFrom', event.target.value)}>
+                    <option value="">Inside this country</option>
+                    {countries.filter((country) => RUN_FROM_CODES.includes(country.code)).map((country) => (
+                      <option key={country.code} value={country.code}>Fully from the {country.name}</option>
+                    ))}
+                  </select>
+                )}
+              </Field>
+            ) : null}
+            <Field label="Registered address" error={errors.addressLine}>{textInput('addressLine', 'street-address')}</Field>
+            <div className="kyb-row">
+              <Field label="Town or city" error={errors.city}>{textInput('city', 'address-level2')}</Field>
+              <Field label="Postcode" error={errors.postcode}>{textInput('postcode', 'postal-code')}</Field>
             </div>
-          )}
-          {caseStatus && (
-            <div className="mt-4 rounded-xl border border-[#326273]/10 bg-[#F6F0ED] p-4 text-sm text-[#326273]/75">
-              <div className="font-bold text-[#326273]">Staff review status</div>
-              <div className="mt-2 grid gap-2 text-xs md:grid-cols-2">
-                <div>Risk tier: {caseStatus.riskTier.replace('_', ' ')}</div>
-                <div>Corridor access: {caseStatus.corridorAccess}</div>
-                <div>Documents: {caseStatus.documents.length}</div>
-                <div>Updated: <LocalTime value={caseStatus.updatedAt} /></div>
-              </div>
-              {(caseStatus.reviewNotes || caseStatus.decisionReason) && (
-                <div className="mt-3 rounded-lg bg-white p-3 text-xs leading-5">
-                  {caseStatus.reviewNotes ?? caseStatus.decisionReason}
-                </div>
+            <Field label="What the business does" error={errors.businessActivity}>{textInput('businessActivity')}</Field>
+            <Field label="Website (optional)" error={errors.website}>{textInput('website', 'url')}</Field>
+            <Field label="Expected monthly volume" error={errors.volumeBand}>
+              {(aria) => (
+                <select {...aria} className="kyb-input" value={form.volumeBand} disabled={!editable} onChange={(event) => set('volumeBand', event.target.value)}>
+                  <option value="">Choose a range</option>
+                  {VOLUME_BANDS.map((band) => (
+                    <option key={band.value} value={band.value}>{band.label}</option>
+                  ))}
+                </select>
               )}
+            </Field>
+            <Field label="Where the money comes from" hint="For example: sales to customers, or money put in by the owners." error={errors.sourceOfFunds}>{textInput('sourceOfFunds')}</Field>
+
+            <div className="kyb-section">
+              <h2>Directors and owners</h2>
+              <p className="kyb-text">Add each director, and each person who owns 25 percent or more.</p>
+              {errors.people && <p className="kyb-error" role="alert" data-invalid="true" tabIndex={-1}>{errors.people}</p>}
             </div>
-          )}
-          <div className="mt-4 rounded-xl bg-[#F6F0ED] p-4 text-sm text-[#326273]/75">
-            <div className="flex items-center gap-2 font-bold text-[#326273]">
-              {sumsubStatus === 'starting' ? <Loader2 className="h-4 w-4 animate-spin text-[#5C9EAD]" /> : <CheckCircle2 className="h-4 w-4 text-[#5C9EAD]" />}
-              Sumsub verification
-            </div>
-            <div className="mt-2 text-xs">
-              {sumsubStatus === 'idle' && 'Submit the KYB case to start Sumsub business verification.'}
-              {sumsubStatus === 'starting' && 'Creating Sumsub applicant and access token…'}
-              {sumsubStatus === 'ready' && 'Sumsub WebSDK is ready below.'}
-              {sumsubStatus === 'completed' && 'Sumsub returned a status update for this applicant.'}
-              {sumsubStatus === 'unconfigured' && 'Sumsub is not configured in this environment.'}
-              {sumsubStatus === 'failed' && (sumsubError ?? 'Sumsub verification failed.')}
-            </div>
-            {sumsubLevel && <div className="mt-2 font-mono text-[11px] text-[#326273]/50">Level: {sumsubLevel}</div>}
-            {sumsubApplicantId && <div className="mt-1 break-all font-mono text-[11px] text-[#326273]/50">Applicant: {sumsubApplicantId}</div>}
-            {kybCaseId && sumsubStatus !== 'starting' && (
-              <button type="button" onClick={() => void startSumsub(kybCaseId)} className="mt-3 rounded-lg border border-[#5C9EAD]/40 px-4 py-2 text-xs font-bold text-[#326273] hover:border-[#5C9EAD]">
-                Restart Sumsub verification
+            {form.people.map((person, index) => (
+              <fieldset key={person.id} className="kyb-box kyb-person">
+                <legend>{person.fullName || `Person ${index + 1}`}</legend>
+                <Field label="Role" error={undefined}>
+                  {(aria) => (
+                    <select {...aria} className="kyb-input" value={person.role} disabled={!editable} onChange={(event) => setPerson(person.id, 'role', event.target.value)}>
+                      <option value="director">Director</option>
+                      <option value="owner">Owner of 25 percent or more</option>
+                      <option value="both">Director and owner</option>
+                    </select>
+                  )}
+                </Field>
+                <Field label="Full name" error={errors[personField(person.id, 'fullName')]}>
+                  {(aria) => <input {...aria} className="kyb-input" value={person.fullName} disabled={!editable} autoComplete="off" onChange={(event) => setPerson(person.id, 'fullName', event.target.value)} />}
+                </Field>
+                <div className="kyb-row">
+                  <Field label="Date of birth" error={errors[personField(person.id, 'dateOfBirth')]}>
+                    {(aria) => <input {...aria} type="date" className="kyb-input" value={person.dateOfBirth} disabled={!editable} onChange={(event) => setPerson(person.id, 'dateOfBirth', event.target.value)} />}
+                  </Field>
+                  <Field label="Share owned, percent" error={errors[personField(person.id, 'sharePercent')]}>
+                    {(aria) => <input {...aria} className="kyb-input" inputMode="decimal" value={person.sharePercent} disabled={!editable} autoComplete="off" onChange={(event) => setPerson(person.id, 'sharePercent', event.target.value)} />}
+                  </Field>
+                </div>
+                <Field label="Nationality" error={errors[personField(person.id, 'nationality')]}>{countrySelect({ value: person.nationality, onChange: (value) => setPerson(person.id, 'nationality', value) })}</Field>
+                <Field label="ID card or passport number" error={errors[personField(person.id, 'idNumber')]}>
+                  {(aria) => <input {...aria} className="kyb-input" value={person.idNumber} disabled={!editable} autoComplete="off" onChange={(event) => setPerson(person.id, 'idNumber', event.target.value)} />}
+                </Field>
+                {documents('id', person.id, personField(person.id, 'document'), documentLabel('id', form.country))}
+                {editable && (
+                  <button type="button" className="kyb-btn focus-ring" onClick={() => set('people', form.people.filter((p) => p.id !== person.id))}>
+                    <Trash2 className="h-4 w-4" aria-hidden="true" />
+                    Remove this person
+                  </button>
+                )}
+              </fieldset>
+            ))}
+            {editable && form.people.length < MAX_PEOPLE && (
+              <button type="button" className="kyb-btn focus-ring" onClick={addPerson}>
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                Add a director or owner
               </button>
             )}
-          </div>
-        </div>
-      </section>
 
-      <form onSubmit={submitKyb} className="space-y-5 rounded-2xl border border-[#326273]/10 bg-white p-6 shadow-sm">
-        <div>
-          <h2 className="text-2xl font-bold text-[#326273]">Business application</h2>
-          <p className="mt-1 text-sm text-[#326273]/60">Submits a KYB case, stores document metadata, and starts Sumsub business verification.</p>
-        </div>
-        <Field label="Registered business name">
-          <input value={businessName} onChange={(event) => setBusinessName(event.target.value)} className="w-full rounded-lg border border-[#326273]/20 bg-[#F6F0ED] px-4 py-3 text-[#326273] focus:border-[#5C9EAD] focus:outline-none" required />
-        </Field>
-        <Field label="SSM registration number">
-          <input value={ssmNumber} onChange={(event) => setSsmNumber(event.target.value)} className="w-full rounded-lg border border-[#326273]/20 bg-[#F6F0ED] px-4 py-3 text-[#326273] focus:border-[#5C9EAD] focus:outline-none" required />
-        </Field>
-        <div className="grid gap-4 md:grid-cols-2">
-          <UploadTile title="Form 9" description="Company incorporation certificate" file={form9} onChange={setForm9} />
-          <UploadTile title="Director ID" description="NRIC or passport scan" file={directorId} onChange={setDirectorId} />
-        </div>
-        <div className="rounded-xl border border-[#5C9EAD]/20 bg-[#5C9EAD]/10 p-4 text-sm text-[#326273]/75">
-          <div className="flex gap-3">
-            <ShieldCheck className="mt-0.5 h-5 w-5 text-[#5C9EAD]" />
-            <span>Each document is fingerprinted with SHA-256 for tamper evidence on submission. Sumsub handles business verification and reviewer workflow.</span>
-          </div>
-        </div>
-        <div id="sumsub-websdk-container" className="min-h-0 overflow-hidden rounded-2xl border border-[#326273]/10 bg-[#F6F0ED]" />
-        <button disabled={submitting} className="w-full rounded-lg bg-[var(--gold-light)] py-3 font-bold text-[var(--ink)] hover:bg-[var(--gold)] disabled:opacity-50">
-          {submitting ? <span className="inline-flex items-center gap-2"><Loader2 className="h-4 w-4 animate-spin" /> Submitting…</span> : 'Submit KYB application'}
-        </button>
-      </form>
-    </div>
-  );
-}
+            <div className="kyb-section">
+              <h2>Company documents</h2>
+              <p className="kyb-text">PDF, JPG or PNG, 5 MB at most for each file.</p>
+            </div>
+            {documents('registration', null, 'documents.registration', documentLabel('registration', form.country))}
+            {documents('address', null, 'documents.address', documentLabel('address', form.country))}
+            {documents('ownership', null, 'documents.ownership', documentLabel('ownership', form.country))}
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div>
-      <label className="text-xs font-semibold text-[#326273]/70">{label}</label>
-      <div className="mt-1">{children}</div>
-    </div>
-  );
-}
+            <fieldset className="kyb-section kyb-declare">
+              <legend>Your declarations</legend>
+              {(
+                [
+                  ['truthful', 'The information here is true and complete.'],
+                  ['notUsPerson', 'Neither the company nor anyone named here is a US person or is acting for one.'],
+                  ['consent', 'I agree that Splashz checks this company and the people named here.'],
+                ] as const
+              ).map(([key, words]) => (
+                <div key={key}>
+                  <label className="kyb-check">
+                    <input
+                      type="checkbox"
+                      checked={form.declarations[key]}
+                      disabled={!editable}
+                      aria-invalid={errors[`declarations.${key}`] ? true : undefined}
+                      onChange={(event) => {
+                        setForm((current) => ({ ...current, declarations: { ...current.declarations, [key]: event.target.checked } }));
+                        setErrors((current) => {
+                          const next = { ...current };
+                          delete next[`declarations.${key}`];
+                          return next;
+                        });
+                      }}
+                    />
+                    <span>{words}</span>
+                  </label>
+                  {errors[`declarations.${key}`] && <p className="kyb-error" role="alert">{errors[`declarations.${key}`]}</p>}
+                </div>
+              ))}
+            </fieldset>
 
-function UploadTile({ title, description, file, onChange }: { title: string; description: string; file: File | null; onChange: (file: File | null) => void }) {
-  return (
-    <label className="grid min-h-40 cursor-pointer place-items-center rounded-2xl border border-dashed border-[#326273]/25 bg-[#F6F0ED]/80 p-5 text-center hover:border-[#5C9EAD]">
-      <div className="space-y-3">
-        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-[#5C9EAD] shadow-sm">
-          <FileUp className="h-5 w-5" />
-        </div>
-        <div>
-          <p className="font-medium text-[#326273]">{title}</p>
-          <p className="text-sm text-[#326273]/60">{file ? file.name : description}</p>
-        </div>
+            {editable && (
+              <div className="kyb-actions">
+                <button type="submit" disabled={busy !== null} className="dash-btn dash-btn-gold kyb-submit focus-ring">
+                  {busy === 'send' ? <span className="inline-flex items-center gap-2"><Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" /> Sending…</span> : 'Send for checking'}
+                </button>
+                <button type="button" disabled={busy !== null} className="kyb-btn focus-ring" onClick={() => void saveDraft()}>
+                  {busy === 'save' ? 'Saving…' : 'Save draft'}
+                </button>
+              </div>
+            )}
+          </form>
+        )}
       </div>
-      <input type="file" className="hidden" accept=".pdf,.png,.jpg,.jpeg" onChange={(event) => onChange(event.target.files?.[0] ?? null)} />
-    </label>
+    </div>
+  );
+}
+
+type AriaProps = { id: string; 'aria-invalid'?: true; 'aria-describedby'?: string };
+
+/** A label, the control it names and, under it, what is wrong with it. */
+function Field({ label, hint, error, children }: { label: string; hint?: string; error: string | undefined; children: (aria: AriaProps) => React.ReactNode }) {
+  const id = useId();
+  const described = [hint ? `${id}-hint` : null, error ? `${id}-error` : null].filter(Boolean).join(' ') || undefined;
+  return (
+    <div className="kyb-field">
+      <label htmlFor={id}>{label}</label>
+      {children({ id, 'aria-invalid': error ? true : undefined, 'aria-describedby': described })}
+      {hint && <p id={`${id}-hint`} className="kyb-text">{hint}</p>}
+      {error && <p id={`${id}-error`} className="kyb-error" role="alert">{error}</p>}
+    </div>
+  );
+}
+
+function DocumentField({ label, files, error, locked, disabled, onAdd, onRemove }: {
+  label: string;
+  /** Sent already: the files are listed, and nothing can be added or removed. */
+  locked: boolean;
+  files: DocumentWire[];
+  error: string | undefined;
+  disabled: boolean;
+  onAdd: (file: File) => void;
+  onRemove: (id: string) => void;
+}) {
+  return (
+    <div className="kyb-field">
+      <p className="kyb-doc-label">{label}</p>
+      {files.length > 0 && (
+        <ul className="kyb-files">
+          {files.map((file) => (
+            <li key={file.id}>
+              <Check className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>{file.fileName}</span>
+              {!locked && (
+                <button type="button" disabled={disabled} className="kyb-btn focus-ring" aria-label={`Remove ${file.fileName}`} onClick={() => onRemove(file.id)}>
+                  <Trash2 className="h-4 w-4" aria-hidden="true" />
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {locked && files.length === 0 && <p className="kyb-text">No file sent.</p>}
+      {!locked && <label className="kyb-upload" data-invalid={error ? 'true' : undefined}>
+        <span className="kyb-upload-cta">
+          <FileUp className="h-4 w-4" aria-hidden="true" />
+          {files.length ? 'Add another file' : 'Choose a file'}
+        </span>
+        {/* Visually hidden, not display:none, so it can be reached with Tab. */}
+        <input
+          type="file"
+          className="sr-only"
+          accept=".pdf,.png,.jpg,.jpeg"
+          disabled={disabled}
+          aria-label={`${files.length ? 'Add another file' : 'Choose a file'}: ${label}`}
+          onChange={(event) => {
+            const file = event.target.files?.[0];
+            event.target.value = '';
+            if (file) onAdd(file);
+          }}
+        />
+      </label>}
+      {error && <p className="kyb-error" role="alert">{error}</p>}
+    </div>
   );
 }

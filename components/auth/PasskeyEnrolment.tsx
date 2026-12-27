@@ -1,15 +1,21 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import Link from 'next/link';
+import { KeyRound } from 'lucide-react';
+
+import { passkeyBackupFrom } from '@/lib/auth/passkey-backup';
+import type { PasskeyBackup } from '@/lib/security/status';
+import { securityChanged } from '@/lib/security/use-security';
 
 /**
  * Enrol a passkey as this account's approval signer.
  *
- * `authenticatorAttachment: 'platform'` — the approver is on their own phone
- * or laptop, and the key lives in its secure enclave. A roaming security key
- * would work cryptographically but is the wrong shape for the flow: it has to
- * be carried, and an approval is something a named human does from the device
- * already in their hand.
+ * The person chooses where the key is kept: this device, their Google or
+ * Apple account, a password manager, or their phone (28 Dec 2026). It used to
+ * be this device only (`authenticatorAttachment: 'platform'`), and then a lost
+ * laptop was a lost key. The device says afterwards which of the two it is
+ * (lib/auth/passkey-backup.ts), and the page says so in plain words.
  *
  * The public key is sent to the server the instant it exists. WebAuthn hands
  * it over once, in the attestation, and never again — a later signature comes
@@ -25,13 +31,22 @@ import { useCallback, useEffect, useState } from 'react';
 type State =
   | { kind: 'loading' }
   | { kind: 'unsupported' }
+  /** The device can hold a passkey, but Splash could not be asked whether one is set up. */
+  | { kind: 'unreachable' }
   | { kind: 'none'; rpId: string }
-  | { kind: 'enrolled'; rpId: string; suiAddress: string };
+  | { kind: 'enrolled'; rpId: string; suiAddress: string; backup: PasskeyBackup | null };
 
-export default function PasskeyEnrolment() {
+/**
+ * Used in two places: the Security page (Settings › Security, where a passkey
+ * is managed), and the passkey dialog a step opens when it needs one
+ * (PasskeyDialog). The set-up and restore are the same in both; the dialog
+ * passes `onEnrolled`, which runs once the passkey is saved, and leaves out
+ * the heading (the dialog has its own) and the Remove control.
+ */
+export default function PasskeyEnrolment({ onEnrolled, inDialog = false }: { onEnrolled?: () => void; inDialog?: boolean } = {}) {
   const [state, setState] = useState<State>({ kind: 'loading' });
   // Which action is waiting on the device, so only its button says so.
-  const [busy, setBusy] = useState<null | 'enrol' | 'restore' | 'revoke'>(null);
+  const [busy, setBusy] = useState<null | 'enrol' | 'restore' | 'revoke' | 'check'>(null);
   const [error, setError] = useState('');
 
   /** Reads the current state. Pure: it does not touch React state, so the
@@ -41,20 +56,30 @@ export default function PasskeyEnrolment() {
       if (typeof window === 'undefined' || !window.PublicKeyCredential) {
         return { kind: 'unsupported' };
       }
-      const res = await fetch('/api/auth/passkey', { cache: 'no-store' });
-      if (!res.ok) throw new Error('could not read passkey status');
-      const body = (await res.json()) as { rpId: string; credential: { suiAddress: string } | null };
-      return body.credential
-        ? { kind: 'enrolled', rpId: body.rpId, suiAddress: body.credential.suiAddress }
-        : { kind: 'none', rpId: body.rpId };
     } catch {
       return { kind: 'unsupported' };
+    }
+    // A failed read is not a device that cannot hold a passkey: it says Splash could not be reached, and offers a retry.
+    try {
+      const res = await fetch('/api/auth/passkey', { cache: 'no-store' });
+      if (!res.ok) return { kind: 'unreachable' };
+      const body = (await res.json()) as { rpId: string; credential: { suiAddress: string; backup: PasskeyBackup | null } | null };
+      return body.credential
+        ? { kind: 'enrolled', rpId: body.rpId, suiAddress: body.credential.suiAddress, backup: body.credential.backup }
+        : { kind: 'none', rpId: body.rpId };
+    } catch {
+      return { kind: 'unreachable' };
     }
   }, []);
 
   const load = useCallback(async () => {
     setState(await readPasskeyState());
   }, [readPasskeyState]);
+
+  function handleRetry() {
+    setState({ kind: 'loading' });
+    void load();
+  }
 
   useEffect(() => {
     // An inline async IIFE, not a call to the useCallback above: the effect
@@ -75,24 +100,28 @@ export default function PasskeyEnrolment() {
     const { BrowserPasskeyProvider } = await import('@mysten/sui/keypairs/passkey');
     return new BrowserPasskeyProvider('Splashz approval signer', {
       rp: { name: 'Splashz', id: rpId },
+      // This device first, then the person's phone.
+      hints: ['client-device', 'hybrid'],
       authenticatorSelection: {
-        // The approver's own device, not a key on a lanyard.
-        authenticatorAttachment: 'platform',
+        // Left open: the SDK would otherwise ask for a separate security key,
+        // and 'platform' would leave out the person's phone.
+        authenticatorAttachment: undefined,
         // A biometric or PIN per approval is the point: possession of an
         // unlocked laptop must not be sufficient to release a payment.
         userVerification: 'required',
         residentKey: 'required',
       },
-    });
+    } as ConstructorParameters<typeof BrowserPasskeyProvider>[1]);
   }
 
-  async function save(publicKey: { toSuiAddress(): string; toBase64(): string }) {
+  async function save(publicKey: { toSuiAddress(): string; toBase64(): string }, backup: PasskeyBackup | null) {
     const res = await fetch('/api/auth/passkey', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         credentialId: publicKey.toSuiAddress(),
         publicKey: publicKey.toBase64(),
+        backup,
       }),
     });
     if (!res.ok) {
@@ -117,9 +146,20 @@ export default function PasskeyEnrolment() {
       const { PasskeyKeypair } = await import('@mysten/sui/keypairs/passkey');
       // Creation returns the public key. This is the only time it exists
       // outside the authenticator.
-      const keypair = await PasskeyKeypair.getPasskeyInstance(await provider(state.rpId));
-      await save(keypair.getPublicKey());
+      const device = await provider(state.rpId);
+      let backup: PasskeyBackup | null = null;
+      const keypair = await PasskeyKeypair.getPasskeyInstance({
+        create: async () => {
+          const made = await device.create();
+          backup = passkeyBackupFrom((made.response as AuthenticatorAttestationResponse).getAuthenticatorData?.());
+          return made;
+        },
+        get: (challenge, credentialId) => device.get(challenge, credentialId),
+      });
+      await save(keypair.getPublicKey(), backup);
       await load();
+      securityChanged();
+      onEnrolled?.();
     } catch (err) {
       setError(failure(err, 'Set-up'));
     } finally {
@@ -142,7 +182,16 @@ export default function PasskeyEnrolment() {
     setError('');
     try {
       const { PasskeyKeypair, findCommonPublicKey } = await import('@mysten/sui/keypairs/passkey');
-      const device = await provider(state.rpId);
+      const real = await provider(state.rpId);
+      let backup: PasskeyBackup | null = null;
+      const device = {
+        create: () => real.create(),
+        get: async (challenge: Uint8Array, credentialId?: Uint8Array) => {
+          const answer = await real.get(challenge, credentialId);
+          backup = passkeyBackupFrom((answer.response as AuthenticatorAssertionResponse).authenticatorData);
+          return answer;
+        },
+      };
       const challenge = () => crypto.getRandomValues(new Uint8Array(32));
       const first = await PasskeyKeypair.signAndRecover(device, challenge());
       const second = await PasskeyKeypair.signAndRecover(device, challenge());
@@ -153,8 +202,10 @@ export default function PasskeyEnrolment() {
           throw new Error('The two prompts used different passkeys. Try again and pick the same one both times.');
         }
       })();
-      await save(publicKey);
+      await save(publicKey, backup);
       await load();
+      securityChanged();
+      onEnrolled?.();
     } catch (err) {
       setError(failure(err, 'Restore'));
     } finally {
@@ -162,71 +213,242 @@ export default function PasskeyEnrolment() {
     }
   }
 
-  async function revoke() {
-    setBusy('revoke');
+  /** Ask the device once where the passkey is kept. It signs nothing: the challenge is random and is thrown away. */
+  async function handleCheckBackup() {
+    if (state.kind !== 'enrolled') return;
+    setBusy('check');
     setError('');
     try {
-      await fetch('/api/auth/passkey', { method: 'DELETE' });
-      await load();
+      const answer = (await navigator.credentials.get({
+        publicKey: { challenge: crypto.getRandomValues(new Uint8Array(32)), rpId: state.rpId, userVerification: 'required', timeout: 120_000 },
+      })) as PublicKeyCredential | null;
+      const backup = answer ? passkeyBackupFrom((answer.response as AuthenticatorAssertionResponse).authenticatorData) : null;
+      if (!backup) {
+        setError('Your device did not say where the passkey is kept. Try again.');
+        return;
+      }
+      const res = await fetch('/api/auth/passkey', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ backup }) });
+      if (!res.ok) {
+        setError('That did not save. Try again.');
+        return;
+      }
+      setState({ ...state, backup });
+      securityChanged();
+    } catch (err) {
+      setError((err as { name?: string })?.name === 'NotAllowedError' ? 'The check was cancelled.' : 'The check did not finish. Try again.');
     } finally {
       setBusy(null);
     }
   }
 
-  if (state.kind === 'loading') return <p className="iso-passkey-status">Checking this device…</p>;
+  async function handleRemove() {
+    setBusy('revoke');
+    setError('');
+    try {
+      const res = await fetch('/api/auth/passkey', { method: 'DELETE' });
+      if (!res.ok) {
+        setError('Your passkey was not removed. Nothing changed. Try again in a moment.');
+        return;
+      }
+      await load();
+      securityChanged();
+    } catch {
+      setError('Splashz could not be reached, so your passkey was not removed. Check your connection and try again.');
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  const busyNow = busy !== null;
+  const problem = error ? (
+    <p className="jd-sec-error" role="alert">
+      {error}
+    </p>
+  ) : null;
+
+  if (state.kind === 'loading') {
+    return (
+      <div className="jd-sec-passkey" aria-busy="true">
+        <PasskeyHead inDialog={inDialog} pill={<span className="jd-pill jd-pill-off">Checking</span>} />
+        <p className="jd-sec-text" role="status">Checking this device…</p>
+      </div>
+    );
+  }
 
   if (state.kind === 'unsupported') {
     return (
-      <p className="iso-passkey-status">
-        This browser cannot hold a passkey. Approvals will need a device with a biometric or PIN — a phone, or a
-        laptop with Touch ID or Windows Hello.
-      </p>
+      <div className="jd-sec-passkey">
+        <PasskeyHead inDialog={inDialog} pill={<span className="jd-pill jd-pill-off">Not available here</span>} />
+        <p className="jd-sec-text">
+          This browser cannot hold a passkey. Open Splashz on a phone, or on a laptop with Touch ID or Windows Hello,
+          and set it up there.
+        </p>
+      </div>
+    );
+  }
+
+  if (state.kind === 'enrolled' && inDialog) {
+    // Already set up on this account: nothing to do here but go on with the step that asked.
+    return (
+      <div className="jd-sec-passkey">
+        <PasskeyHead inDialog pill={<span className="jd-pill jd-pill-ok">Set up</span>} />
+        <p className="jd-sec-text">Your passkey is set up. You can go on.</p>
+        <div className="jd-sec-actions">
+          <button type="button" className="dash-btn jd-sec-btn" onClick={() => onEnrolled?.()}>
+            Continue
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (state.kind === 'unreachable') {
+    return (
+      <div className="jd-sec-passkey">
+        <PasskeyHead inDialog={inDialog} pill={<span className="jd-pill jd-pill-off">Not checked</span>} />
+        <p className="jd-sec-error" role="alert">
+          Splashz could not check your passkey just now. Nothing was changed. Check your connection, then try again.
+        </p>
+        <div className="jd-sec-actions">
+          <button type="button" className="dash-btn dash-btn-ghost jd-sec-btn" onClick={handleRetry}>
+            Try again
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (state.kind === 'enrolled') {
+    return (
+      <div className="jd-sec-passkey">
+        <PasskeyHead pill={<span className="jd-pill jd-pill-ok">Set up</span>} />
+        <dl className="jd-sec-facts">
+          <div>
+            <dt>Works on</dt>
+            <dd>{state.rpId}</dd>
+          </div>
+          <div>
+            <dt>Your signing address</dt>
+            <dd className="jd-sec-address" title="The wallet address made from your passkey">
+              {state.suiAddress}
+            </dd>
+          </div>
+        </dl>
+        <BackupState backup={state.backup} busy={busy === 'check'} disabled={busyNow} onCheck={() => void handleCheckBackup()} />
+        <p className="jd-sec-text">
+          Every approval you sign carries this address. The passkey works only on <strong>{state.rpId}</strong>.
+        </p>
+        <p className="jd-sec-text jd-sec-quiet">
+          Removing it here does not delete it from your device. Restore it later and the same address, with anything
+          sent to it, comes back.
+        </p>
+        <div className="jd-sec-actions">
+          <button type="button" className="dash-btn dash-btn-ghost jd-sec-btn" onClick={() => void handleRemove()} disabled={busyNow}>
+            {busy === 'revoke' ? 'Removing…' : 'Remove this passkey'}
+          </button>
+        </div>
+        {problem}
+      </div>
     );
   }
 
   return (
-    <div className="iso-passkey">
-      {state.kind === 'enrolled' ? (
+    <div className="jd-sec-passkey">
+      <PasskeyHead inDialog={inDialog} pill={<span className="jd-pill jd-pill-wait">Not set up</span>} />
+      <p className="jd-sec-text">
+        Your device keeps the private key and never lets it go. Splashz stores only the public half, so it can check
+        that an approval is yours but can never make one for you.
+      </p>
+      <p className="jd-sec-tip">
+        <strong>When your device asks where to keep it,</strong> pick your work account: the Google, Apple or Microsoft
+        account your company gave you. Then it comes back if you lose this device. No work account? Your own account or your
+        password manager is fine too.
+      </p>
+      <p className="jd-sec-tip">
+        <strong>One account for each person.</strong> If two owners share an account, one of them could approve as both.
+      </p>
+      <div className="jd-sec-actions">
+        <button type="button" className="dash-btn jd-sec-btn" onClick={() => void enrol()} disabled={busyNow}>
+          {busy === 'enrol' ? 'Waiting for your device…' : 'Set up a passkey'}
+        </button>
+      </div>
+      {problem}
+
+      <div className="jd-sec-restore">
+        <h3>Made one on this device before?</h3>
+        <p className="jd-sec-text">
+          Restore it instead, because a new passkey means a new signing address. Your device asks twice: pick the
+          same passkey both times.
+        </p>
+        <button type="button" className="dash-btn dash-btn-ghost jd-sec-btn" onClick={() => void restore()} disabled={busyNow}>
+          {busy === 'restore' ? 'Waiting for your device…' : 'Restore my passkey'}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** Whether the passkey survives losing this device, and what to do when it does not. */
+function BackupState({ backup, busy, disabled, onCheck }: { backup: PasskeyBackup | null; busy: boolean; disabled: boolean; onCheck: () => void }) {
+  return (
+    <div id="backup" className="jd-sec-backup" data-state={backup ?? 'unknown'}>
+      <h3>
+        {backup === 'synced' ? 'Saved to your account' : backup === 'this_device' ? 'Kept on this device only' : 'Is it saved to your account?'}
+      </h3>
+      {backup === 'synced' ? (
+        <p className="jd-sec-text">It is in your Google, Apple, Microsoft or password manager account. Sign in to that account on a new device and the passkey is there.</p>
+      ) : backup === 'this_device' ? (
         <>
-          <p className="iso-passkey-status">
-            This account has an approval signer on <strong>{state.rpId}</strong>.
+          <p className="jd-sec-text">If this device is lost or broken, this passkey is gone. To make one that comes back:</p>
+          <ol className="jd-sec-list">
+            <li>Remove this passkey below.</li>
+            <li>Set up a new one, and pick your work Google, Apple or Microsoft account, or your password manager.</li>
+          </ol>
+          <p className="jd-sec-text jd-sec-quiet">
+            Do this before you open your business wallet. If your wallet is already open, change who signs for it first, on
+            the <Link href="/dashboard/wallet#signers">Wallet page</Link>, because a new passkey is a new signer.
           </p>
-          <p className="iso-passkey-address" title="The Sui address derived from your passkey">
-            {state.suiAddress}
-          </p>
-          <p className="iso-passkey-note">
-            Approvals signed by this device carry that address. It is bound to <strong>{state.rpId}</strong> and will
-            not be offered on another host — enrol again there when you need it. Removing the signer does not delete
-            the passkey from your device: restore it later and the same address, with anything sent to it, comes back.
-          </p>
-          <button type="button" className="iso-passkey-revoke" onClick={() => void revoke()} disabled={busy !== null}>
-            {busy === 'revoke' ? 'Removing…' : 'Remove this signer'}
-          </button>
         </>
       ) : (
-        <>
-          <p className="iso-passkey-status">No approval signer on this account yet.</p>
-          <p className="iso-passkey-note">
-            Your device holds the key and never releases it. Splashz stores only the public half, so an approval can be
-            attributed to you without anyone — including us — being able to produce one on your behalf.
-          </p>
-          <button type="button" className="iso-passkey-enrol" onClick={() => void enrol()} disabled={busy !== null}>
-            {busy === 'enrol' ? 'Waiting for your device…' : 'Set up an approval signer'}
-          </button>
-          <p className="iso-passkey-note">
-            Made a Splashz passkey on this device before? Restore it instead of setting up a new one — a new passkey is a
-            new Sui address. Your device asks twice; pick the same passkey both times.
-          </p>
-          <button type="button" className="iso-passkey-revoke" onClick={() => void restore()} disabled={busy !== null}>
-            {busy === 'restore' ? 'Waiting for your device…' : 'Restore a passkey on this device'}
-          </button>
-        </>
+        <p className="jd-sec-text">Your device can tell us. It asks for your face, fingerprint or PIN once, and signs nothing.</p>
       )}
-      {error ? (
-        <p className="iso-passkey-error" role="alert">
-          {error}
-        </p>
-      ) : null}
+      <div className="jd-sec-actions">
+        <button type="button" className={`dash-btn jd-sec-btn ${backup ? 'dash-btn-ghost' : ''}`} onClick={onCheck} disabled={disabled}>
+          {busy ? 'Waiting for your device…' : backup ? 'Check again' : 'Check now'}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** The section's title, what it protects in one sentence, and where it stands. */
+function PasskeyHead({ pill, inDialog = false }: { pill: ReactNode; inDialog?: boolean }) {
+  // In the dialog its title is the heading, so this says only what the passkey protects and where it stands.
+  if (inDialog) {
+    return (
+      <div className="jd-sec-head">
+        <span className="jd-sec-icon" aria-hidden="true">
+          <KeyRound />
+        </span>
+        <p className="jd-sec-lede">It protects your approvals: only your own device can sign one in your name.</p>
+        <div className="jd-sec-status" aria-live="polite">
+          {pill}
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div className="jd-sec-head">
+      <span className="jd-sec-icon" aria-hidden="true">
+        <KeyRound />
+      </span>
+      <div className="jd-sec-head-text">
+        <h2 id="passkey-title">Your passkey</h2>
+        <p className="jd-sec-lede">It protects your payment approvals: only your own device can sign one in your name.</p>
+      </div>
+      <div className="jd-sec-status" aria-live="polite">
+        {pill}
+      </div>
     </div>
   );
 }

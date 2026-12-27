@@ -28,8 +28,8 @@
 .cin-sticky {
   position: sticky;
   top: 0;
-  height: 100vh;
-  height: 100svh;
+  height: calc(100vh / var(--fit, 1));
+  height: calc(100svh / var(--fit, 1));
   overflow: hidden;
 }
 
@@ -1521,8 +1521,8 @@
   align-items: center;
   justify-content: center;
   gap: 18px;
-  min-height: 100vh;
-  min-height: 100svh;
+  min-height: calc(100vh / var(--fit, 1));
+  min-height: calc(100svh / var(--fit, 1));
   background: linear-gradient(180deg, #fffdf8 0%, #fffaf4 55%, #f8f0e5 100%);
   color: #0c3e48;
 }

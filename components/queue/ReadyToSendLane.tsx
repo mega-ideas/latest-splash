@@ -92,42 +92,47 @@ export default function ReadyToSendLane({ items }: { items: ReadyToSendItem[] })
   }
 
   return (
-    <section aria-labelledby="ready-to-send-title" className="overflow-hidden rounded-lg border border-[var(--ok)]/45 bg-white/85">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#326273]/10 px-4 py-3">
-        <div className="flex items-center gap-2">
-          <CheckCircle2 className="h-4 w-4 text-[var(--ok)]" aria-hidden="true" />
-          <h2 id="ready-to-send-title" className="text-sm font-bold text-[#1F4452]">
-            Approved, ready to send
-          </h2>
+    <section aria-labelledby="ready-to-send-title" className="jd-aq-card bg-white/85">
+      <div className="jd-aq-head">
+        <div className="jd-aq-head-title">
+          <span className="jd-aq-icon is-ok" aria-hidden="true">
+            <CheckCircle2 className="h-[18px] w-[18px]" />
+          </span>
+          <div className="min-w-0">
+            <h2 id="ready-to-send-title" className="jd-aq-h2">
+              Approved, ready to send
+            </h2>
+            <p className="jd-aq-lead">
+              Every approver agreed. A signed-in approver sends it; a WhatsApp reply cannot.
+            </p>
+          </div>
         </div>
-        <p className="text-[13px] font-medium text-[#326273]/90">
-          Every approver agreed. A signed-in approver sends it; a WhatsApp reply cannot.
-        </p>
+        <span className="jd-aq-count" aria-label={`${items.length} ready to send`}>{items.length}</span>
       </div>
 
-      <div aria-live="polite" className="divide-y divide-[#326273]/10">
+      <div aria-live="polite" className="jd-aq-rows">
         {items.map((item) => {
           const outcome = outcomes[item.id];
           const busy = sending === item.id;
           return (
-            <div key={item.id} className="grid grid-cols-1 gap-3 px-4 py-4 md:grid-cols-[1.4fr_0.7fr_0.7fr_1fr] md:items-center">
+            <div key={item.id} className="jd-aq-line grid grid-cols-1 gap-3 md:grid-cols-[1.4fr_0.7fr_0.7fr_1fr] md:items-center">
               <div className="min-w-0">
-                <strong className="block truncate text-sm text-[#1F4452]">{proposalTitle(item.kind)}</strong>
+                <strong className="jd-aq-who block truncate">{proposalTitle(item.kind)}</strong>
                 {/* Free text (an x402 one quotes the seller): a detail, never the headline. */}
-                <p className="mt-1 line-clamp-2 text-[13px] font-medium text-[#326273]/90">{item.recommendation}</p>
-                <p className="mt-1 truncate text-[13px] font-medium text-[#326273]/90">
+                <p className="jd-aq-what mt-1 line-clamp-2">{item.recommendation}</p>
+                <p className="jd-aq-meta mt-1 truncate">
                   {item.id} · {kindLabel(item.kind)} · {item.approvalsLabel}
                 </p>
               </div>
-              <span className="money text-sm font-medium text-[#1F4452]">{item.amountLabel}</span>
-              <span className="text-[13px] font-bold tabular-nums text-[#326273]/90">{item.expiryLabel}</span>
+              <span className="jd-aq-money">{item.amountLabel}</span>
+              <span className="jd-aq-pill is-time w-fit">{item.expiryLabel}</span>
               <div className="flex flex-col gap-1.5 md:items-end">
                 <button
                   type="button"
                   onClick={() => void send(item)}
                   disabled={item.blockedReason !== null || sending !== null}
                   aria-describedby={item.blockedReason ? `${item.id}-blocked` : undefined}
-                  className="inline-flex h-11 w-full items-center justify-center gap-1.5 rounded-md bg-[#1F4452] px-4 text-[13px] font-bold text-white transition hover:bg-[#326273] focus-ring disabled:cursor-not-allowed disabled:opacity-45 md:w-auto"
+                  className="jd-aq-btn is-primary w-full md:w-auto"
                 >
                   {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Send className="h-4 w-4" aria-hidden="true" />}
                   Send payment
@@ -146,7 +151,7 @@ export default function ReadyToSendLane({ items }: { items: ReadyToSendItem[] })
         })}
 
         {settled.map((outcome) => (
-          <div key={`sent-${outcome.item.id}`} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+          <div key={`sent-${outcome.item.id}`} className="jd-aq-line flex flex-wrap items-center justify-between gap-3">
             <div className="min-w-0">
               <strong className="block truncate text-sm text-[#1F4452]">{proposalTitle(outcome.item.kind)}</strong>
               <p className="mt-0.5 truncate text-[13px] font-medium text-[#326273]/90">
@@ -154,7 +159,7 @@ export default function ReadyToSendLane({ items }: { items: ReadyToSendItem[] })
               </p>
             </div>
             <span
-              className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-[13px] font-medium ${
+              className={`jd-aq-status ${
                 outcome.sent
                   ? 'border-[var(--ok)] bg-[var(--ok-bg)] text-[#1F4452]'
                   : 'border-[var(--error)] bg-[var(--error-bg)] text-[#1F4452]'

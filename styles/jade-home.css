@@ -1,0 +1,465 @@
+/* Jade home page (handoff 19 Dec 2026, Dashboard-Home). Scoped under .jd.
+   Sizes and colours are the design's inline styles; the tokens are
+   styles/jade-dashboard.css's. Every word here reads at 4.5:1 on its card. */
+
+.jd .jd-home {
+  --jd-home-slab: #bfe3d9;
+  --jd-home-cream-slab: #f3deb0;
+  --jd-home-soft: #f3f9f7;
+  --jd-home-row: rgba(12, 62, 72, .08);
+  --jd-home-warn: #8a6412;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+/* ── Page header ──────────────────────────────────────────────────── */
+
+.jd .jd-home-head .dash-title {
+  font-size: 40px;
+  line-height: 1;
+  letter-spacing: -.04em;
+}
+.jd .jd-home-head .dash-page-desc {
+  margin-top: 8px;
+  font-size: 15px !important;
+  font-weight: 500;
+  color: var(--jd-text) !important;
+}
+
+/* Verified business: a white pill with an ink edge and a short slab. */
+.jd .jd-home-kyb {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 0 14px;
+  border: 2px solid var(--jd-ink);
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: -3px 3px 0 var(--jd-ink);
+  color: var(--jd-ink);
+  font-size: 13.5px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.jd .jd-home-kyb-mark {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  color: #fff;
+}
+.jd .jd-home-kyb.is-verified .jd-home-kyb-mark { background: #0b7f66; }
+.jd .jd-home-kyb.is-pending .jd-home-kyb-mark { width: 10px; height: 10px; background: var(--jd-gold); box-shadow: 0 0 0 2px var(--jd-ink); color: var(--jd-ink); }
+
+.jd .jd-home-kyb-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 18px;
+}
+.jd .jd-home-warn-icon { color: var(--jd-home-warn); }
+
+/* ── Cards ────────────────────────────────────────────────────────── */
+
+/* The design's stacked slab: six mint steps, an ink edge, a soft drop. */
+.jd .dash-block.jd-home-slab {
+  border-color: var(--jd-ink);
+  border-radius: 20px;
+  box-shadow:
+    -1px 1px 0 var(--jd-home-slab), -2px 2px 0 var(--jd-home-slab), -3px 3px 0 var(--jd-home-slab),
+    -4px 4px 0 var(--jd-home-slab), -5px 5px 0 var(--jd-home-slab), -6px 6px 0 var(--jd-home-slab),
+    -7px 7px 0 var(--jd-ink), -14px 18px 30px rgba(0, 0, 0, .14);
+}
+
+.jd .jd-home-glance {
+  display: grid;
+  gap: 18px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.jd .jd-home-glance > :first-child { grid-column: 1 / -1; }
+@media (min-width: 1024px) {
+  .jd .jd-home-glance { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) minmax(0, 1fr); }
+  .jd .jd-home-glance > :first-child { grid-column: auto; }
+}
+
+.jd .jd-home-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 20px 22px;
+}
+.jd .jd-wallet-card.jd-home-card { gap: 12px; }
+
+.jd .jd-home-kicker,
+.jd .jd-home-wallet-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--jd-mint-ink);
+}
+.jd .jd-home-wallet-kicker { color: #8df7dc; }
+
+/* "on (Sui) Sui" on the wallet card. */
+.jd .jd-chain-chip.jd-home-chain {
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid rgba(141, 247, 220, .28);
+  background: rgba(4, 28, 33, .34);
+  font-size: 13.5px;
+}
+.jd .jd-home-chain-on { font-weight: 500; color: #cfe7e4; }
+.jd .jd-home-chain b { font-weight: 800; color: #fff; }
+
+/* The wallet balance: 36px, cents a size down. */
+.jd .jd-wallet-balance {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin: 0;
+  font-size: 36px;
+  font-weight: 900;
+  line-height: 1.05;
+  letter-spacing: -.035em;
+}
+.jd .jd-wallet-balance.is-large { font-size: 40px; }
+.jd .jd-wallet-balance .jd-amt-cents { font-size: .58em; }
+.jd .jd-wallet-unit { font-size: 14px; font-weight: 800; letter-spacing: 0; }
+
+/* A figure: count or amount, with its unit beside it. */
+.jd .jd-fig {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 6px;
+  margin: 8px 0 0;
+  color: var(--jd-ink);
+  line-height: 1.05;
+}
+/* Home's cards space their rows with gap; the phone's cards use the margin. */
+.jd .jd-home .jd-fig { margin-top: 0; }
+.jd .jd-fig-value { font-size: 36px; font-weight: 900; letter-spacing: -.035em; }
+.jd .jd-fig .jd-amt-cents { font-size: .58em; }
+.jd .jd-fig-unit { font-size: 14px; font-weight: 800; letter-spacing: 0; color: var(--jd-sub); }
+.jd .jd-fig.is-mid .jd-fig-value { font-size: 30px; }
+.jd .jd-fig.is-mid .jd-fig-unit { font-size: 13px; }
+.jd .jd-fig.is-large .jd-fig-value { font-size: 40px; }
+.jd .jd-fig.is-compact { flex-direction: column; align-items: flex-start; }
+.jd .jd-fig.is-compact .jd-fig-value { font-size: 24px; }
+.jd .jd-fig.is-compact .jd-fig-unit { font-size: 13px; font-weight: 700; }
+.jd .jd-fig.is-tile .jd-fig-value { font-size: 26px; }
+.jd .jd-fig.is-tile .jd-fig-unit,
+.jd .jd-fig.is-tile-sm .jd-fig-unit { font-size: 13px; }
+.jd .jd-fig.is-tile-sm .jd-fig-value { font-size: 22px; }
+
+.jd .jd-home-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--jd-sub);
+}
+.jd .jd-home-note.is-warn { color: var(--jd-home-warn); }
+.jd .jd-home-note.is-quiet { display: block; font-weight: 600; }
+.jd .jd-home-note.is-small { font-size: 13px; font-weight: 500; }
+
+.jd .jd-home-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  font-size: 13.5px;
+  font-weight: 800;
+  color: var(--jd-mint-ink);
+}
+.jd .jd-home-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+.jd .jd-home-link.is-tight { min-height: 24px; font-size: 13px; }
+.jd .jd-home-card > .jd-home-link { align-self: flex-start; margin-top: -6px; }
+
+/* Placeholder blocks while a read is on its way. */
+.jd .jd-skel { background: rgba(50, 98, 115, .1); }
+.jd .jd-wallet-card .jd-skel { background: rgba(255, 255, 255, .18); }
+
+/* Sent this month: one bar per day so far, today in green. */
+.jd .jd-home-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 5px;
+  height: 34px;
+}
+.jd .jd-home-bars.is-dense { gap: 2px; }
+.jd .jd-home-bars > span {
+  flex: 1;
+  min-width: 2px;
+  border-radius: 4px 4px 2px 2px;
+  background: #cfede6;
+}
+.jd .jd-home-bars > span.is-zero { height: 3px; }
+.jd .jd-home-bars > span.is-today { background: #12a383; }
+
+/* ── The lower half ───────────────────────────────────────────────── */
+
+.jd .jd-home-split { display: flex; flex-direction: column; gap: 18px; }
+.jd .jd-home-main,
+.jd .jd-home-side { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+@media (min-width: 1024px) {
+  .jd .jd-home-split { flex-direction: row-reverse; align-items: flex-start; }
+  .jd .jd-home-main { flex: 1 1 560px; }
+  .jd .jd-home-side { flex: 0 0 300px; }
+}
+
+.jd .jd-home-panel { min-width: 0; overflow: hidden; }
+.jd .jd-home-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 18px;
+  min-height: 56px;
+}
+.jd .jd-home-h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 17px;
+  font-weight: 900;
+  color: var(--jd-ink);
+}
+.jd .jd-home-icon { flex: none; color: var(--jd-mint-ink); }
+
+.jd .jd-home-strong { font-size: 14px; font-weight: 800; color: var(--jd-ink); }
+.jd .jd-home-small { font-size: 13px; line-height: 1.4; color: var(--jd-sub); }
+.jd .jd-home-sub { color: var(--jd-sub); }
+.jd .jd-home-empty {
+  margin: 0;
+  padding: 28px 18px;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--jd-sub);
+}
+
+/* Recent payments and the Treasury product table. */
+.jd .jd-table.jd-home-table { border-collapse: collapse; font-size: 13.5px; }
+.jd .jd-table.jd-home-table thead tr { background: var(--jd-home-soft); }
+.jd .jd-table.jd-home-table th {
+  padding: 10px 18px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--jd-sub);
+  white-space: nowrap;
+  /* Sentence case in the body face, not the old mono capitals (.fintech-dashboard-main thead th). */
+  font-family: inherit;
+  letter-spacing: 0;
+  text-transform: none;
+  border-bottom: 0;
+}
+.jd .jd-table.jd-home-table tbody tr { border-top: 1px solid var(--jd-home-row); background: #fff; }
+.jd .jd-table.jd-home-table tbody tr:hover { background: var(--jd-home-soft); }
+.jd .jd-table.jd-home-table td { padding: 14px 18px; vertical-align: middle; }
+.jd .jd-table.jd-home-table .text-right { text-align: right; }
+.jd .jd-home-cell-sub { color: var(--jd-sub); }
+.jd .jd-home-money {
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--jd-ink);
+  white-space: nowrap;
+}
+.jd .jd-initials.jd-home-initials {
+  width: 32px;
+  height: 32px;
+  border: 2px solid #fff;
+  background: #e3f2ee;
+  font-weight: 900;
+}
+.jd .jd-pill.jd-home-pill { font-size: 13px; font-weight: 800; padding: 4px 10px; }
+
+.jd .jd-home-list > li {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 18px;
+  border-top: 1px solid var(--jd-home-row);
+}
+
+/* Quick actions. */
+.jd .jd-home-actions { display: flex; flex-direction: column; gap: 10px; padding: 16px; }
+.jd .jd-home-qa {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  height: 100%;
+  min-height: 44px;
+  padding: 12px;
+  border: 1.5px solid rgba(12, 62, 72, .12);
+  border-radius: 14px;
+  background: #fbfdfc;
+  color: var(--jd-ink);
+  transition: border-color .15s ease, background-color .15s ease;
+}
+.jd .jd-home-qa:hover { border-color: var(--jd-ink); background: var(--jd-mint-bg); }
+.jd .jd-home-qa-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: #e4f4ef;
+  color: var(--jd-mint-ink);
+}
+
+/* Zeke's drafts: the one cream card. */
+.jd .jd-home-zeke {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 14px 14px 10px;
+  border: 2px solid var(--jd-ink);
+  border-radius: 20px;
+  background: #fff8ea;
+  box-shadow:
+    -1px 1px 0 var(--jd-home-cream-slab), -2px 2px 0 var(--jd-home-cream-slab), -3px 3px 0 var(--jd-home-cream-slab),
+    -4px 4px 0 var(--jd-home-cream-slab), -5px 5px 0 var(--jd-home-cream-slab), -6px 6px 0 var(--jd-ink),
+    -13px 17px 30px rgba(0, 0, 0, .14);
+}
+.jd .jd-home-zeke img { width: 70px; height: auto; }
+.jd .jd-home-zeke-text { font-size: 13px; line-height: 1.45; color: #5a5a44; }
+.jd .jd-home-zeke .jd-home-link { color: var(--jd-mint-ink); }
+
+/* Treasury. */
+.jd .jd-home-treasury-body { display: flex; flex-direction: column; gap: 14px; padding: 0 18px 16px; }
+.jd .jd-home-tiles { display: flex; flex-wrap: wrap; gap: 12px; }
+.jd .jd-home-tile {
+  display: flex;
+  flex: 1 1 170px;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 14px 16px;
+  border: 1.5px solid rgba(12, 62, 72, .1);
+  border-radius: 16px;
+  background: var(--jd-home-soft);
+}
+.jd .jd-home-tile-label { font-size: 13px; font-weight: 700; color: var(--jd-sub); }
+.jd .jd-home-tile-sub { font-size: 13px; color: var(--jd-sub); }
+.jd .jd-home-tile-text { margin: 2px 0; font-size: 17px; font-weight: 800; color: var(--jd-ink); }
+
+.jd .jd-home-alloc {
+  display: flex;
+  height: 12px;
+  overflow: hidden;
+  border: 1.5px solid var(--jd-ink);
+  border-radius: 12px;
+}
+.jd .jd-home-alloc .is-treasury { background: #12a383; }
+.jd .jd-home-alloc .is-cash { background: #2a8592; }
+.jd .jd-home-alloc .is-treasury + .is-cash { border-left: 1.5px solid var(--jd-ink); }
+
+.jd .jd-home-product-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--jd-teal);
+  color: #8df7dc;
+}
+.jd .jd-home-share { display: flex; align-items: center; gap: 10px; min-width: 120px; }
+.jd .jd-home-share-track { flex: 1; height: 8px; overflow: hidden; border-radius: 8px; background: #e3f2ee; }
+.jd .jd-home-share-track > span { display: block; height: 100%; background: #12a383; }
+.jd .jd-home-mono-sub {
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--jd-sub);
+}
+
+.jd .jd-home-treasury-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 18px;
+  border-top: 1px solid var(--jd-home-row);
+  background: #f1faf7;
+}
+.jd .jd-home-foot-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--jd-text);
+}
+
+/* Keyboard focus on everything a person can reach here. */
+.jd .jd-home a:focus-visible,
+.jd .jd-home button:focus-visible {
+  outline: 3px solid var(--jd-teal);
+  outline-offset: 2px;
+  border-radius: 10px;
+}
+
+/* Market today (components/home/MarketToday): one row of readings, each
+   with its source and time underneath. Hairlines between cells, no cards in
+   cards. A reading that could not be taken shows "Not available", never a number. */
+.jd .jd-mkt-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--jd-home-row);
+  background: #fff;
+}
+.jd .jd-mkt-cell {
+  min-width: 0;
+  padding: 14px 18px 16px;
+  border-left: 1px solid var(--jd-home-row);
+  margin-left: -1px;
+}
+.jd .jd-mkt-label { margin: 0; font-size: 13px; font-weight: 800; color: var(--jd-sub); }
+.jd .jd-mkt-value {
+  margin: 6px 0 0;
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1.15;
+  color: var(--jd-ink);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.jd .jd-mkt-value.is-none { font-family: inherit; font-size: 15px; font-weight: 700; color: var(--jd-sub); }
+.jd .jd-mkt-unit { margin-left: 6px; font-family: inherit; font-size: 13px; font-weight: 700; color: var(--jd-sub); }
+.jd .jd-mkt-detail { margin: 6px 0 0; font-size: 13px; line-height: 1.4; color: var(--jd-sub); }
+.jd .jd-mkt-detail.is-good { color: var(--jd-mint-ink); font-weight: 700; }
+.jd .jd-mkt-detail.is-warn { color: var(--jd-home-warn); font-weight: 700; }
+.jd .jd-mkt-source { margin: 8px 0 0; font-size: 13px; line-height: 1.4; color: var(--jd-sub); }
+
+@media (prefers-reduced-motion: reduce) {
+  .jd .jd-home-qa { transition: none; }
+}
+
+/* ── The one thing to do next (components/home/NextUp.tsx) ─────────── */
+.jd .jd-home-next {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 24px;
+  padding: 18px 22px; border: 2px solid var(--jd-ink); border-radius: 20px;
+  background: var(--jd-grain-peach) 0 0 / 240px repeat, #ffd9c4;
+}
+.jd .jd-home-next-kicker { font-size: 14px; font-weight: 800; color: var(--jd-ink); }
+.jd .jd-home-next h2 { margin-top: 1px; font-size: 21px; line-height: 1.2; font-weight: 900; letter-spacing: -.02em; color: var(--jd-ink); }
+.jd .jd-home-next h2 + p { margin-top: 3px; max-width: 62ch; font-size: 15.5px; line-height: 1.45; color: var(--jd-ink); }

@@ -1,0 +1,372 @@
+/* ─────────────────────────────────────────────────────────────────────
+   The floating Zeke (components/FloatingCopilot.tsx), in Jade.
+
+   The launcher pill and the panel it opens, over any dashboard page.
+   Scoped under .jd; colours are the tokens of styles/jade-dashboard.css.
+   Words sit on white or on the deep teal only, never green on green
+   (Sky, 20 Dec 2026). Ratios measured in the browser are noted beside each pair.
+   ───────────────────────────────────────────────────────────────────── */
+
+/* ── Launcher ──────────────────────────────────────────────────────── */
+
+.jd .fz-dock {
+  position: fixed;
+  right: 20px;
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  z-index: 50;
+}
+
+/* A smaller pill than the page buttons: 52px tall, so it sits under a page's
+   last row rather than over it. The words are white on #0f4650 (10.4:1). */
+.jd .fz-launch {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 4px 16px 4px 4px;
+  border: 2px solid var(--jd-ink);
+  border-radius: 999px;
+  background: var(--jd-grain) 0 0 / 240px repeat, var(--jd-teal-deep);
+  color: #fff;
+  text-align: left;
+  box-shadow: -3px 3px 0 var(--jd-ink);
+  transition: transform .15s ease, box-shadow .15s ease;
+}
+.jd .fz-launch:hover { transform: translate(1px, -1px); box-shadow: -4px 4px 0 var(--jd-ink); }
+.jd .fz-launch:active { transform: translate(-1px, 1px); box-shadow: -1px 1px 0 var(--jd-ink); }
+.jd .fz-launch-face {
+  display: grid;
+  place-items: end center;
+  flex: none;
+  overflow: hidden;
+  width: 40px;
+  height: 40px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: var(--jd-mint-bg);
+}
+.jd .fz-launch b { display: block; font-size: 15px; line-height: 1.15; }
+.jd .fz-launch small { display: flex; align-items: center; gap: 6px; font-size: 13px; line-height: 1.3; color: rgba(255, 255, 255, .9); }
+.jd .fz-launch .jd-dot { width: 7px; height: 7px; }
+
+/* ── Zeke's reminder, above the launcher ───────────────────────────── */
+
+.jd .fz-nudge {
+  position: absolute; right: 0; bottom: calc(100% + 14px); width: min(320px, calc(100vw - 40px));
+  padding: 14px 16px 6px; border: 2px solid var(--jd-ink); border-radius: 16px 16px 4px 16px;
+  background: #fff; color: var(--jd-ink); box-shadow: -4px 4px 0 var(--jd-shadow);
+  animation: fz-nudge-in .24s cubic-bezier(.2, .8, .2, 1);
+}
+@keyframes fz-nudge-in { from { transform: translateY(8px); opacity: 0; } to { transform: none; opacity: 1; } }
+.jd .fz-nudge b { display: block; padding-right: 32px; font-size: 16px; line-height: 1.3; font-weight: 900; }
+.jd .fz-nudge p { margin-top: 4px; font-size: 14.5px; line-height: 1.45; color: var(--jd-text); }
+.jd .fz-nudge a { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-size: 15px; font-weight: 800; text-decoration: underline; text-underline-offset: 4px; }
+.jd .fz-nudge-x { position: absolute; top: 2px; right: 2px; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; }
+.jd .fz-nudge-x:hover { background: var(--jd-mint-bg); }
+@media (prefers-reduced-motion: reduce) { .jd .fz-nudge { animation: none; } }
+
+/* ── Panel ─────────────────────────────────────────────────────────── */
+
+.jd .fz-panel {
+  position: fixed;
+  right: 20px;
+  bottom: calc(84px + env(safe-area-inset-bottom));
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  width: min(400px, calc(100vw - 32px));
+  height: min(600px, calc(100dvh - 112px));
+  overflow: hidden;
+  border: 2px solid var(--jd-ink);
+  border-radius: 20px;
+  background: #fff;
+  color: var(--jd-ink);
+  box-shadow: -5px 5px 0 var(--jd-shadow), -12px 18px 40px rgba(12, 47, 55, .22);
+  transform-origin: bottom right;
+  transition: opacity .18s ease, transform .18s ease;
+}
+.jd .fz-panel.is-closed { opacity: 0; transform: translateY(8px) scale(.97); pointer-events: none; }
+.jd .fz-panel.is-min { height: auto; }
+
+/* Face, name and the three buttons on one row; what Zeke does under the
+   name, across to the right edge, so it fits on one or two lines. */
+.jd .fz-head {
+  display: grid;
+  flex: none;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 10px;
+  padding: 12px 8px 12px 14px;
+  background: var(--jd-grain) 0 0 / 240px repeat, var(--jd-teal-deep);
+  color: #fff;
+  cursor: grab;
+  touch-action: none;
+}
+.jd .fz-head:active { cursor: grabbing; }
+.jd .fz-head-face {
+  display: grid;
+  place-items: end center;
+  flex: none;
+  overflow: hidden;
+  width: 40px;
+  height: 40px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: var(--jd-mint-bg);
+}
+.jd .fz-head-text { min-width: 0; }
+.jd .fz-head-name { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 17px; font-weight: 800; line-height: 1.2; letter-spacing: -.01em; }
+/* The AI marker: white on the deep teal, 10.4:1. */
+.jd .fz-ai {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border: 1px solid rgba(255, 255, 255, .35);
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: .02em;
+}
+/* What Zeke does, one line: white at 90% on #0f4650, 8.8:1. */
+.jd .fz-head-line { grid-column: 2 / -1; margin: -2px 0 0; padding-right: 4px; font-size: 13.5px; line-height: 1.4; color: rgba(255, 255, 255, .9); }
+.jd .fz-head-actions { display: flex; flex: none; align-items: center; }
+.jd .fz-icon-btn {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  color: #fff;
+  transition: background-color .15s ease;
+}
+.jd .fz-icon-btn:hover { background: rgba(255, 255, 255, .14); }
+/* On the deep teal the dashboard focus ring would vanish: gold, 6.4:1 there. */
+.jd .fz-icon-btn:focus-visible { outline: 3px solid var(--jd-gold); outline-offset: -3px; box-shadow: none; }
+
+/* ── Conversation ──────────────────────────────────────────────────── */
+
+.jd .fz-thread {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 16px 14px 18px;
+  background: #fff;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(12, 47, 55, .25) transparent;
+}
+
+/* Zeke speaks from the left with its face; the person from the right in teal. */
+.jd .fz-turn { display: flex; align-items: flex-start; gap: 8px; min-width: 0; }
+.jd .fz-turn > :first-child { margin-top: 2px; }
+/* Zeke: ink on the palest grey-mint, 13.3:1, with a hairline edge so it reads as a bubble. */
+.jd .fz-bubble {
+  min-width: 0;
+  max-width: 88%;
+  padding: 10px 14px;
+  border: 1.5px solid rgba(12, 47, 55, .16);
+  border-radius: 4px 16px 16px 16px;
+  background: #f4f8f7;
+  color: var(--jd-ink);
+  font-size: 15px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.jd .fz-bubble.is-text { white-space: pre-wrap; }
+/* The person: white on #155561, 8.4:1. */
+.jd .fz-user {
+  align-self: flex-end;
+  max-width: 85%;
+  padding: 10px 14px;
+  border: 2px solid var(--jd-ink);
+  border-radius: 16px 16px 4px 16px;
+  background: var(--jd-teal);
+  color: #fff;
+  font-size: 15px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* The greeting's answers, and the three starters. Ink on white, 14.2:1. */
+.jd .fz-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 0; padding: 0; list-style: none; }
+.jd .fz-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1.5px solid rgba(12, 47, 55, .45);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--jd-ink);
+  font-size: 14px;
+  font-weight: 700;
+  transition: border-color .15s ease, background-color .15s ease;
+}
+.jd .fz-chip:hover { border-color: var(--jd-ink); background: #fff; box-shadow: -2px 2px 0 var(--jd-ink); }
+.jd .fz-chip:disabled { cursor: not-allowed; opacity: .55; box-shadow: none; }
+
+.jd .fz-starters { display: flex; flex-direction: column; gap: 8px; padding-left: 36px; }
+/* Sub ink on white, 6.4:1. */
+.jd .fz-starters-label { margin: 0; font-size: 13px; font-weight: 700; color: var(--jd-sub); }
+.jd .fz-starters ul { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.jd .fz-starter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 14px;
+  border: 1.5px solid rgba(12, 47, 55, .22);
+  border-radius: 14px;
+  background: #fff;
+  color: var(--jd-ink);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.35;
+  text-align: left;
+  transition: border-color .15s ease, box-shadow .15s ease;
+}
+.jd .fz-starter svg { flex: none; color: var(--jd-teal); }
+.jd .fz-starter:hover { border-color: var(--jd-ink); box-shadow: -3px 3px 0 var(--jd-shadow); }
+.jd .fz-starter:disabled { cursor: not-allowed; opacity: .55; box-shadow: none; }
+
+/* What Zeke did between the turns: a quiet line, sub ink on white (6.4:1)
+   with a teal dot. Proposals take the info blue (#1d4f7a on #e3eef7, 7.3:1). */
+.jd .fz-activity-row { padding-left: 36px; }
+.jd .fz-activity {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 10px;
+  border: 1px solid rgba(12, 47, 55, .16);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--jd-sub);
+  font-size: 13px;
+  font-weight: 700;
+}
+.jd .fz-activity::before { content: ""; flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--jd-teal); }
+.jd .fz-activity.is-propose { border-color: transparent; background: #e3eef7; color: #1d4f7a; }
+.jd .fz-activity.is-propose::before { background: currentColor; }
+
+/* Typing: three teal dots in Zeke's bubble. */
+.jd .fz-typing { display: inline-flex; align-items: center; gap: 5px; padding: 14px 16px; }
+.jd .fz-typing > span[aria-hidden] { width: 7px; height: 7px; border-radius: 50%; background: var(--jd-teal); animation: fz-dot 1.2s ease-in-out infinite; }
+.jd .fz-typing > span[aria-hidden]:nth-of-type(3) { animation-delay: .15s; }
+.jd .fz-typing > span[aria-hidden]:nth-of-type(4) { animation-delay: .3s; }
+@keyframes fz-dot { 0%, 100% { transform: translateY(0); opacity: .45; } 50% { transform: translateY(-3px); opacity: 1; } }
+.jd .fz-caret { display: inline-block; width: 2px; height: 15px; margin-left: 2px; vertical-align: -2px; background: var(--jd-teal); animation: fz-blink 1s steps(1) infinite; }
+@keyframes fz-blink { 50% { opacity: 0; } }
+
+/* Something went wrong, in plain words, with a way to try again.
+   Dark gold on pale gold, 8.8:1. */
+.jd .fz-notice-row { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding-left: 36px; }
+.jd .fz-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1.5px solid #f0ddb2;
+  border-radius: 12px;
+  background: #fff6e3;
+  color: #5c4200;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+.jd .fz-notice svg { flex: none; margin-top: 2px; }
+
+.jd .fz-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 2px solid var(--jd-ink);
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 800;
+  white-space: nowrap;
+  box-shadow: -2px 2px 0 var(--jd-ink);
+  transition: transform .12s ease, box-shadow .12s ease;
+}
+.jd .fz-btn:active { transform: translate(-1px, 1px); box-shadow: 0 0 0 var(--jd-ink); }
+/* White on #0f4650 (10.4:1); ink on gold (8.7:1); ink on white (14.2:1). */
+.jd .fz-btn-dark { background: var(--jd-teal-deep); color: #fff; }
+.jd .fz-btn-gold { background: var(--jd-gold); color: var(--jd-ink); }
+.jd .fz-btn-white { background: #fff; color: var(--jd-ink); }
+
+/* A prepared payment: a line and the way to the queue, never an approve
+   button here. The label is #6b4600 on #fdf1d8 (7.5:1). */
+.jd .fz-card {
+  margin-left: 36px;
+  padding: 12px 14px;
+  border: 2px solid var(--jd-ink);
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: -3px 3px 0 var(--jd-shadow);
+}
+.jd .fz-card.is-proposal { background: var(--jd-gold-bg); }
+.jd .fz-card-label { margin: 0; font-size: 13px; font-weight: 800; color: #6b4600; }
+.jd .fz-card-title { margin: 0; font-size: 15px; font-weight: 800; color: var(--jd-ink); }
+.jd .fz-card-text { margin: 4px 0 0; font-size: 15px; line-height: 1.5; color: var(--jd-ink); }
+.jd .fz-card-lines { margin: 6px 0 0; padding: 0; list-style: none; font-size: 14px; line-height: 1.5; color: var(--jd-text); font-variant-numeric: tabular-nums; }
+.jd .fz-card .fz-btn { margin-top: 10px; }
+
+/* ── Composer (OxWalComposer "dock"), lighter inside the panel ─────── */
+
+.jd .fz-compose { flex: none; padding: 10px 12px 12px; border-top: 1px solid var(--jd-line); background: #fff; }
+.jd .fz-panel .zk-composer { border-width: 1.5px; border-radius: 14px; box-shadow: none; }
+/* Focus: a white gap and a teal ring round the whole composer (teal on white, 8.4:1). */
+.jd .fz-panel .zk-composer:focus-within { border-color: var(--jd-ink); box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--jd-teal); }
+/* 15px, ink (14.2:1); the placeholder is #566a6f on white, 5.7:1. */
+.jd .fz-panel .zk-composer-field { font-size: 15px; max-height: 120px; }
+/* The ring on the whole composer (above) is the focus mark; a second box
+   drawn around the field inside it read as two fields. */
+.jd .fz-panel .zk-composer-field:focus-visible { outline: none; box-shadow: none; }
+.jd .fz-panel .zk-composer-row { padding: 4px 6px 4px 2px; }
+
+/* ── Phone width: a full-height sheet ──────────────────────────────── */
+
+@media (max-width: 640px) {
+  .jd .fz-panel {
+    inset: 0;
+    width: 100%;
+    height: 100dvh;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    translate: none !important;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .jd .fz-panel.is-min { inset: auto 0 0 0; height: auto; border-top: 2px solid var(--jd-ink); }
+  .jd .fz-head { padding-top: calc(12px + env(safe-area-inset-top)); cursor: default; }
+  .jd .fz-panel.is-min .fz-head { padding-top: 12px; }
+  .jd .fz-dock.is-open { display: none; }
+  .jd .fz-dock { right: 12px; }
+}
+
+/* ── Reduced motion ────────────────────────────────────────────────── */
+
+@media (prefers-reduced-motion: reduce) {
+  .jd .fz-panel, .jd .fz-launch, .jd .fz-chip, .jd .fz-starter, .jd .fz-btn, .jd .fz-icon-btn { transition: none; }
+  .jd .fz-panel.is-closed { transform: none; }
+  .jd .fz-launch:hover, .jd .fz-launch:active, .jd .fz-btn:active { transform: none; }
+  .jd .fz-typing > span[aria-hidden], .jd .fz-caret { animation: none; }
+  .jd .fz-typing > span[aria-hidden] { opacity: .8; }
+}
+
+/* Room for the launcher (components/FloatingCopilot.tsx adds body.fz-clear while
+   it shows): the last row of a page can scroll above the pill instead of
+   sitting under it. Desktop only; on a phone the launcher is not drawn. */
+@media (min-width: 768px) {
+  body.fz-clear #dashboard-content { padding-bottom: calc(env(safe-area-inset-bottom) + 104px); }
+}

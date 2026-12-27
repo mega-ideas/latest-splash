@@ -1,6 +1,6 @@
-import Image from 'next/image';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
+import { ArrowLeft } from 'lucide-react';
 
 import type { ProposalExplain, SimulationResult, UnsignedProposal } from '@/lib/agent/types';
 import { publishedFeeSchedule } from '@/lib/fees/fee-config';
@@ -15,8 +15,6 @@ import type { FeeState } from '@/lib/fees/schedule';
 const previewFee = (fees: FeeState, principalMicro: bigint) =>
   buildFeeQuote({ kind: destinationKind(BANK_DESTINATION), principalMinor: principalMicro, state: fees }).splashFee.minor;
 import { getOxwalProposalStore } from '@/lib/agent/oxwal';
-import { recallAssistantName } from '@/lib/agent/assistant-name';
-import { DEFAULT_ASSISTANT_NAME } from '@/lib/agent/assistant-name-shared';
 import { resolveAuthorityForSession, UnauthorizedError } from '@/lib/auth/authority';
 import { ensureProposalStoreHydrated } from '@/lib/queue/proposal-persistence';
 import { buildApprovalQueue, queueLanes, type QueueLane } from '@/lib/queue/approval-queue';
@@ -196,6 +194,29 @@ function windowLabel(msLeft: number) {
   return `${Math.floor(minutes / 60)}h ${minutes % 60}m left`;
 }
 
+/**
+ * Who the money goes to, as the proposal's own payment names them: a saved
+ * recipient's name, or a wallet address shortened. Null when the payment
+ * names no one (a treasury move, say); the review panel says where to look.
+ */
+function payeeOf(proposal: UnsignedProposal): string | null {
+  const payload = proposal.executionPayload;
+  if (!payload) return null;
+  const recipient = payload.recipient;
+  if (recipient && typeof recipient === 'object' && typeof (recipient as { name?: unknown }).name === 'string') {
+    return (recipient as { name: string }).name;
+  }
+  for (const key of ['recipientName', 'beneficiaryName', 'payeeName']) {
+    const value = payload[key];
+    if (typeof value === 'string' && value.trim()) return value.trim();
+  }
+  if (typeof recipient === 'string' && recipient.trim()) {
+    const address = recipient.trim();
+    return address.length > 16 ? `${address.slice(0, 6)}…${address.slice(-4)}` : address;
+  }
+  return null;
+}
+
 function approvalsLabel(proposal: UnsignedProposal) {
   const required = proposal.explain.requiredApprovers;
   if (required === 0) return 'approved by policy';
@@ -232,9 +253,6 @@ export default async function QueuePage() {
     if (!(error instanceof UnauthorizedError)) throw error;
   }
 
-  // What this workspace calls the assistant, as everywhere else it is named.
-  const assistantName = orgId ? await recallAssistantName(orgId) : DEFAULT_ASSISTANT_NAME;
-
   // Proposals waiting for a decision: over-threshold payments from the money
   // routes, and what Zeke drafted and nobody approved in the chat. With
   // DATABASE_URL set (W1), the store writes through to Postgres and rehydrates
@@ -260,6 +278,9 @@ export default async function QueuePage() {
       // What the approver is looking at. Sent back with the decision, and the
       // submit route refuses it if the proposal has changed since.
       approvalHash: item.approvalHash,
+      // Who it pays and when it was asked for: the row says both.
+      payee: payeeOf(item),
+      askedAt: item.createdAt,
     }));
 
   // Approved, and waiting for a signed-in approver to send it: where a vote
@@ -318,20 +339,14 @@ export default async function QueuePage() {
     }));
 
   return (
-    <main className="min-h-screen bg-[#F6F0ED] px-4 py-6 text-[#326273] md:px-8">
+    <div className="jd-aq text-[#326273]">
       <div className="mx-auto flex max-w-7xl flex-col gap-6">
-        <header className="flex flex-col gap-4 border-b border-[#326273]/15 pb-5 md:flex-row md:items-center md:justify-between">
-          <div className="flex items-center gap-3">
-            <Image src="/splash-main-icon.png" alt="Splashz" width={40} height={39} className="h-10 w-10 object-contain" />
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[var(--info)]">{assistantName} control room</p>
-              <h1 className="text-3xl font-bold tracking-normal text-[#1F4452]">Approval queue</h1>
-            </div>
+        <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <span className="dash-kicker">Payments</span>
+            <h1 className="dash-title mt-2">Approvals</h1>
+            <p className="dash-page-desc mt-2 max-w-2xl text-[15px] text-[#326273]">Read a payment, then approve or reject it. Nothing leaves your wallet until enough of you approve.</p>
           </div>
-          <nav className="flex flex-wrap items-center gap-2 text-sm font-semibold">
-            <Link className="rounded-md border border-[#326273]/20 px-3 py-2 text-[#326273]" href="/dashboard/zeke">{assistantName}</Link>
-            <Link className="rounded-md bg-[#1F4452] px-3 py-2 text-white" href="/dashboard">Dashboard</Link>
-          </nav>
         </header>
 
         {/* v2 brief 5.3: the code entry, then what waits for this viewer's
@@ -343,17 +358,16 @@ export default async function QueuePage() {
         <StuckPaymentsSection viewer={viewer} />
         <ReadyToSendLane items={readyItems} />
 
-        <QueueExamples pending={examplePending} lanes={exampleLanes} />
+        {/* Only beside an empty queue: next to a real payment a sample is noise. */}
+        {liveProposals.length === 0 && readyItems.length === 0 ? <QueueExamples pending={examplePending} lanes={exampleLanes} /> : null}
 
         <div className="flex flex-wrap items-center gap-2 pt-1">
-          <Link
-            href="/dashboard/zeke"
-            className="inline-flex min-h-11 items-center rounded-md border border-[#326273]/20 px-3 text-sm font-bold text-[#326273] focus-ring"
-          >
-            Back to {assistantName}
+          <Link href="/dashboard" className="jd-aq-back">
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+            Back to Home
           </Link>
         </div>
       </div>
-    </main>
+    </div>
   );
 }

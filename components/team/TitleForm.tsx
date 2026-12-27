@@ -6,6 +6,7 @@ import { call, errorText } from '@/components/transfer/api';
 import { Field, PrimaryButton, TextInput } from '@/components/transfer/ui';
 import { Note } from '@/components/wallet/parts';
 import { savedTitleMessage, TITLE_HELP, TITLE_MAX } from '@/lib/team/member-title';
+import '@/styles/jade-team.css';
 
 /**
  * One person's job title, the "(CFO)" in "Aisha (CFO)": a single text field and its own Save button,
@@ -98,7 +99,7 @@ export default function TitleForm({
           onChange={(event) => setValue(event.target.value)}
         />
       </Field>
-      <p id={`${id}-help`} className="text-[13px] leading-5 text-[#326273]">{TITLE_HELP}</p>
+      <p id={`${id}-help`} className="text-[15px] leading-6 jd-tm-sub">{TITLE_HELP}</p>
       <PrimaryButton type="submit" disabled={busy || !changed}>{busy ? 'Saving…' : 'Save title'}</PrimaryButton>
       <div aria-live="polite">{done && !busy ? <Note>{done}</Note> : null}</div>
     </form>

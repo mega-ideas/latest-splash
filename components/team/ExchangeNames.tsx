@@ -4,6 +4,7 @@ import { useCallback, useEffect, useId, useState } from 'react';
 
 import { call, errorText } from '@/components/transfer/api';
 import { Note } from '@/components/wallet/parts';
+import '@/styles/jade-team.css';
 
 type State = { business: boolean; person: boolean; shared: boolean };
 
@@ -63,9 +64,9 @@ export default function ExchangeNames({ userId, owner }: { userId: string; owner
   }
 
   return (
-    <section aria-labelledby="exchange-names" className="space-y-2 rounded-xl bg-[#f4f8fa] p-3">
-      <h3 id="exchange-names" className="text-[13px] font-extrabold text-[#0c3e48]">Names sent to exchanges</h3>
-      <p className="text-[13px] leading-5 text-[#326273]">
+    <section aria-labelledby="exchange-names" className="jd-tm space-y-2 rounded-xl jd-tm-tile-on p-3">
+      <h3 id="exchange-names" className="text-[15px] font-extrabold jd-tm-ink">Names sent to exchanges</h3>
+      <p className="text-[15px] leading-6 jd-tm-sub">
         When a staff member pays an exchange account alone, the exchange is told who sent the payment: their name and job title. If you or your business turn this off, the exchange is told your business sent it, and no person’s name or title. Splashz’s own record of who started and approved a payment is not changed.
       </p>
       {state ? (
@@ -88,14 +89,14 @@ export default function ExchangeNames({ userId, owner }: { userId: string; owner
               hint={state.business ? 'On: names go with payments, for people who also allow it.' : 'Off: no one’s name is sent, whatever they chose. Takes effect at once.'}
             />
           ) : (
-            <p className="text-[13px] text-[#326273]">{state.business ? 'Your owners allow names to be sent.' : 'Your owners turned names off, so no one’s name is sent.'}</p>
+            <p className="text-[15px] jd-tm-sub">{state.business ? 'Your owners allow names to be sent.' : 'Your owners turned names off, so no one’s name is sent.'}</p>
           )}
         </div>
       ) : error ? null : (
-        <p role="status" className="text-[13px] text-[#326273]">Reading this setting…</p>
+        <p role="status" className="text-[15px] jd-tm-sub">Reading this setting…</p>
       )}
       {/* Always in the page, so a screen reader hears "Saved." when it appears; kept a line high so nothing jumps. */}
-      <p aria-live="polite" className="min-h-5 text-[13px] font-semibold text-[#0d6370]">{busy ? 'Saving…' : saved}</p>
+      <p aria-live="polite" className="min-h-5 text-[15px] font-semibold jd-tm-link">{busy ? 'Saving…' : saved}</p>
       {error ? <Note tone="error">{error}</Note> : null}
     </section>
   );
@@ -108,15 +109,15 @@ export default function ExchangeNames({ userId, owner }: { userId: string; owner
  */
 function Switch({ id, checked, busy, onChange, title, hint }: { id: string; checked: boolean; busy: boolean; onChange: (next: boolean) => void; title: string; hint: string }) {
   return (
-    <label htmlFor={id} className="flex min-h-11 cursor-pointer items-start gap-3 py-1.5 text-sm text-[#1F4452]">
+    <label htmlFor={id} className="flex min-h-11 cursor-pointer items-start gap-3 py-1.5 text-[15px] jd-tm-text">
       <input id={id} type="checkbox" role="switch" checked={checked} aria-disabled={busy} onChange={(e) => onChange(e.target.checked)} className="peer sr-only" />
       <span
         aria-hidden="true"
-        className="relative mt-0.5 inline-block h-6 w-11 shrink-0 rounded-full bg-[var(--pending)] transition-colors peer-checked:bg-[#0d6370] peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[#0c3e48] motion-reduce:transition-none after:absolute after:left-0.5 after:top-0.5 after:h-5 after:w-5 after:rounded-full after:bg-white after:transition-transform after:content-[''] peer-checked:after:translate-x-5 motion-reduce:after:transition-none"
+        className="relative mt-0.5 inline-block h-6 w-11 shrink-0 rounded-full bg-[var(--pending)] transition-colors jd-tm-switch peer-checked:bg-[var(--jd-teal)] peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--jd-ink)] motion-reduce:transition-none after:absolute after:left-0.5 after:top-0.5 after:h-5 after:w-5 after:rounded-full after:bg-white after:transition-transform after:content-[''] peer-checked:after:translate-x-5 motion-reduce:after:transition-none"
       />
       <span>
         <span className="block font-semibold">{title}</span>
-        <span className="block text-[13px] text-[#326273]">{hint}</span>
+        <span className="block text-[15px] jd-tm-sub">{hint}</span>
       </span>
     </label>
   );

@@ -3,14 +3,8 @@
 import Link from 'next/link';
 import { useEffect, useState, type ReactElement } from 'react';
 
-import {
-  PROVIDER_FOR,
-  PROVIDER_NAME,
-  providerSignInUrl,
-  type OfferedProvider,
-  type PendingSignIn,
-  type SignInProvider,
-} from '@/lib/auth/sign-in-providers';
+import { beginProviderSignIn } from '@/lib/auth/begin-sign-in';
+import { PROVIDER_FOR, PROVIDER_NAME, type OfferedProvider, type SignInProvider } from '@/lib/auth/sign-in-providers';
 
 /**
  * "Continue with Google" and "Continue with Microsoft", on the sign-in and the
@@ -33,7 +27,7 @@ import {
 
 type Params = { enabled: boolean; providers?: OfferedProvider[] };
 
-const MARK: Record<SignInProvider, () => ReactElement> = { google: GoogleMark, microsoft: MicrosoftMark };
+export const MARK: Record<SignInProvider, () => ReactElement> = { google: GoogleMark, microsoft: MicrosoftMark };
 
 export default function ZkLoginButton({
   page = 'signin',
@@ -71,37 +65,14 @@ export default function ZkLoginButton({
   const offered = params?.enabled ? params.providers ?? [] : [];
   if (offered.length === 0) return null;
 
-  async function start({ provider, clientId, maxEpoch }: OfferedProvider) {
-    setStarting(provider);
+  async function start(entry: OfferedProvider) {
+    setStarting(entry.provider);
     onError?.('');
     try {
-      const { Ed25519Keypair } = await import('@mysten/sui/keypairs/ed25519');
-      const { generateNonce, generateRandomness } = await import('@mysten/sui/zklogin');
-
-      // The nonce ties the token to THIS browser tab: the server recomputes it
-      // from what this tab kept, so a token taken from somewhere else is
-      // refused. Only the public half of the key is kept. Nothing signs with
-      // it here, so the secret half is never written down.
-      const ephemeral = Ed25519Keypair.generate().getPublicKey();
-      const randomness = generateRandomness();
-      const pending: PendingSignIn = {
-        provider,
-        maxEpoch,
-        randomness,
-        ephemeralPublicKey: ephemeral.toBase64(),
-        accepted: page === 'signup',
-      };
-      sessionStorage.setItem('splash.zklogin.pending', JSON.stringify(pending));
-
-      window.location.assign(providerSignInUrl({
-        provider,
-        clientId,
-        origin: window.location.origin,
-        nonce: generateNonce(ephemeral, maxEpoch, randomness),
-      }));
+      await beginProviderSignIn(entry, page);
     } catch {
       setStarting(null);
-      onError?.(`${PROVIDER_NAME[provider]} sign-in could not be started. Reload the page and try again.`);
+      onError?.(`${PROVIDER_NAME[entry.provider]} sign-in could not be started. Reload the page and try again.`);
     }
   }
 
@@ -140,7 +111,7 @@ export default function ZkLoginButton({
         </p>
       ) : (
         <p className="iso-auth-oauth-terms">
-          Signing in proves who you are. An administrator grants what you can do.
+          Signing in proves who you are. Money can move after your company is approved.
         </p>
       )}
     </>

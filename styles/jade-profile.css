@@ -1,0 +1,196 @@
+/* ─────────────────────────────────────────────────────────────────────
+   Jade profile, approval step and audit record
+   (handoff 19 Dec 2026, design/Dashboard-Settings and Dashboard-History)
+
+   /dashboard/profile takes the Settings layout (styles/jade-settings.css):
+   the page title, then one Jade card with the profile of record beside the
+   edit form, field labels in sentence case at 15px, the Jade button.
+   components/approvals/ApprovalFlow (.jd-af) is the WhatsApp code and
+   passkey step it opens. /dashboard/audit/[intentId] (.jd-au) is the
+   receipt card of History (styles/jade-history.css) with its rows.
+
+   Each block carries its own root class, so the rules hold anywhere the
+   component renders; colours are the Jade tokens written out. Every word
+   reads at 4.5:1 on its surface, edges and icons at 3:1, nothing under
+   13px, body 15px, every control 44px tall.
+   ───────────────────────────────────────────────────────────────────── */
+
+/* ── Shared pieces ─────────────────────────────────────────────────── */
+
+.jd-pf, .jd-af, .jd-au { color: #1d3b42; }
+:is(.jd-pf, .jd-af, .jd-au) :is(a, button, input, select, textarea, summary):focus-visible { outline: 2px solid #155561; outline-offset: 2px; }
+
+.jd-pf-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 46px; padding: 0 18px; border: 2px solid #0c2f37; border-radius: 13px;
+  background: #fff; color: #0c2f37; font-size: 15px; font-weight: 800; white-space: nowrap; cursor: pointer;
+  box-shadow: -3px 3px 0 #0c2f37;
+  transition: transform .12s ease, box-shadow .12s ease, background-color .12s ease;
+}
+.jd-pf-btn:hover:not(:disabled) { transform: translate(1px, -1px); box-shadow: -4px 4px 0 #0c2f37; }
+.jd-pf-btn:active:not(:disabled) { transform: translate(-2px, 2px); box-shadow: -1px 1px 0 #0c2f37; }
+.jd-pf-btn:disabled { cursor: not-allowed; opacity: .55; box-shadow: -2px 2px 0 #0c2f37; }
+.jd-pf-btn.is-primary { background: #0f4650; color: #fff; }
+.jd-pf-btn.is-primary:hover:not(:disabled) { background: #155561; }
+.jd-pf-btn.is-gold { background: #efc46f; color: #0c2f37; }
+.jd-pf-btn.is-gold:hover:not(:disabled) { background: #f3cf86; }
+.jd-pf-link {
+  display: inline-flex; align-items: center; min-height: 44px; padding: 0 4px; border: 0; background: none; cursor: pointer;
+  font-size: 15px; font-weight: 800; color: #0b6b56; text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 2px;
+}
+.jd-pf-link:hover { color: #0c2f37; }
+@media (prefers-reduced-motion: reduce) {
+  .jd-pf-btn { transition: none; }
+  .jd-pf-btn:hover:not(:disabled), .jd-pf-btn:active:not(:disabled) { transform: none; }
+}
+
+/* ── Profile ───────────────────────────────────────────────────────── */
+
+.jd-pf .jd-pf-card {
+  display: flex; flex-direction: column; gap: 22px; min-width: 0; padding: 22px 24px;
+  border: 2px solid #0c2f37; border-radius: 20px; background: #fff;
+  box-shadow: -6px 6px 0 #bfe3d9, -7px 7px 0 #0c2f37;
+}
+@media (max-width: 640px) { .jd-pf .jd-pf-card { padding: 16px; } }
+.jd-pf .jd-pf-card.is-wait { box-shadow: -6px 6px 0 #f6dfae, -7px 7px 0 #0c2f37; }
+.jd-pf .jd-pf-grid { display: grid; gap: 22px; }
+@media (min-width: 1024px) { .jd-pf .jd-pf-grid { grid-template-columns: 320px minmax(0, 1fr); gap: 28px; } }
+
+.jd-pf .jd-pf-h2 { margin: 0; font-size: 24px; font-weight: 900; line-height: 1.15; letter-spacing: -.025em; color: #0c2f37; }
+.jd-pf .jd-pf-h3 { margin: 0; font-size: 17px; font-weight: 900; line-height: 1.3; color: #0c2f37; }
+.jd-pf .jd-pf-sub { margin: 4px 0 0; max-width: 70ch; font-size: 15px; line-height: 1.55; color: #1d3b42; }
+.jd-pf .jd-pf-small { font-size: 14px; line-height: 1.5; color: #4a636a; }
+
+/* The profile of record: a mint tile. */
+.jd-pf .jd-pf-record { display: flex; flex-direction: column; gap: 18px; padding: 18px; border: 1.5px solid rgba(12, 47, 55, .14); border-radius: 16px; background: #f3f9f7; }
+.jd-pf .jd-pf-who { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.jd-pf .jd-pf-ini {
+  display: grid; place-items: center; flex: none; width: 56px; height: 56px; border-radius: 16px;
+  border: 2px solid #0c2f37; background: #0f4650; color: #fff; font-size: 18px; font-weight: 900;
+  box-shadow: -3px 3px 0 #0c2f37;
+}
+.jd-pf .jd-pf-name { display: block; font-size: 18px; font-weight: 900; color: #0c2f37; overflow-wrap: anywhere; }
+.jd-pf .jd-pf-org { display: block; font-size: 15px; font-weight: 600; color: #1d3b42; overflow-wrap: anywhere; }
+.jd-pf .jd-pf-tier {
+  display: inline-flex; align-self: flex-start; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px;
+  background: #e3f5ef; border: 1.5px solid rgba(9, 113, 90, .45); color: #0c2f37; font-size: 14px; font-weight: 800;
+}
+.jd-pf .jd-pf-tier svg { color: #09715a; }
+.jd-pf .jd-pf-facts { display: flex; flex-direction: column; margin: 0; }
+.jd-pf .jd-pf-fact { display: flex; align-items: flex-start; gap: 12px; padding: 10px 0; border-top: 1px solid rgba(12, 47, 55, .1); }
+.jd-pf .jd-pf-fact svg { flex: none; margin-top: 3px; color: #09715a; }
+.jd-pf .jd-pf-fact dt { font-size: 14px; font-weight: 700; color: #4a636a; }
+.jd-pf .jd-pf-fact dd { margin: 0; font-size: 15px; font-weight: 700; color: #0c2f37; overflow-wrap: anywhere; }
+.jd-pf .jd-pf-foot { display: flex; gap: 8px; margin: 0; font-size: 14px; line-height: 1.5; color: #1d3b42; }
+.jd-pf .jd-pf-foot svg { flex: none; margin-top: 3px; color: #09715a; }
+
+/* The edit form. */
+.jd-pf .jd-pf-form { display: flex; flex-direction: column; gap: 22px; min-width: 0; }
+.jd-pf .jd-pf-fields { display: grid; gap: 16px; border: 0; margin: 0; padding: 0; min-width: 0; }
+@media (min-width: 640px) { .jd-pf .jd-pf-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.jd-pf .jd-pf-fields:disabled { opacity: .6; }
+.jd-pf .jd-pf-field { display: flex; flex-direction: column; gap: 7px; min-width: 0; }
+.jd-pf .jd-pf-field.is-wide { grid-column: 1 / -1; }
+.jd-pf .jd-pf-label { font-size: 15px; font-weight: 800; color: #0c2f37; }
+.jd-pf .jd-pf-input {
+  width: 100%; min-height: 48px; padding: 0 14px; border: 1.5px solid #6b8288; border-radius: 13px;
+  background: #fff; color: #0c2f37; font-size: 15px; font-weight: 600; outline: none;
+  box-shadow: -3px 3px 0 #e3f2ee;
+}
+.jd-pf textarea.jd-pf-input { min-height: 88px; padding: 12px 14px; resize: vertical; line-height: 1.5; font-weight: 500; }
+.jd-pf .jd-pf-input:focus { border-color: #0c2f37; box-shadow: -3px 3px 0 #9fd3c4, 0 0 0 3px rgba(21, 85, 97, .18); }
+.jd-pf .jd-pf-input::placeholder { color: #5b6d71; }
+.jd-pf .jd-pf-input:disabled { cursor: not-allowed; background: #f3f9f7; }
+
+.jd-pf .jd-pf-tiers { display: grid; gap: 12px; }
+@media (min-width: 1100px) { .jd-pf .jd-pf-tiers { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.jd-pf .jd-pf-tier-opt {
+  display: flex; flex-direction: column; gap: 6px; min-height: 44px; padding: 14px 16px; text-align: left; cursor: pointer;
+  border: 1.5px solid rgba(12, 47, 55, .22); border-radius: 14px; background: #fff; color: #0c2f37;
+  transition: border-color .12s ease, box-shadow .12s ease;
+}
+.jd-pf .jd-pf-tier-opt:hover:not(:disabled) { border-color: #0c2f37; }
+.jd-pf .jd-pf-tier-opt[aria-pressed="true"] { border: 2px solid #0c2f37; background: #f1faf7; box-shadow: -4px 4px 0 #bfe3d9, -5px 5px 0 #0c2f37; }
+.jd-pf .jd-pf-tier-opt:disabled { cursor: not-allowed; opacity: .6; }
+.jd-pf .jd-pf-tier-opt b { font-size: 15px; font-weight: 900; }
+.jd-pf .jd-pf-tier-opt span { font-size: 14px; line-height: 1.5; color: #1d3b42; }
+.jd-pf .jd-pf-current { display: inline-flex; padding: 2px 9px; border-radius: 999px; background: #e3f5ef; color: #0c2f37; font-size: 13px; font-weight: 800; }
+
+.jd-pf .jd-pf-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; }
+
+/* Messages. */
+.jd-pf .jd-pf-msg { margin: 0; padding: 12px 14px; border: 1.5px solid; border-left-width: 4px; border-radius: 12px; background: #fff; font-size: 15px; font-weight: 700; line-height: 1.5; color: #0c2f37; }
+.jd-pf .jd-pf-msg.is-ok { border-color: rgba(9, 113, 90, .55); background: #e3f5ef; }
+.jd-pf .jd-pf-msg.is-bad { border-color: #a3361d; }
+
+/* The change waiting for review. */
+.jd-pf .jd-pf-wait-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.jd-pf .jd-pf-pill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 11px; border-radius: 999px; font-size: 14px; font-weight: 800; white-space: nowrap; }
+.jd-pf .jd-pf-pill.is-wait { background: #fdf1d8; color: #6b4d0e; }
+.jd-pf .jd-pf-pill.is-ok { background: #e3f5ef; color: #09715a; }
+.jd-pf .jd-pf-pill.is-bad { background: #fde6df; color: #a3361d; }
+.jd-pf .jd-pf-pill.is-off { background: #eef1f1; color: #3f4f53; }
+.jd-pf .jd-pf-changes { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.jd-pf .jd-pf-change { display: grid; gap: 4px 14px; padding: 12px 0; border-top: 1px solid rgba(12, 47, 55, .1); font-size: 15px; }
+@media (min-width: 640px) { .jd-pf .jd-pf-change { grid-template-columns: 160px auto auto minmax(0, 1fr); align-items: center; justify-content: start; } }
+.jd-pf .jd-pf-change dt, .jd-pf .jd-pf-change > span:first-child { font-weight: 700; color: #4a636a; }
+.jd-pf .jd-pf-was { color: #4a636a; text-decoration: line-through; text-decoration-color: #a3361d; overflow-wrap: anywhere; }
+.jd-pf .jd-pf-arrow { display: none; color: #09715a; }
+@media (min-width: 640px) { .jd-pf .jd-pf-arrow { display: block; } }
+.jd-pf .jd-pf-now { font-weight: 800; color: #0c2f37; overflow-wrap: anywhere; }
+
+/* Review history: a table, as Settings draws one. */
+.jd-pf .jd-pf-table-wrap { overflow-x: auto; border-radius: 12px; }
+.jd-pf .jd-pf-table { width: 100%; min-width: 560px; border-collapse: collapse; }
+.jd-pf .jd-pf-table thead tr { background: #f3f9f7; }
+.jd-pf .jd-pf-table th { padding: 12px 16px; font-size: 14px; font-weight: 700; color: #1d3b42; text-align: left; white-space: nowrap; }
+.jd-pf .jd-pf-table td { padding: 14px 16px; border-top: 1px solid rgba(12, 47, 55, .1); font-size: 15px; line-height: 1.5; color: #0c2f37; vertical-align: top; }
+.jd-pf .jd-pf-table td.is-sub { color: #1d3b42; }
+
+.jd-pf .jd-pf-loading { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 40vh; font-size: 15px; font-weight: 600; color: #1d3b42; }
+.jd-pf .jd-pf-skel { border-radius: 12px; background: #cfe6df; }
+@media (prefers-reduced-motion: no-preference) { .jd-pf .jd-pf-skel { animation: jd-pf-breathe 1.4s ease-in-out infinite; } }
+@keyframes jd-pf-breathe { 50% { background: #e4f1ed; } }
+
+/* ── The approval step (components/approvals/ApprovalFlow) ─────────── */
+
+.jd-af { display: flex; flex-direction: column; gap: 14px; }
+.jd-af .jd-af-how { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 15px; font-weight: 800; color: #0c2f37; }
+.jd-af .jd-af-how svg { color: #09715a; }
+.jd-af .jd-af-tag { display: inline-flex; padding: 2px 10px; border-radius: 999px; background: #fdf1d8; color: #6b4d0e; font-size: 13px; font-weight: 800; }
+.jd-af .jd-af-text { margin: 0; font-size: 15px; line-height: 1.55; color: #1d3b42; }
+.jd-af .jd-af-wait { display: flex; align-items: flex-start; gap: 8px; margin: 0; font-size: 15px; line-height: 1.55; color: #1d3b42; }
+.jd-af .jd-af-wait svg { flex: none; margin-top: 3px; color: #09715a; }
+.jd-af .jd-af-done { display: flex; align-items: center; gap: 8px; padding: 12px 14px; border: 1.5px solid rgba(9, 113, 90, .55); border-left-width: 4px; border-radius: 12px; background: #e3f5ef; font-size: 15px; font-weight: 800; color: #0c2f37; }
+.jd-af .jd-af-done svg { color: #09715a; }
+.jd-af .jd-af-error { margin: 0; padding: 10px 14px; border: 1.5px solid #a3361d; border-left-width: 4px; border-radius: 12px; background: #fff; font-size: 15px; font-weight: 700; color: #0c2f37; }
+.jd-af .jd-af-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; }
+.jd-af .jd-af-label { display: block; margin-bottom: 6px; font-size: 15px; font-weight: 800; color: #0c2f37; }
+.jd-af .jd-af-code {
+  display: block; width: 11rem; min-height: 48px; padding: 0 14px; border: 1.5px solid #6b8288; border-radius: 13px;
+  background: #fff; color: #0c2f37; outline: none;
+  font-family: var(--font-mono), ui-monospace, monospace; font-size: 20px; font-weight: 800; letter-spacing: .3em; font-variant-numeric: tabular-nums;
+}
+.jd-af .jd-af-code:focus { border-color: #0c2f37; box-shadow: 0 0 0 3px rgba(21, 85, 97, .18); }
+
+/* ── The audit record (/dashboard/audit/[intentId]) ────────────────── */
+
+.jd-au .jd-au-id { margin: 0; font-family: var(--font-mono), ui-monospace, monospace; font-size: 14px; font-weight: 700; color: #1d3b42; overflow-wrap: anywhere; }
+.jd-au .jd-au-rows { display: grid; gap: 0 28px; margin: 0; }
+@media (min-width: 768px) { .jd-au .jd-au-rows { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.jd-au .jd-au-row { display: flex; gap: 12px; padding: 14px 0; border-top: 1px solid rgba(12, 47, 55, .1); min-width: 0; }
+.jd-au .jd-au-row svg { flex: none; margin-top: 2px; color: #09715a; }
+.jd-au .jd-au-row dt { font-size: 14px; font-weight: 700; color: #4a636a; }
+.jd-au .jd-au-row dd { margin: 2px 0 0; font-family: var(--font-mono), ui-monospace, monospace; font-size: 14px; font-weight: 700; line-height: 1.5; color: #0c2f37; word-break: break-all; }
+.jd-au .jd-au-h2 { margin: 0; font-size: 20px; font-weight: 900; letter-spacing: -.02em; color: #0c2f37; }
+.jd-au .jd-au-pre { margin: 0; overflow-x: auto; padding: 16px; border: 1.5px solid rgba(12, 47, 55, .14); border-radius: 14px; background: #f3f9f7; font-size: 13px; font-weight: 600; line-height: 1.55; color: #0c2f37; }
+.jd-au .jd-au-steps { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.jd-au .jd-au-step { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid rgba(12, 47, 55, .1); font-size: 15px; color: #0c2f37; }
+.jd-au .jd-au-step-n { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; border: 2px solid #0c2f37; background: #e3f5ef; color: #0c2f37; font-size: 13px; font-weight: 900; }
+.jd-au .jd-au-step-at { font-size: 14px; color: #4a636a; white-space: nowrap; }
+.jd-au .jd-au-result { display: flex; align-items: center; gap: 8px; margin: 0; padding: 12px 14px; border: 1.5px solid; border-left-width: 4px; border-radius: 12px; font-size: 15px; font-weight: 800; color: #0c2f37; }
+.jd-au .jd-au-result.is-ok { border-color: rgba(9, 113, 90, .55); background: #e3f5ef; }
+.jd-au .jd-au-result.is-bad { border-color: #a3361d; background: #fff; }
+.jd-au .jd-au-result.is-ok svg { color: #09715a; }
+.jd-au .jd-au-result.is-bad svg { color: #a3361d; }
+.jd-au .jd-au-links { display: flex; flex-wrap: wrap; gap: 10px 16px; }

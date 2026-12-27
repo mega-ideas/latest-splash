@@ -1,0 +1,295 @@
+/* ─────────────────────────────────────────────────────────────────────
+   Jade treasury page (handoff 19 Dec 2026, design/Dashboard-Treasury)
+
+   app/dashboard/treasury/page.tsx: the overview (the teal "In Treasury"
+   card, operating cash, positions, the product cards), the products list,
+   a product's page, the subscribe flow and the add and withdraw flows.
+   Shared primitives (.dash-block, .jd-wallet-card, .jd-pill, .jd-table,
+   .jd-stepper) come from styles/jade-dashboard.css; this sheet adds only
+   what Treasury needs. Scoped under .jd.
+
+   Contrast: words on the teal card are #fff, #c6e6e0 or #8df7dc, each at
+   4.5:1 or more over its glow; words on white use --jd-ink, --jd-sub or
+   --jd-mint-ink. Field edges are #6e878c (3.7:1 on white).
+
+   Inside Treasury the two lighter tokens are taken darker, so every word on
+   a white or pale container reads at 6:1 or more: --jd-sub #3d5a62 is 7.4:1
+   on white and 7.0:1 on #f1faf7; --jd-mint-ink #075d4a is 7.9:1 on white.
+   No green words sit on a green tint: pills and badges on mint take --jd-ink.
+   ───────────────────────────────────────────────────────────────────── */
+
+.jd .jd-tr { --jd-sub: #3d5a62; --jd-mint-ink: #075d4a; }
+.jd .jd-tr .jd-pill-ok { color: var(--jd-ink); }
+.jd .jd-tr .jd-pill-wait { color: #7a4f00; }
+.jd .jd-tr-note .jd-tr-linkbtn, .jd .jd-tr-empty .jd-tr-linkbtn { color: var(--jd-ink); }
+
+.jd .jd-tr [tabindex="-1"]:focus { outline: none; }
+.jd .jd-tr :focus-visible { outline: 3px solid var(--jd-teal); outline-offset: 2px; }
+.jd .jd-tr .jd-wallet-card :focus-visible, .jd .jd-tr .jd-tr-today-head :focus-visible { outline-color: #8df7dc; }
+
+/* ── Type ─────────────────────────────────────────────────────────── */
+
+.jd .jd-tr-h2 { margin: 0; color: var(--jd-ink); font-size: 26px; font-weight: 900; letter-spacing: -.03em; line-height: 1.15; }
+.jd .jd-tr-h2-sm { font-size: 20px; letter-spacing: -.02em; }
+.jd .jd-tr-h3 { margin: 0; color: var(--jd-ink); font-size: 17px; font-weight: 900; }
+.jd .jd-tr-lede { color: var(--jd-text); font-size: 16px; line-height: 1.6; }
+.jd .jd-tr-body { color: var(--jd-sub); font-size: 14px; line-height: 1.55; }
+.jd .jd-tr-label { display: block; color: var(--jd-ink); font-size: 14px; font-weight: 800; }
+.jd .jd-tr-mono { font-family: var(--font-mono), ui-monospace, monospace; font-weight: 700; font-variant-numeric: tabular-nums; }
+.jd .jd-tr-error { color: #a3361d; }
+
+.jd .jd-tr-kick { display: inline-flex; align-items: center; gap: 7px; margin: 0; color: var(--jd-mint-ink); font-size: 14px; font-weight: 800; }
+.jd .jd-tr-kick-light { color: #8df7dc; }
+
+.jd .jd-tr-amt { display: inline-flex; align-items: baseline; gap: 6px; margin: 0; color: var(--jd-ink); font-weight: 900; letter-spacing: -.035em; line-height: 1.1; }
+.jd .jd-tr-amt small { font-size: .6em; letter-spacing: -.02em; }
+.jd .jd-tr-unit { color: var(--jd-sub); font-size: 13px; font-weight: 800; letter-spacing: 0; }
+.jd .jd-tr-amt-xl { font-size: 34px; }
+.jd .jd-tr-amt-xl .jd-tr-unit { font-size: 14px; }
+.jd .jd-tr-amt-lg { font-size: 28px; }
+.jd .jd-tr-amt-md { font-size: 24px; }
+.jd .jd-tr-amt.jd-tr-amt-light { color: #fff; }
+.jd .jd-tr-unit.jd-tr-unit-light { color: #c6e6e0; }
+
+/* ── The teal "In Treasury" card ──────────────────────────────────── */
+
+.jd .jd-tr-hero { border-radius: 20px; }
+.jd .jd-tr-rows > div { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid rgba(255, 255, 255, .14); }
+.jd .jd-tr-rows dt { color: #c6e6e0; font-size: 14px; }
+.jd .jd-tr-rows dd { color: #fff; font-size: 14px; font-weight: 800; text-align: right; }
+.jd .jd-tr-hero-note { color: #c6e6e0; font-size: 14px; line-height: 1.5; }
+.jd .jd-tr-locked {
+  display: flex; gap: 10px; padding: 12px 14px; border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, .2); background: rgba(8, 36, 42, .4);
+  color: #fff; font-size: 14px; line-height: 1.5;
+}
+
+.jd .jd-tr-glass {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 46px; padding: 0 18px; border-radius: 13px;
+  border: 2px solid rgba(255, 255, 255, .6); background: rgba(255, 255, 255, .1);
+  color: #fff; font-size: 15px; font-weight: 800;
+  transition: background-color .15s ease;
+}
+.jd .jd-tr-glass:hover:not(:disabled) { background: rgba(255, 255, 255, .18); }
+.jd .jd-tr-glass:disabled { cursor: not-allowed; opacity: .55; }
+
+/* ── Buttons and links ────────────────────────────────────────────── */
+
+.jd .jd-tr-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; padding: 0 18px; border-radius: 13px; font-size: 15px; font-weight: 800; white-space: nowrap; }
+.jd .jd-tr .dash-btn:disabled { cursor: not-allowed; opacity: .5; transform: none; }
+
+.jd .jd-tr-back, .jd .jd-tr-linkbtn {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 44px;
+  padding: 0; border: 0; background: none;
+  /* Written out (Treasury's --jd-mint-ink), so it reads the same wherever the link sits: 7.9:1 on white, 5.9:1 even on the page canvas. */
+  color: #075d4a; font-size: 15px; font-weight: 800;
+}
+.jd .jd-tr-linkbtn { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1.5px; }
+.jd .jd-tr-back:hover, .jd .jd-tr-linkbtn:hover { color: var(--jd-ink); }
+.jd .jd-tr-linkbtn-sm { font-size: 14px; }
+.jd .jd-tr-linkbtn-light { color: #8df7dc; }
+
+/* The step guide's close button: 44px, quiet until hovered. */
+.jd .jd-tr-guide-x {
+  display: inline-grid; place-items: center; width: 44px; height: 44px; flex: none;
+  border: 1.5px solid var(--jd-line); border-radius: 12px; background: #fff; color: var(--jd-ink);
+}
+.jd .jd-tr-guide-x:hover { background: #f1faf7; border-color: var(--jd-ink); }
+.jd .jd-tr-linkbtn-light:hover { color: #fff; }
+
+.jd .jd-tr-actions {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+  margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--jd-line);
+}
+
+/* ── Notes, tiles and panels ──────────────────────────────────────── */
+
+.jd .jd-tr-note {
+  display: flex; align-items: flex-start; gap: 12px; padding: 14px 16px;
+  border: 1.5px solid #bfe3d9; border-radius: 16px; background: #f1faf7;
+}
+.jd .jd-tr-note-title { color: var(--jd-ink); font-size: 15px; font-weight: 900; }
+.jd .jd-tr-note-text { margin-top: 4px; color: var(--jd-text); font-size: 14px; line-height: 1.55; }
+
+.jd .jd-tr-tile {
+  display: grid; place-items: center; flex: none;
+  width: 46px; height: 46px; border-radius: 14px;
+  background: var(--jd-teal); color: #8df7dc;
+}
+.jd .jd-tr-tile-sm { width: 38px; height: 38px; border-radius: 12px; border: 2px solid var(--jd-ink); }
+.jd .jd-tr-tile-lg { width: 60px; height: 60px; border-radius: 16px; border: 2px solid var(--jd-ink); box-shadow: -4px 4px 0 var(--jd-shadow); }
+.jd .jd-tr-tile-mint { width: 40px; height: 40px; border-radius: 12px; background: var(--jd-mint-bg); color: var(--jd-mint-ink); }
+.jd .jd-tr-tile-quiet { background: #567f86; color: #fff; }
+
+.jd .jd-tr-warn, .jd .jd-tr-alert {
+  display: flex; align-items: flex-start; gap: 10px; margin-top: 16px; padding: 14px 16px;
+  border-radius: 16px; font-size: 14px; line-height: 1.55;
+}
+.jd .jd-tr-warn { border: 1.5px solid #ead39b; background: var(--jd-gold-bg); color: var(--jd-ink); }
+.jd .jd-tr-warn svg { color: #8a5a00; }
+.jd .jd-tr-alert { border: 1.5px solid #f1b8a6; background: #fde6df; color: #8f2f19; font-weight: 600; }
+
+.jd .jd-tr-empty { padding: 16px; border-radius: 12px; background: #f1faf7; color: var(--jd-sub); font-size: 14px; line-height: 1.5; }
+.jd .jd-tr-panel { padding: 18px; border: 1.5px solid var(--jd-line); border-radius: 16px; background: #fff; }
+
+.jd .jd-tr-wrap { white-space: normal; line-height: 1.35; align-items: baseline; }
+.jd .jd-tr-wrap::before { flex: none; transform: translateY(-1px); }
+
+/* ── Rows: label left, value right ────────────────────────────────── */
+
+.jd .jd-tr-kv-row { display: flex; justify-content: space-between; gap: 16px; padding: 12px 0; border-top: 1px solid rgba(12, 62, 72, .1); }
+.jd .jd-tr-kv-row dt { flex: none; max-width: 48%; color: var(--jd-sub); font-size: 14px; }
+.jd .jd-tr-kv-row dd { display: flex; min-width: 0; flex-direction: column; align-items: flex-end; gap: 2px; text-align: right; }
+.jd .jd-tr-kv-value { color: var(--jd-ink); font-size: 15px; font-weight: 700; }
+.jd .jd-tr-kv-sub { color: var(--jd-sub); font-size: 13px; }
+/* In a product card (about 230px wide) a right-aligned value wrapped to three lines:
+   there the label sits above its value, both left-aligned. */
+.jd .jd-tr-card .jd-tr-kv-row { flex-direction: column; gap: 2px; padding: 10px 0; }
+.jd .jd-tr-card .jd-tr-kv-row dt { max-width: none; }
+.jd .jd-tr-card .jd-tr-kv-row dd { align-items: flex-start; text-align: left; }
+.jd .jd-tr-boxed { padding: 0 16px; border: 1.5px solid var(--jd-line); border-radius: 16px; }
+.jd .jd-tr-boxed > .jd-tr-kv-row:first-child { border-top: 0; }
+
+/* ── Tables ───────────────────────────────────────────────────────── */
+
+.jd .jd-tr-table td { padding: 13px 16px; vertical-align: middle; }
+.jd .jd-tr-table th.jd-tr-num, .jd .jd-tr-table td.jd-tr-num { text-align: right; white-space: nowrap; }
+
+/* ── Product cards ────────────────────────────────────────────────── */
+
+.jd .jd-tr-card { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 20px; border-radius: 20px; }
+.jd .jd-tr-card-title { margin: 0; color: var(--jd-ink); font-size: 19px; font-weight: 900; letter-spacing: -.01em; }
+.jd .jd-tr-card-quiet { background-color: #f7fbfa; }
+.jd .jd-tr-card-quiet .jd-tr-card-title { color: #3d585e; }
+.jd .jd-tr-sub { display: inline-flex; align-items: center; gap: 6px; color: var(--jd-mint-ink); font-size: 13px; font-weight: 800; }
+.jd .jd-tr-stat { padding: 8px 12px; border: 1.5px solid var(--jd-line); border-radius: 12px; background: #f7fbfa; }
+.jd .jd-tr-stat span { display: block; color: var(--jd-sub); font-size: 13px; font-weight: 700; }
+.jd .jd-tr-stat b { display: block; margin-top: 2px; color: var(--jd-ink); font-size: 15px; font-weight: 800; }
+@media (min-width: 1024px) {
+  .jd .jd-tr-card-wide { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 32px; }
+  .jd .jd-tr-card-wide > :nth-child(-n + 3) { grid-column: 1; }
+  .jd .jd-tr-card-wide > :nth-child(n + 4) { grid-column: 2; }
+  .jd .jd-tr-card-wide > :first-child { grid-column: 1 / -1; }
+  .jd .jd-tr-card-wide > span.flex-1 { display: none; }
+}
+
+/* ── Amount field, chips, selects, checks ─────────────────────────── */
+
+.jd .jd-tr-amount {
+  display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 0 18px;
+  border: 2px solid #6e878c; border-radius: 14px; background: #fff;
+}
+.jd .jd-tr-amount:focus-within { border-color: var(--jd-ink); box-shadow: 0 0 0 4px rgba(18, 163, 131, .18); }
+.jd .jd-tr-amount.is-bad { border-color: #a3361d; }
+.jd .jd-tr-amount input {
+  flex: 1; min-width: 0; border: 0; background: transparent; outline: none;
+  color: var(--jd-ink); font-family: var(--font-mono), ui-monospace, monospace; font-size: 28px; font-weight: 800;
+}
+.jd .jd-tr-amount input::placeholder { color: var(--jd-sub); }
+.jd .jd-tr-amount-unit { color: var(--jd-ink); font-size: 15px; font-weight: 800; }
+
+.jd .jd-tr-chip {
+  display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px;
+  border: 1.5px solid #6e878c; border-radius: 999px; background: #fff;
+  color: var(--jd-ink); font-family: var(--font-mono), ui-monospace, monospace; font-size: 14px; font-weight: 700;
+}
+.jd .jd-tr-chip:hover { background: #f1faf7; }
+.jd .jd-tr-chip[aria-pressed="true"] { border-color: var(--jd-ink); background: var(--jd-mint-bg); }
+
+.jd .jd-tr-field {
+  display: block; width: 100%; min-height: 52px; padding: 0 14px;
+  border: 2px solid #6e878c; border-radius: 14px; background-color: #fff;
+  color: var(--jd-ink); font-size: 16px;
+}
+.jd .jd-tr-field:focus { border-color: var(--jd-ink); box-shadow: 0 0 0 4px rgba(18, 163, 131, .18); outline: none; }
+
+.jd .jd-tr-check {
+  display: flex; align-items: center; gap: 14px; min-height: 52px; padding: 12px 16px;
+  border: 1.5px solid var(--jd-line); border-radius: 14px; background: #fff;
+  color: var(--jd-text); font-size: 15px; cursor: pointer;
+}
+.jd .jd-tr-check:hover { background: #f1faf7; }
+.jd .jd-tr-check input { flex: none; width: 22px; height: 22px; accent-color: var(--jd-teal); cursor: pointer; }
+.jd .jd-tr-check.is-all { border: 2px solid var(--jd-ink); color: var(--jd-ink); font-weight: 800; }
+
+/* ── Product page: "USDY today", facts, how it works ──────────────── */
+
+.jd .jd-tr-today { overflow: hidden; border: 2px solid var(--jd-ink); border-radius: 18px; box-shadow: -4px 4px 0 var(--jd-shadow); }
+.jd .jd-tr-today-head, .jd .jd-tr-today-grid {
+  background: var(--jd-grain) 0 0 / 240px repeat, var(--jd-teal);
+  color: #fff;
+}
+.jd .jd-tr-today-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px; padding: 16px 18px 0; }
+.jd .jd-tr-today-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; padding: 14px 18px 18px; }
+.jd .jd-tr-today-grid > div { padding: 12px 14px; border: 1px solid rgba(255, 255, 255, .16); border-radius: 14px; background: rgba(8, 36, 42, .35); }
+.jd .jd-tr-today-grid span { display: block; color: #c6e6e0; font-size: 13px; }
+.jd .jd-tr-today-grid b { display: block; margin-top: 4px; color: #fff; font-family: var(--font-mono), ui-monospace, monospace; font-size: 22px; font-weight: 800; }
+.jd .jd-tr-today-grid .jd-tr-today-time { font-family: inherit; font-size: 15px; line-height: 1.35; }
+.jd .jd-tr-today-grid small { display: block; margin-top: 2px; color: #c6e6e0; font-size: 13px; }
+.jd .jd-tr-today-foot { display: flex; align-items: flex-start; gap: 12px; padding: 16px 18px; background: #fff; }
+
+.jd .jd-tr-fact { display: flex; align-items: flex-start; gap: 12px; padding: 14px 16px; border: 1.5px solid var(--jd-line); border-radius: 16px; background: #fff; }
+
+.jd .jd-tr-how { padding: 14px 16px; border: 1.5px solid #bfe3d9; border-radius: 16px; background: #f1faf7; }
+.jd .jd-tr-how-n { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--jd-teal-deep); color: #fff; font-size: 14px; font-weight: 800; }
+
+/* ── Projection chart ─────────────────────────────────────────────── */
+
+.jd .jd-tr-seg { display: inline-flex; padding: 3px; border: 1.5px solid var(--jd-line); border-radius: 12px; background: #f1faf7; }
+.jd .jd-tr-seg button { min-width: 52px; min-height: 44px; padding: 0 12px; border-radius: 9px; background: transparent; color: var(--jd-sub); font-size: 14px; font-weight: 800; }
+.jd .jd-tr-seg button[aria-pressed="true"] { background: #fff; color: var(--jd-ink); box-shadow: 0 1px 0 rgba(12, 47, 55, .25); }
+.jd .jd-tr-plot { border-radius: 10px; outline: none; }
+.jd .jd-tr-plot:focus-visible { box-shadow: 0 0 0 3px var(--jd-teal); }
+.jd .jd-tr-stop-top { stop-color: #5be6c4; stop-opacity: .4; }
+.jd .jd-tr-stop-bottom { stop-color: #5be6c4; stop-opacity: 0; }
+.jd .jd-tr-line { stroke: var(--jd-teal); }
+.jd .jd-tr-grid { stroke: rgba(12, 47, 55, .14); }
+.jd .jd-tr-cursor { stroke: rgba(12, 47, 55, .35); }
+.jd .jd-tr-dot { fill: var(--jd-teal); stroke: #fff; }
+.jd .jd-tr-axis {
+  position: absolute; transform: translateY(-50%); pointer-events: none;
+  padding: 0 4px; border-radius: 4px; background: rgba(255, 255, 255, .92);
+  color: var(--jd-sub); font-family: var(--font-mono), ui-monospace, monospace; font-size: 13px; font-weight: 700;
+}
+
+/* ── Check and approve: the teal head over the rows ───────────────── */
+
+.jd .jd-tr-sign { overflow: hidden; border: 2px solid var(--jd-ink); border-radius: 18px; background: #fff; box-shadow: -4px 4px 0 var(--jd-shadow); }
+.jd .jd-tr-sign-head {
+  display: flex; align-items: center; gap: 14px; padding: 14px 18px;
+  background: var(--jd-grain) 0 0 / 240px repeat, var(--jd-teal);
+  color: #fff;
+}
+.jd .jd-tr-sign-rows { padding: 0 18px; }
+.jd .jd-tr-sign-rows > .jd-tr-kv-row:first-child { border-top: 0; }
+
+/* ── Done ─────────────────────────────────────────────────────────── */
+
+.jd .jd-tr-done {
+  display: grid; place-items: center; width: 60px; height: 60px; border-radius: 14px;
+  border: 2px solid var(--jd-ink); background: #109b7b; color: #fff;
+  box-shadow: -4px 4px 0 var(--jd-shadow);
+}
+
+/* ── "Where your money sits" (components/compliance/MoneyPathPanel) ──
+   Shared with other surfaces, so its markup stays; inside Treasury it
+   takes the Jade card. */
+
+.jd .jd-tr-path > details { border: 2px solid var(--jd-ink); border-radius: 18px; box-shadow: -5px 5px 0 var(--jd-shadow); }
+.jd .jd-tr-path summary { min-height: 52px; padding: 12px 18px; background-color: var(--jd-mint-bg); }
+.jd .jd-tr-path summary span { color: var(--jd-ink); font-size: 15px; font-weight: 800; }
+.jd .jd-tr-path summary svg { color: var(--jd-mint-ink); }
+.jd .jd-tr-path ol li strong { color: var(--jd-ink); }
+.jd .jd-tr-path ol li span, .jd .jd-tr-path ol li p { color: var(--jd-sub); }
+.jd .jd-tr-path ol li > span:first-child { background-color: var(--jd-mint-bg); color: var(--jd-ink); }
+.jd .jd-tr-path ol li:last-child > span:first-child { background-color: var(--jd-teal); color: #fff; }
+.jd .jd-tr-path a { display: inline-flex; align-items: center; min-height: 44px; color: var(--jd-mint-ink); font-weight: 800; }
+
+@media (prefers-reduced-motion: reduce) {
+  .jd .jd-tr-glass { transition: none; }
+}
+
+/* The fund manager's account-reference field (components/treasury/FundReferralPanel). */
+.jd .jd-tr-input { border: 2px solid #6e878c; }
+.jd .jd-tr-input:focus { border-color: var(--jd-ink); box-shadow: 0 0 0 4px rgba(18, 163, 131, .18); outline: none; }

@@ -16,14 +16,14 @@ export default function AlertsCard({ alerts, owner }: { alerts: GovernanceBanner
   return (
     <Card id="upgrade-alerts" title="Upgrade alerts">
       {alerts.length === 0 ? (
-        <p className="flex items-start gap-2 text-[13px] leading-5 text-[#326273]">
+        <p className="flex items-start gap-2 text-[13px] leading-5 text-[var(--ink-body)]">
           <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[var(--ok)]" aria-hidden="true" />
           <span>{owner ? 'No change to the payment contract or its fees is waiting. Splashz gives every owner 24 hours’ notice before one takes effect.' : 'Upgrade alerts go to the business’s owners.'}</span>
         </p>
       ) : (
         <ul className="space-y-3">
           {alerts.map((a) => (
-            <li key={a.id} className="rounded-xl border border-[var(--warn)] bg-[var(--warn-bg)] p-3 text-[13px] leading-5 text-[#1F4452]">
+            <li key={a.id} className="rounded-xl border border-[var(--warn)] bg-[var(--warn-bg)] p-3 text-[13px] leading-5 text-[var(--ink-text)]">
               <p className="flex items-start gap-2 font-semibold"><ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-[var(--warn-ink)]" aria-hidden="true" /><span>{a.summary}</span></p>
               {a.detail ? (
                 <details className="mt-1 pl-6">

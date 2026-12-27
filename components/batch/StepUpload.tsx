@@ -2,7 +2,7 @@
 
 import { useRef, useState } from 'react';
 import Link from 'next/link';
-import { Download, FileSpreadsheet, Plus, Upload } from 'lucide-react';
+import { ChevronDown, Download, FileSpreadsheet, Plus, Upload, UsersRound } from 'lucide-react';
 
 import { SHEET_COPY } from '@/lib/agent/sheet-copy';
 import { BATCH_MAX_PAYMENTS, type SheetRow } from '@/lib/batch/sheet';
@@ -92,45 +92,50 @@ export default function StepUpload({ onRows }: { onRows: (rows: SheetRow[], note
   return (
     <div className="space-y-5">
       <div>
-        <h2 className="text-xl font-extrabold text-[#0c3e48]">Upload your sheet</h2>
-        <p className="mt-1 text-sm leading-6 text-[#326273]">Up to {BATCH_MAX_PAYMENTS} payments, all in USDC. Each row names a recipient you have saved, the amount, and a reference for your records.</p>
+        <h2 className="jb-h2">Which payments go in this batch?</h2>
+        <p className="mt-1.5 text-[16px] leading-6 text-[var(--jd-sub)]">Up to {BATCH_MAX_PAYMENTS} payments, all in USDC. Each row names a recipient you have saved, the amount, and a reference for your records.</p>
       </div>
 
-      <label className="relative flex min-h-[160px] cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-[#326273]/35 bg-white p-6 text-center transition-colors focus-within:border-[#0d6370] focus-within:ring-2 focus-within:ring-[#0d6370]/25 hover:border-[#0d6370]">
-        <Upload className="h-6 w-6 text-[#145d6a]" aria-hidden="true" />
-        <span className="text-[15px] font-bold text-[#0c3e48]">{busy ? 'Reading the file…' : 'Choose a CSV or Excel file'}</span>
-        <span className="text-[13px] text-[#326273]">Columns: recipient, amount, reference</span>
+      <label className="jb-drop relative flex min-h-[160px] cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl p-6 text-center transition-colors">
+        <span className="jb-drop-icon" aria-hidden="true"><Upload className="h-6 w-6" /></span>
+        <span className="mt-1 text-[17px] font-extrabold text-[var(--jd-ink)]">{busy ? 'Reading the file…' : 'Choose a CSV or Excel file'}</span>
+        <span className="text-[15px] text-[var(--jd-sub)]">Columns: recipient, amount, reference</span>
         <input ref={input} type="file" accept=".csv,.xlsx" className="absolute inset-0 h-full w-full cursor-pointer opacity-0" onChange={(e) => e.target.files?.[0] && void onFile(e.target.files[0])} aria-label="Choose a CSV or Excel file" />
       </label>
 
-      <div className="rounded-2xl border border-[#326273]/15 bg-white p-4">
-        <label htmlFor="batch-paste" className="text-[13px] font-semibold text-[#1F4452]">Or paste rows from a spreadsheet</label>
+      <div className="rounded-2xl border-[1.5px] border-[var(--jd-line)] bg-white p-4">
+        <label htmlFor="batch-paste" className="text-[15px] font-bold text-[var(--jd-ink)]">Or paste rows from a spreadsheet</label>
         <textarea
           id="batch-paste"
           value={pasted}
           onChange={(e) => setPasted(e.target.value)}
-          rows={4}
+          rows={3}
           spellCheck={false}
           placeholder={'recipient,amount,reference\nName of a saved recipient,1500.00,INV-1001'}
-          className="mt-1.5 w-full rounded-xl border border-[#326273]/25 bg-white p-3 font-mono text-[13px] leading-5 text-[#0c3e48] outline-none placeholder:text-[#326273] focus:border-[#0d6370] focus:ring-2 focus:ring-[#0d6370]/20"
+          className="mt-2 w-full rounded-xl border-[1.5px] border-[var(--jd-sub)] bg-white p-3 font-mono text-[14px] leading-5 text-[var(--jd-ink)] outline-none placeholder:text-[var(--jd-sub)] focus:border-[var(--jd-ink)] focus:ring-2 focus:ring-[var(--jd-teal)]/25"
         />
-        <div className="mt-2 flex flex-wrap gap-2">
+        <div className="mt-3 flex flex-wrap gap-3">
           <QuietButton type="button" onClick={() => void readPasted()} disabled={busy}><FileSpreadsheet className="h-4 w-4" aria-hidden="true" />Use these rows</QuietButton>
           <QuietButton type="button" onClick={() => onRows([{ line: 1, recipient: '', amount: '', reference: '' }], [])}><Plus className="h-4 w-4" aria-hidden="true" />Start with one blank row</QuietButton>
           <QuietButton type="button" onClick={downloadSample}><Download className="h-4 w-4" aria-hidden="true" />Download a sample sheet</QuietButton>
         </div>
       </div>
 
-      {error ? <p role="alert" className="text-sm font-medium text-[var(--error)]">{error}</p> : null}
+      {error ? <p role="alert" className="text-[15px] font-semibold text-[var(--error)]">{error}</p> : null}
 
-      <div className="rounded-xl bg-[#F6F0ED] p-4 text-sm leading-6 text-[#1F4452]">
-        <p className="font-bold text-[#0c3e48]">Who can be in a batch</p>
-        <ul className="mt-1 list-disc space-y-1 pl-5">
-          <li>A recipient you saved and Splashz has screened: a wallet your supplier holds, or a business on Splashz by its registered name.</li>
-          <li>Not a bank account, an exchange account, or USDC on another chain. Those are paid one at a time from <Link href="/dashboard/transfer" className="font-semibold text-[#0d6370] underline underline-offset-2">Transfer</Link>.</li>
-          <li>Someone new? Save them first in <Link href="/dashboard/recipients" className="font-semibold text-[#0d6370] underline underline-offset-2">Recipients</Link>.</li>
+      <details className="jb-fold rounded-2xl border-[1.5px] border-[var(--jd-line)] bg-[var(--jd-mint-bg)]">
+        <summary className="flex min-h-12 cursor-pointer items-center gap-3 rounded-2xl px-4 py-2 text-[15px] font-extrabold text-[var(--jd-ink)]">
+          <UsersRound className="h-5 w-5 shrink-0" aria-hidden="true" />
+          <span className="min-w-0 flex-1">Who can be in a batch</span>
+          <ChevronDown className="jb-fold-chev h-5 w-5 shrink-0" aria-hidden="true" />
+        </summary>
+        <ul className="list-disc space-y-1.5 px-4 pb-4 pl-9 text-[15px] leading-6 text-[var(--jd-text)]">
+          <li>A recipient you saved and Splashz has screened: a wallet your supplier holds, or a business on Splashz by its registered name. These go in one transaction.</li>
+          <li>An exchange account, or a bank account once bank payouts open (Q1 2027): each is paid on its own when the batch starts, with the same checks as in <Link href="/dashboard/transfer" className="font-bold text-[var(--jd-ink)] underline underline-offset-2">Payments</Link>.</li>
+          <li>USDC on another chain is shown in the review but cannot be paid yet, in a batch or one at a time.</li>
+          <li>Someone new? Save them first in <Link href="/dashboard/recipients" className="font-bold text-[var(--jd-ink)] underline underline-offset-2">Recipients</Link>.</li>
         </ul>
-      </div>
+      </details>
     </div>
   );
 }

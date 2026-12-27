@@ -45,7 +45,7 @@ export default function LoginPage() {
       setAuthorizing(true);
       // Linked to one request's Approve screen: back to it. Only that shape; anything else is Home.
       const returnTo = safeApproveReturn(new URLSearchParams(window.location.search).get('next'));
-      router.push(returnTo ?? '/dashboard');
+      router.push(returnTo ?? '/welcome');
       router.refresh();
     } catch (reason) {
       const message = reason instanceof Error ? reason.message : 'Unable to sign in. Check your credentials and try again.';
@@ -62,11 +62,9 @@ export default function LoginPage() {
     <IsometricAuthShell
       eyebrow="Business workspace"
       title="Welcome back."
-      description="Sign in to operate payouts, treasury, invoices, and audit records."
-      art="/isometric/payment-intent.svg"
-      artAlt="Isometric atomic payment intent"
-      visualTitle="Settlement without limbo"
-      visualCopy="Every payment completes or returns safely."
+      description="Sign in to pay, get paid and see every record."
+      story="signin"
+      art="machine"
     >
       <form onSubmit={onSubmit} className="iso-auth-form">
         <label className="iso-auth-field" htmlFor="login-email">
@@ -95,7 +93,7 @@ export default function LoginPage() {
               required
               minLength={6}
               autoComplete="current-password"
-              placeholder="Enter your password"
+              placeholder="Your password"
               value={password}
               onChange={(event) => setPassword(event.target.value)}
             />
@@ -113,7 +111,7 @@ export default function LoginPage() {
         <div className="iso-auth-options">
           <label>
             <input type="checkbox" checked={remember} onChange={(event) => setRemember(event.target.checked)} />
-            Trust this device for 30 days
+            Stay up to 30 days. Signs out after 15 idle minutes.
           </label>
           <Link href="/forgot-password">Forgot password?</Link>
         </div>

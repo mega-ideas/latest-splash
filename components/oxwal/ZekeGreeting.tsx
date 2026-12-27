@@ -33,25 +33,23 @@ export default function ZekeGreeting({
   onNavigate?: () => void;
   disabled?: boolean;
 }) {
-  const chipClass =
-    'inline-flex min-h-10 items-center gap-1 rounded-[var(--r-pill)] border border-[#0d6370]/30 bg-white px-3.5 text-[13px] font-semibold text-[#0c3e48] transition hover:border-[#0d6370] hover:bg-[var(--zeke-tint)] disabled:cursor-not-allowed disabled:opacity-50 focus-ring';
-
   return (
-    <div className="flex gap-2">
-      <BotAvatar size={24} />
-      <div className="max-w-[92%] rounded-[14px] rounded-tl-sm bg-[var(--zeke-bubble)] px-3.5 py-3">
-        <p className="text-sm font-medium leading-6 text-[#0c3e48]">{text}</p>
+    <div className="fz-turn">
+      <BotAvatar size={28} />
+      {/* Jade, styles/jade-floating-zeke.css: ink on the grey-mint bubble (13.6:1), chips ink on white. */}
+      <div className="fz-bubble">
+        <p>{text}</p>
         {chips.length > 0 && (
-          <ul className="mt-2.5 flex flex-wrap gap-2" aria-label="Suggestions">
+          <ul className="fz-chips" aria-label="Suggestions">
             {chips.map((chip) => (
               <li key={chip.label}>
                 {chip.href ? (
-                  <Link href={chip.href} onClick={onNavigate} className={chipClass}>
+                  <Link href={chip.href} onClick={onNavigate} className="fz-chip">
                     {chip.label}
-                    <ArrowUpRight className="h-3.5 w-3.5 text-[#0d6370]" aria-hidden="true" />
+                    <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
                   </Link>
                 ) : (
-                  <button type="button" disabled={disabled} onClick={() => onAsk(chip.prompt ?? chip.label)} className={chipClass}>
+                  <button type="button" disabled={disabled} onClick={() => onAsk(chip.prompt ?? chip.label)} className="fz-chip">
                     {chip.label}
                   </button>
                 )}
