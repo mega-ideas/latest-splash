@@ -112,6 +112,14 @@ test('sent this month counts settled USDC payments settled this calendar month (
   assert.equal(summary.sentThisMonth.notCounted, 1);
   assert.equal(summary.sentThisMonth.unreadable, 0);
   assert.equal(summary.sentThisMonth.since, '2026-10-01T00:00:00.000Z');
+
+  // The bars under the figure: one per UTC day from the 1st to today, adding up to the total.
+  const daily = summary.sentThisMonth.daily;
+  assert.equal(daily.length, 25, 'the 1st to the 25th');
+  assert.equal(daily.reduce((sum, day) => sum + BigInt(day), 0n).toString(), summary.sentThisMonth.usdcMinor);
+  assert.equal(daily[19], '5250500000', 'the 20th: both settled transfers');
+  assert.equal(daily[21], '1200000000', 'the 22nd: the confirmed wallet payment');
+  assert.equal(daily[24], '0');
 });
 
 test('a transfer counts in the month it settled, not the month it was created', async () => {
@@ -254,11 +262,11 @@ test('recent payments merge bank payouts and wallet payments, newest first, with
   assert.deepEqual(
     summary.recent.map((r) => [r.id, r.recipient, r.type, r.amount, r.status]),
     [
-      ['out_new', '0x7a2b…c41e', 'Wallet', '1,200.00 USDC', 'settled'],
+      ['out_new', '0x7a2b…c41e', 'Wallet on Sui', '1,200.00 USDC', 'settled'],
       ['ti_ph', 'Luzon Components Inc.', 'Bank · PH', 'PHP 287,000.00', 'settled'],
       ['ti_id', 'PT Sinar Jaya Abadi', 'Bank · ID', 'IDR 81,450,000', 'on_the_way'],
-      ['out_sent', 'Kedai Teknik', 'Wallet', '1,200.00 USDC', 'on_the_way'],
-      ['out_failed', 'Kedai Teknik', 'Wallet', '1,200.00 USDC', 'failed'],
+      ['out_sent', 'Kedai Teknik', 'Wallet on Sui', '1,200.00 USDC', 'on_the_way'],
+      ['out_failed', 'Kedai Teknik', 'Wallet on Sui', '1,200.00 USDC', 'failed'],
       ['ti_bad', 'Luzon Components Inc.', 'Bank · PH', 'PHP 287,000.00', 'failed'],
     ],
   );
@@ -324,7 +332,7 @@ test('the wallet card reads every answer the Phase 2 business wallet route gives
   // GET /api/wallet/business on v2/phase2-backend (app/api/wallet/business/
   // route.ts, lib/server/wallet-route.ts, lib/server/wallet-deps.ts):
   //   200 { wallet, pendingWallet }   the BusinessAccount as read from chain
-  //   409  this business has no on-chain account yet
+  //   409  this business has not opened its account on Sui yet
   //   503  DATABASE_URL, the v2 network gate or the v2 object ids are missing
   //   403  no membership, or the session and authority orgs differ
   //   502  the chain could not be read
@@ -334,7 +342,7 @@ test('the wallet card reads every answer the Phase 2 business wallet route gives
   assert.deepEqual(businessWalletFrom(200, { wallet: addr, pendingWallet: null }), { kind: 'address', address: addr });
   assert.deepEqual(businessWalletFrom(200, { wallet: null, pendingWallet: null }), { kind: 'none' });
   assert.deepEqual(businessWalletFrom(200, { wallet: null, pendingWallet: pending }), { kind: 'pending' });
-  assert.deepEqual(businessWalletFrom(409, { error: 'this business has no on-chain account yet, so it cannot have a business wallet' }), { kind: 'none' });
+  assert.deepEqual(businessWalletFrom(409, { error: 'this business has not opened its account on Sui yet, so it cannot have a business wallet; an owner opens it on the Wallet page' }), { kind: 'none' });
   assert.deepEqual(businessWalletFrom(503, { error: 'the business wallet needs the database, and DATABASE_URL is not set' }), { kind: 'off' });
   // No route at all (a build without Phase 2) is the same: nothing to retry.
   assert.deepEqual(businessWalletFrom(404, null), { kind: 'off' });

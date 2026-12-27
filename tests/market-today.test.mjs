@@ -27,7 +27,7 @@ function deps(over = {}) {
 
 test('live readings carry a value, a source and a time', async () => {
   clearMarketCache();
-  const m = await marketToday(deps());
+  const m = await marketToday(deps(), true);
   const by = Object.fromEntries(m.items.map((i) => [i.id, i]));
   assert.equal(by['usdc-peg'].value, '0.9999');
   assert.equal(by['usdc-peg'].tone, 'good');
@@ -46,7 +46,7 @@ test('nothing read means no number, never a default', async () => {
     peg: async () => ({ pegged: false, primary: 'none', deepbook: null }),
     usdy: async () => { throw new Error('node down'); },
     fx: async () => ({ rate: null, sandbox: false }),
-  }));
+  }), true);
   for (const item of m.items) {
     assert.equal(item.state, 'unavailable', item.id);
     assert.equal(item.value, null, item.id);
@@ -60,7 +60,7 @@ test('a sandbox rate, a mock peg and a hand-set USDY price are not shown', async
     peg: async () => ({ ...PEG, deepbook: { ...PEG.deepbook, source: 'mock' } }),
     usdy: async () => ({ ...NAV, source: 'env:USDY_REDEMPTION_USD' }),
     fx: async () => ({ rate: '56.5', sandbox: true }),
-  }));
+  }), true);
   assert.ok(m.items.every((i) => i.value === null), JSON.stringify(m.items));
 });
 
@@ -69,7 +69,24 @@ test('the live wiring never lets a sandbox partner quote reach Home', () => {
   assert.match(src, /sandboxAllowed: false/);
 });
 
+test('Home shows Market today first, Treasury next, Recent payments under it', () => {
+  const page = readFileSync('app/dashboard/page.tsx', 'utf8');
+  const main = page.slice(page.indexOf('className="jd-home-main"'));
+  const market = main.indexOf('<MarketToday');
+  const treasury = main.indexOf('<TreasurySummary');
+  const recent = main.indexOf('aria-labelledby="home-recent"');
+  assert.ok(market > 0 && market < treasury && treasury < recent, { market, treasury, recent });
+});
+
 test('the market route is for signed-in customers', () => {
   const route = readFileSync('app/api/market/today/route.ts', 'utf8');
   assert.match(route, /requireCustomerRequest/);
+});
+
+test('Home shows no peso or rupiah rate while Splashz starts with stablecoins', async () => {
+  clearMarketCache();
+  let asked = 0;
+  const m = await marketToday(deps({ fx: async () => { asked += 1; return { rate: '57', sandbox: false }; } }));
+  assert.deepEqual(m.items.map((i) => i.id), ['usdc-peg', 'usdy']);
+  assert.equal(asked, 0, 'and no partner is asked for one');
 });

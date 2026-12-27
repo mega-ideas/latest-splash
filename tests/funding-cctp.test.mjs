@@ -9,6 +9,7 @@ import test from 'node:test';
 
 import { normalizeStructTag, normalizeSuiAddress, toBase58 } from '@mysten/sui/utils';
 
+import { savedWallet } from './helpers/saved-wallet.mjs';
 import { migratedDb } from './helpers/store-db.mjs';
 import { kytProviderFromEnv } from '../lib/compliance/kyt.ts';
 import { EVM_BURN_CHAINS, TOKEN_MESSENGER_V2 } from '../lib/funding/cctp-evm-burn.ts';
@@ -23,6 +24,9 @@ const WALLET = normalizeSuiAddress('0xf92ad8000869040935d2ed312845006127adc1b010
 const open = { ...real, message: `${real.message.slice(0, 2 + 108 * 2)}${'0'.repeat(64)}${real.message.slice(2 + 140 * 2)}` };
 const HASH = `0x${'ab'.repeat(32)}`;
 const USDC = normalizeStructTag(SUI_CCTP_MAINNET.usdcType);
+/** The wallet that made the real burn, and a Solana one: each business saved and proved its own. */
+const BURNER = '0xc1062b7c5dc8e4b1df9f200fe360cdc0ed6e7741';
+const SOLANA_WALLET = toBase58(new Uint8Array(32).fill(9));
 const T0 = new Date('2026-12-19T08:00:00Z');
 
 async function world() {
@@ -35,12 +39,15 @@ async function world() {
     bookReader: async () => ({ pair: 'USDT_USDC', bid: parseRate('0.9998'), ask: parseRate('1.0002'), mid: parseRate('1'), deviationBps: 0n, source: 'deepbook', asOf: T0.toISOString() }),
   });
   const cctp = (orgId, messages) => ({ db, orgId, network: 'mainnet', now: () => T0, iris: { messagesForBurn: async (domain, hash) => (typeof messages === 'function' ? messages(domain, hash) : messages) } });
+  const saved = {};
+  for (const orgId of ['acme', 'northwind']) saved[orgId] = { EVM: (await savedWallet(db, { orgId, chain: 'EVM', address: BURNER })).id, SOLANA: (await savedWallet(db, { orgId, chain: 'SOLANA', address: SOLANA_WALLET })).id };
   const topUp = async (over = {}) => {
-    const made = await createFundingIntent(deps(over.orgId), { channel: 'cctp', amount: '119.5', sourceChain: 'BASE', speed: 'FAST', userId: 'u', clientKey: over.key ?? 'k-cctp-in-01', ...over });
+    const sourceId = saved[over.orgId ?? 'acme'][over.sourceChain === 'SOLANA' ? 'SOLANA' : 'EVM'];
+    const made = await createFundingIntent(deps(over.orgId), { channel: 'cctp', amount: '119.5', sourceChain: 'BASE', speed: 'FAST', userId: 'u', clientKey: over.key ?? 'k-cctp-in-01', sourceId, ...over });
     assert.equal(made.ok, true, JSON.stringify(made));
     return made.intent;
   };
-  return { db, deps, cctp, topUp };
+  return { db, deps, cctp, topUp, saved };
 }
 
 test('the quote carries the two transactions the business signs on the source chain', async () => {

@@ -15,6 +15,7 @@ import { secp256k1 } from '@noble/curves/secp256k1.js';
 import { keccak_256 } from '@noble/hashes/sha3.js';
 import { normalizeStructTag, normalizeSuiAddress } from '@mysten/sui/utils';
 
+import { savedWallet } from './helpers/saved-wallet.mjs';
 import { migratedDb } from './helpers/store-db.mjs';
 import { kytProviderFromEnv } from '../lib/compliance/kyt.ts';
 import { SUI_CCTP_MAINNET } from '../lib/funding/cctp-sui-mint.ts';
@@ -83,6 +84,8 @@ async function world({ origin } = {}) {
     nearRoute: route,
     originReader: origin,
   };
+  // The wallet unconverted money goes back to is one the business saved and proved first.
+  await savedWallet(db, { chain: 'TRON', address: DRY_TRON.quoteRequest.refundTo });
   const ask = { channel: 'swap', route: 'near_intents', sourceChain: 'TRON', fromToken: 'USDT', amountIn: '1000000000', refundTo: DRY_TRON.quoteRequest.refundTo };
   const q = await quoteFunding(deps, ask);
   assert.equal(q.ok, true, JSON.stringify(q));
@@ -242,8 +245,8 @@ test('the origin is not final yet: held first, released when the chain confirms 
   assert.equal(first.origin.state, 'pending');
   let [deposit] = await w.deposits();
   assert.equal(deposit.status, 'held');
-  // Nobody's yet: the payer is not known, so it is no source's money either.
-  assert.deepEqual(deposit.holdReasons, ['source_unknown', 'origin_unconfirmed']);
+  // Nobody's yet: the top-up names its saved wallet, but who paid is not known, so it clears nothing.
+  assert.deepEqual(deposit.holdReasons, ['origin_unconfirmed']);
   assert.equal(await w.stage(), 'checking');
   // Tron finalises it.
   receipt = receiptPaying(payer.tron);

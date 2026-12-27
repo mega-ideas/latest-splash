@@ -147,10 +147,11 @@ test('publishedFeeSchedule and GET /api/fees/schedule carry whether the fees are
   const { publishedFeeSchedule } = await import('../lib/fees/fee-config.ts');
   const launch = await publishedFeeSchedule({ SUI_NETWORK: 'testnet' });
   assert.equal(launch.source, 'launch-schedule');
+  assert.deepEqual(launch.schedule, PLANNED_SCHEDULE, 'a missing setting shows our prices, never the contract\'s older ones');
   // The public pages never show the contract's default: a missing setting shows the approved prices.
   const { publicPrices } = await import('../lib/fees/fee-config.ts');
   assert.deepEqual(await publicPrices({ SUI_NETWORK: 'testnet' }), { schedule: PLANNED_SCHEDULE, feesOn: true });
-  assert.equal(launch.feesOn, true, 'off mainnet with no FeeConfig, as a testnet quote charges the launch schedule');
+  assert.equal(launch.feesOn, true, 'off mainnet with no FeeConfig, as a testnet quote charges the same list');
 });
 
 test('the published-fees hook keeps whether the fees are on, and takes no answer without it', async () => {

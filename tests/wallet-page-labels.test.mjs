@@ -69,7 +69,7 @@ test('a withdrawal reads as where it is, and a returned one says the USDC came b
 });
 
 test('every kind of signing request has a title a person understands', () => {
-  for (const purpose of ['nominate_wallet', 'register_wallet', 'rotate_wallet', 'confirm_wallet_rotation', 'cancel_wallet_rotation', 'wallet_membership', 'wallet_payment', 'migration_transfer', 'rotation_transfer', 'spend_policy', 'spend_rule', 'spend_approval', 'withdrawal', 'partner_test_deposit', 'partner_payout', 'subscription']) {
+  for (const purpose of ['nominate_wallet', 'register_wallet', 'rotate_wallet', 'confirm_wallet_rotation', 'cancel_wallet_rotation', 'wallet_membership', 'freeze_account', 'unfreeze_account', 'wallet_payment', 'migration_transfer', 'rotation_transfer', 'spend_policy', 'spend_rule', 'spend_approval', 'withdrawal', 'partner_test_deposit', 'partner_payout', 'subscription']) {
     const t = requestTitle(purpose);
     assert.ok(t.length > 8 && !/_/.test(t), `${purpose}: ${t}`);
   }

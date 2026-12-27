@@ -223,16 +223,25 @@ const settingsFiles = () => {
   return readdirSync(dir).filter((f) => /\.tsx?$/.test(f)).map((f) => [`components/settings/${f}`, read(`components/settings/${f}`)]);
 };
 
-test('Settings is one page of sections an owner can reach by name: team, rules, signers, funding sources, approvals, alerts, controls and how Splashz operates', () => {
+test('Settings is one card of tabs (the 19 Dec handoff): team and roles, spending rules, limits, security, notifications and Zeke, and the old anchors still open the tab that holds them', () => {
   assert.ok(existsSync(new URL('../components/settings/SettingsPage.tsx', import.meta.url)));
   const page = read('components/settings/SettingsPage.tsx');
-  for (const part of ['TeamCard', 'PolicyCard', 'RulesSection', 'SignersCard', 'FundingSources', 'ApprovalChannelCard', 'AlertsCard', 'OperatingControls', 'AboutCard']) assert.match(page, new RegExp(`<${part}\\b`), part);
-  for (const id of ['team', 'rules', 'signers', 'funding', 'approvals', 'alerts', 'controls', 'about']) {
-    assert.match(page, new RegExp(`\\{ id: '${id}', label:`), `a link to #${id}`);
-    assert.match(page + read('components/settings/TeamCard.tsx') + read('components/settings/RulesSection.tsx') + read('components/settings/OperatingControls.tsx') + read('components/settings/AboutCard.tsx') + read('components/wallet/SignersCard.tsx'), new RegExp(`id="${id}"`), `a section with id ${id}`);
+  for (const part of ['TeamCard', 'PolicyCard', 'RulesSection', 'SignersCard', 'FundingSources', 'ApprovalChannelCard', 'ApprovalsInbox', 'AlertsCard', 'OperatingControls', 'LimitsCard']) assert.match(page, new RegExp(`<${part}\\b`), part);
+  // The How Splash operates card was not in the handoff and drove nothing: it is gone.
+  assert.doesNotMatch(page, /AboutCard/);
+  assert.ok(!existsSync(new URL('../components/settings/AboutCard.tsx', import.meta.url)));
+  for (const [id, label] of [['team', 'Team and roles'], ['rules', 'Spending rules'], ['limits', 'Limits'], ['security', 'Security'], ['notifications', 'Notifications'], ['zeke', 'Zeke']]) {
+    assert.ok(page.includes(`{ id: '${id}', label: '${label}' }`), `a tab for ${label}`);
   }
-  assert.match(page, /href=\{`#\$\{s\.id\}`\}/);
-  assert.match(page, /aria-label="Settings sections"/);
+  // Links elsewhere name the old anchors (#rules, #add-person, #limits ...); each opens the tab that holds it.
+  for (const anchor of ['rules', 'add-person', 'limits', 'controls', 'signers', 'approvals', 'alerts', 'funding', 'policy']) {
+    assert.match(page, new RegExp(`^\\s+'?${anchor}'?: '[a-z]+',$`, 'm'), anchor);
+  }
+  assert.match(page, /hashchange/);
+  assert.match(page, /role="tablist" aria-label="Settings sections"/);
+  assert.match(page, /role="tab"/);
+  assert.match(page, /aria-selected=\{tab === t\.id\}/);
+  assert.match(page, /role="tabpanel"/);
   const route = read('app/dashboard/settings/page.tsx');
   assert.match(route, /<SettingsPage\b/);
   assert.match(route, /readGovernanceBannerForSession/);
@@ -294,7 +303,7 @@ test('every call is to the signed-in person’s own business, and none names a b
   // A load that waits for the wallet is `useLoad(manage ? '/api/...' : null, ...)`: those addresses are read too.
   urls.push(...[...joined.matchAll(/\?\s*['"`](\/api\/[^'"`]+)['"`]\s*:\s*null/g)].map((m) => m[1]));
   assert.ok(urls.length >= 10, `found ${urls.length}`);
-  for (const url of urls) assert.match(url, /^\/api\/(wallet|settings|approvals|billing|team|limits)\b|^\/api\/recipients$/, url);
+  for (const url of urls) assert.match(url, /^\/api\/(wallet|settings|approvals|billing|team|limits)\b|^\/api\/(recipients|business-name)$/, url);
   assert.doesNotMatch(joined, /orgId|accountId|businessWallet|\?(org|orgId|account|wallet)=/);
 });
 

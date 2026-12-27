@@ -299,8 +299,10 @@ test('the page has a Failed filter between In progress and Not paid, each with i
   assert.deepEqual(labels, [['all', 'All'], ['paid', 'Paid'], ['in_progress', 'In progress'], ['failed', 'Failed'], ['not_paid', 'Not paid']]);
   assert.match(src, /failed: summary\.failed/);
   assert.match(src, /not_paid: summary\.notPaid/);
-  assert.match(src, /label="Failed" value=\{String\(summary\.failed\)\} valueClassName=\{tones\.failed\}/);
-  assert.match(src, /label="Not paid" value=\{String\(summary\.notPaid\)\} valueClassName=\{tones\.notPaid\}/);
+  // Each filter shows its own count, coloured as an alarm only when there is something to look at.
+  assert.match(src, /<span className=\{`jd-hx-count \$\{countTone\[f\.id\]\}`\}>\{counts\[f\.id\]\}<\/span>/);
+  assert.match(src, /failed: tones\.failed/);
+  assert.match(src, /not_paid: tones\.notPaid/);
 });
 
 test('a failed row shows what happened and what to do next, in words, not by colour alone', () => {
@@ -316,7 +318,7 @@ test('the failed-refresh sentence sits above the list, in a live region that is 
   const src = page();
   const region = src.indexOf('role="status"');
   const list = src.indexOf('aria-label="Receipts and records"');
-  const stats = src.indexOf('<DashStat label="Sent this month"');
+  const stats = src.indexOf('aria-label="Show"');
   assert.ok(stats > -1 && region > stats && list > region, 'counts, then the sentence, then the list');
   // A live region is announced when its content changes; one created together with its content is often not.
   assert.doesNotMatch(src.slice(region - 80, region), /failed \?|&&|\? \(/, 'the region is not created by the failure it announces');

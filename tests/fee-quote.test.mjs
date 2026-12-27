@@ -300,14 +300,13 @@ test('the quote engine prices a local-currency payout as a BANK_PAYOUT, with the
   const quote = await withEnv({ SPLASH_FEE_CONFIG_ID: undefined, SUI_NETWORK: 'testnet', PDAX_API_KEY: undefined }, () =>
     calculateQuote(100_000, undefined, 'PHP', 'STANDARD', { destination: { type: 'bank' } }),
   );
-  // US$1,000.00 is 1,000 USDC of principal: the 1,000 to 10,000 tier, 0.20%.
+  // US$1,000.00 is 1,000 USDC of principal. A bank payout is 0.25% at every size (Sky, 26 Dec 2026).
   assert.equal(quote.principalMinor, '1000000000');
   assert.equal(quote.splashFee.kind, FEE_KIND.BANK_PAYOUT);
-  assert.equal(quote.splashFee.tierLabel, '1,000 to under 10,000 USDC');
-  assert.equal(quote.splashFee.bps, '20');
-  assert.equal(quote.splashFee.minor, '2000000');
-  assert.equal(quote.totalDebitMinor, '1002000000');
-  assert.equal(quote.maxFeeMinor, '2000000');
+  assert.equal(quote.splashFee.bps, '25');
+  assert.equal(quote.splashFee.minor, '2500000');
+  assert.equal(quote.totalDebitMinor, '1002500000');
+  assert.equal(quote.maxFeeMinor, '2500000');
   assert.equal(quote.scheduleSource, 'launch-schedule');
   assert.ok(quote.partnerFee, 'a partner fee line');
   assert.match(quote.partnerFee.source, /payout partner/i);

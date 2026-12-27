@@ -33,6 +33,7 @@ import { eq } from 'drizzle-orm';
 import { Ed25519Keypair } from '@mysten/sui/keypairs/ed25519';
 import { fromBase58, normalizeStructTag, normalizeSuiAddress, toBase58, toBase64, toHex } from '@mysten/sui/utils';
 
+import { savedWallet } from './helpers/saved-wallet.mjs';
 import { migratedDb } from './helpers/store-db.mjs';
 import { softPasskey } from './fixtures/soft-passkey.mjs';
 import * as schema from '../lib/db/schema.ts';
@@ -341,27 +342,37 @@ test('no sandbox webhook without a configured secret and the sandbox flag; the p
 
 test('a dust or held deposit does not make a top-up arrived; cleared USDC that covers it does', async () => {
   const w = await world();
-  const intent = await createFundingIntent(w.deps('acme'), { channel: 'wallet', amount: '10000', userId: 'u', clientKey: 'k-dust-00001', purpose: 'transfer_top_up', transferRef: 'tr_dust_01' });
-  assert.equal(intent.ok, true, JSON.stringify(intent));
-  await recordDeposit(w.deps('acme'), { digest: w.deliver({ sender: beefAddr(), amount: 1n }), intentId: intent.intent.id });
-  let now = (await getFundingIntent(w.deps('acme'), intent.intent.id)).intent;
-  assert.equal(now.status, 'arriving', JSON.stringify(now));
-  assert.equal(now.progress.clearedMinor, '0');
-  assert.equal(now.progress.heldMinor, '1');
-
+  const ask = { channel: 'wallet', amount: '10000', userId: 'u', clientKey: 'k-dust-00001', purpose: 'transfer_top_up', transferRef: 'tr_dust_01' };
+  // A top-up from a wallet begins with a saved one (0106).
+  assert.equal((await createFundingIntent(w.deps('acme'), ask)).code, 'saved_wallet_required');
   const kp = new Ed25519Keypair();
   const sui = kp.getPublicKey().toSuiAddress();
   const added = await addFundingSource(w.deps('acme'), 'u-owner', { kind: 'wallet', chain: 'SUI', address: sui });
   const ch = await walletSourceChallenge(w.deps('acme'), added.source.id);
   const { signature } = await kp.signPersonalMessage(new TextEncoder().encode(ch.challenge.message));
   await verifyWalletSource(w.deps('acme'), { userId: 'u-owner', sourceId: added.source.id, challengeId: ch.challenge.id, signature });
+  const intent = await createFundingIntent(w.deps('acme'), { ...ask, sourceId: added.source.id });
+  assert.equal(intent.ok, true, JSON.stringify(intent));
+
+  // Dust from a wallet nobody saved, reported against that top-up: not this top-up's money. It is kept on its own, held.
+  const stray = w.deliver({ sender: beefAddr(), amount: 1n });
+  assert.equal((await recordDeposit(w.deps('acme'), { digest: stray, intentId: intent.intent.id })).code, 'not_from_named_source');
+  const [kept] = await listWalletDeposits(w.deps('acme'));
+  assert.deepEqual([kept.txDigest ?? kept.digest, kept.status, kept.intentId ?? null], [stray, 'held', null]);
+  // Dust from the saved wallet itself covers nothing either.
+  await recordDeposit(w.deps('acme'), { digest: w.deliver({ sender: sui, amount: 1n }), intentId: intent.intent.id });
+  let now = (await getFundingIntent(w.deps('acme'), intent.intent.id)).intent;
+  assert.equal(now.status, 'arriving', JSON.stringify(now));
+  assert.equal(now.progress.clearedMinor, '1');
+  assert.equal(now.progress.heldMinor, '0');
+
   await recordDeposit(w.deps('acme'), { digest: w.deliver({ sender: sui, amount: 9_999_000_000n }), intentId: intent.intent.id });
   now = (await getFundingIntent(w.deps('acme'), intent.intent.id)).intent;
   assert.equal(now.status, 'arriving', 'cleared 9,999 does not cover 10,000');
   await recordDeposit(w.deps('acme'), { digest: w.deliver({ sender: sui, amount: 1_000_000n }), intentId: intent.intent.id });
   now = (await getFundingIntent(w.deps('acme'), intent.intent.id)).intent;
   assert.equal(now.status, 'arrived');
-  assert.equal(now.progress.clearedMinor, '10000000000');
+  assert.equal(now.progress.clearedMinor, '10000000001');
 });
 
 /* 6 ── Partner deliveries come from the partner ───────────────────────── */
@@ -446,16 +457,18 @@ test('where the rate moves, the accepted quote is required; USDT variants get th
   assert.equal((await createFundingIntent(w.deps('acme'), { channel: 'provider', provider: 'stripe', method: 'bank', amount: '10', userId: 'u', clientKey: 'k-acc-000001' })).code, 'accepted_quote_required');
   assert.equal((await createFundingIntent(w.deps('acme'), { channel: 'swap', route: 'lifi', sourceChain: 'ETHEREUM', fromToken: 'WETH', fromDecimals: 18, amountIn: '1000000000000000000', userId: 'u', clientKey: 'k-acc-000002' })).code, 'accepted_quote_required');
   assert.equal((await createFundingIntent(w.deps('acme'), { channel: 'wallet', asset: 'USDT', amount: '10', userId: 'u', clientKey: 'k-acc-000003' })).code, 'accepted_quote_required');
-  // Plain USDC needs none: what is sent is what arrives.
-  assert.equal((await createFundingIntent(w.deps('acme'), { channel: 'wallet', amount: '10', userId: 'u', clientKey: 'k-acc-000004' })).ok, true);
+  // Plain USDC needs none: what is sent is what arrives. It does need the saved wallet it comes from.
+  const own = await savedWallet(w.db, { chain: 'SUI', address: clearAddr() });
+  const evm = await savedWallet(w.db, { chain: 'EVM', address: `0x${'5e'.repeat(20)}` });
+  assert.equal((await createFundingIntent(w.deps('acme'), { channel: 'wallet', amount: '10', userId: 'u', clientKey: 'k-acc-000004', sourceId: own.id })).ok, true);
 
   const off = async () => ({ pair: 'USDT_USDC', bid: parseRate('0.99'), ask: parseRate('1'), mid: parseRate('0.995'), deviationBps: 50n, source: 'deepbook', asOf: '' });
   for (const fromToken of ['USDT0', 'USDT.e', 'USDt0', 'axlUSDT']) {
-    const q = await createFundingIntent(w.deps('acme', { bookReader: off }), { channel: 'swap', route: 'debridge', sourceChain: 'ETHEREUM', fromToken, fromDecimals: 6, amountIn: '50000000', userId: 'u', clientKey: `k-peg-${fromToken.replace(/\W/g, '')}-01`, acceptedArrivesMinMinor: '1' });
+    const q = await createFundingIntent(w.deps('acme', { bookReader: off }), { channel: 'swap', route: 'debridge', sourceChain: 'ETHEREUM', fromToken, fromDecimals: 6, amountIn: '50000000', userId: 'u', clientKey: `k-peg-${fromToken.replace(/\W/g, '')}-01`, acceptedArrivesMinMinor: '1', sourceId: evm.id });
     assert.equal(q.code, 'off_peg', fromToken);
   }
 
-  const ask = { channel: 'swap', route: 'lifi', sourceChain: 'ETHEREUM', fromToken: 'WETH', fromDecimals: 18, amountIn: '1000000000000000000', userId: 'u', clientKey: 'k-slip-00001', acceptedArrivesMinMinor: '1', slippageBps: 50 };
+  const ask = { channel: 'swap', route: 'lifi', sourceChain: 'ETHEREUM', fromToken: 'WETH', fromDecimals: 18, amountIn: '1000000000000000000', userId: 'u', clientKey: 'k-slip-00001', acceptedArrivesMinMinor: '1', slippageBps: 50, sourceId: evm.id };
   assert.equal((await createFundingIntent(w.deps('acme'), ask)).ok, true);
   assert.equal((await createFundingIntent(w.deps('acme'), { ...ask, slippageBps: 300 })).code, 'idempotency_key_reused');
 });

@@ -328,7 +328,7 @@ test('a bad amount, a bad address, an unproven wallet and another business\'s wa
     for (const from of ['', null, 'TJCnKsPa7y5okkXvQAidZBzqx3QyQ6sxMW', `0x${'0'.repeat(40)}`]) assert.equal((await ask({ amount: '10', from })).code, 'bad_wallet', String(from));
     const stranger = await ask({ amount: '4,000,000', from: THIEF });
     assert.deepEqual([stranger.status, stranger.code], [409, 'wallet_not_proven']);
-    assert.match(stranger.error, /Funding sources/);
+    assert.match(stranger.error, /Saved wallets/);
     assert.equal((await ask({ amount: '4,000,000', from: wallet.address }, { ...deps, orgId: 'other' })).code, 'wallet_not_proven');
     const unproven = await world({ proven: false });
     assert.equal((await ask({ amount: '4,000,000', from: unproven.wallet.address }, unproven.deps)).code, 'wallet_not_proven');

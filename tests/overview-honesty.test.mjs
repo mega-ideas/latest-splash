@@ -81,7 +81,8 @@ test('compliance is read, not asserted', async () => {
 
 test('the badge and the workspace name belong to the reader', async () => {
   const source = await page();
-  assert.match(source, /status=\{kyb \? \(kyb\.blocked \? 'pending' : 'verified'\) : 'pending'\}/);
+  // No badge until the business check has answered; then blocked reads as pending.
+  assert.match(source, /kyb \? <KybPill status=\{kyb\.blocked \? 'pending' : 'verified'\} \/> : null/);
   // "Updated just now" was printed before anything had been read. The time
   // shown is when the server built the summary.
   assert.doesNotMatch(source, /Updated just now/);

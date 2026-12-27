@@ -80,7 +80,7 @@ test('this file runs in Phase 0', async () => {
 
 /* ── The pay link ──────────────────────────────────────────────────────── */
 
-test('the pay link names a Splashz collection account only once custody is on', async () => {
+test('the pay link names a Splash collection account only once custody is on', async () => {
   const { payLinkBankInstructions } = await payLink();
   assert.equal(payLinkBankInstructions({ custodyPackageId: '' }), null);
   assert.equal(payLinkBankInstructions(), null, 'and the live config is Phase 0');
@@ -92,7 +92,7 @@ test('the pay route and page take the gated instructions, and neither holds the 
   for (const file of ['app/api/pay/[slug]/route.ts', 'app/pay/[slug]/page.tsx']) {
     const text = await source(file);
     assert.match(text, /bankInstructions: payLinkBankInstructions\(\)/, `${file} asks the gate`);
-    assert.doesNotMatch(text, /BANK_TRANSFER_INSTRUCTIONS|Splashz Labuan|CLIENT-USD-SETTLEMENT|client account/, `${file} carries no account`);
+    assert.doesNotMatch(text, /BANK_TRANSFER_INSTRUCTIONS|Splash Labuan|CLIENT-USD-SETTLEMENT|client account/, `${file} carries no account`);
   }
 });
 
@@ -133,7 +133,7 @@ test('the landing ladder offers no Splash account that holds funds: a bank, a wa
 test('the settings page presents no fund-holding rung at all, and Treasury is not custodial in any phase', async () => {
   // v2 brief 5.9: the "Recipient ladder" card (payout, sweep, stored balance) is gone with the
   // custody it described; Settings says what is true in lib/settings-page/about.ts.
-  const text = [await source('components/settings/SettingsPage.tsx'), await source('components/settings/AboutCard.tsx'), await source('components/settings/OperatingControls.tsx'), await source('lib/settings-page/about.ts')].join('\n');
+  const text = [await source('components/settings/SettingsPage.tsx'), await source('components/settings/OperatingControls.tsx'), await source('lib/settings-page/about.ts')].join('\n');
   assert.doesNotMatch(text, /useCustodyPhaseOn|custodyOn|Recipient ladder|payout\/sweep\/stored|sweep and stored balance/);
   // Nothing reads autoAllocateTreasuryPct, so "applied to treasury allocation" was never true.
   assert.doesNotMatch(text, /treasury allocation, and account security/);
@@ -141,11 +141,12 @@ test('the settings page presents no fund-holding rung at all, and Treasury is no
   // licence is cited for it and no issuer is named (the 5.7 review).
   assert.doesNotMatch(text, /Smart Treasury holds customer funds|CUSTODY_LICENCE|Ondo/);
   assert.match(text, /USDY in your own Splashz Wallet/);
-  assert.match(
-    await source('components/settings/OperatingControls.tsx'),
-    /label="Auto-allocate to treasury"[^\n]*disabled note=\{AUTO_ALLOCATE_NOTE\}/,
-    'no allocation is offered automatically, in any phase: every swap is the wallet owners\' own',
-  );
+  // No allocation is offered automatically, in any phase: every swap is the wallet owners' own. The
+  // control that said so (disabled, "Not offered") drove nothing and is gone with the 19 Dec rebuild;
+  // the stored value still round-trips unchanged.
+  const controls = await source('components/settings/OperatingControls.tsx');
+  assert.doesNotMatch(controls, /Auto-allocate to treasury|update\('autoAllocateTreasuryPct'/);
+  assert.match(controls, /autoAllocateTreasuryPct: number;/);
 });
 
 /* ── Zeke and Treasury ─────────────────────────────────────────────────── */

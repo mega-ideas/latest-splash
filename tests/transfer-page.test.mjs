@@ -30,12 +30,14 @@ test('Transfer and Send USDC are one flow: the page is the five steps, and the o
   }
   const labels = ['Who you\\u2019re paying', 'Recipient details', 'Amount and pay from', 'Review and approve', 'Receipt'];
   for (const label of labels) assert.match(read('components/transfer/TransferFlow.tsx'), new RegExp(label.replace(/[()]/g, '\\$&')), label);
-  assert.match(read('components/transfer/TransferFlow.tsx'), /Send a payment/);
+  // One title: the page is called Payments, and no second heading restates it.
+  assert.match(read('components/transfer/TransferFlow.tsx'), /<h1 className="dash-title">Payments<\/h1>/);
+  assert.doesNotMatch(read('components/transfer/TransferFlow.tsx'), /Send a payment|dash-kicker[^\n]*Payments/);
 });
 
 test('step 1 has the three cards of the board, and the corridors that are not live are under Pilot access', () => {
   const who = read('components/transfer/StepWho.tsx') + read('lib/transfer/payee.ts');
-  for (const title of ['A business bank account', 'A business on Splashz', 'A Sui wallet address']) assert.match(who, new RegExp(title), title);
+  for (const title of ['A business bank account', 'A business on Splashz', 'A wallet address']) assert.match(who, new RegExp(title), title);
   assert.match(who, /role="radiogroup"/);
   assert.match(who, /aria-checked=\{on\}/);
   // The request for access is one component, shared by the desktop form and the phone's questions (v2 brief 5.10).
@@ -79,9 +81,9 @@ test('a bank payout is never checked against a Sui address field, and no copy sa
   assert.doesNotMatch(code(flowSource + read("lib/transfer/addresses.ts")), /invalid Sui address/i);
 });
 
-test('step 2 for a business on Splashz searches by registered name, and a wallet is an exchange, a wallet they hold or another chain', () => {
+test('step 2 for a business on Splash searches by registered name, and a wallet is an exchange, a wallet they hold or another chain', () => {
   const business = read('components/transfer/DetailsBusiness.tsx');
-  assert.match(business, /Their registered business name/);
+  assert.match(business, /Their business name, or their name on Splashz/);
   assert.match(business, /\/api\/wallet\/transfers\/businesses\?q=/);
   const wallet = read('components/transfer/DetailsWallet.tsx') + read('components/recipients/WalletRecipientForm.tsx');
   for (const title of ['An exchange account', 'A wallet they hold', 'USDC on another chain']) assert.match(wallet, new RegExp(title), title);

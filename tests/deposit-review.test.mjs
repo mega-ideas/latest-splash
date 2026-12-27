@@ -250,3 +250,17 @@ test('the routes: staff only, the session says who, and nothing in them moves mo
   assert.match(read('components/admin/AdminNav.tsx'), /label: 'Held money', href: '\/admin\/deposits'/);
   for (const p of ['lib/server/deposit-review.ts', 'app/api/admin/deposits/[id]/route.ts']) assert.doesNotMatch(read(p), /signTransaction|executeTransaction|signAndExecute|KMS|privateKey/i, p);
 });
+
+test('blocked money is there for staff to look at and nothing else: no release, no refusal, and support does not see it', async () => {
+  const w = await world();
+  await w.prove();
+  await w.held('x', [], { status: 'blocked', screening: { provider: 'sandbox', verdict: 'BLOCK', reference: 'sandbox:hit', detail: 'on a sanctions list', screenedAt: T0.toISOString() } });
+  await w.held('y', ['funds_review']);
+  const all = await w.list();
+  assert.deepEqual(all.blocked.map((b) => [b.id, b.from.address, b.screening.detail]), [['dep_x', PAYER, 'on a sanctions list']]);
+  assert.deepEqual(all.open.map((o) => o.id), ['dep_y'], 'it is not in the list to decide');
+  for (const action of ['release', 'refuse']) assert.equal((await w.decide('x', action, { seen: [] })).code, 'already_decided', action);
+  assert.equal((await w.row('x')).status, 'blocked');
+  assert.equal((await w.list({ email: 's@splash.example', role: 'support' })).ok, false);
+  assert.match(fs.readFileSync(new URL('../app/admin/(console)/deposits/page.tsx', import.meta.url), 'utf8'), /blocked: result\.blocked/, 'the page hands the list to the screen');
+});

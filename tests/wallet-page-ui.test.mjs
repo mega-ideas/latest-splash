@@ -40,19 +40,25 @@ test('sending moved to Transfer and USDY to Treasury: the Wallet page quotes and
 test('every call goes to a wallet route that takes the business from the session, and none names a business, a wallet or an address', () => {
   const urls = [...code(joined).matchAll(/(?:call|useLoad|fetch)(?:<[^>]*(?:<[^>]*>[^>]*)*>)?\(\s*[`'"]([^`'"]+)/g)].map((m) => m[1]);
   assert.ok(urls.length >= 20, `found ${urls.length} calls`);
-  for (const url of urls) assert.match(url, /^\/api\/wallet\/|^\/api\/stablecoin\/wallet$/, url);
+  // The example bank rate is the public one, for a fixed amount: it says nothing about the business.
+  const publicRate = '/api/quotes/preview?currency=${encodeURIComponent(currency)}&amount=1000';
+  for (const url of urls.filter((u) => u !== publicRate)) assert.match(url, /^\/api\/wallet\/|^\/api\/stablecoin\/wallet$/, url);
   assert.doesNotMatch(code(joined), /body: \{[^}]*\b(orgId|accountId|walletAddress|businessWallet|address:)/, 'nothing about a business or a wallet is sent: the server knows which');
   assert.doesNotMatch(code(joined), /\?(org|orgId|account|wallet|address)=/);
 });
 
 test('the one passkey request on the Wallet page is the receiving account\'s: opening it, approving a move into the wallet, and adding or removing an owner\'s passkey on it', () => {
-  const users = all.filter(([, text]) => /navigator\.credentials\.get\(/.test(code(text))).map(([path]) => path);
+  const users = all.filter(([, text]) => /navigator\.credentials|\baskPasskey\(/.test(code(text))).map(([path]) => path);
   assert.deepEqual(users, ['components/wallet/ReceivingAccount.tsx']);
   const r = code(read('components/wallet/ReceivingAccount.tsx'));
   const posts = [...r.matchAll(/call(?:<[^(]*>)?\(\s*[`'"]([^`'"]+)[`'"][^)]*\bassertion\b/g)].map((m) => m[1]);
   assert.deepEqual(posts.sort(), ['/api/wallet/funding/intents/${encodeURIComponent(id)}/near/move', '/api/wallet/funding/receiving', '/api/wallet/funding/receiving/keys/${encodeURIComponent(id)}'].sort());
-  assert.match(r, /userVerification: 'required'/);
-  assert.match(r, /allowCredentials: \[\{ type: 'public-key'/, 'only the passkey that controls the account is asked');
+  assert.doesNotMatch(r, /navigator\.credentials/, 'asked through the one shared helper');
+  const helper = code(read('lib/auth/ask-passkey.ts'));
+  assert.match(helper, /userVerification: 'required'/);
+  // Splash holds no browser id for a passkey, and naming a wrong one makes the browser offer none. That only the
+  // account's own passkey counts is the server's check (tests/funding-receiving.test.mjs, 'bad_assertion').
+  assert.doesNotMatch(helper, /allowCredentials/);
 });
 
 test('a withdrawal binds what was shown to what is sent, and a retry is the same withdrawal', () => {
@@ -108,7 +114,9 @@ test('the sign-off statement is shown in full before the approver signs it, and 
 
 test('the signing screens decode on the device, and a wallet change reads in plain words', () => {
   const inbox = read('components/wallet/SigningInbox.tsx');
-  assert.match(inbox, /<SignPanel/);
+  // The inbox signs through WalletSignPanel: the same SignPanel, with the passkey set up in place when it is missing.
+  assert.match(inbox, /<WalletSignPanel/);
+  assert.match(read('components/wallet/WalletSignPanel.tsx'), /<SignPanel [^>]*onNeedPasskey=/);
   assert.match(inbox, /r\.you\.mustSign && !r\.you\.signed/);
   const panel = read('components/transfer/SignPanel.tsx');
   assert.match(panel, /reviewOnDevice\(/);
@@ -132,8 +140,10 @@ test('no coral, Demo, Coming soon, testnet, licence claim, grid or unsigned part
     assert.doesNotMatch(body, /\b(Hata|Fiuu|PDAX|DurianPay|Halliday|Stripe|TransFi|Bridge|Elliptic|Chainalysis|Sumsub)\b/, `${name} names a partner that is not signed`);
     assert.deepEqual(copyViolations(name, text), [], name);
   }
-  // The only mainnet word is the rail label the brief asks for.
-  assert.match(read('components/wallet/WalletPage.tsx'), /USDC on Sui · mainnet/);
+  // The network line under the title is gone (Sky, 20 Dec 2026): the page says Live or Not live yet instead.
+  const page = code(read('components/wallet/WalletPage.tsx'));
+  assert.doesNotMatch(page, /explorerNetwork|kicker=/);
+  assert.match(page, /\{live \? 'Live' : 'Not live yet'\}/);
 });
 
 test('an unavailable chain and a switched-off wallet each say so, and nothing is shown that was not read', () => {
@@ -156,6 +166,47 @@ test('the old link for upgrade alerts lands on Team & rules in Settings, where a
 test('the rules card shows the rules and sends an owner to Settings, which now gives, changes and takes back a rule', () => {
   const r = code(read('components/wallet/RulesCard.tsx'));
   assert.match(r, /href="\/dashboard\/settings#rules"/);
-  assert.doesNotMatch(r, /Ask Splashz support to (reissue|take)/, 'an owner reissues and takes back rules in Settings');
+  assert.doesNotMatch(r, /Ask Splashz? support to (reissue|take)/, 'an owner reissues and takes back rules in Settings');
   assert.ok(existsSync(new URL('../components/settings/RulesSection.tsx', import.meta.url)), 'Settings has the screen the card points to');
+});
+test('setup is one guide and one step at a time: the passkey set up in a dialog on the step, every wallet step signed in the step', () => {
+  const page = read('components/wallet/WalletPage.tsx');
+  // No step bar (Sky, 20 Dec 2026): a business with no wallet sees one button, which opens the guide in the shared accessible Modal.
+  assert.doesNotMatch(code(page), /JadeStepper|Step \$\{|AddUsdcNext/);
+  assert.match(page, /<WalletSetup step=\{setupStepOf\(o\)\} owner=\{owner\} onChanged=\{changed\} \/>/);
+  assert.match(page, /<Modal open=\{open\} onClose=\{close\} title=\{GUIDE_PAGES\[page\]\} eyebrow="Wallet guide" side>/);
+  assert.match(page, /<PrimaryButton type="button" onClick=\{onStart\}/, 'the guide starts the step the business is on');
+  for (const step of ['<OpenBusinessAccount ', '<VerifyBusinessAccount ', '<SetupWallet ', '<FinishWallet ']) assert.match(page, new RegExp(step), step);
+  assert.match(page, /<SigningInbox onChanged=\{changed\} skip=\{SETUP_PURPOSES\} \/>/, 'the steps shown in place are not listed a second time');
+  // Nothing in the setup sends the person somewhere else to finish a step.
+  for (const f of ['WalletPage', 'OpenBusinessAccount', 'SetupWallet', 'FinishWallet', 'WalletSignPanel', 'SigningInbox']) {
+    const body = code(read(`components/wallet/${f}.tsx`));
+    assert.doesNotMatch(body, /in Settings|under Needs your signature|settings\/security/, f);
+  }
+  const passkeyUsers = all.filter(([, text]) => /usePasskeyDialog\(/.test(text)).map(([path]) => path).sort();
+  assert.deepEqual(passkeyUsers, ['components/wallet/OpenBusinessAccount.tsx', 'components/wallet/SetupWallet.tsx', 'components/wallet/WalletSignPanel.tsx']);
+  // The dialog is the Security page's own set-up and restore, in the shared accessible Modal.
+  const dialog = read('components/auth/PasskeyDialog.tsx');
+  assert.match(dialog, /<Modal open=\{isOpen\} onClose=\{onClose\}/);
+  assert.match(dialog, /<PasskeyEnrolment inDialog onEnrolled=\{onEnrolled\} \/>/);
+  assert.match(read('app/dashboard/settings/security/page.tsx'), /<PasskeyEnrolment \/>/, 'the Security page keeps managing the passkey');
+  // A missing passkey never skips the signature: the panel opens the dialog and stops; the person signs with their own tap after.
+  const panel = code(read('components/transfer/SignPanel.tsx'));
+  assert.match(panel, /if \(!passkey && onNeedPasskey\) \{\s*onNeedPasskey\(\);\s*return;\s*\}/);
+  assert.match(panel, /signWithPasskey\(passkey, reviewed\.transactionBytes\)/);
+});
+
+test('owners read what a lost passkey means before they lose one, by how many signatures their wallet needs', async () => {
+  const { lostPasskey } = await import('../lib/wallet-page/lost-passkey.ts');
+  const of = (threshold, ...weights) => lostPasskey({ threshold, totalWeight: weights.reduce((a, b) => a + b, 0), members: weights.map((weight) => ({ weight })) });
+  // Two owners sign by default, so one or two owners cannot lose a passkey, and three can.
+  assert.equal(of(1, 1).safe, false);
+  assert.equal(of(2, 1, 1).safe, false);
+  assert.equal(of(2, 1, 1, 1).safe, true);
+  // Losing the owner whose signature counts most must still leave enough.
+  assert.equal(of(3, 2, 1, 1).safe, false);
+  assert.equal(of(2, 2, 1, 1).safe, true);
+  assert.match(of(1, 1).text, /^If your passkey is lost, no money can leave this wallet again, and Splashz cannot bring the passkey back\./);
+  assert.match(of(2, 1, 1).text, /^If one of these passkeys is lost/);
+  assert.match(read('components/wallet/SignersCard.tsx'), /lost\.safe \? 'plain' : 'warn'/);
 });

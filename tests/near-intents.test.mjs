@@ -111,7 +111,9 @@ test('the live refusal for a small amount becomes a stated minimum', () => {
   const e = oneClickRefusal(400, { message: 'Temporary swap limits: minimum swap amount is $100' });
   assert.equal(e.code, 'below_minimum');
   assert.equal(e.minimumUsd, 100);
-  assert.match(e.message, /100 US dollars/);
+  assert.match(e.message, /minimum for this is 100 US dollars at the coin's current price/);
+  // Exactly 100 USDT is worth a little under 100 US dollars and is refused, so the message names an amount that passes.
+  assert.match(e.message, /about 101 US dollars' worth or more/);
   assert.equal(oneClickRefusal(400, { message: 'minimum swap amount is $1,000' }).minimumUsd, 1000);
   const other = oneClickRefusal(400, { message: 'tokenOut is not valid <script>' });
   assert.equal(other.code, 'route_refused');

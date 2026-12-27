@@ -15,6 +15,7 @@ import { secp256k1 } from '@noble/curves/secp256k1.js';
 import { keccak_256 } from '@noble/hashes/sha3.js';
 import { normalizeStructTag, normalizeSuiAddress } from '@mysten/sui/utils';
 
+import { savedWallet } from './helpers/saved-wallet.mjs';
 import { migratedDb } from './helpers/store-db.mjs';
 import { kytProviderFromEnv } from '../lib/compliance/kyt.ts';
 import { fundingChannelAccess } from '../lib/funding/access.ts';
@@ -22,12 +23,12 @@ import { SUI_CCTP_MAINNET } from '../lib/funding/cctp-sui-mint.ts';
 import { buildOneClickQuoteRequest, isEvmAddress, isOriginAddress, OneClickError, oneClickOriginOf, parseOneClickQuote } from '../lib/funding/near-intents.ts';
 import { EVM_CHAIN_ID, ONE_CLICK_ASSETS, ONE_CLICK_ORIGINS, evmConfirmations, evmRpcUrl, originReadable } from '../lib/funding/near-origins.ts';
 import { buildReceivingMoveQuoteRequest, readReceivingAddresses } from '../lib/funding/receiving-account.ts';
+import { TRY_CIRCLE_CHAINS, TRY_MORE_COINS, TRY_NETWORKS } from '../lib/landing/try-it.ts';
+import { takenSuiHeldStables } from '../lib/funding/sui-stablecoins.ts';
 import { openNearDeposit, nearOrigins, routeCostMinor } from '../lib/server/funding-near.ts';
 import { ERC20_TRANSFER_TOPIC, originReaderFromEnv } from '../lib/server/funding-near-origin.ts';
 import { parseRate } from '../lib/money.ts';
 import { addFundingSource, createFundingIntent, listWalletDeposits, quoteFunding, recordDeposit, verifyWalletSource, walletSourceChallenge } from '../lib/server/wallet-funding.ts';
-import { takenSuiHeldStables } from '../lib/funding/sui-stablecoins.ts';
-import { TRY_CIRCLE_CHAINS, TRY_MORE_COINS, TRY_NETWORKS } from '../lib/landing/try-it.ts';
 
 const WALLET = `0x${'a'.repeat(64)}`;
 const NOW = new Date('2026-12-20T10:00:00.000Z');
@@ -291,6 +292,8 @@ async function world({ listed = [] } = {}) {
     bookReader: async () => ({ pair: 'USDT_USDC', bid: parseRate('0.9998'), ask: parseRate('1.0002'), mid: parseRate('1'), deviationBps: 0n, source: 'deepbook', asOf: T0.toISOString() }),
     nearRoute: route,
   };
+  // The wallet unconverted money goes back to is one the business saved and proved first.
+  await savedWallet(db, { chain: 'TRON', address: DRY_TRON.quoteRequest.refundTo });
   const ask = { channel: 'swap', route: 'near_intents', sourceChain: 'TRON', fromToken: 'USDT', amountIn: '1000000000', refundTo: DRY_TRON.quoteRequest.refundTo };
   const make = async (clientKey = 'k-evm-0001') => {
     const q = await quoteFunding(deps, ask);

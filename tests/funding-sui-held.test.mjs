@@ -9,6 +9,7 @@ import test from 'node:test';
 
 import { normalizeStructTag, normalizeSuiAddress } from '@mysten/sui/utils';
 
+import { savedWallet } from './helpers/saved-wallet.mjs';
 import { migratedDb } from './helpers/store-db.mjs';
 import { kytProviderFromEnv } from '../lib/compliance/kyt.ts';
 import { fundingChannelAccess } from '../lib/funding/access.ts';
@@ -85,21 +86,30 @@ test('a payer sends FDUSD on Sui straight to the wallet: quoted as itself, nothi
   assert.deepEqual(options.channels.wallet.assets.filter((x) => x.held).map((x) => [x.asset, x.converts, x.decimals]), [['SUI_USDE', false, 6], ['FDUSD', false, 6], ['USDB', false, 6]]);
 });
 
-test('an FDUSD arrival is recorded as FDUSD, screened, held until its source is known, and counted toward its own top-up', async () => {
+test('an FDUSD arrival is recorded as FDUSD, screened, held while its source is unknown, and counted toward its own top-up once it is', async () => {
+  // Nobody saved the wallet it came from: held, like USDC.
+  const stranger = await world();
+  const unknown = await recordDeposit(stranger, { digest: DIGEST });
+  assert.equal(unknown.ok, true, JSON.stringify(unknown));
+  const [held] = await listWalletDeposits(stranger);
+  assert.deepEqual([held.asset, held.amountMinor, held.status], ['FDUSD', '250000000', 'held']);
+  assert.ok(held.holdReasons.includes('source_unknown'));
+  assert.ok(held.screening, 'screened like USDC');
+
+  // From a saved wallet, for a top-up of its own.
   const deps = await world();
-  const made = await createFundingIntent(deps, { channel: 'wallet', asset: 'FDUSD', amount: '250', acceptedArrivesMinMinor: '250000000', declaration: { sourceOfFunds: 'business_revenue', ownFunds: true }, userId: 'u', clientKey: 'k-fdusd-0001' });
+  const own = await savedWallet(deps.db, { chain: 'SUI', address: SENDER });
+  const made = await createFundingIntent(deps, { sourceId: own.id, channel: 'wallet', asset: 'FDUSD', amount: '250', acceptedArrivesMinMinor: '250000000', declaration: { sourceOfFunds: 'business_revenue', ownFunds: true }, userId: 'u', clientKey: 'k-fdusd-0001' });
   assert.equal(made.ok, true, JSON.stringify(made));
   const recorded = await recordDeposit(deps, { digest: DIGEST, intentId: made.intent.id });
   assert.equal(recorded.ok, true, JSON.stringify(recorded));
   const [d] = await listWalletDeposits(deps);
   assert.equal(d.asset, 'FDUSD');
   assert.equal(d.amountMinor, '250000000');
-  assert.equal(d.status, 'held');
-  assert.ok(d.holdReasons.includes('source_unknown'));
-  assert.ok(d.screening, 'screened like USDC');
+  assert.deepEqual([d.status, d.holdReasons], ['cleared', []]);
   // The top-up counts its own coin, not USDC.
   const intent = await getFundingIntent(deps, made.intent.id);
-  assert.equal(intent.intent.progress.heldMinor, '250000000');
+  assert.deepEqual([intent.intent.progress.clearedMinor, intent.intent.progress.heldMinor], ['250000000', '0']);
   // AUSD is not taken: an AUSD-only transaction is not a deposit Splash records.
   const ausd = await recordDeposit(deps, { digest: DIGEST_AUSD });
   assert.equal(ausd.code, 'nothing_arrived');

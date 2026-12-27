@@ -188,7 +188,7 @@ test("the floating panel's Escape is scoped to the panel and leaves other dialog
 
 // ── 6. Example reasons are visible, and the queue says the assistant's name ─
 
-test('an example card shows its reason, and /queue names the assistant as the workspace does', async () => {
+test('an example card shows its reason, and /queue never calls the assistant by a name the workspace changed', async () => {
   const examples = await source('components/queue/QueueExamples.tsx');
   assert.doesNotMatch(examples, /className="sr-only"[\s\S]{0,120}item\.reason/);
   assert.match(examples, /\{item\.reason\}/);
@@ -196,7 +196,6 @@ test('an example card shows its reason, and /queue names the assistant as the wo
   const queue = await source('app/queue/page.tsx');
   assert.doesNotMatch(queue, /Back to Zeke/);
   assert.doesNotMatch(queue, />Zeke</);
-  assert.match(queue, /recallAssistantName\(orgId\)/);
 });
 
 // ── 7. An unread stat is announced as not read ──────────────────────────────

@@ -206,12 +206,12 @@ test('held money is looked at again only by the schedule, with its secret, and d
   const staff = 'app/api/admin/deposits/[id]/route.ts';
   assert.deepEqual(callers('decideHeldDepositForStaff', ['lib/server/deposit-review.ts']), [staff]);
   assert.match(handler(code(read(staff)), 'PATCH'), /await getAdminSession\(\)[\s\S]*if \(!session\)[\s\S]*decideHeldDepositForStaff\(/);
-  // Reading what a decision would be is the two services' own business.
-  assert.deepEqual(callers('decideHeldDeposit', ['lib/server/wallet-funding.ts']), ['lib/server/deposit-review.ts']);
+  // Reading what a decision would be is the services' own business: the staff review, and an owner sending held money back (0106).
+  assert.deepEqual(callers('decideHeldDeposit', ['lib/server/wallet-funding.ts']), ['lib/server/deposit-returns.ts', 'lib/server/deposit-review.ts']);
 });
 
 test('the funding sources stay owners-only', () => {
-  for (const path of ['app/api/wallet/funding/sources/route.ts', 'app/api/wallet/funding/sources/[id]/route.ts', 'app/api/wallet/funding/sources/[id]/challenge/route.ts', 'app/api/wallet/funding/sources/[id]/verify/route.ts']) {
+  for (const path of ['app/api/wallet/funding/sources/route.ts', 'app/api/wallet/funding/sources/[id]/route.ts', 'app/api/wallet/funding/sources/[id]/challenge/route.ts', 'app/api/wallet/funding/sources/[id]/verify/route.ts', 'app/api/wallet/funding/sources/[id]/approve/route.ts', 'app/api/wallet/funding/deposits/[id]/return/route.ts']) {
     const text = code(read(path));
     for (const method of ['POST', 'DELETE']) {
       if (text.includes(`export async function ${method}`)) assert.match(handler(text, method), /requireFundingOwner\(/, `${path} ${method}`);

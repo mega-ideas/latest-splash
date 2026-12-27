@@ -100,7 +100,10 @@ test('a redemption needs no acknowledgements and records none', async () => {
   await client.close();
 });
 
-test('the migration stores the statements a swap acknowledged', async () => {
+test('the page shows the shared statements and sends their ids and version with a swap', async () => {
+  const page = await readFile(new URL('../app/dashboard/treasury/page.tsx', import.meta.url), 'utf8');
+  assert.match(page, /TREASURY_ACKS\.map\(\(a\) => a\.text\)/);
+  assert.match(page, /acknowledgements: \{ version: TREASURY_ACK_VERSION, ids:/);
   const migration = await readFile(new URL('../drizzle/0094_treasury_order_acknowledgements.sql', import.meta.url), 'utf8');
   assert.match(migration, /ADD COLUMN IF NOT EXISTS "acknowledgements" jsonb/);
 });

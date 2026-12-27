@@ -467,7 +467,7 @@ test('the overview walks none → pending_verify → ready, and only then is a w
 
 /* ── The wiring ───────────────────────────────────────────────────────── */
 
-test('the routes take the org from the session, only owners write, and the reconcile finishes an opening', async () => {
+test('the routes take the org from the session, only owners write, and the page shows the step in place of the wallet', async () => {
   const { readFile } = await import('node:fs/promises');
   const read = (p) => readFile(new URL(`../${p}`, import.meta.url), 'utf8');
   for (const p of ['app/api/wallet/business-account/route.ts', 'app/api/wallet/business-account/verify/route.ts']) {
@@ -479,6 +479,12 @@ test('the routes take the org from the session, only owners write, and the recon
   }
   const cron = await read('app/api/cron/wallet-signing/route.ts');
   assert.match(cron, /executed\.purpose === 'open_business_account'[\s\S]*?finishAccountOpening\(/, 'the reconcile finishes an opening too');
+  const page = await read('components/wallet/WalletPage.tsx');
+  assert.match(page, /<OpenBusinessAccount /);
+  assert.match(page, /<VerifyBusinessAccount /);
+  const ui = await read('components/wallet/OpenBusinessAccount.tsx');
+  assert.doesNotMatch(ui, /#[0-9a-fA-F]{3,8}\b/, 'Jade variables, no raw colours');
+  assert.doesNotMatch(ui, /on-chain/i);
   const deps = await read('lib/server/business-account-deps.ts');
   assert.doesNotMatch(deps, /PRIVATE_KEY|secretKey|fromSecretKey/, 'no key is read here');
 });

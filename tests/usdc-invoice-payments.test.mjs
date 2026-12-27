@@ -72,7 +72,13 @@ test('only money in, of exactly the amount, that succeeded, after the invoice ex
 
 // ─── Recorded once, against a real database ─────────────────────────────────
 
-async function world({ passkey = true } = {}) {
+/** The admin's own passkey address, which must never appear as a place to pay. */
+const ADMIN_WALLET = `0x${'ad'.repeat(32)}`;
+/** What the business's account on Sui names as its wallet; `null` before it has one. */
+const business = (address = WALLET) => async () => address;
+const noBusinessWallet = async () => null;
+
+async function world() {
   const client = new PGlite();
   const db = drizzle(client, { schema });
   const files = (await readdir(new URL('../drizzle', import.meta.url))).filter((f) => f.endsWith('.sql')).sort();
@@ -92,19 +98,18 @@ async function world({ passkey = true } = {}) {
       ('inv_1', 'org_a', 'A Co', 1250000000, 'USD', 'PHP', 'sent', 'slug-one', '${T_INVOICE.toISOString()}'),
       ('inv_2', 'org_a', 'A Co', 1250000000, 'USD', 'PHP', 'sent', 'slug-two', '${T_INVOICE.toISOString()}');
   `);
-  if (passkey) {
-    await client.exec(`INSERT INTO passkey_credentials (id, user_id, credential_id, public_key, sui_address, rp_id)
-      VALUES ('pk_ceo', 'u_ceo', 'cred-ceo', 'AAAA', '${WALLET}', 'localhost');`);
-  }
+  // The main admin has a passkey wallet of their own. No invoice may ever be paid to it.
+  await client.exec(`INSERT INTO passkey_credentials (id, user_id, credential_id, public_key, sui_address, rp_id)
+    VALUES ('pk_ceo', 'u_ceo', 'cred-ceo', 'AAAA', '${ADMIN_WALLET}', 'localhost');`);
   return { client, db };
 }
 
 const page = (movements) => async () => ({ available: true, movements, olderCursor: null });
 
-test('the main admin’s Splash wallet receives, and the payment is recorded once', async () => {
+test('the business wallet receives, never the main admin’s own, and the payment is recorded once', async () => {
   const { client, db } = await world();
   const row = await invoiceUsdcBySlug(db, 'slug-one');
-  const terms = await invoiceUsdcTerms(db, row, 'localhost');
+  const terms = await invoiceUsdcTerms(db, row, business());
   assert.equal(terms.address, WALLET);
   assert.equal(terms.amountMinor, invoiceUsdcAmountMinor('inv_1', 1_250_000_000n));
 
@@ -113,7 +118,7 @@ test('the main admin’s Splash wallet receives, and the payment is recorded onc
     reads += 1;
     return { available: true, olderCursor: null, movements: [move('DIGEST_1', terms.amountMinor, '2026-09-24T09:00:00Z')] };
   };
-  const first = await checkInvoiceUsdcPayment(db, row, { rpId: 'localhost', read, now: () => new Date('2026-09-24T09:01:00Z') });
+  const first = await checkInvoiceUsdcPayment(db, row, { wallet: business(), read, now: () => new Date('2026-09-24T09:01:00Z') });
   assert.equal(first.status, 'PAID');
   assert.equal(first.digest, 'DIGEST_1');
   assert.equal(first.payer, PAYER);
@@ -124,7 +129,7 @@ test('the main admin’s Splash wallet receives, and the payment is recorded onc
   assert.equal(after.usdcPayerAddress, PAYER);
 
   // Checking again reports the recorded payment without reading the chain.
-  const again = await checkInvoiceUsdcPayment(db, after, { rpId: 'localhost', read });
+  const again = await checkInvoiceUsdcPayment(db, after, { wallet: business(), read });
   assert.equal(again.status, 'PAID');
   assert.equal(reads, 1);
   await client.close();
@@ -136,9 +141,9 @@ test('one transaction cannot pay two invoices', async () => {
   const two = await invoiceUsdcBySlug(db, 'slug-two');
   const amountOne = invoiceUsdcAmountMinor('inv_1', 1_250_000_000n);
   const amountTwo = invoiceUsdcAmountMinor('inv_2', 1_250_000_000n);
-  await checkInvoiceUsdcPayment(db, one, { rpId: 'localhost', read: page([move('SHARED', amountOne, '2026-09-24T09:00:00Z')]) });
+  await checkInvoiceUsdcPayment(db, one, { wallet: business(), read: page([move('SHARED', amountOne, '2026-09-24T09:00:00Z')]) });
   // A (contrived) chain answer that offers the same transaction for invoice two.
-  const reuse = await checkInvoiceUsdcPayment(db, two, { rpId: 'localhost', read: page([move('SHARED', amountTwo, '2026-09-24T09:00:00Z')]) });
+  const reuse = await checkInvoiceUsdcPayment(db, two, { wallet: business(), read: page([move('SHARED', amountTwo, '2026-09-24T09:00:00Z')]) });
   assert.equal(reuse.status, 'ALREADY_USED');
   assert.equal((await invoiceUsdcBySlug(db, 'slug-two')).usdcTxDigest, null);
   await client.close();
@@ -147,18 +152,18 @@ test('one transaction cannot pay two invoices', async () => {
 test('not seen, no wallet, and an indexer that does not answer are all said plainly', async () => {
   const { client, db } = await world();
   const row = await invoiceUsdcBySlug(db, 'slug-one');
-  const notSeen = await checkInvoiceUsdcPayment(db, row, { rpId: 'localhost', read: page([move('close', invoiceUsdcAmountMinor('inv_1', 1_250_000_000n) - 1n, '2026-09-24T09:00:00Z')]) });
+  const notSeen = await checkInvoiceUsdcPayment(db, row, { wallet: business(), read: page([move('close', invoiceUsdcAmountMinor('inv_1', 1_250_000_000n) - 1n, '2026-09-24T09:00:00Z')]) });
   assert.equal(notSeen.status, 'NOT_SEEN');
   assert.equal(notSeen.address, WALLET);
-  const down = await checkInvoiceUsdcPayment(db, row, { rpId: 'localhost', read: async () => ({ available: false, reason: 'indexer down' }) });
+  const down = await checkInvoiceUsdcPayment(db, row, { wallet: business(), read: async () => ({ available: false, reason: 'indexer down' }) });
   assert.deepEqual(down, { status: 'UNAVAILABLE', reason: 'indexer down' });
   assert.equal((await invoiceUsdcBySlug(db, 'slug-one')).status, 'sent', 'nothing recorded');
   await client.close();
 
-  const noWallet = await world({ passkey: false });
+  const noWallet = await world();
   const bare = await invoiceUsdcBySlug(noWallet.db, 'slug-one');
-  assert.equal(await invoiceUsdcTerms(noWallet.db, bare, 'localhost'), null);
-  const result = await checkInvoiceUsdcPayment(noWallet.db, bare, { rpId: 'localhost', read: async () => { throw new Error('must not read'); } });
+  assert.equal(await invoiceUsdcTerms(noWallet.db, bare, noBusinessWallet), null);
+  const result = await checkInvoiceUsdcPayment(noWallet.db, bare, { wallet: noBusinessWallet, read: async () => { throw new Error('must not read'); } });
   assert.equal(result.status, 'NO_WALLET');
   await noWallet.client.close();
 });
@@ -225,7 +230,7 @@ test('the issuer syncs every open invoice against one read of its wallet', async
       ],
     };
   };
-  const result = await syncOrgInvoiceUsdcPayments(db, 'org_a', { rpId: 'localhost', read });
+  const result = await syncOrgInvoiceUsdcPayments(db, 'org_a', { wallet: business(), read });
   assert.equal(result.status, 'SYNCED');
   assert.equal(reads, 1, 'one read of the wallet for all of them');
   assert.equal(result.checked, 2, 'an invoice already marked paid by bank is not re-matched');
@@ -233,7 +238,7 @@ test('the issuer syncs every open invoice against one read of its wallet', async
   assert.equal((await invoiceUsdcBySlug(db, 'slug-bank')).usdcTxDigest, null);
 
   // Nothing left open: a second sync checks nothing and reads nothing.
-  const again = await syncOrgInvoiceUsdcPayments(db, 'org_a', { rpId: 'localhost', read });
+  const again = await syncOrgInvoiceUsdcPayments(db, 'org_a', { wallet: business(), read });
   assert.deepEqual(again, { status: 'SYNCED', checked: 0, paid: [], alreadyUsed: [] });
   assert.equal(reads, 1);
 
@@ -252,13 +257,13 @@ test('the issuer syncs every open invoice against one read of its wallet', async
 });
 
 test('the issuer sync reads nothing without a wallet, and records nothing when Sui does not answer', async () => {
-  const bare = await world({ passkey: false });
-  const none = await syncOrgInvoiceUsdcPayments(bare.db, 'org_a', { rpId: 'localhost', read: async () => { throw new Error('must not read'); } });
+  const bare = await world();
+  const none = await syncOrgInvoiceUsdcPayments(bare.db, 'org_a', { wallet: noBusinessWallet, read: async () => { throw new Error('must not read'); } });
   assert.deepEqual(none, { status: 'NO_WALLET' });
   await bare.client.close();
 
   const { client, db } = await world();
-  const down = await syncOrgInvoiceUsdcPayments(db, 'org_a', { rpId: 'localhost', read: async () => ({ available: false, reason: 'indexer down' }) });
+  const down = await syncOrgInvoiceUsdcPayments(db, 'org_a', { wallet: business(), read: async () => ({ available: false, reason: 'indexer down' }) });
   assert.deepEqual(down, { status: 'UNAVAILABLE', reason: 'indexer down' });
   assert.equal((await invoiceUsdcBySlug(db, 'slug-one')).usdcTxDigest, null);
   await client.close();
@@ -273,18 +278,17 @@ test('the sync route is signed in, rate limited, and scoped to the session’s w
 
 // ─── Review fixes ───────────────────────────────────────────────────────────
 
-test('the wallet a payer was shown is pinned, so a later passkey change cannot strand the payment', async () => {
+test('the wallet a payer was shown is pinned, so a later change of business wallet cannot strand the payment', async () => {
   const { client, db } = await world();
   const row = await invoiceUsdcBySlug(db, 'slug-one');
-  assert.equal((await invoiceUsdcTerms(db, row, 'localhost')).address, WALLET);
+  assert.equal((await invoiceUsdcTerms(db, row, business())).address, WALLET);
   assert.equal((await invoiceUsdcBySlug(db, 'slug-one')).usdcReceiveAddress, WALLET);
-  // The main admin re-enrols with a new passkey: a new address.
+  // The business moves to a new wallet.
   const NEW = `0x${'ef'.repeat(32)}`;
-  await client.exec(`UPDATE passkey_credentials SET sui_address = '${NEW}' WHERE id = 'pk_ceo'`);
   const again = await invoiceUsdcBySlug(db, 'slug-one');
-  assert.equal((await invoiceUsdcTerms(db, again, 'localhost')).address, WALLET, 'still the wallet the payer saw');
+  assert.equal((await invoiceUsdcTerms(db, again, business(NEW))).address, WALLET, 'still the wallet the payer saw');
   const checked = [];
-  await checkInvoiceUsdcPayment(db, again, { rpId: 'localhost', read: async (address) => { checked.push(address); return { available: true, movements: [], olderCursor: null }; } });
+  await checkInvoiceUsdcPayment(db, again, { wallet: business(), read: async (address) => { checked.push(address); return { available: true, movements: [], olderCursor: null }; } });
   assert.deepEqual(checked, [WALLET], 'and that is the wallet checked');
   await client.close();
 });
@@ -299,7 +303,7 @@ test('a payment older than the newest page is still found, and paging stops once
     if (!before) return { available: true, movements: [move('RECENT', 1n, '2026-09-25T00:00:00Z')], olderCursor: 'older' };
     return { available: true, movements: [move('OLDER_PAYMENT', amount, '2026-09-24T09:00:00Z'), move('ANCIENT', 1n, '2026-09-01T00:00:00Z')], olderCursor: 'even-older' };
   };
-  const result = await checkInvoiceUsdcPayment(db, row, { rpId: 'localhost', read });
+  const result = await checkInvoiceUsdcPayment(db, row, { wallet: business(), read });
   assert.equal(result.status, 'PAID');
   assert.equal(result.digest, 'OLDER_PAYMENT');
   assert.deepEqual(befores, [null, 'older'], 'stops once the page reaches before the invoice');
@@ -340,4 +344,17 @@ test('your own sends from another workspace are not flagged as missing a record'
 test('treasury quotes are rate limited, since each one calls the Sui route finder', async () => {
   const route = code(await readFile(new URL('../app/api/stablecoin/treasury-quote/route.ts', import.meta.url), 'utf8'));
   assert.match(route, /enforceRateLimit\(\{ rule: RATE_LIMITS\.treasuryQuoteUser/);
+});
+
+test('with no business wallet there are no terms and nothing is pinned; a wallet that cannot be read is said as that', async () => {
+  const { client, db } = await world();
+  const row = await invoiceUsdcBySlug(db, 'slug-one');
+  assert.equal(await invoiceUsdcTerms(db, row, noBusinessWallet), null);
+  assert.equal((await invoiceUsdcBySlug(db, 'slug-one')).usdcReceiveAddress, null);
+  const broken = async () => { throw new Error('chain down'); };
+  const check = await checkInvoiceUsdcPayment(db, row, { wallet: broken, read: page([]) });
+  assert.equal(check.status, 'UNAVAILABLE');
+  const sync = await syncOrgInvoiceUsdcPayments(db, 'org_a', { wallet: broken, read: page([]) });
+  assert.equal(sync.status, 'UNAVAILABLE');
+  await client.close();
 });

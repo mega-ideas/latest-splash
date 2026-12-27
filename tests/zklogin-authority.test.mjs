@@ -206,7 +206,9 @@ test('both pages offer the same buttons, and only sign-up opens an account, with
   assert.match(await read('../app/signup/page.tsx'), /<ZkLoginButton page="signup" onError=\{setError\} \/>/);
 
   const button = await read('../components/auth/ZkLoginButton.tsx');
-  assert.match(button, /accepted: page === 'signup'/);
+  const begin = await read('../lib/auth/begin-sign-in.ts');
+  assert.match(button, /await beginProviderSignIn\(entry, page\)/);
+  assert.match(begin, /accepted: purpose === 'signup'/);
   const terms = button.slice(button.indexOf("{page === 'signup' ? ("), button.indexOf(') : ('));
   const words = terms.replace(/\{' '\}/g, ' ').replace(/<[^>]*>/g, '').replace(/\s+/g, ' ');
   assert.match(words, /By continuing you agree to the Splashz terms and confirm you may register this business\./);
@@ -219,15 +221,19 @@ test('both pages offer the same buttons, and only sign-up opens an account, with
   assert.match(PROVIDER_FOR.microsoft, /Outlook, Hotmail.*Microsoft 365/);
   assert.match(button, /Any other company email uses the form above\./);
   // The key's secret half is not kept: nothing signs with it.
-  assert.doesNotMatch(button, /getSecretKey|ephemeralSecret/);
+  assert.doesNotMatch(button + begin, /getSecretKey|ephemeralSecret/);
 });
 
 test('the callback keeps the id_token out of the URL and clears the ephemeral key', async () => {
   const cb = code(await readFile(new URL('../app/login/zklogin/callback/page.tsx', import.meta.url), 'utf8'));
   assert.match(cb, /window\.location\.hash/, 'the token arrives in the fragment, not the query string');
   assert.match(cb, /history\.replaceState/, 'and does not stay in history');
-  assert.match(cb, /removeItem\('splash\.zklogin\.pending'\)/);
+  assert.match(cb, /removeItem\(PENDING_SIGN_IN_KEY\)/);
   // Which provider it is comes from what this tab stored, never the address.
   assert.match(cb, /provider: pending\.provider/);
   assert.doesNotMatch(cb, /provider: 'google'|error_description/);
+  // Connecting a second way in never opens a session, and never falls through to a sign-in.
+  const connect = cb.slice(cb.indexOf('if (pending.connect === true)'), cb.indexOf("fetch('/api/auth/zklogin'"));
+  assert.match(connect, /fetch\('\/api\/auth\/identities'/);
+  assert.match(connect, /router\.replace\(SECURITY\);\s*return;/);
 });

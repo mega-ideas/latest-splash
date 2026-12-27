@@ -141,7 +141,7 @@ test('on a phone the sign panel hands the review to the Approve screen, and stil
 });
 
 test('the desktop review shows the rate too', () => {
-  assert.match(panel, /<dt className="text-\[#326273\]">Rate<\/dt>/);
+  assert.match(panel, /<dt className="text-\[var\(--jd-sub\)\]">Rate<\/dt>/);
 });
 
 test('a request that a signer opened from a link shows the review at once, and a decline or withdrawal is one tap and a confirmation', () => {

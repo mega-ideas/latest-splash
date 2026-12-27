@@ -8,8 +8,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
+import { named } from '../content/brand.ts';
 import { formatRate, pricingLine } from '../lib/fees/copy.ts';
-import { lastPublishedFeeSchedule } from '../lib/fees/fee-config.ts';
+import { publicPrices } from '../lib/fees/fee-config.ts';
 import { FEE_CEILING_BPS } from '../lib/fees/schedule.ts';
 
 async function ask(message) {
@@ -24,7 +25,9 @@ for (const message of ['do you give a discount for high volume?', 'is it cheaper
     const said = await ask(message);
     assert.doesNotMatch(said, /(?<![\d.])2(?:\.0+)? ?%/, 'the ceiling is 100 bps, not 2%');
     assert.doesNotMatch(said, /15\s?[-–]\s?30 ?bps|blended rate|corridor pricing/i, 'there is no batch or corridor rate');
-    assert.ok(said.includes(pricingLine(lastPublishedFeeSchedule())), 'the pricing line, rendered from the schedule');
+    // The price Zeke says is the price the site shows.
+    const { schedule, feesOn } = await publicPrices();
+    assert.ok(said.includes(named(pricingLine(schedule, { feesOn }))), 'the pricing line, rendered from the schedule');
     assert.ok(said.includes(formatRate(FEE_CEILING_BPS)), 'the ceiling, from FEE_CEILING_BPS');
   });
 }

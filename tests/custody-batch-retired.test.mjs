@@ -349,6 +349,10 @@ test('the approval replay does not word an idempotent answer as a payout run', a
 
 test('the operator and support copy no longer describe the removed flow', async () => {
   const support = await readFile(at('app/dashboard/customer-service/page.tsx'), 'utf8');
+  // The page's common questions are the help sheet's (content/help.ts).
+  const sheet = await readFile(at('content/help.ts'), 'utf8');
   assert.doesNotMatch(support, /confirm with your TOTP/);
-  assert.match(support, /How do I authorize a batch payout\?/);
+  assert.doesNotMatch(sheet, /confirm with your TOTP/);
+  assert.match(support, /'batch-approve'/);
+  assert.match(sheet, /How do I authorize a batch payout\?/);
 });

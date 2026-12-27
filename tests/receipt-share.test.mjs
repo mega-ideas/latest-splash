@@ -10,17 +10,15 @@ test('receipt share module: unguessable slug, idempotent mint, single-record sco
   assert.match(source, /intentTokens\.get\(transferIntentId\)/);
   // A token that does not resolve returns null — nothing else is reachable.
   assert.match(source, /if \(!record\) return null/);
-  // Minting refuses unknown intents.
-  // Same property, new store: a share token cannot be minted for a transfer
-  // that does not exist. The read moved to transfers-store when transfers moved
-  // to Postgres; `ForStaff` because minting a share is a system action on a
-  // transfer whose owner has already been established.
-  assert.match(source, /if \(!await readTransferForStaff\(transferIntentId\)\) return null/);
+  // Minting refuses unknown payments, and one that belongs to another business
+  // reads as unknown (tests/tenant-isolation.test.mjs runs it).
+  assert.match(source, /if \(!await readTransfer\(orgId, transferIntentId\)\) return null/);
 
   const route = await readFile(new URL('../app/api/receipts/share/route.ts', import.meta.url), 'utf8');
   // Mint is auth-gated; the public page itself is not.
   assert.match(route, /requireCustomerRequest/);
-  assert.match(route, /createReceiptShare/);
+  assert.match(route, /await requireSessionAccount\(auth\.session\)/, 'the business comes from the session');
+  assert.match(route, /await createReceiptShare\(accountCheck\.account\.orgId, /);
 
   const page = await readFile(new URL('../app/receipt/[token]/page.tsx', import.meta.url), 'utf8');
   // Public page renders the SAME Receipt component from the stored record.

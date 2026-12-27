@@ -146,21 +146,22 @@ async function refused(result, status, code, words) {
 
 /* ── A first sign-up ───────────────────────────────────────────────────── */
 
-test('Google: a Gmail address signs up, is proven, gets its own workspace and a Sui address, and can do nothing', async () => {
+test('Google: a Gmail address signs up, is proven, gets its own business and a Sui address, and that business is not checked yet', async () => {
   const result = await signUp('google', google());
   assert.equal(result.status, 200, JSON.stringify(result.body));
   assert.equal(result.headers.get('cache-control'), 'no-store');
   assert.deepEqual(scope.cookies, ['splash_customer_session']);
   assert.equal(result.body.created, true);
-  assert.equal(result.body.session.orgId, 'org-mei-gmail-com');
+  // A business of its own, never one derived from the address (lib/server/own-workspace.ts).
+  assert.match(result.body.session.orgId, /^org-own-[0-9a-f-]{36}$/);
   assert.match(result.body.session.suiAddress, /^0x[0-9a-f]{64}$/);
   const row = await user('mei@gmail.com');
   assert.ok(row.email_verified_at);
   assert.equal(row.password_hash, null);
   assert.equal((await rows('SELECT sui_address FROM wallet_identities'))[0].sui_address, result.body.session.suiAddress);
-  assert.equal(await count('memberships'), 0);
-  const { resolveAuthorityFromDb, UnauthorizedError } = await import('../lib/auth/authority.ts');
-  await assert.rejects(() => resolveAuthorityFromDb(db, 'mei@gmail.com'), UnauthorizedError);
+  assert.deepEqual(await rows('SELECT org_id, role FROM memberships'), [{ org_id: result.body.session.orgId, role: 'admin' }]);
+  // Not checked yet: they can look around, and no money moves (lib/server/company-check.ts).
+  assert.equal((await rows(`SELECT kyb_lifecycle FROM organizations WHERE id = '${result.body.session.orgId}'`))[0].kyb_lifecycle, 'REGISTERED');
 });
 
 test('Microsoft: a Microsoft 365 address signs up with no Sui address, in the row or in the session', async () => {
@@ -200,8 +201,8 @@ test('a first sign-in has no company name yet, and Account setup asks for it', a
   const { readOnboardingStateForOrg } = await import('../lib/server/onboarding.ts');
   const result = await signUp('microsoft', microsoft());
   const [org] = await rows(`SELECT name, legal_name, kyb_lifecycle FROM organizations WHERE id = '${result.body.session.orgId}'`);
-  // The mail domain until someone fills in the real name. Nothing is guessed.
-  assert.deepEqual(org, { name: 'acme.example', legal_name: null, kyb_lifecycle: 'REGISTERED' });
+  // Named after the person until someone fills in the real name. Nothing is guessed.
+  assert.deepEqual(org, { name: "cfo's business", legal_name: null, kyb_lifecycle: 'REGISTERED' });
   const setup = await readOnboardingStateForOrg(db, result.body.session.orgId);
   const profile = setup.steps.find((step) => step.id === 'profile');
   assert.equal(profile.done, false);
@@ -485,5 +486,103 @@ test('the address each button opens asks for a token in the fragment, for any co
     assert.equal(url.searchParams.get('scope'), 'openid email');
     assert.equal(url.searchParams.get('nonce'), 'n0');
     assert.equal(url.searchParams.get('prompt'), 'select_account');
+  }
+});
+
+/* ── A second way to sign in, connected by the person (28 Dec 2026) ──── */
+
+/** What verifyZkLoginJwt hands on: the claims, with the proof of the mailbox read out of them. */
+const verified = (provider, { email_verified, hd, tid, xms_edov, ...claims }) => ({
+  ...claims, emailVerified: email_verified === true, hostedDomain: hd, tenantId: tid, emailDomainVerified: xms_edov === true,
+});
+const addressOf = (claims) => zk.deriveZkLoginAddress(sign({ ...claims, nonce: 'n' }), ON.ZKLOGIN_USER_SALT);
+const linkedInput = async (provider, claims) => ({ provider, claims: verified(provider, claims), orgId: 'org-connect', suiAddress: provider === 'google' ? await addressOf(claims) : null });
+
+async function connected() {
+  const linked = await import('../lib/auth/linked-sign-in.ts');
+  await signUp('microsoft', microsoft());
+  const me = await user('cfo@acme.example');
+  await client.exec(`INSERT INTO organizations (id, name) VALUES ('org-connect', 'Acme')`);
+  scope.cookies.length = 0;
+  return { linked, me };
+}
+
+test('a connected Google account opens the account it was connected to, whatever its own email', async () => {
+  const { linked, me } = await connected();
+  await linked.connectSignIn(db, { userId: me.id, ...await linkedInput('google', google({ email: 'cfo.private@gmail.com' })) });
+  const result = await send('google', google({ email: 'cfo.private@gmail.com' }));
+  assert.equal(result.status, 200, JSON.stringify(result.body));
+  assert.equal(result.body.session.email, 'cfo@acme.example');
+  assert.equal(result.body.created, false);
+  assert.equal(await user('cfo.private@gmail.com'), undefined, 'no second account');
+  // Google changed the address on that account: it is still the same person.
+  assert.equal((await send('google', google({ email: 'new.name@gmail.com' }))).body.session.email, 'cfo@acme.example');
+  // Someone else's Google account with the same email address is not.
+  scope.cookies.length = 0;
+  await refused(await send('google', google({ sub: 'g-thief', email: 'cfo.private@gmail.com' })), 403, 'no_account');
+});
+
+test('connecting is refused for an account in use, an address in use, an unproven one, and a second of the same kind', async () => {
+  const { linked, me } = await connected();
+  await signUp('google', google());
+  const connect = async (claims, provider = 'google') => linked.connectSignIn(db, { userId: me.id, ...await linkedInput(provider, claims) });
+  await assert.rejects(connect(google()), /already opens another Splashz account/);
+  await assert.rejects(connect(google({ sub: 'g-7' })), /already a Splashz account for that email/);
+  await assert.rejects(connect(google({ sub: 'g-8', email: 'x@gmail.com', email_verified: false })), (error) => error.code === 'email_unproven');
+  await connect(google({ sub: 'g-9', email: 'x@gmail.com' }));
+  await assert.rejects(connect(google({ sub: 'g-9', email: 'x@gmail.com' })), /already opens your Splashz account/);
+  await assert.rejects(connect(google({ sub: 'g-10', email: 'y@gmail.com' })), /Remove it first/);
+  await assert.rejects(connect(microsoft({ sub: 'm-9', email: 'z@acme.example' }), 'microsoft'), /Remove it first/);
+});
+
+test('two connects at the same moment leave one account of each kind', async () => {
+  const { linked, me } = await connected();
+  const results = await Promise.allSettled(['a', 'b', 'c'].map(async (n) => linked.connectSignIn(db, { userId: me.id, ...await linkedInput('google', google({ sub: `g-${n}`, email: `${n}@gmail.com` })) })));
+  assert.equal(results.filter((r) => r.status === 'fulfilled').length, 1);
+  assert.equal((await rows(`SELECT count(*)::int AS n FROM wallet_identities WHERE user_id = '${me.id}'`))[0].n, 2);
+});
+
+test('removing: only one that was connected, never the last way in, and it stops opening the account', async () => {
+  const { linked, me } = await connected();
+  assert.deepEqual(await linked.disconnectSignIn(db, { userId: me.id, provider: 'google' }), { ok: false, status: 404, error: 'No Google account is connected.' });
+  assert.equal((await linked.disconnectSignIn(db, { userId: me.id, provider: 'microsoft' })).ok, false, 'the one the account was opened with stays');
+  await linked.connectSignIn(db, { userId: me.id, ...await linkedInput('google', google({ email: 'x@gmail.com' })) });
+  const ways = await linked.waysIn(db, me.id);
+  assert.deepEqual(ways.accounts.map((a) => [a.provider, a.canRemove]), [['google', true], ['microsoft', false]]);
+  assert.deepEqual(await linked.disconnectSignIn(db, { userId: me.id, provider: 'google' }), { ok: true });
+  await refused(await send('google', google({ email: 'x@gmail.com' })), 403, 'no_account');
+
+  // Connected, and then the only way left: it stays.
+  await linked.connectSignIn(db, { userId: me.id, ...await linkedInput('google', google({ email: 'x@gmail.com' })) });
+  await client.exec(`DELETE FROM wallet_identities WHERE user_id = '${me.id}' AND linked_at IS NULL`);
+  assert.match((await linked.disconnectSignIn(db, { userId: me.id, provider: 'google' })).error, /only way to sign in/);
+});
+
+test('it works only just after signing in', async () => {
+  const { LINK_WITHIN_MS, freshEnough } = await import('../lib/auth/linked-sign-in.ts');
+  const now = Date.parse('2026-12-28T12:00:00Z');
+  const at = (ms) => new Date(now - ms).toISOString();
+  assert.equal(freshEnough(at(0), now), true);
+  assert.equal(freshEnough(at(LINK_WITHIN_MS), now), true);
+  assert.equal(freshEnough(at(LINK_WITHIN_MS + 1), now), false);
+  assert.equal(freshEnough(at(-10 * 60_000), now), false, 'a time in the future is not fresh');
+  assert.equal(freshEnough('nonsense', now), false);
+});
+
+test('without a session nobody can connect or remove a sign-in, or read which there are', async () => {
+  const route = await import('../app/api/auth/identities/route.ts');
+  const call = (method, body) => route[method](new Request('https://splash.test/api/auth/identities', { method, headers: { 'content-type': 'application/json' }, ...(body ? { body: JSON.stringify(body) } : {}) }));
+  assert.equal((await call('GET')).status, 401);
+  assert.equal((await call('POST', { provider: 'google' })).status, 401);
+  assert.equal((await call('DELETE', { provider: 'google' })).status, 401);
+});
+
+test('the notice says what changed and what to do when it was not you, with no address in it', async () => {
+  const { signInChangedMessage } = await import('../lib/auth/linked-sign-in.ts');
+  for (const change of ['connected', 'removed']) {
+    const message = signInChangedMessage({ provider: 'google', change, appUrl: 'https://splash.test/' });
+    assert.match(message.text, /If this was not you/);
+    assert.match(message.link, /^https:\/\/splash\.test\/dashboard\/settings\/security$/);
+    assert.doesNotMatch(message.subject + message.text.replace('support@splashz.xyz', ''), /@|[\u2013\u2014]/);
   }
 });

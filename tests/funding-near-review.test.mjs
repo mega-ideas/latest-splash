@@ -17,6 +17,7 @@ import { secp256k1 } from '@noble/curves/secp256k1.js';
 import { keccak_256 } from '@noble/hashes/sha3.js';
 import { normalizeStructTag, normalizeSuiAddress } from '@mysten/sui/utils';
 
+import { savedWallet } from './helpers/saved-wallet.mjs';
 import { migratedDb } from './helpers/store-db.mjs';
 import { kytProviderFromEnv } from '../lib/compliance/kyt.ts';
 import { SUI_CCTP_MAINNET } from '../lib/funding/cctp-sui-mint.ts';
@@ -102,6 +103,8 @@ async function world({ delivered = DELIVERED, env = {}, origin, db: shared } = {
     originReader: (input) => state.origin(input),
     alert: async (a) => { alerts.push(a); },
   };
+  // The wallet unconverted money goes back to is one the business saved and proved first.
+  if (!shared) await savedWallet(db, { chain: 'TRON', address: DRY_TRON.quoteRequest.refundTo });
   const ask = { channel: 'swap', route: 'near_intents', sourceChain: 'TRON', fromToken: 'USDT', amountIn: '1000000000', refundTo: DRY_TRON.quoteRequest.refundTo };
   let n = 0;
   const topUp = async ({ open = true } = {}) => {
@@ -180,7 +183,8 @@ test('short and unconfirmed at first: still held for review once the payer is co
   await w.prove(payer);
   await w.settle();
   let [deposit] = await w.deposits();
-  assert.deepEqual(deposit.holdReasons, ['source_unknown', 'origin_unconfirmed', 'delivery_short']);
+  // The top-up names its saved wallet, but naming one clears nothing: who paid is not confirmed yet.
+  assert.deepEqual(deposit.holdReasons, ['origin_unconfirmed', 'delivery_short']);
   assert.equal(w.alerts.length, 1);
   w.setOrigin(originReaderFromEnv({}, tronNode(receiptPaying(payer.tron)), noWait));
   await w.settle();

@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 import { copyViolations } from '../scripts/copy-rules.mjs';
-import { setupSummary } from '../lib/setup-page/view.ts';
+import { firstPage, setupSummary } from '../lib/setup-page/view.ts';
 
 /**
  * v2 Phase 3, brief 5.9: Setup. The five steps stay (terms, business profile,
@@ -52,10 +52,18 @@ test('once the four required steps are done, setup is complete and points to wha
   assert.equal(s.complete, true);
   assert.equal(s.next, null);
   assert.equal(s.headline, 'Setup is complete');
-  assert.deepEqual(s.after.map((a) => a.href), ['/dashboard/wallet', '/dashboard/recipients', '/dashboard/settings#team']);
-  assert.deepEqual(s.after.map((a) => a.label), ['Create your business wallet', 'Save your first recipient', 'Give your team their rules']);
+  assert.deepEqual(s.after.map((a) => a.href), ['/dashboard/wallet', '/dashboard/recipients', '/dashboard/settings#name', '/dashboard/settings#team', '/dashboard/transfer']);
+  assert.deepEqual(s.after.map((a) => a.label), ['Create your business wallet', 'Save your first recipient', 'Choose your name on Splashz', 'Invite your team', 'Send your first payment']);
   // A first recipient already saved is not offered again.
-  assert.deepEqual(setupSummary(state([true, true, true, true, true])).after.map((a) => a.href), ['/dashboard/wallet', '/dashboard/settings#team']);
+  assert.deepEqual(setupSummary(state([true, true, true, true, true])).after.map((a) => a.href), ['/dashboard/wallet', '/dashboard/settings#name', '/dashboard/settings#team', '/dashboard/transfer']);
+});
+
+test('after signing in: a business that has just opened starts at Account setup, everyone else at Home', () => {
+  assert.equal(firstPage(state([false, false, false, false, false])), '/dashboard/setup');
+  assert.equal(firstPage(state([false, false, false, false, true])), '/dashboard/setup', 'a saved recipient is not a step');
+  assert.equal(firstPage(state([true, false, false, false, false])), '/dashboard');
+  assert.equal(firstPage(state([true, true, true, true, true])), '/dashboard');
+  assert.equal(firstPage(null), '/dashboard');
 });
 
 test('the optional step is never counted as required', () => {

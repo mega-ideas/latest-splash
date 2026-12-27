@@ -15,12 +15,15 @@ import { secp256k1 } from '@noble/curves/secp256k1.js';
 import { keccak_256 } from '@noble/hashes/sha3.js';
 import { normalizeStructTag, normalizeSuiAddress } from '@mysten/sui/utils';
 
+import { savedWallet } from './helpers/saved-wallet.mjs';
 import { migratedDb } from './helpers/store-db.mjs';
 import { kytProviderFromEnv } from '../lib/compliance/kyt.ts';
 import { SUI_CCTP_MAINNET } from '../lib/funding/cctp-sui-mint.ts';
 import { BSC_CHAIN_ID, bscToUsdcMinor, checkBscTokenList, exactSixDecimals, formatBscAmount, parseBscAmount, usdcMinorToBsc } from '../lib/funding/bsc.ts';
 import { buildOneClickQuoteRequest, isChainAddress, isOriginAddress, oneClickOriginOf } from '../lib/funding/near-intents.ts';
 import { EVM_CHAIN_ID, ONE_CLICK_ASSETS, ONE_CLICK_ORIGINS, evmConfirmations, evmRpcUrl, laneSwitchedOn, originReadable } from '../lib/funding/near-origins.ts';
+import { readReceivingAddresses } from '../lib/funding/receiving-account.ts';
+import { TRY_NETWORKS } from '../lib/landing/try-it.ts';
 import { confirmedLanes, nearOrigins, openNearDeposit, resetLaneChecks } from '../lib/server/funding-near.ts';
 import { ERC20_TRANSFER_TOPIC, originReaderFromEnv } from '../lib/server/funding-near-origin.ts';
 import { parseRate } from '../lib/money.ts';
@@ -176,6 +179,17 @@ test('a token list that fails, cannot be read, or is not given keeps the lane of
   }
 });
 
+test('the receiving account shows a BNB Chain address only when the lane is offered on this server', () => {
+  const list = [{ blockchain: 'arb', address: CHECKSUMMED }, { blockchain: 'bsc', address: CHECKSUMMED }];
+  assert.deepEqual(readReceivingAddresses(list).find((a) => a.chain === 'BSC'), { chain: 'BSC', chainLabel: 'BNB Chain', address: CHECKSUMMED, coins: ['USDT', 'USDC', 'BNB'] });
+  assert.equal(readReceivingAddresses([{ blockchain: 'bsc', address: BAD_CHECKSUM }]).length, 0);
+  const readable = (confirmed) => [...new Set(ONE_CLICK_ORIGINS.filter((o) => originReadable(o.id, ON, confirmed)).map((o) => o.chain))];
+  assert.deepEqual(readReceivingAddresses(list, readable(undefined)).map((a) => a.chain), ['ARBITRUM']);
+  assert.deepEqual(readReceivingAddresses(list, readable(CONFIRMED)).map((a) => a.chain), ['ARBITRUM', 'BSC']);
+  // The landing cannot see a server's switches: BNB Chain is not on it yet.
+  assert.equal(Object.values(TRY_NETWORKS).flat().includes('BNB Chain'), false);
+});
+
 // ─── 18 decimals against USDC's 6 ──────────────────────────────────────────
 
 test('BNB Chain USDT and USDC convert to USDC\'s 6 decimals exactly, and an amount that does not fit is refused', () => {
@@ -302,6 +316,8 @@ async function world({ listed = [], delivered = '997887927', env = {} } = {}) {
     bookReader: async () => ({ pair: 'USDT_USDC', bid: parseRate('0.9998'), ask: parseRate('1.0002'), mid: parseRate('1'), deviationBps: 0n, source: 'deepbook', asOf: T0.toISOString() }),
     nearRoute: route,
   };
+  // The wallet unconverted money goes back to is one the business saved and proved first.
+  await savedWallet(db, { chain: 'TRON', address: DRY_TRON.quoteRequest.refundTo });
   const ask = { channel: 'swap', route: 'near_intents', sourceChain: 'TRON', fromToken: 'USDT', amountIn: '1000000000', refundTo: DRY_TRON.quoteRequest.refundTo };
   const make = async (clientKey = 'k-bsc-0001') => {
     const q = await quoteFunding(deps, ask);

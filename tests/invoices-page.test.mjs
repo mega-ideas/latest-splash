@@ -69,12 +69,20 @@ test('Invoices opens on a choice: Get paid or Pay invoices, and the old loop lin
   assert.match(page, /<PayInvoices/);
 });
 
-test('Get paid: create with inline errors in a real dialog, a pay link, the status and a receipt', async () => {
+test('Get paid: create with inline errors in the page flow, a pay link, the status and a receipt', async () => {
   const getPaid = await source('components/invoices/GetPaid.tsx');
   const dialog = await source('components/invoices/CreateInvoiceDialog.tsx');
-  assert.match(dialog, /role="dialog"/);
-  assert.match(dialog, /aria-modal="true"/);
+  // Jade (2026-12-19): the create form is a step flow in the page, not a
+  // modal. Each step is a labelled region whose heading takes focus, Escape
+  // still leaves (through the discard question), and the sheets that remain
+  // modal (Mark as paid, Receipt) keep role="dialog".
+  assert.match(dialog, /<JadeStepper/);
+  assert.match(dialog, /aria-labelledby="ci-title"/);
+  assert.match(dialog, /headRef\.current\?\.focus\(\)/, 'a new step is announced by its heading');
   assert.match(dialog, /Escape/);
+  assert.match(dialog, /role="alertdialog"/, 'leaving with typed work asks first');
+  assert.match(getPaid, /role="dialog"/);
+  assert.match(getPaid, /aria-modal="true"/);
   assert.match(dialog, /aria-invalid/);
   assert.match(dialog, /htmlFor=/);
   assert.match(dialog, /What your payer sees/);

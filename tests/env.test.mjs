@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { EnvValidationError, ENV_KEYS, parseEnv } from '../lib/env.ts';
+import { EnvValidationError, ENV_KEYS, parseEnv, sealIssues } from '../lib/env.ts';
 
 /* parseEnv is pure — it takes the raw object and never touches process.env —
    so every case here is a literal environment, and nothing on this machine
@@ -16,7 +16,7 @@ const PROD_OK = {
   CUSTOMER_SESSION_SECRET: 's'.repeat(32),
   ADMIN_SESSION_SECRET: 'a'.repeat(32),
   CRON_SECRET: 'c'.repeat(32),
-  DATABASE_URL: 'postgresql://user:pw@db.example/splash?sslmode=require',
+  DATABASE_URL: 'postgresql://user:pw@db.example/splash?sslmode=verify-full',
   SPLASH_PACKAGE_ID: OBJ,
   NEXT_PUBLIC_APP_URL: 'https://v1.splashz.xyz',
   USDC_TYPE: `${OBJ}::usdc::USDC`,
@@ -191,4 +191,35 @@ test('the schema declares every key the guard will look for', () => {
   assert.ok(ENV_KEYS.length >= 150, `expected the full inventory, got ${ENV_KEYS.length}`);
   assert.ok(ENV_KEYS.includes('SEAL_KEY_SERVER_ENDPOINTS'));
   assert.ok(ENV_KEYS.includes('FEATURE_DUAL_FUNDING'));
+});
+
+test('a production USDC launch does not start without screening, a Walrus store or a Seal committee', () => {
+  const launch = {
+    ...PROD_OK, LAUNCH_SCOPE: 'stablecoin', USE_MOCK_APIS: 'false', NEXT_PUBLIC_DEMO_MODE: 'false',
+    OPERATOR_KMS_KEY_ID: KMS_KEY, AWS_REGION: 'ap-southeast-1', OPERATOR_HOT_BALANCE_CEILING_MICRO: '1', OPERATOR_SUI_ADDRESS: OBJ,
+    WALRUS_PUBLISHER_URL: 'https://publisher.example', WALRUS_AGGREGATOR_URL: 'https://aggregator.example',
+    OFAC_SANCTIONS_LIST_ENABLED: 'true',
+    KYB_DOCUMENT_KEY: 'a'.repeat(64),
+  };
+  const keys = (change) => { try { parseEnv({ ...launch, ...change }); return []; } catch (e) { return e.issues.map((i) => i.key); } };
+  assert.deepEqual(keys({}), []);
+  assert.deepEqual(keys({ OFAC_SANCTIONS_LIST_ENABLED: '' }), ['OFAC_SANCTIONS_LIST_ENABLED']);
+  // A paid provider counts in its place.
+  assert.deepEqual(keys({ OFAC_SANCTIONS_LIST_ENABLED: '', CHAINALYSIS_SANCTIONS_API_KEY: 'test-key-only' }), []);
+  assert.deepEqual(keys({ WALRUS_PUBLISHER_URL: '', WALRUS_AGGREGATOR_URL: '' }).sort(), ['WALRUS_AGGREGATOR_URL', 'WALRUS_PUBLISHER_URL']);
+
+  const none = { configured: false, source: 'config/seal.production.json' };
+  assert.deepEqual(sealIssues({ NODE_ENV: 'production', LAUNCH_SCOPE: 'stablecoin' }, none).map((i) => i.key), ['SEAL_CONFIG_FILE']);
+  assert.deepEqual(sealIssues({ NODE_ENV: 'production', LAUNCH_SCOPE: 'stablecoin' }, { ...none, configured: true }), []);
+  assert.deepEqual(sealIssues({ NODE_ENV: 'production', LAUNCH_SCOPE: 'full' }, none), []);
+  assert.deepEqual(sealIssues({ NODE_ENV: 'development', LAUNCH_SCOPE: 'stablecoin' }, none), []);
+});
+
+test('production refuses a short session secret and a database whose certificate is not checked', () => {
+  assert.deepEqual(keysOf(() => parseEnv({ ...PROD_OK, CUSTOMER_SESSION_SECRET: 'short' })), ['CUSTOMER_SESSION_SECRET']);
+  assert.deepEqual(keysOf(() => parseEnv({ ...PROD_OK, ADMIN_SESSION_SECRET: 'a'.repeat(31) })), ['ADMIN_SESSION_SECRET']);
+  for (const url of ['postgresql://u:p@db.example/s', 'postgresql://u:p@db.example/s?sslmode=no-verify', 'postgresql://u:p@db.example/s?sslmode=disable', 'postgresql://u:p@db.example/s?uselibpqcompat=true&sslmode=require']) {
+    assert.deepEqual(keysOf(() => parseEnv({ ...PROD_OK, DATABASE_URL: url })), ['DATABASE_URL']);
+  }
+  assert.doesNotThrow(() => parseEnv({ ...PROD_OK, DATABASE_URL: 'postgresql://u:p@db.example/s?sslmode=require' }));
 });
