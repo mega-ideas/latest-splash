@@ -1,0 +1,248 @@
+/*
+ * The landing on a phone (Sky, 26 Dec 2026): the same sections and the same
+ * pictures, laid out for a small screen, so each one can be read in about one.
+ * Loaded last. Sizes tried: 360 to 440 wide, 629 to 932 high. Safari's bars
+ * leave an iPhone about 660, so that is the height these are drawn for.
+ */
+/* A link lands on the section itself: each one keeps its own room for the button. */
+@media (max-width: 1199.98px) { html:has(.jln) { scroll-padding-top: 0; } }
+/* A tablet: the headings start under the small button too. */
+@media (min-width: 700px) and (max-width: 1199.98px) {
+  .jln main > :is(#faq, #cta, #notes) { padding-top: 88px; }
+  .jln .jll-art { margin-top: 18px; }
+}
+@media (max-width: 699.98px) {
+  .jln .jln-product { scroll-margin-top: calc(60px - var(--edge)); }
+  /* The small button has the name of the section, so the tab above the heading goes. */
+  .jln .jln-product > .jln-name, .jln #how > .jln-name { display: none !important; }
+  .jln .jln-sec { padding: 68px 0 44px; }
+  .jln .jln-lede, .jln .jlt .jlt-lede { font-size: 16px; line-height: 1.42; }
+
+  /* It would lie on the buttons; the menu is always there. */
+  .jln .jl-totop { display: none !important; }
+
+  /* ── The first screen ─────────────────────────────────────────── */
+  .jln .jln-hero { padding-top: 88px; }
+  .jln .jln-hero-words .jln-hero-copy { margin-top: 24px; font-size: 16.5px; line-height: 1.42; }
+  .jln .jln-hero-ctas { grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 18px; }
+  .jln .jln-hero-ctas .jl-btn { min-height: 50px; padding: 0 8px; justify-content: center; gap: 6px; font-size: 15.5px; white-space: nowrap; }
+  .jln .jln-built { padding-top: 14px; padding-bottom: 40px; }
+
+  /* ── Product: title, picture, then the jobs ───────────────────── */
+  .jln .jln-product { padding: calc(var(--edge) + 8px) 0 44px; }
+  .jln .jln-deck { gap: 10px; margin-top: 18px; }
+  .jln .jln-panel { box-shadow: 0 5px 0 var(--jl-ink); }
+  .jln .jln-panel-in { display: flex; flex-direction: column; align-items: stretch; gap: 0; padding: 18px 16px 18px; }
+  .jln .jln-panel-words { display: contents; }
+  .jln .jln-panel .jl-pill { order: 0; align-self: flex-start; }
+  .jln .jln-panel-title, .jln .jln-panel-title[data-long] { order: 1; margin-top: 8px; font-size: 44px; }
+  .jln .jln-panel-line { order: 2; margin-top: 8px; font-size: 16.5px; line-height: 1.38; }
+  .jln .jln-panel-art { order: 3; height: 86cqw; margin-top: 14px; }
+  .jln .jln-panel:is([data-panel=treasury], [data-panel=build]) .jln-panel-art { height: 70cqw; }
+  .jln .jln-jobs { order: 4; gap: 10px; margin-top: 18px; }
+  .jln .jln-jobs button { padding: 12px 14px; border-radius: 14px; }
+  .jln .jln-jobs b { font-size: 17px; }
+  .jln .jln-jobs [aria-pressed=true] { padding: 14px 16px 15px; box-shadow: 0 5px 0 var(--jl-ink); }
+  .jln .jln-jobs [aria-pressed=true] b { font-size: 20px; }
+  .jln .jln-jobs [aria-pressed=true] span { margin-top: 5px; font-size: 16px; line-height: 1.4; }
+  .jln .jln-two { order: 4; gap: 14px; margin-top: 16px; }
+  .jln .jln-two dt { font-size: 20px; }
+  .jln .jln-two dd { margin-left: 0; font-size: 16px; line-height: 1.42; }
+  .jln .jln-panel-foot { order: 5; margin-top: 0; padding-top: 14px; }
+  .jln .jln-spine { min-height: 58px; }
+  .jln .jln-spine span { font-size: 23px; }
+
+  /* ── How it works ─────────────────────────────────────────────── */
+  .jln main > #how { --cy: 250px; padding: 64px 0 24px; }
+  .jln .jlt[data-in] .jlt-gate { --w: 250px; --h: 116px; --cy: 250px; }
+  .jln .jlt-gate b { font-size: 31px; }
+  .jln #how .jlt-pad { display: flex; flex-direction: column; padding: 18px 0 20px; }
+  .jln #how .jlt-head { display: contents; }
+  .jln #how .jlt .jl-h2, .jln #how .jl-h2 { font-size: 31px !important; line-height: 1.06; }
+  .jln #how .jlt-lede { margin-top: 5px; }
+  .jln #how .jls, .jln #how .jlt-mo { order: 2; }
+  /* Its button comes after the story, not before it. */
+  .jln #how .jlt-turn { order: 3; align-self: stretch; justify-content: space-between; min-height: 62px; margin-top: 18px; padding: 4px 6px 4px 18px; border-radius: 17px; }
+  .jln #how .jlt-turn-in { padding: 4px 18px 4px 6px; }
+  .jln #how .jlt-turn small { display: none; }
+  .jln #how .jlt-turn b { font-size: 21px; }
+  .jln #how .jlt-turn .jlt-coin { margin: -7px; transform: scale(.76); }
+  .jln #how .jln-hand { bottom: -26px; }
+
+  /* The machine: what comes in and what you have side by side, the drawing under them. */
+  .jln .jls { margin-top: 12px; }
+  .jln .jlm-scene { width: 172%; height: auto; aspect-ratio: 1296 / 612; margin: 91px 0 0; }
+  .jln .jlm-card { top: 13px; padding: 8px 11px 10px; border-radius: 15px; }
+  .jln .jlm-card > small { gap: 7px; font-size: 13px; }
+  /* On the edge of the card, so the longest word beside it has its room. */
+  .jln .jlm-card .jlt-sample { position: absolute; top: -12px; right: 12px; padding: 0 8px; border: 1.5px solid var(--jl-ink); background: #fff; font-size: 12px; line-height: 19px; }
+  .jln .jlm-from { left: 14px; right: auto; width: 53%; }
+  .jln .jlm-from > small b { font-size: 14px; letter-spacing: -.02em; white-space: nowrap; }
+  .jln .jlm-from p { gap: 8px; margin-top: 4px; }
+  .jln .jlm-from img { width: 30px; height: 30px; }
+  .jln .jlm-from b { font-size: 17px; line-height: 1.15; }
+  .jln .jlm-from p small { font-size: 13px; line-height: 1.2; }
+  .jln .jlm-now { margin-top: 7px; }
+  .jln .jlm-now u { height: 6px; }
+  .jln .jlm-to { left: auto; right: 14px; top: 13px; bottom: auto; width: calc(47% - 38px); }
+  .jln .jlm-to .jlt-sample { display: none; }
+  .jln .jlm-to > b { margin-top: 3px; font-size: clamp(17px, 5vw, 21px); letter-spacing: -.05em; }
+  .jln .jlm-to em { right: 8px; bottom: -14px; padding: 2px 9px; font-size: 14px; }
+
+  /* Only the story that plays has its words; the other three are the lines above it. */
+  .jln .jls-bar { gap: 10px; margin-top: 4px; }
+  .jln .jls-bar ol { position: relative; grid-auto-flow: column; gap: 7px; min-height: 76px; }
+  .jln .jls-bar li button { align-content: start; min-height: 44px; padding: 20px 0 0; margin-top: -8px; }
+  .jln .jls-line { height: 5px; margin: 0; }
+  .jln .jls-bar li :is(b, span) { position: absolute; left: 0; right: 0; opacity: 0; pointer-events: none; }
+  .jln .jls-bar li b { top: 27px; font-size: 18px; }
+  .jln .jls-bar li span { top: 51px; font-size: 15px; line-height: 1.35; }
+  .jln .jls-bar li [aria-current] :is(b, span) { opacity: 1; }
+  .jln .jls-moves > button { min-height: 52px; padding: 4px 14px 4px 6px; border-radius: 14px; }
+  .jln .jls-moves > button > i { width: 38px; height: 38px; }
+  .jln .jls-moves > button b { font-size: 16px; }
+
+  /* Money out */
+  .jln .jlt-mo { margin-top: 12px; }
+  .jln .jlt-stage { margin-top: 8px; }
+  .jln .jlt-place { height: 158px; }
+  .jln .jlt-play { top: 90px; min-width: 0; min-height: 40px; padding: 0 12px; font-size: 14px; }
+  .jln .jlt-scene { margin-bottom: -14px; border-radius: 18px; }
+  .jln .jlt-scene-foot { padding: 11px 13px 26px; }
+  .jln .jlt-scene-words { min-height: 82px; }
+  .jln .jlt-scene-words h3 { font-size: 20px; }
+  .jln .jlt-scene-words p { margin-top: 2px; font-size: 15px; line-height: 1.36; }
+  .jln .jlt-bills { margin-top: 8px; }
+  .jln .jlt-bills button { min-height: 48px; padding: 5px 8px; }
+  .jln .jlt-bills small { font-size: 12.5px; line-height: 1.2; }
+  .jln .jlt-ticket { gap: 8px; padding: 13px 14px 14px; border-radius: 18px; }
+  .jln .jlt-ticket-top b { font-size: 16.5px; }
+  .jln .jlt-ticket-amount { font-size: 34px; }
+  .jln .jlt-ticket-rows { gap: 8px; padding: 7px 0; }
+  .jln .jlt-ticket-rows dd { font-size: 14.5px; line-height: 1.25; }
+  .jln .jlt-signers { min-height: 108px; padding: 8px 12px 9px; }
+
+  /* ── Routes ───────────────────────────────────────────────────── */
+  .jln .jlv-say { padding-top: 70px; }
+  .jln .jlv .jln-routes-h { font-size: 32px; }
+  .jln .jlv-steps .jlv-names { font-size: 15.5px; line-height: 1.35; }
+  .jln .jlv-dial { top: auto; bottom: 16px; right: 0; }
+  /* Compare the fees: one route at a time, the one that is being read, so the ground stands under it. */
+  .jln .jlv-steps > li:last-child .jln-routes-h { font-size: min(36px, 9.2vw) !important; white-space: nowrap; }
+  .jln .jlv-steps > li:last-child .jln-routes-h > span { display: inline; }
+  .jln .jlv-steps > li:last-child .jln-routes-h em { font-size: 1.36em; }
+  .jln .jlv-steps > li:last-child .jlv-rest { margin-top: 12px; }
+  .jln .jlv-steps > li:last-child .jl-btn { display: none; }
+  .jln .jlv :is(table, thead, tbody) { display: block; }
+  .jln .jlv table { margin: 0; }
+  .jln .jlv caption { display: block; padding: 0; font-size: 17px; }
+  .jln .jlv caption small { font-size: 1em; }
+  .jln .jlv thead tr { display: flex; }
+  .jln .jlv thead :is(td, th:not([data-on])), .jln .jlv tbody tr:not([data-us]) td:not([data-on]) { display: none; }
+  .jln .jlv thead th[data-on] { padding: 0 0 5px; border-radius: 0; font-size: 17px; font-weight: 800; letter-spacing: -.025em; text-align: left; color: var(--jl-peach); background: none; }
+  .jln .jlv tbody tr { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+  .jln .jlv tbody :is(th, td), .jln .jlv tbody tr:not([data-us]) :is(th, td), .jln .jlv [data-us] td { padding: 3px 0; border-radius: 0; background: none; }
+  .jln .jlv tbody th { font-size: 16px; }
+  .jln .jlv tbody td { font-size: 21px; }
+  .jln .jlv tbody td small { display: inline; margin-left: 5px; font-size: 14px; }
+  .jln .jlv tbody tr + tr { border-top: 1.5px solid rgba(230, 244, 242, .2); }
+  .jln .jlv tr:not([data-us]) + [data-us] > * { padding-top: 3px; }
+  .jln .jlv-steps .jlv-fine { margin-top: 5px; font-size: 13px; line-height: 1.35; }
+  .jln .jlv-more { display: none; }
+
+  /* ── The street ───────────────────────────────────────────────── */
+  .jln .jlw-close { margin-top: 12px; padding: 11px 14px 12px; border-radius: 15px; }
+  .jln .jlw-close b { font-size: 20px; }
+  .jln .jlw-close span { margin-top: 3px; font-size: 15px; line-height: 1.36; }
+  .jln .jlw-close i { display: none; }
+  .jln .jlw .jlw-go { width: 100%; justify-content: center; }
+
+  /* ── Notes: each paper lies on its side ───────────────────────── */
+  .jln .jld-desk { gap: 20px; padding-bottom: 26px; }
+  .jln .jld h2 { padding: 0; font-size: 33px !important; }
+  .jln .jld-letter { display: grid; grid-template-columns: 126px minmax(0, 1fr); column-gap: 14px; align-content: center; padding: 14px 16px 15px; }
+  .jln .jld-art { grid-row: 1 / 4; align-self: center; margin: 0; padding: 0; border: 0; aspect-ratio: 434 / 374; }
+  .jln .jld-letter h3 { margin: 0; font-size: 23px; }
+  .jln .jld-letter p { margin: 5px 0 8px; font-size: 15.5px; line-height: 1.34; }
+  .jln .jld-read { font-size: 16px; }
+  .jln .jld-trip { justify-content: center; gap: 14px; padding: 12px 20px 9px; }
+  .jln .jld-trip span { grid-auto-flow: column; align-items: center; gap: 8px; }
+  .jln .jld-trip span svg { width: 52px; }
+  .jln .jld-trip b { font-size: 21px; }
+  .jln .jld-trip > svg { width: 32px; height: 32px; }
+  .jln .jld-stub { padding: 14px 20px 16px; }
+  .jln .jld-stub h3 { font-size: 23px; }
+  .jln .jld-stub p { margin: 5px 0 8px; font-size: 15.5px; line-height: 1.34; }
+  .jln .jld-receipt { --tooth: 9px; width: 100%; padding: 24px 22px 26px; }
+  .jln .jld-receipt h3 { padding-bottom: 10px; font-size: 23px; }
+  .jln .jld-receipt ul { grid-template-columns: auto auto; justify-content: space-between; gap: 7px 16px; margin: 11px 0; padding-bottom: 11px; }
+  .jln .jld-receipt li { justify-content: flex-start; flex-direction: row-reverse; gap: 6px; font-size: 15.5px; white-space: nowrap; }
+  .jln .jld-receipt li { justify-content: flex-end; }
+  .jln .jld-receipt li svg { width: 17px; height: 17px; }
+  .jln .jld-things { display: block; width: 100%; margin: 4px 0 0; aspect-ratio: 640 / 214; }
+
+  /* ── Questions: the sheets are folded, a tap opens one ────────── */
+  .jln .jla h2 { font-size: 38px !important; }
+  .jln .jla-in { row-gap: 18px; }
+  .jln .jla-who { margin-top: 10px; font-size: 15px; line-height: 1.36; }
+  .jln .jla-roll { margin: 0 12px 0 4px; }
+  .jln .jla-paper { filter: none; box-shadow: -6px 8px 0 rgba(11, 42, 48, .26); }
+  .jln .jla-fold, .jln .jla-fold:first-child, .jln .jla-fold:nth-child(even) { padding: 13px 58px 14px 28px; }
+  .jln .jla-strip:first-child .jla-fold:first-child { padding-top: 36px; }
+  .jln .jla dt { font-size: 15px; }
+  .jln .jla dd b { margin: 1px 0 0; font-size: 21px; line-height: 1.14; }
+  .jln .jla-more { position: absolute; z-index: 2; inset: 0; display: grid; justify-items: end; align-items: center; width: 100%; padding: 0 27px 0 0; border: 0; color: var(--jl-teal); background: none; cursor: pointer; }
+  .jln .jla-strip:first-child .jla-fold:first-child .jla-more { padding-top: 22px; }
+  .jln .jla-more svg { transition: transform .3s var(--jl-ease); }
+  .jln .jla-more:focus-visible { outline: 3px solid var(--jl-gold); outline-offset: -6px; }
+  .jln .jla-fold[data-open] .jla-more { align-items: start; padding-top: 24px; }
+  .jln .jla-strip:first-child .jla-fold:first-child[data-open] .jla-more { padding-top: 46px; }
+  .jln .jla-fold[data-open] .jla-more svg { transform: rotate(180deg); }
+  .jln .jla-fold:not([data-open]) dd :is(span, ul) { display: none; }
+  .jln .jla-fold[data-open] dd b { margin-bottom: 7px; }
+  .jln .jla-fold[data-open] dd { margin-right: -28px; }
+  .jln .jla dd :is(span, li) { font-size: 16px; line-height: 1.42; }
+
+  /* ── The last call, and the footer ────────────────────────────── */
+  .jln .jll h2 { font-size: clamp(38px, 11.4vw, 48px) !important; }
+  .jln .jll p { margin-top: 12px; font-size: 16.5px; }
+  .jln .jll-go { grid-template-columns: 1.25fr 1fr; gap: 10px; margin-top: 16px; }
+  .jln .jll-go .jl-btn { min-height: 52px; padding: 0 8px; justify-content: center; font-size: 16.5px; white-space: nowrap; }
+  .jln .jll-art { width: 104%; margin: 14px -2% 0; }
+  .jln .jl-footer { padding-top: 34px; }
+  .jln .jl-foot-grid { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 22px 12px; }
+  .jln .jl-foot-grid > div:first-child { grid-column: 1 / -1; }
+}
+@media (max-width: 699.98px) and (prefers-reduced-motion: no-preference) {
+  /* Thirty-four little wheels nobody can see turn at this size: a phone has better things to do. */
+  .jln [data-run] .jlr-cap { animation: none; }
+  .jln .jlm-scene[data-phase="2"] { transform: translateX(-29%); }
+  .jln .jlm-scene:is([data-phase="3"], [data-phase="4"], [data-phase="5"]) { transform: translateX(-41.8%); }
+  .jln .jlv [data-on] { animation: jlv-read .42s cubic-bezier(.2, .9, .3, 1.1); }
+  .jln .jla-fold[data-open] dd :is(span, ul) { animation: jln-rise .34s cubic-bezier(.2, .85, .3, 1) backwards; }
+}
+@keyframes jlv-read { from { opacity: 0; transform: translateY(12px); } }
+/* The smallest ones */
+@media (max-width: 379.98px) {
+  .jln .jln-hero-ctas .jl-btn { font-size: 14.5px; }
+  .jln .jld-letter { grid-template-columns: 104px minmax(0, 1fr); }
+  .jln .jld :is(.jld-letter, .jld-stub, .jld-receipt) h3 { font-size: 21px; }
+  .jln .jld-receipt li { font-size: 14.5px; }
+  .jln .jlm-from p small { display: none; }
+  .jln .jlm-from b { font-size: 15.5px; white-space: nowrap; }
+  .jln .jld-read { font-size: 15px; white-space: nowrap; }
+}
+/* A short phone, or one with every bar showing: Routes gives up some air. */
+@media (max-width: 699.98px) and (max-height: 699.98px) {
+  .jln .jlv-say { padding-top: 64px; }
+  .jln .jlv-steps .jlv-do { font-size: 22px; }
+  .jln .jlv-steps .jlv-big, .jln .jlv-steps li:first-child .jlv-big { font-size: 58px; }
+  .jln .jlv-steps .jlv-plus { font-size: 20px; line-height: 1.12; }
+  .jln .jlv-facts { margin-top: 9px; }
+  .jln .jlv-steps .jlv-next { margin-top: 8px; font-size: clamp(13px, 3.75vw, 15px); letter-spacing: -.02em; }
+  .jln .jlv-facts :is(span, small, p) { line-height: 1.28; }
+  /* The answers give way to our own shop. */
+  .jln .jlw li:last-child .jlw-board dd span { display: none; }
+  .jln .jlw li:last-child .jlw-board dl > div { padding: 4px 0; }
+  .jln .jlw li:last-child .jlw-talk > p { font-size: 15px; line-height: 1.34; }
+}

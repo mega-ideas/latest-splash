@@ -1,0 +1,60 @@
+/*
+ * The hero's sentence (Sky, 26 Dec 2026): components/landing/jade/HeroTitle.tsx.
+ * Four words on top of each other, big and plain. The two o's are coins, one
+ * above the other, so one can fall into the other: they are what shines.
+ */
+.jln .jlh { --size: min(122px, 21.6cqi, calc((var(--screen, 100svh) - 416px) / 3.7)); margin: 0 0 0 -.05em; font-size: var(--size); font-weight: 800; letter-spacing: -.06em; line-height: .92; white-space: nowrap; color: #fff; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+.jln .jlh > [aria-hidden] { display: grid; justify-items: start; }
+.jln .jlh > [aria-hidden] > span { position: relative; display: block; }
+.jln .jlh-o { position: relative; z-index: 1; font-style: normal; display: inline-block; width: .63em; height: .66em; margin: 0 .035em 0 .06em; vertical-align: -.068em; }
+.jln .jlh-coin { position: absolute; inset: 0; display: block; width: 100%; height: 100%; overflow: visible; }
+.jln .jlh-coin[data-role=gone], .jln .jlh em[data-was] { opacity: 0; }
+.jln .jlh em { display: inline-block; font-style: normal; color: var(--jl-peach); }
+.jln .jlh > [aria-hidden] > span:last-child { min-width: 5em; }
+.jln .jlh em[data-was] { position: absolute; left: 0; top: 0; }
+.jln .jlh em[data-name] { display: inline-flex; align-items: center; gap: .1em; color: #fff; }
+.jln .jlh em[data-name] img { width: .78em; height: .78em; }
+.jln .jln-hero-words .jln-hero-copy { margin-top: 28px; }
+
+/*
+ * The metals: r is the rim (light, middle, shade, deep), f the field, and f5 what
+ * is struck on it. Silver all through for the half dollar and the peso, gold for
+ * the ringgit; the Singapore dollar is silver in a gold ring, the rupiah and the
+ * baht gold in a silver one. A stablecoin has the colour of its own logo.
+ */
+.jln .jlh-money {
+  --gold-1: #FFF1C4; --gold-2: #F0BE58; --gold-3: #C1832A; --gold-4: #7A4A10;
+  --silver-1: #FFFFFF; --silver-2: #CCD8DB; --silver-3: #8FA5AC; --silver-4: #3F5861;
+  --r1: var(--gold-1); --r2: var(--gold-2); --r3: var(--gold-3); --r4: var(--gold-4);
+  --f1: #FFF0BF; --f2: #EDB64C; --f3: #C4852B; --f4: #8A5414; --f5: #F6C968; --ink: #4A2A06; --white: #fff; --shine: rgba(255, 255, 255, .82);
+}
+.jln .jlh-money:is([data-kind=idr], [data-kind=thb], [data-kind=usd], [data-kind=php]) { --r1: var(--silver-1); --r2: var(--silver-2); --r3: var(--silver-3); --r4: var(--silver-4); }
+.jln .jlh-money:is([data-kind=sgd], [data-kind=usd], [data-kind=php]) { --f1: #FFFFFF; --f2: #CBD8DC; --f3: #9DB2B9; --f4: #4F6A73; --f5: #E3ECEE; --ink: #17363F; }
+.jln .jlh-money[data-kind=usdc] { --r1: #A9C8FF; --r2: #3D7FE6; --r3: #0A53BE; --r4: #062F74; --f2: #2775CA; }
+.jln .jlh-money[data-kind=usdt] { --r1: #B6F1DE; --r2: #3DB894; --r3: #1C8264; --r4: #0B4937; --f2: #26A17B; }
+.jln .jlh-money[data-kind=usdg] { --r1: #E6F7AE; --r2: #A5C94A; --r3: #64821F; --r4: #2C3C0C; --f2: #324012; }
+.jln .jlh-money[data-kind=usde] { --r1: #C6D0D2; --r2: #5C686B; --r3: #23282A; --r4: #0B0E0F; --f2: #15191A; }
+.jln .jlh-money[data-kind=sui] { --r1: #C9E4FF; --r2: #6FB6FF; --r3: #2F7FD6; --r4: #124A8C; --f2: #4DA2FF; }
+.jln .jlh-money[data-kind=bnb] { --r1: #FFF0B4; --r2: #F6C93A; --r3: #C08A0B; --r4: #6E4C04; --f2: #F0B90B; }
+
+@media (prefers-reduced-motion: no-preference) {
+  /* It falls, the one under it gives way, and the word changes when it lands. */
+  .jln .jlh[data-ran] [data-role=here] { animation: jlh-fall .56s both; }
+  .jln .jlh[data-ran] [data-role=gone] { animation: jlh-give .36s .3s cubic-bezier(.4, 0, .9, .6) both; }
+  .jln .jlh[data-ran] [data-role=next] { animation: jlh-next .5s .34s cubic-bezier(.25, .8, .35, 1.25) both; }
+  .jln .jlh[data-ran] em { animation: jlh-word .46s .32s cubic-bezier(.2, .9, .3, 1.2) both; }
+  .jln .jlh[data-ran] em[data-was] { animation: jlh-off .2s .26s ease-in both; }
+}
+@keyframes jlh-fall {
+  0% { transform: translateY(-139%) rotateX(0); animation-timing-function: cubic-bezier(.5, 0, .95, .6); }
+  55% { transform: translateY(0) rotateX(360deg); animation-timing-function: cubic-bezier(.2, .7, .5, 1); }
+  74% { transform: translateY(-9%) rotateX(360deg); animation-timing-function: cubic-bezier(.5, 0, .8, .5); }
+  90%, 100% { transform: translateY(0) rotateX(360deg); }
+}
+@keyframes jlh-give { from { opacity: 1; } to { opacity: 0; transform: translateY(62%) scale(.72); } }
+@keyframes jlh-next { from { opacity: 0; transform: translateY(-92%); } 45% { opacity: 1; } to { opacity: 1; transform: none; } }
+@keyframes jlh-word { from { opacity: 0; transform: translateY(.34em) rotate(-2deg); } to { opacity: 1; transform: none; } }
+@keyframes jlh-off { from { opacity: 1; } to { opacity: 0; transform: translateY(-.2em); } }
+
+@media (max-width: 1023px) { .jln .jlh { --size: min(118px, 15.5cqi); } }
+@media (max-width: 767px) { .jln .jlh { --size: min(21cqi, calc((100svh - 372px) / 3.5)); } }

@@ -34,11 +34,18 @@ export const BUILT_WITH: readonly BuiltWith[] = Object.freeze([
   { name: 'Circle', img: '/jade/landing/circle-logo-white.svg', w: 97, h: 25, tall: 30, wordmark: true },
 ]);
 
+/**
+ * The first letter of the Walrus wordmark, which is also the mark on its
+ * token, as a shape (traced from logo-walrus.webp). It stands on the proof
+ * cabinet in the hero drawing (Sky, 25 Dec 2026).
+ */
+export const RECEIPT_MARK = { w: 147, h: 88, d: 'M0 0H32.5L34 14.8 38 34.6 45.1 57 48.9 65.8 50.4 66.1 52.9 64.4 58.9 0H88.4L94.8 64.4 95.6 65.9 98.1 66.1 104.9 50.1 109.8 33.6 115.1 0H147L122.9 88H81L75 44.9 73.2 44 66.5 88H24.9Z' } as const;
+
 export type PoweredBy = { name: string; img: string; w: number; h: number; wordmark: boolean; job: string; detail: string };
 
 /**
  * The "What moves your money" modal (Sky, 22 Dec 2026): one job per network,
- * opened from the Built with row and from How it works. Kept here because this
+ * opened from money in, in How it works. Kept here because this
  * is the one file the copy guard lets name Walrus.
  */
 export const POWERED_BY: readonly PoweredBy[] = Object.freeze([
@@ -49,7 +56,7 @@ export const POWERED_BY: readonly PoweredBy[] = Object.freeze([
     h: 28,
     wordmark: false,
     job: 'Settles every payment',
-    detail: 'Your business wallet and approval rules live on Sui. Once your owners approve, a payment settles in seconds. Splash never holds your money.',
+    detail: 'Your business wallet and approval rules live on Sui. Once your owners approve, a payment settles in seconds. Splashz never holds your money.',
   },
   {
     name: 'Walrus',

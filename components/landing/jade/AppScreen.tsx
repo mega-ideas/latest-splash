@@ -23,7 +23,7 @@ function Frame({ at, title, sub, side, children }: { at: string; title: string; 
     <div className="jln-app">
       <div className="jln-app-nav">
         <span className="jln-app-logo">
-          <Image src="/jade/splash-logo-white.png" alt="" width={48} height={48} /> Splash
+          <Image src="/jade/splash-logo-white.png" alt="" width={48} height={48} /> Splashz
         </span>
         {MENU.map(([Icon, name]) => (
           <span key={name} data-on={name === at || undefined}>
@@ -127,10 +127,10 @@ export function BatchScreen() {
           <span>Check</span>
         </p>
         {[
-          ['SA', 'Siti Aminah', 'Splash wallet', '1,180.00'],
+          ['SA', 'Siti Aminah', 'Splashz wallet', '1,180.00'],
           ['CR', 'Carlo Reyes', 'Exchange account', '940.00'],
           ['LH', 'Lim Wei Han', 'Sui wallet', '1,320.00'],
-          ['PN', 'Priya Nair', 'Splash wallet', '1,075.00'],
+          ['PN', 'Priya Nair', 'Splashz wallet', '1,075.00'],
         ].map(([i, who, to, v]) => (
           <p key={i}>
             <b>
@@ -192,18 +192,14 @@ export function InvoiceScreen() {
             <span>4 open invoices</span>
           </div>
           <div className="jln-app-card">
-            <small>They can pay with</small>
+            <small>They pay with</small>
             <span className="jln-app-coins">
-              {['coin-usdc', 'coin-usdt'].map((c) => (
+              {['coin-usdc', 'token-sui'].map((c) => (
                 <Image key={c} src={L(c)} alt="" width={56} height={56} />
               ))}
-              <b>USDC or USDT</b>
+              <b>USDC on Sui</b>
             </span>
-            <span className="jln-app-nets">
-              {['coin-tron', 'coin-eth', 'img-logo-solana', 'token-sui'].map((c) => (
-                <Image key={c} src={L(c)} alt="" width={44} height={44} />
-              ))}
-            </span>
+            <small>Straight to your own wallet</small>
           </div>
         </div>
       </div>

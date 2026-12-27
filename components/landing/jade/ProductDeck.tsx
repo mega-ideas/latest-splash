@@ -9,6 +9,7 @@ import { BatchScreen, HistoryScreen, InvoiceScreen, SendScreen } from './AppScre
 import PartnerScene from './PartnerScene';
 import TreasuryModal from './TreasuryModal';
 import TreasuryScene from './TreasuryScene';
+import { useNear } from './useNow';
 
 const L = (n: string) => `/jade/landing/${n}.webp`;
 
@@ -52,10 +53,10 @@ const PANELS: Panel[] = [
     id: 'get-paid',
     title: 'Get paid',
     status: 'Ready',
-    line: 'By customers anywhere, however they hold dollars.',
+    line: 'By customers anywhere, straight into your own wallet.',
     icon: ReceiptText,
     jobs: [
-      { t: 'Send an invoice with a payment link', b: 'It takes USDC, or USDT from Tron, Ethereum or Solana. When it is paid, the invoice closes.', art: <Desk photo="photo-cafe"><InvoiceScreen /></Desk> },
+      { t: 'Send an invoice with a payment link', b: 'Your customer pays in USDC on Sui, straight to your own wallet. When the exact amount lands, the invoice closes.', art: <Desk photo="photo-cafe"><InvoiceScreen /></Desk> },
       { t: 'Find any payment later', b: 'Money in and money out sit in one list, each with its receipt.', art: <Desk photo="photo-desk"><HistoryScreen /></Desk> },
     ],
   },
@@ -64,11 +65,11 @@ const PANELS: Panel[] = [
     id: 'build',
     title: 'Build with us',
     status: 'Early access',
-    line: 'Connect your own system, or bring your service to Splash businesses.',
+    line: 'Connect your own system, or bring your service to Splashz businesses.',
     icon: Blocks,
     jobs: [
-      { t: 'For builders', b: 'One API call prepares a payment from your system. Your owners still approve it in Splash.', art: <div className="jln-codeart">{SAMPLE}</div> },
-      { t: 'For partners', b: 'Bank payouts, wallets or accounting: plug in once and reach every business on Splash.', art: <PartnerScene />, id: 'partners' },
+      { t: 'For builders', b: 'One API call prepares a payment from your system. Your owners still approve it in Splashz.', art: <div className="jln-codeart">{SAMPLE}</div> },
+      { t: 'For partners', b: 'Bank payouts, wallets or accounting: plug in once and reach every business on Splashz.', art: <PartnerScene />, id: 'partners' },
     ],
   },
 ];
@@ -77,7 +78,7 @@ const PANELS: Panel[] = [
 const FROM_HASH: Record<string, [number, number]> = Object.fromEntries(PANELS.flatMap((p, k) => [[p.id, [k, 0]], ...(p.jobs ?? []).flatMap((j, n) => (j.id ? [[j.id, [k, n]]] : []))]));
 
 /**
- * What Splash does, as a presentation (Sky, 25 Dec 2026): four panels in a
+ * What Splashz does, as a presentation (Sky, 25 Dec 2026): four panels in a
  * row. One is open; the others wait as spines. The jobs inside a panel change
  * the screen beside them, drawn after the real dashboard (AppScreen).
  */
@@ -86,6 +87,8 @@ export default function ProductDeck() {
   const [job, setJob] = useState(0);
   const [modal, setModal] = useState(false);
   const root = useRef<HTMLDivElement>(null);
+  /** The pictures of the closed panels are drawn when the deck is on the screen, not before. */
+  const near = useNear(root, '0px');
 
   const show = (k: number, n = 0) => {
     setOpen(k);
@@ -157,7 +160,7 @@ export default function ProductDeck() {
                     <dl className="jln-two">
                       <div>
                         <dt>
-                          <Image src="/jade/splash-logo-white.png" alt="" width={26} height={26} /> On Splash
+                          <Image src="/jade/splash-logo-white.png" alt="" width={26} height={26} /> On Splashz
                         </dt>
                         <dd>For the dollars left over this month. Same wallet, same owners, same approvals as your payments.</dd>
                       </div>
@@ -185,7 +188,7 @@ export default function ProductDeck() {
                   </div>
                 </div>
                 <div className="jln-panel-art" aria-hidden={p.id !== 'build' || undefined}>
-                  {p.jobs ? (
+                  {!on && !near ? null : p.jobs ? (
                     p.jobs.map((j, i) => (
                       <div key={j.t} className="jln-art" data-on={n === i || undefined}>
                         {j.art}

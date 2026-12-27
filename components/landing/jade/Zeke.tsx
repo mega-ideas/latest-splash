@@ -5,11 +5,12 @@ const SHELL: Tone = [WHITE, 'var(--iso-pale-1)', 'var(--iso-pale-2)'];
 /**
  * Zeke, drawn in code like the rest of the harbour (Sky, 25 Dec 2026): a small
  * robot on tracks that reads an invoice and prints a draft. It looks to the
- * right, at the questions. Decorative; the words beside it say what it does.
+ * right, at the questions, and its eyes go where `look` says, along its face.
+ * Decorative; the words beside it say what it does.
  */
-export default function Zeke() {
+export default function Zeke({ look = [0, 0] }: { look?: number[] }) {
   return (
-    <svg className="jln-zeke-art" viewBox="-152 -222 304 334" role="img" aria-label="Zeke, the Splash AI assistant">
+    <svg className="jln-zeke-art" viewBox="-152 -222 304 334" role="img" aria-label="Zeke, the Splashz AI assistant">
       <IsoDefs />
       <Drum x={0} y={0} z={-24} r={112} h={9} tone={MORE.deep} />
       <Drum x={0} y={0} z={-15} r={104} h={15} tone={MORE.pale} />
@@ -67,9 +68,11 @@ export default function Zeke() {
         <Prism plan={round(-50, -56, 96, 112, 24)} z={103} h={68} tone={SHELL} />
         <g transform={on.right(46, 56, 171)}>
           <rect x="20" y="12" width="72" height="42" rx="17" fill={MORE.ink[2]} {...line} strokeWidth="1.8" />
-          <g className="jln-zeke-eyes" fill={TONE.mint[1]}>
-            <rect x="37" y="23" width="9.5" height="16" rx="4.75" />
-            <rect x="65.5" y="23" width="9.5" height="16" rx="4.75" />
+          <g className="jln-zeke-look" style={{ transform: `translate(${look[0]}px, ${look[1]}px)` }}>
+            <g className="jln-zeke-eyes" fill={TONE.mint[1]}>
+              <rect x="37" y="23" width="9.5" height="16" rx="4.75" />
+              <rect x="65.5" y="23" width="9.5" height="16" rx="4.75" />
+            </g>
           </g>
           <path d="M50 43.5q6 4.6 12 0" fill="none" stroke={TONE.mint[1]} strokeWidth="2.8" strokeLinecap="round" />
         </g>

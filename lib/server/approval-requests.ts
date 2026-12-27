@@ -75,7 +75,7 @@ function messageFor(input: {
   const what = input.proposal.kind === 'PAYMENT' ? 'a payment' : input.proposal.kind.toLowerCase().replace(/_/g, ' ');
 
   const head =
-    `Splash — approval needed\n\n` +
+    `Splashz: approval needed\n\n` +
     `${businessName(input.orgName)} wants to send ${money(input.amountUsd)} (${what}).\n` +
     `${input.proposal.explain.recommendation}\n\n` +
     `Every approver must agree. One rejection stops it.\n\n`;
@@ -83,7 +83,7 @@ function messageFor(input: {
   // The two channels ask for materially different things, so they say so
   // plainly rather than sharing a vague "respond to approve".
   return input.channel === 'code'
-    ? `${head}Your code is ${input.code}\nEnter it in Splash, on the Approval queue page, to approve. It expires in 30 minutes.\n\n` +
+    ? `${head}Your code is ${input.code}\nEnter it in Splashz, on the Approval queue page, to approve. It expires in 30 minutes.\n\n` +
         `If you did not expect this, do not enter the code — reply REJECT.`
     : `${head}Reply APPROVE or REJECT. This request expires in 30 minutes.`;
 }
@@ -245,7 +245,7 @@ export function walletRequestHeadline(purpose: SigningPurpose, d: WalletTxDescri
     case 'wallet_payment': {
       const open = a.find((x) => x.type === 'open_intent') as Extract<WalletAction, { type: 'open_intent' }> | undefined;
       const pay = a.find((x) => x.type === 'pay_intent') as Extract<WalletAction, { type: 'pay_intent' }>;
-      const fee = BigInt(pay.maxFeeMinor) > 0n ? `, Splash fee at most ${usdc(pay.maxFeeMinor)}` : '';
+      const fee = BigInt(pay.maxFeeMinor) > 0n ? `, Splashz fee at most ${usdc(pay.maxFeeMinor)}` : '';
       if (open) return `pay ${usdc(open.amountMinor)} to ${shortAddress(open.recipient)}${fee}`;
       // An existing intent: its payee and principal were read from the chain
       // and bound into the request (the describer refuses it otherwise).
@@ -257,12 +257,12 @@ export function walletRequestHeadline(purpose: SigningPurpose, d: WalletTxDescri
       const fees = a.filter((x) => x.type === 'pay_intent') as Array<Extract<WalletAction, { type: 'pay_intent' }>>;
       const total = opens.reduce((sum, o) => sum + BigInt(o.amountMinor), 0n);
       const fee = fees.reduce((sum, p) => sum + BigInt(p.maxFeeMinor), 0n);
-      return `pay ${opens.length} recipients ${usdc(total.toString())} in one batch${fee > 0n ? `, Splash fees at most ${usdc(fee.toString())} in all` : ''}`;
+      return `pay ${opens.length} recipients ${usdc(total.toString())} in one batch${fee > 0n ? `, Splashz fees at most ${usdc(fee.toString())} in all` : ''}`;
     }
     case 'withdrawal': {
       const open = a.find((x) => x.type === 'open_intent') as Extract<WalletAction, { type: 'open_intent' }>;
       const pay = a.find((x) => x.type === 'pay_intent') as Extract<WalletAction, { type: 'pay_intent' }>;
-      const fee = BigInt(pay.maxFeeMinor) > 0n ? `, Splash fee at most ${usdc(pay.maxFeeMinor)}` : '';
+      const fee = BigInt(pay.maxFeeMinor) > 0n ? `, Splashz fee at most ${usdc(pay.maxFeeMinor)}` : '';
       if (withdrawal) {
         const by = new Date(Number(withdrawal.settleByMs)).toISOString().slice(0, 16).replace('T', ' ');
         return (
@@ -278,7 +278,7 @@ export function walletRequestHeadline(purpose: SigningPurpose, d: WalletTxDescri
       // so the account it was built from is named here, as for a withdrawal.
       const open = a.find((x) => x.type === 'open_intent') as Extract<WalletAction, { type: 'open_intent' }>;
       const pay = a.find((x) => x.type === 'pay_intent') as Extract<WalletAction, { type: 'pay_intent' }>;
-      const fee = BigInt(pay.maxFeeMinor) > 0n ? `, Splash fee at most ${usdc(pay.maxFeeMinor)}` : '';
+      const fee = BigInt(pay.maxFeeMinor) > 0n ? `, Splashz fee at most ${usdc(pay.maxFeeMinor)}` : '';
       if (withdrawal) {
         const by = new Date(Number(withdrawal.settleByMs)).toISOString().slice(0, 16).replace('T', ' ');
         return (
@@ -293,7 +293,7 @@ export function walletRequestHeadline(purpose: SigningPurpose, d: WalletTxDescri
       // The supplier and the chain are in the request's own summary text; the bytes name the route's Sui deposit address.
       const open = a.find((x) => x.type === 'open_intent') as Extract<WalletAction, { type: 'open_intent' }>;
       const pay = a.find((x) => x.type === 'pay_intent') as Extract<WalletAction, { type: 'pay_intent' }>;
-      const fee = BigInt(pay.maxFeeMinor) > 0n ? `, Splash fee at most ${usdc(pay.maxFeeMinor)}` : '';
+      const fee = BigInt(pay.maxFeeMinor) > 0n ? `, Splashz fee at most ${usdc(pay.maxFeeMinor)}` : '';
       return `pay ${usdc(open.amountMinor)} to a supplier on BNB Chain, through NEAR Intents' deposit address ${shortAddress(open.recipient)}${fee}`;
     }
     case 'partner_test_deposit': {
@@ -317,11 +317,11 @@ export function walletRequestHeadline(purpose: SigningPurpose, d: WalletTxDescri
     case 'staff_rule_payment': {
       const open = a[0] as Extract<WalletAction, { type: 'open_intent' }>;
       const pay = a.find((x) => x.type === 'pay_intent') as Extract<WalletAction, { type: 'pay_intent' }>;
-      return `pay ${usdc(open.amountMinor)} to ${shortAddress(open.recipient)} under your spending rule, Splash fee at most ${usdc(pay.maxFeeMinor)}`;
+      return `pay ${usdc(open.amountMinor)} to ${shortAddress(open.recipient)} under your spending rule, Splashz fee at most ${usdc(pay.maxFeeMinor)}`;
     }
     case 'spend_approval': {
       const p = a[0] as Extract<WalletAction, { type: 'approve_payout' }>;
-      return `approve ${usdc(p.intent.amountMinor)} to ${shortAddress(p.intent.recipient)}, paid by ${shortAddress(p.payer)}, at most ${usdc(p.maxTotalMinor)} with Splash's fee`;
+      return `approve ${usdc(p.intent.amountMinor)} to ${shortAddress(p.intent.recipient)}, paid by ${shortAddress(p.payer)}, at most ${usdc(p.maxTotalMinor)} with Splashz's fee`;
     }
     case 'held_conversion': {
       const s = a.find((x) => x.type === 'deepbook_swap') as Extract<WalletAction, { type: 'deepbook_swap' }> | undefined;
@@ -332,9 +332,9 @@ export function walletRequestHeadline(purpose: SigningPurpose, d: WalletTxDescri
       // A1 §6: the allowance Splash's finance multisig bills under.
       const n = a.find((x) => x.type === 'new_billing_allowance') as Extract<WalletAction, { type: 'new_billing_allowance' }> | undefined;
       const revoking = a.some((x) => x.type === 'revoke_billing_allowance');
-      if (!n) return 'cancel the Splash subscription: revoke the allowance Splash bills under';
+      if (!n) return 'cancel the Splashz subscription: revoke the allowance Splashz bills under';
       const until = new Date(Number(n.expiresAtMs)).toISOString().slice(0, 10);
-      return `${revoking ? 'change the Splash plan: ' : ''}let Splash draw up to ${usdc(n.monthlyLimitMinor)} per calendar month (UTC) for the plan, until ${until}; revoke any time`;
+      return `${revoking ? 'change the Splashz plan: ' : ''}let Splashz draw up to ${usdc(n.monthlyLimitMinor)} per calendar month (UTC) for the plan, until ${until}; revoke any time`;
     }
   }
 }
@@ -385,12 +385,12 @@ export function walletSignatureMessage(input: {
         LINK_NOTE,
         `On the screen, check the payee, the amount and the fee, and that the transaction code is ${code}. ${expires}`,
       ]
-    : [`Open Splash, check the details and the transaction code ${code}, and sign with your passkey. ${expires}`];
+    : [`Open Splashz, check the details and the transaction code ${code}, and sign with your passkey. ${expires}`];
   return [
-    'Splash: your signature is needed',
+    'Splashz: your signature is needed',
     '',
     `${businessName(input.orgName)} asks you to ${walletRequestHeadline(input.purpose, input.description, input.withdrawal)}.`,
-    `${who} Splash pays the network fee.`,
+    `${who} Splashz pays the network fee.`,
     '',
     ...ask,
     '',
@@ -482,8 +482,8 @@ export async function notifyOwnersOfAsk(input: {
     const usdc = `${(amount / 1_000_000n).toLocaleString('en-US')}.${(amount % 1_000_000n).toString().padStart(6, '0').slice(0, 2)}`;
     const payee = `${input.recipient.slice(0, 6)}…${input.recipient.slice(-4)}`;
     const business = businessName(input.orgName);
-    const body = `${business}: a member of your team asks you to approve a payment of ${usdc} USDC to ${payee}.\n\nOpen Splash to review it. Nothing is paid until the owners sign.`;
-    const leadBody = `${business}: a member of your team asked the owners to approve a payment of ${usdc} USDC to ${payee}.\n\nYou can see it in Splash. The owners decide; nothing is paid until they sign.`;
+    const body = `${business}: a member of your team asks you to approve a payment of ${usdc} USDC to ${payee}.\n\nOpen Splashz to review it. Nothing is paid until the owners sign.`;
+    const leadBody = `${business}: a member of your team asked the owners to approve a payment of ${usdc} USDC to ${payee}.\n\nYou can see it in Splashz. The owners decide; nothing is paid until they sign.`;
     const targets: Array<[string, string]> = input.ownerUserIds.map((u): [string, string] => [u, body]);
     if (input.financeLeadUserId && !input.ownerUserIds.includes(input.financeLeadUserId)) targets.push([input.financeLeadUserId, leadBody]);
     for (const [userId, text] of targets) {
@@ -520,7 +520,7 @@ export async function notifyOwnersOfBatch(input: {
   const unreachable: string[] = [];
   try {
     const [people, settings] = await Promise.all([listApprovers(input.orgId), readOrgSettings(input.orgId).catch(() => null)]);
-    const body = `${businessName(input.orgName)}: a member of your team prepared a batch of ${input.rowCount} payments totalling ${usdc(input.totalMinor)}.\n\nOpen Splash, Batch payouts, to review it. Nothing is paid until the owners sign.`;
+    const body = `${businessName(input.orgName)}: a member of your team prepared a batch of ${input.rowCount} payments totalling ${usdc(input.totalMinor)}.\n\nOpen Splashz, Batch payouts, to review it. Nothing is paid until the owners sign.`;
     for (const userId of input.ownerUserIds) {
       const person = people.find((p) => p.userId === userId);
       if (!settings?.whatsappEnabled || !whatsappConfigured() || !person?.whatsappE164) {

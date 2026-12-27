@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { ArrowUp, BookOpen, ChevronDown, Handshake, KeyRound, Menu, MoonStar, ReceiptText, Send, X, type LucideIcon } from 'lucide-react';
 
 import { ContactButton } from './Bits';
+import { nameOf, useNow } from './useNow';
 
 type Item = { label: string; line: string; icon: LucideIcon; href?: string; soon?: boolean };
 type Entry = { label: string; href: string } | { label: string; groups: { title?: string; items: Item[] }[] };
@@ -25,7 +26,7 @@ const NAV: Entry[] = [
   },
   { label: 'How it works', href: '#how' },
   { label: 'Routes', href: '#routes' },
-  { label: 'Trust', href: '#trust' },
+  { label: 'Why Splashz', href: '#why' },
   {
     label: 'Access',
     groups: [
@@ -33,7 +34,7 @@ const NAV: Entry[] = [
         title: 'Builders',
         items: [
           { label: 'Builder access', line: 'Prepare payments from your system', icon: KeyRound, href: '#build' },
-          { label: 'Documentation', line: 'The guide to the Splash API', icon: BookOpen, soon: true },
+          { label: 'Documentation', line: 'The guide to the Splashz API', icon: BookOpen, soon: true },
         ],
       },
       { title: 'Partners', items: [{ label: 'Become a partner', line: 'Bank payouts, wallets, accounting', icon: Handshake, href: '#partners' }] },
@@ -145,7 +146,9 @@ const End = ({ children }: { children?: React.ReactNode }) => (
 /**
  * The menu. As before there are two, one live at a time: a clear one over the
  * hero and the floating white bar after it (JadeNav). New (Sky, 25 Dec 2026):
- * Product and Access open a drop-down.
+ * Product and Access open a drop-down. While the page stands still the bar folds
+ * into a small button with the name of the section, so nothing covers the words;
+ * any scroll opens it up again, but not in Routes (Sky, 26 Dec 2026).
  */
 export default function LandingNav() {
   const [solid, setSolid] = useState(false);
@@ -154,6 +157,21 @@ export default function LandingNav() {
   const [open, setOpen] = useState(false);
   const topRef = useRef<HTMLSpanElement>(null);
   const farRef = useRef<HTMLSpanElement>(null);
+  const { id, moving } = useNow();
+  /** The pointer or the keyboard is in the menu, or someone pressed the small button: it stays. */
+  const [over, setOver] = useState(false);
+  const [asked, setAsked] = useState(false);
+  const late = useRef(0);
+  useEffect(() => () => window.clearTimeout(late.current), []);
+  const rests = (ms: number) => {
+    window.clearTimeout(late.current);
+    late.current = window.setTimeout(() => setAsked(false), ms);
+  };
+  const ask = () => {
+    if (phone) return setOpen(true);
+    setAsked(true);
+    rests(5000);
+  };
 
   useEffect(() => {
     const top = topRef.current;
@@ -184,23 +202,40 @@ export default function LandingNav() {
   }, [open]);
 
   const bar = solid || phone;
+  // In Routes it stays small even while the page moves, and opens only for the pointer (Sky, 26 Dec 2026).
+  const rest = bar && id !== 'top' && (!moving || id === 'routes') && !over && !asked && !open;
   return (
     <>
       <span ref={topRef} className="jl-nav-sentinel" aria-hidden />
       <span ref={farRef} className="jl-nav-sentinel jl-nav-sentinel-far" aria-hidden />
-      <div className="jl-nav-shell jln-shell" data-bar={bar}>
+      <div
+        className="jl-nav-shell jln-shell"
+        data-bar={bar}
+        data-rest={rest || undefined}
+        onFocus={(e) => e.target.matches(':focus-visible') && !e.target.matches('.jln-here') && setOver(true)}
+        onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setOver(false)}
+      >
+        <button type="button" className="jln-here" inert={!rest} aria-label={`${nameOf(id)}. Open the menu`} onClick={ask} onPointerEnter={(e) => e.pointerType === 'mouse' && ask()}>
+          <Image src="/jade/splash-logo.png" alt="" width={26} height={26} />
+          <b key={id}>{nameOf(id)}</b>
+          <Menu size={18} strokeWidth={2.4} aria-hidden />
+        </button>
         <nav className="jl-nav jl-nav-hero" aria-label="Main" inert={bar} aria-hidden={bar || undefined}>
-          <Link href="/" className="jl-brand" aria-label="Splash home">
+          <Link href="/" className="jl-brand" aria-label="Splashz home">
             <Image src="/jade/splash-logo-white.png" alt="" width={43} height={43} priority />
-            Splash
+            Splashz
           </Link>
           <Links />
           <End />
         </nav>
-        <nav className="jl-nav jl-nav-bar" data-solid="true" aria-label="Main" inert={!bar} aria-hidden={!bar || undefined}>
-          <Link href="/" className="jl-brand" aria-label="Splash home">
+        <nav className="jl-nav jl-nav-bar" data-solid="true" aria-label="Main" inert={!bar || rest} aria-hidden={!bar || rest || undefined} onPointerEnter={(e) => e.pointerType === 'mouse' && setOver(true)} onPointerLeave={(e) => {
+          setOver(false);
+          // The pointer has gone: it folds up again at once, not after the five seconds a press gives.
+          if (e.pointerType === 'mouse') rests(350);
+        }}>
+          <Link href="/" className="jl-brand" aria-label="Splashz home">
             <Image src="/jade/splash-logo.png" alt="" width={36} height={36} priority />
-            Splash
+            Splashz
           </Link>
           <Links />
           <End>
@@ -230,7 +265,7 @@ export default function LandingNav() {
           <ContactButton className="jln-sheet-talk">Talk to us</ContactButton>
         </div>
       </div>
-      {far ? (
+      {far && (id === 'notes' || id === 'faq' || id === 'cta') ? (
         <a href="#top" className="jl-totop jl-btn jl-btn-white jl-btn-sm" aria-label="Back to top">
           <ArrowUp size={18} aria-hidden />
         </a>

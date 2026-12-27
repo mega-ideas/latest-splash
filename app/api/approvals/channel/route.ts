@@ -157,8 +157,8 @@ export async function POST(request: Request) {
 
   const delivery = await sendWhatsApp(
     e164,
-    `Splash — confirm this number\n\nYour code is ${code}.\n\n` +
-      'Enter it in Splash to start receiving payment approval requests here. ' +
+    `Splashz: confirm this number\n\nYour code is ${code}.\n\n` +
+      'Enter it in Splashz to start receiving payment approval requests here. ' +
       'If you did not ask for this, ignore it.',
   );
 

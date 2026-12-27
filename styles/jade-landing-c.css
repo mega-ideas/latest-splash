@@ -31,7 +31,6 @@
 /* ── How it works, money in: lines into the machine and out to the balance ── */
 .jl .jlc-mi { position: relative; }
 .jl .jlc-mi > .jl-card { position: relative; z-index: 2; }
-.jl .jlc-mi .jl-mi-machine { z-index: 1; }
 .jl .jlc-mi-lines { position: absolute; inset: 0; z-index: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
 .jl .jlc-mi-lines path { fill: none; stroke: var(--jl-mint); stroke-width: 2; stroke-linecap: round; stroke-dasharray: 2 9; opacity: .55; animation: jlc-mi-flow 6s linear infinite; }
 .jl .jlc-mi-lines path[data-off="true"] { stroke: var(--jl-on-teal-sub); opacity: .35; animation: none; }

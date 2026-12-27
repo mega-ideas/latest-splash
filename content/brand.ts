@@ -5,7 +5,7 @@
  * is a config change rather than a hunt through seven files. Two things are
  * deliberate:
  *
- * - `legalEntity` is the company that operates Splash, as the 19 Dec 2026
+ * - `legalEntity` is the company that operates Splashz, as the 19 Dec 2026
  *   handoff names it. The Labuan name that used to sit in the footer was
  *   never incorporated and belongs to the trademark holder blocking the
  *   mark; scripts/copy-rules.mjs keeps it banned.
@@ -30,7 +30,8 @@ function supportEmail(): string {
   return (process.env.NEXT_PUBLIC_SUPPORT_EMAIL ?? '').trim() || DEFAULT_SUPPORT_EMAIL;
 }
 
-const name = 'Splash';
+/** Sky, 26 Dec 2026: the brand is spelled Splashz. */
+const name = 'Splashz';
 const legalEntity: string | null = 'Move Labs Tech Sdn Bhd';
 
 export const BRAND = {
@@ -50,3 +51,6 @@ export const BRAND = {
     return `© ${year} ${legalEntity ?? name}.`;
   },
 } as const;
+
+/** A sentence shared with the dashboard, which still writes Splash, as the public pages spell the brand. */
+export const named = (text: string) => text.replace(/\bSplash\b/g, name);

@@ -12,9 +12,6 @@
   --jlb-iso-face: #0A333A;
   --jlb-iso-edge: #E6ECEB;
   --jlb-iso-line: #021519;
-  --jlb-cta-hi: #DDBDAB;
-  --jlb-cta: #D59E83;
-  --jlb-cta-slab: #CC8D70;
 }
 
 /* ── Product: API card art (handoff: bobbing </> tile + API tag) ─────── */
@@ -24,12 +21,6 @@
 /* ── Corridors: curves into the hub, one coin at a time ──────────────── */
 
 /* ── Fees heading ────────────────────────────────────────────────────── */
-
-/* ── CTA: peach 10% darker ───────────────────────────────────────────── */
-.jl .jl-cta {
-  background: var(--jl-grain-peach) 0 0 / 240px 240px repeat, radial-gradient(600px 400px at 70% 0%, var(--jlb-cta-hi), rgba(221, 189, 171, 0) 70%), var(--jlb-cta);
-  box-shadow: -1px 1px 0 var(--jlb-cta-slab), -2px 2px 0 var(--jlb-cta-slab), -3px 3px 0 var(--jlb-cta-slab), -4px 4px 0 var(--jlb-cta-slab), -5px 5px 0 var(--jlb-cta-slab), -6px 6px 0 var(--jl-ink);
-}
 
 /* ── Footer ──────────────────────────────────────────────────────────── */
 .jl .jl-footer .jl-brand { font-size: 23px; gap: 12px; }
@@ -124,9 +115,6 @@ html:has(.jl) { scroll-padding-top: 88px; }
 /* ── Hero: one screen, Built-with strip included (1440×900, 1366×768) ──
    On laptop windows styles/fit.css zooms the page (--fit), so a full-height
    box divides by it to stay one window tall. */
-@media (min-width: 961px) {
-  .jl .jl-hero-title { margin-top: 22px; }
-}
 /* Round A3 (Sky): the hero text column sits in half its old left gutter, and
    (22 Dec) the art mirrors it, sitting in half its old right gutter; neither comes closer than
    24px to the window edge. The hero is a size container, so cqw is the
@@ -136,9 +124,6 @@ html:has(.jl) { scroll-padding-top: 88px; }
    window, so the row sits in the middle of the spare height instead of
    leaving an empty band above Built with. 1366 and up keep their layout. */
 /* Short windows the zoom does not reach (tablet widths, or a very short window). */
-@media (min-width: 961px) and (max-width: 1023.98px) and (max-height: 860px), (min-width: 1024px) and (max-height: 640px) {
-  .jl .jl-hero-title { font-size: min(clamp(48px, 6vw, 84px), 10.3cqi); margin-top: 16px; }
-}
 
 /* ── The seam: the hero runs into Try it as an ocean wave ───────────── */
 /* Round A6 (Sky): no divider over Built with at all; the row keeps the
@@ -184,15 +169,6 @@ html:has(.jl) { scroll-padding-top: 88px; }
 
 /* ── Notes: the side line as a chip (not a control) ─────────────────── */
 
-/* ── CTA: the hero's pairing, white and peach on deep teal ──────────── */
-.jl .jl-cta {
-  background: var(--jl-grain) 0 0 / 240px 240px repeat, radial-gradient(700px 420px at 75% 0%, var(--jl-teal-glow), rgba(31, 113, 125, 0) 70%), var(--jl-teal-deep);
-  box-shadow: -1px 1px 0 var(--jl-teal), -2px 2px 0 var(--jl-teal), -3px 3px 0 var(--jl-teal), -4px 4px 0 var(--jl-teal), -5px 5px 0 var(--jl-teal), -6px 6px 0 var(--jl-ink);
-}
-.jl .jl-cta h2 { color: #fff; }
-.jl .jl-cta h2 span { color: var(--jl-peach); }
-.jl .jl-cta p { color: var(--jl-on-teal); }
-
 /* ── Footer marks: centred in their tiles ───────────────────────────── */
 .jl .jl-founders .jl-founder-x { display: inline-grid; place-items: center; justify-content: center; padding: 0; line-height: 0; }
 .jl .jl-founder-x svg, .jl .jl-social svg { display: block; }
@@ -208,7 +184,6 @@ html:has(.jl) { scroll-padding-top: 88px; }
   /* Try it */
 
   /* How it works 1: money in */
-  .jl .jl-mi-stage { margin-top: 20px; }
   .jl .jl-feature-row { margin-top: 18px; }
   .jl .jl-feature { padding: 14px 16px; }
   /* The coin band takes the section's own paper and grain, like its neighbours. */
@@ -219,15 +194,12 @@ html:has(.jl) { scroll-padding-top: 88px; }
   /* Product */
 
   /* Use cases and notes: photo cards a little shorter */
-  .jl .jl-photo-card img { aspect-ratio: 2 / 1.1; }
 
   /* Trust */
 
   /* Corridors (one screen), then Fees and the comparison (the next) */
 
   /* Questions and the closing call */
-  .jl .jl-faq { padding: 48px 0 64px; }
-  .jl .jl-cta-sec { padding: 64px 0 56px; }
   .jl .jl-cta { padding: 36px 40px; }
 }
 

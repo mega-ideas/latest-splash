@@ -1,13 +1,16 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
 
 import '@/styles/jade-landing-d.css';
 
+import Hand, { useRead } from './Hand';
 import MoneyOut, { type MoneyOutProps } from './MoneyOut';
 import SplashCoin from './SplashCoin';
+import { Turn } from './turn';
+import { useArrive } from './useNow';
 
 type Face = 'in' | 'out';
 
@@ -19,6 +22,8 @@ const CLOSE = 440;
 const SPIN = 820;
 const HOME = 560;
 const OPEN = 620;
+/** How long money in is on the screen before its button starts to call: by then its own story has played once, so there is one hand at a time. */
+const READ = 11000;
 
 const still = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -32,11 +37,20 @@ const still = () => window.matchMedia('(prefers-reduced-motion: reduce)').matche
  * the page is always simply on one side: a stopped or missed animation leaves
  * nothing half drawn. A press during the turn skips to its end, and with
  * reduced motion the sides swap at once.
+ *
+ * Whoever presses nothing is taken to money out by itself, once, after the
+ * last way in has been shown (Sky, 26 Dec 2026).
  */
 export default function HowItWorks({ inHead, inBody, moneyOut, turn, name }: { inHead: ReactNode; inBody: ReactNode; moneyOut: MoneyOutProps; turn?: Record<Face, ReactNode>; name?: ReactNode }) {
   const [face, setFace] = useState<Face>('in');
   const [busy, setBusy] = useState(false);
+  /** Money in has been read for a while: from now on its button calls until someone presses it. */
   const section = useRef<HTMLElement>(null);
+  /** Coming down from Product, a small container in the middle splits in two and this one opens between the halves (Sky, 26 Dec 2026). */
+  const here = useArrive(section);
+  const outButton = useRef<HTMLButtonElement>(null);
+  const [pressed, setPressed] = useState(false);
+  const call = useRead(outButton, READ) && !pressed;
   const veil = useRef<HTMLDivElement>(null);
   const flyer = useRef<HTMLDivElement>(null);
   const shown = useRef<Face>('in');
@@ -165,6 +179,16 @@ export default function HowItWorks({ inHead, inBody, moneyOut, turn, name }: { i
     }
   }, []);
 
+  /** Someone pressed something in here: from now on they decide what shows. */
+  const touched = useRef(false);
+  const end = useCallback(() => {
+    if (touched.current || still() || shown.current !== 'in') return false;
+    touched.current = true;
+    setPressed(true);
+    void go('out', false);
+    return true;
+  }, [go]);
+
   const stopAll = useCallback(() => {
     run.current++;
     live.current.forEach((a) => a.cancel());
@@ -184,28 +208,48 @@ export default function HowItWorks({ inHead, inBody, moneyOut, turn, name }: { i
     };
   }, [go, stopAll]);
 
+  const label = turn?.in;
+  const next = useMemo(
+    () => ({
+      end,
+      button: (
+        <button
+          ref={outButton}
+          type="button"
+          data-turn
+          data-guide
+          data-call={call || undefined}
+          className="jlt-turn jlt-turn-out"
+          onClick={() => {
+            setPressed(true);
+            void go('out', true);
+          }}
+        >
+          <span className="jlt-turn-label">
+            {label ?? (
+              <>
+                Next: money out <ArrowRight size={18} aria-hidden />
+              </>
+            )}
+          </span>
+          <SplashCoin size={SMALL} />
+          {call ? <Hand /> : null}
+        </button>
+      ),
+    }),
+    [end, go, call, label],
+  );
+
   const on = (f: Face) => ({ 'data-side': f, 'data-on': face === f || undefined, inert: face !== f || busy });
   return (
-    <section id="how" ref={section} className="jl-paper jlt" aria-label="How it works" data-face={face} data-busy={busy || undefined} onPointerDown={() => skip.current?.()}>
+    <section id="how" ref={section} className="jl-paper jlt" aria-label="How it works" data-face={face} data-busy={busy || undefined} data-in={here || undefined} data-wait={here === false || undefined} onPointerDown={() => skip.current?.()} onClick={() => (touched.current = true)}>
       <span id="how-out" className="jlt-spot" aria-hidden />
       {name}
       <div className="jlt-stack">
         <div {...on('in')} className="jlt-side jlt-in jl-teal-glow" role="group" aria-labelledby="how-h">
           <div className="jl-wrap jlt-pad">
-            <div className="jlt-head">
-              {inHead}
-              <button type="button" data-turn className="jlt-turn jlt-turn-out" onClick={() => void go('out', true)}>
-                <span className="jlt-turn-label">
-                  {turn?.in ?? (
-                    <>
-                      Next: money out <ArrowRight size={18} aria-hidden />
-                    </>
-                  )}
-                </span>
-                <SplashCoin size={SMALL} />
-              </button>
-            </div>
-            {inBody}
+            <div className="jlt-head">{inHead}</div>
+            <Turn.Provider value={next}>{inBody}</Turn.Provider>
           </div>
         </div>
         <div {...on('out')} className="jlt-side jlt-out" role="group" aria-labelledby="how-out-h">
@@ -223,7 +267,7 @@ export default function HowItWorks({ inHead, inBody, moneyOut, turn, name }: { i
               </button>
               <div className="jlt-title">
                 <h2 id="how-out-h" className="jl-h2">
-                  One payment. Every step in view.
+                  One payment. Every step in <em>view</em>.
                 </h2>
                 <p className="jlt-lede">Pick a bill and take it all the way to the receipt.</p>
               </div>
@@ -232,6 +276,10 @@ export default function HowItWorks({ inHead, inBody, moneyOut, turn, name }: { i
           </div>
         </div>
         <div ref={veil} className="jlt-veil" aria-hidden />
+        <div className="jlt-gate" aria-hidden>
+          <span><b>How it works</b></span>
+          <span><b>How it works</b></span>
+        </div>
       </div>
       <div ref={flyer} className="jlt-fly" aria-hidden>
         <SplashCoin size={COIN} />

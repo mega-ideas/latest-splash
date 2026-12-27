@@ -7,7 +7,7 @@
  * the "open an account" threshold comes from the second-approval default in
  * lib/transfer/plan.ts, handed down by the server page.
  */
-import { FEES_OFF_NOTICE, formatUsdc, kindPrice, rateRange } from '../fees/copy.ts';
+import { FEES_OFF_NOTICE, formatUsdc, kindPrice, priceFrom } from '../fees/copy.ts';
 import { FEE_KIND, splashFee, type FeeKind, type FeeSchedule } from '../fees/schedule.ts';
 import { LANE_FLAG, ONE_CLICK_ORIGINS as ALL_ORIGINS, PRICE_EXPOSED_LIMITS, type OriginKind } from '../funding/near-origins.ts';
 
@@ -74,6 +74,18 @@ export const TRY_MOVING_COINS: ReadonlyArray<{ id: string; name: string; network
   .map((c) => ({ ...c, networks: networksOf(c.id, 'volatile') }))
   .filter((c) => c.networks.length > 0);
 
+/**
+ * Money of one country, as a coin (Sky, 26 and 27 Dec 2026): IDRX, a rupiah
+ * each, on Base, and MYRC, a ringgit each, on Arbitrum. The business changes it
+ * to USDC in its own wallet and brings that in from there (lib/funding/
+ * idrx-swap.ts and myrc-swap.ts), so it has no route of its own in TRY_NETWORKS
+ * below. Both lanes have to be on before this page goes live.
+ */
+export const TRY_LOCAL_COINS: ReadonlyArray<{ id: string; name: string; networks: readonly string[] }> = [
+  { id: 'MYRC', name: 'Malaysian ringgit', networks: ['Arbitrum'] },
+  { id: 'IDRX', name: 'Indonesian rupiah', networks: ['Base'] },
+];
+
 /** Does this coin's price move? */
 export function tryCoinMoves(coin: TryCoin): boolean {
   return TRY_MOVING_COINS.some((c) => c.id === coin);
@@ -93,14 +105,11 @@ export type TryFrom = 'splash' | 'any';
 export type TryTo = 'biz' | 'wallet' | 'bank';
 
 export const TRY_COINS: ReadonlyArray<{
-  id: 'USDC' | 'USDT' | 'MYRC';
+  id: 'USDC' | 'USDT';
   label: string;
-  soon?: boolean;
 }> = [
   { id: 'USDC', label: 'USDC' },
   { id: 'USDT', label: 'USDT' },
-  // MYRC is shown, never picked: "Soon" (status words, BRIEF §2).
-  { id: 'MYRC', label: 'MYRC', soon: true },
 ];
 
 /**
@@ -191,9 +200,9 @@ export type TryResult = {
 };
 
 const DEST: Record<TryTo, string> = {
-  biz: 'lands with the Splash business or user',
+  biz: 'lands with the Splashz business or user',
   wallet: 'goes out to their wallet on Sui',
-  bank: 'a payout partner pays their bank',
+  bank: 'is turned into their currency and paid to their bank',
 };
 
 export function tryPayment(s: TryState, { schedule, feesOn, thresholdMinor }: { schedule: FeeSchedule; feesOn: boolean; thresholdMinor: bigint }): TryResult {
@@ -222,8 +231,8 @@ export function tryPayment(s: TryState, { schedule, feesOn, thresholdMinor }: { 
     feeText = usdc(fee(FEE_KIND.SPLASH_BUSINESS));
     feeNote =
       kindPrice(schedule, FEE_KIND.SPLASH_BUSINESS) === 'Free'
-        ? 'Free between Splash businesses and users'
-        : `${kindPrice(schedule, FEE_KIND.SPLASH_BUSINESS)} between Splash businesses`;
+        ? 'Free between Splashz businesses and users'
+        : `${kindPrice(schedule, FEE_KIND.SPLASH_BUSINESS)} between Splashz businesses`;
     arrives = 'In seconds';
   } else if (s.to === 'wallet') {
     // Paying out goes to a wallet on Sui. Other chains are not open yet (Soon).
@@ -231,17 +240,17 @@ export function tryPayment(s: TryState, { schedule, feesOn, thresholdMinor }: { 
     feeNote = `${kindPrice(schedule, FEE_KIND.WALLET)} to a Sui wallet. Other chains soon.`;
     arrives = 'In seconds';
   } else {
-    feeText = feesOn ? `${usdc(fee(FEE_KIND.BANK_PAYOUT))} + partner quote` : 'Partner quote';
-    feeNote = "The payout partner's fee is shown separately before you approve";
+    feeText = feesOn ? `${usdc(fee(FEE_KIND.BANK_PAYOUT))} + off-ramp quote` : 'Off-ramp quote';
+    feeNote = 'The off-ramp quote is shown before you approve';
     arrives = 'From Q1 2027';
   }
   if ((converts || moved) && s.to !== 'bank') arrives = 'In a few minutes';
   if (!feesOn && s.to === 'wallet') feeNote = FEES_OFF_NOTICE;
 
-  const src = `${s.coin}${s.from === 'any' ? ` from your own wallet on ${network}` : ' in your Splash wallet'}`;
+  const src = `${s.coin}${s.from === 'any' ? ` from your own wallet on ${network}` : ' in your Splashz wallet'}`;
   // A coin issued on Sui is kept as it is; Splash pays out in USDC only, from the USDC balance.
   const route = tryKeptOnSui(s.coin)
-    ? `${src} lands in your Splash wallet and stays ${s.coin}. Payments go out in USDC, from your USDC balance: settles on Sui, then ${DEST[s.to]}.`
+    ? `${src} lands in your Splashz wallet and stays ${s.coin}. Payments go out in USDC, from your USDC balance: settles on Sui, then ${DEST[s.to]}.`
     : converts
     ? `${src} becomes USDC through NEAR Intents${moves ? ', at a live rate you see before you send' : ''}, settles on Sui, then ${DEST[s.to]}.`
     : moved
@@ -290,9 +299,9 @@ export function tryPayment(s: TryState, { schedule, feesOn, thresholdMinor }: { 
   };
 }
 
-/** The proof fee on a payment to a Sui wallet, in USDC, as the schedule will charge it once fees start. */
-export function proofFeeOf(schedule: FeeSchedule, amountMinor: bigint): string {
-  return `${formatUsdc(splashFee({ kind: FEE_KIND.WALLET, principalMinor: amountMinor, discountBps: 0, schedule }))} USDC`;
+/** What a payment to a wallet costs, in USDC, as the schedule will charge it once fees start: the proof fee on Sui, or with CROSS_CHAIN the price outside it. */
+export function proofFeeOf(schedule: FeeSchedule, amountMinor: bigint, kind: FeeKind = FEE_KIND.WALLET): string {
+  return `${formatUsdc(splashFee({ kind, principalMinor: amountMinor, discountBps: 0, schedule }))} USDC`;
 }
 
 /** The pay-to options. The wallet line carries the schedule's own rate. */
@@ -301,7 +310,7 @@ export function tryPayToOptions(schedule: FeeSchedule, feesOn: boolean) {
   return [
     {
       id: 'biz' as const,
-      label: 'A Splash business or user',
+      label: 'A Splashz business or user',
       sub: `${biz} · in seconds`,
       short: biz,
       tag: 'Ready',
@@ -309,14 +318,14 @@ export function tryPayToOptions(schedule: FeeSchedule, feesOn: boolean) {
     {
       id: 'wallet' as const,
       label: 'A wallet on Sui',
-      sub: `${feesOn ? `From ${rateRange(schedule[FEE_KIND.WALLET])}` : 'No Splash fee yet'} · in seconds`,
-      short: feesOn ? `From ${rateRange(schedule[FEE_KIND.WALLET])}` : 'No fee yet',
+      sub: `${feesOn ? `From ${priceFrom(schedule[FEE_KIND.WALLET])}` : 'No Splashz fee yet'} · in seconds`,
+      short: feesOn ? `From ${priceFrom(schedule[FEE_KIND.WALLET])}` : 'No fee yet',
       tag: 'Ready',
     },
     {
       id: 'bank' as const,
       label: 'A bank account',
-      sub: 'PHP or IDR · partner quote',
+      sub: 'MYR or IDR · off-ramp quote',
       short: 'Q1 2027',
       tag: 'Q1 2027',
     },
@@ -368,7 +377,7 @@ export function landingFeeRows(schedule: FeeSchedule, feesOn: boolean): FeeRow[]
   const off = (kind: FeeKind) => (feesOn ? undefined : `Then ${kindPrice(schedule, kind)}, after 24 hours' public notice.`);
   return [
     {
-      payment: 'Splash business or user',
+      payment: 'Splashz business or user',
       arrives: 'In seconds',
       status: 'Ready',
       fee: kindPrice(schedule, FEE_KIND.SPLASH_BUSINESS),
@@ -377,29 +386,29 @@ export function landingFeeRows(schedule: FeeSchedule, feesOn: boolean): FeeRow[]
       payment: 'To a Sui wallet',
       arrives: 'In seconds',
       status: 'Ready',
-      fee: feesOn ? kindPrice(schedule, FEE_KIND.WALLET) : 'No Splash fee yet',
+      fee: feesOn ? kindPrice(schedule, FEE_KIND.WALLET) : 'No Splashz fee yet',
       note: off(FEE_KIND.WALLET),
     },
     {
       payment: 'To a wallet on another chain',
       arrives: 'Seconds to minutes',
       status: 'Soon',
-      fee: feesOn ? kindPrice(schedule, FEE_KIND.CROSS_CHAIN) : 'No Splash fee yet',
+      fee: feesOn ? kindPrice(schedule, FEE_KIND.CROSS_CHAIN) : 'No Splashz fee yet',
       note: off(FEE_KIND.CROSS_CHAIN),
     },
     {
       payment: 'Paid in from any wallet',
       arrives: 'In a few minutes',
       status: 'Ready',
-      fee: 'No Splash fee',
+      fee: 'No Splashz fee',
       note: "The route's own fee is shown before you send.",
     },
     {
       payment: 'To a bank',
       arrives: 'Shown before you approve',
       status: 'Q1 2027',
-      fee: feesOn ? kindPrice(schedule, FEE_KIND.BANK_PAYOUT) : 'No Splash fee yet',
-      note: [off(FEE_KIND.BANK_PAYOUT), "Plus the payout partner's quote, passed through at cost."].filter(Boolean).join(' '),
+      fee: feesOn ? kindPrice(schedule, FEE_KIND.BANK_PAYOUT) : 'No Splashz fee yet',
+      note: [off(FEE_KIND.BANK_PAYOUT), 'Plus the off-ramp quote, passed through at cost.'].filter(Boolean).join(' '),
     },
     {
       payment: 'Network cost',
@@ -412,6 +421,6 @@ export function landingFeeRows(schedule: FeeSchedule, feesOn: boolean): FeeRow[]
 
 /** The short price on the "Any wallet on Sui" lane. Other chains are Soon. */
 export function anyWalletPrice(schedule: FeeSchedule, feesOn: boolean): string {
-  if (!feesOn) return 'No Splash fee yet';
-  return `${rateRange(schedule[FEE_KIND.WALLET])} · other chains soon`;
+  if (!feesOn) return 'No Splashz fee yet';
+  return `${priceFrom(schedule[FEE_KIND.WALLET])} · other chains soon`;
 }

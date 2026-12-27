@@ -1,0 +1,94 @@
+/*
+ * How the landing goes from one section to the next (Sky, 26 Dec 2026).
+ *   jln-here  the small button the menu bar folds into while the page stands still
+ *   jln-tab   the name on the left edge: Product goes down, How it works comes up
+ *   jlt-gate  the small container that splits in two when How it works opens
+ * and how each section comes in. [data-wait] is a section that is still below
+ * the window, [data-in] one that has been reached: useArrive in useNow.ts.
+ */
+
+/* ── The menu bar, and what is left of it ─────────────────────────── */
+.jln .jln-here { --at: 22%; position: absolute; left: calc(var(--at) + 12px); top: -4px; display: inline-flex; align-items: center; gap: 9px; min-height: 44px; padding: 0 14px 0 10px; border: 2px solid var(--jl-ink); border-radius: 14px; font: inherit; font-size: 17px; font-weight: 800; letter-spacing: -.025em; white-space: nowrap; color: var(--jl-ink); background: #fff; box-shadow: -1px 1px 0 var(--jl-slab), -2px 2px 0 var(--jl-slab), -3px 3px 0 var(--jl-slab), -4px 4px 0 var(--jl-ink); cursor: pointer; opacity: 0; transform: translateY(8px) scale(1.12); transform-origin: 0 50%; pointer-events: none; transition: opacity .12s ease, transform .2s ease; }
+.jln .jln-here img { width: 26px; height: 26px; }
+.jln .jln-here svg { margin-left: 2px; color: var(--jl-sub); }
+.jln .jln-shell[data-rest] .jln-here { opacity: 1; transform: none; pointer-events: auto; transition: opacity .18s ease .16s, transform .42s cubic-bezier(.3, 1.4, .5, 1) .14s; }
+.jln .jln-here:focus-visible { outline: 3px solid var(--jl-gold); outline-offset: 5px; }
+/* Open, it is cut nowhere, so its drop-downs show; folded, it is as big as the button. */
+.jln .jl-nav-shell.jln-shell[data-bar=true] .jl-nav-bar { clip-path: inset(-24px -260px -760px -260px round 18px); transition: opacity .14s ease-out, transform .42s var(--jl-spring), clip-path .42s cubic-bezier(.2, .8, .2, 1); }
+.jln .jl-nav-shell.jln-shell[data-rest] .jl-nav-bar { clip-path: inset(9px calc(78% - 190px) 9px 22% round 14px); opacity: 0; pointer-events: none; transform: translateY(-14px); transition: opacity .16s ease-in .14s, transform .3s ease-in, clip-path .3s cubic-bezier(.5, 0, .7, .3); }
+@media (max-width: 899.98px) {
+  .jln .jln-here { --at: 0%; left: 14px; min-height: 42px; font-size: 16px; }
+  .jln .jl-nav-shell.jln-shell[data-rest] .jl-nav-bar { clip-path: inset(9px calc(100% - 180px) 9px 0 round 14px); }
+}
+
+/* ── The name on the edge ─────────────────────────────────────────── */
+.jln .jln-tab { display: none; }
+@media (min-width: 1200px) {
+  .jln .jln-tab { position: fixed; z-index: 4; left: 0; top: 0; bottom: 0; display: grid; align-items: center; pointer-events: none; }
+  .jln .jln-tab .jln-name-in { grid-area: 1 / 1; display: block; transform: rotate(180deg) translate(var(--x, 0), var(--y, 0)); transition: transform .5s cubic-bezier(.5, 0, .9, .5); }
+  /* Turned half round, so up is down and left is right. */
+  .jln .jln-tab .jln-name-in[data-off] { --x: 130%; }
+  .jln .jln-tab .jln-name-in[data-under] { --y: calc(-50vh - 130%); }
+  .jln .jln-tab .jln-name-in[data-here] { transition: transform .66s .1s cubic-bezier(.2, .9, .3, 1.12); }
+  .jln .jln-tab[data-from=edge] .jln-name-in[data-here] { transition-delay: 0s; }
+  .jln .jln-tab .jln-name-in[data-big] { padding: 32px 16px 32px 14px; border-radius: 19px 0 0 19px; font-size: 27px; }
+  .jln.jl:has(#how[data-face=out]) .jln-tab .jln-name-in:not([data-big]) { --side: var(--iso-pale-2); background: #FDFBFA; color: var(--jl-ink); }
+  .jln .jln-product > .jln-name, .jln #how > .jln-name { display: none; }
+}
+
+/* ── How it works opens from the middle ───────────────────────────── */
+.jln .jlt-gate { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .jln .jlt[data-in] .jlt-gate { --w: 340px; --h: 150px; --cy: 50%; position: relative; z-index: 4; grid-area: 1 / 1; display: block; min-width: 0; pointer-events: none; }
+  .jln .jlt-gate span { position: absolute; left: calc(50% - var(--w) / 2); top: calc(var(--cy) - var(--h) / 2); display: grid; place-items: center; width: var(--w); height: var(--h); border: 2px solid var(--jl-ink); border-radius: 26px; color: var(--jl-ink); background: var(--jl-grain-peach) 0 0 / 240px 240px repeat, var(--jl-peach); box-shadow: inset 0 -7px 0 var(--iso-peach-3); }
+  .jln .jlt-gate b { font-size: 42px; font-weight: 900; letter-spacing: -.05em; white-space: nowrap; }
+  .jln .jlt-gate span:first-child { --go: -1; clip-path: inset(0 50% 0 0); }
+  .jln .jlt-gate span:last-child { --go: 1; clip-path: inset(0 0 0 50%); }
+  .jln .jlt[data-wait] .jlt-side { opacity: 0; }
+  .jln .jlt[data-in] .jlt-gate span { animation: jlt-half 1.25s both; }
+  .jln .jlt[data-in] .jlt-side { animation: jlt-open 1.25s backwards; }
+}
+@keyframes jlt-half {
+  0% { opacity: 0; transform: scale(.4); animation-timing-function: cubic-bezier(.3, 1.4, .5, 1); }
+  26%, 42% { opacity: 1; transform: none; animation-timing-function: cubic-bezier(.6, 0, .2, 1); }
+  84% { opacity: 1; }
+  92%, 100% { opacity: 0; transform: translateX(calc(var(--go) * 50cqw)); }
+}
+@keyframes jlt-open {
+  0%, 42% { opacity: 0; clip-path: inset(calc(var(--cy, 50%) - 70px) 50% calc(100% - var(--cy, 50%) - 70px) 50% round 26px); animation-timing-function: cubic-bezier(.6, 0, .2, 1); }
+  43% { opacity: 1; }
+  92%, 100% { opacity: 1; clip-path: inset(-22px -22px -22px -22px round 46px); }
+}
+
+/* ── Product is dealt out, from the ledge of coins down ───────────── */
+@media (prefers-reduced-motion: no-preference) {
+  .jln .jln-product[data-wait] :is(h2, .jln-lede, .jln-panel) { opacity: 0; }
+  .jln .jln-product[data-in] :is(h2, .jln-lede) { animation: jln-rise .6s var(--late, 0s) cubic-bezier(.2, .85, .3, 1) backwards; }
+  .jln .jln-product[data-in] .jln-lede { --late: .08s; }
+  .jln .jln-product[data-in] .jln-panel { animation: jln-deal .72s var(--late, .12s) cubic-bezier(.2, .85, .3, 1.04) backwards; }
+  .jln .jln-product[data-in] .jln-panel:nth-child(2) { --late: .22s; }
+  .jln .jln-product[data-in] .jln-panel:nth-child(3) { --late: .3s; }
+  .jln .jln-product[data-in] .jln-panel:nth-child(4) { --late: .36s; }
+}
+@keyframes jln-rise { from { opacity: 0; transform: translateY(34px); } }
+@keyframes jln-deal { from { opacity: 0; transform: translate(70px, 130px) rotate(3deg); } 40% { opacity: 1; } }
+
+/* ── Routes: the building comes up out of the ground, the words from the left ── */
+@media (prefers-reduced-motion: no-preference) {
+  .jln .jlv[data-wait] :is(.jlv-stage, .jlv-words) { opacity: 0; }
+  .jln .jlv[data-in] .jlv-stage { animation: jlv-up .9s cubic-bezier(.2, .8, .25, 1) backwards; }
+  .jln .jlv[data-in] .jlv-words { animation: jlv-side .7s .12s cubic-bezier(.2, .85, .3, 1) backwards; }
+}
+@keyframes jlv-up { from { opacity: 0; transform: translateY(30%); } 30% { opacity: 1; } }
+@keyframes jlv-side { from { opacity: 0; transform: translateX(-90px); } }
+
+/* ── The footer: the name comes up over the edge ──────────────────── */
+@media (prefers-reduced-motion: no-preference) {
+  .jln .jl-footer .jl-wordmark { overflow: clip; }
+  .jln .jl-footer[data-wait] .jl-wordmark { opacity: 0; }
+  .jln .jl-footer[data-in] .jl-wordmark { animation: jln-name-up .9s cubic-bezier(.2, .85, .3, 1) backwards; }
+}
+@keyframes jln-name-up { from { opacity: 0; transform: translateY(42%); clip-path: inset(0 0 60% 0); } to { clip-path: inset(0 0 0 0); } }
+
+/* What is off the screen does not keep moving. */
+.jln [data-wait] *, .jln [data-wait] *::before, .jln [data-wait] *::after { animation-play-state: paused !important; }

@@ -72,10 +72,10 @@ test('a network that does not carry the coin falls back to its first network', (
   assert.match(r.route, new RegExp(`on ${TRY_NETWORKS.USDT[0]}`));
 });
 
-test('a bank payout is dated, carries the partner quote, and joins a list', () => {
+test('a bank payout is dated, carries the off-ramp quote, and joins a list', () => {
   const r = tryPayment({ ...base, to: 'bank' }, ctx);
   assert.equal(r.arrives, 'From Q1 2027');
-  assert.match(r.fee, /partner quote$/);
+  assert.match(r.fee, /off-ramp quote$/);
   assert.equal(r.cta, 'Join the bank payout list');
   assert.doesNotMatch(JSON.stringify(r), /licensed/i);
 });
@@ -98,7 +98,7 @@ test('above the threshold a second owner approves; a typed large amount asks to 
 test('with fees off, nothing is charged and the wallet note says so', () => {
   const off = { ...ctx, feesOn: false };
   assert.equal(tryPayment({ ...base, to: 'wallet' }, off).fee, 'Free');
-  assert.equal(tryPayment({ ...base, to: 'bank' }, off).fee, 'Partner quote');
+  assert.equal(tryPayment({ ...base, to: 'bank' }, off).fee, 'Off-ramp quote');
 });
 
 test('the fee table and pay-to chips come from the same schedule', () => {
@@ -138,6 +138,7 @@ test('the hero stays short; "What moves your money" explains each network (Sky, 
   }
   const landing = readFileSync('components/landing/jade/JadeLanding.tsx', 'utf8');
   assert.equal((landing.match(/<PoweredByButton/g) ?? []).length, 0, 'not in the hero');
-  assert.equal((readFileSync('components/landing/jade/RoutesLab.tsx', 'utf8').match(/<PoweredByButton/g) ?? []).length, 1, 'one button, in Many routes');
+  assert.equal((readFileSync('components/landing/jade/RoutesLift.tsx', 'utf8').match(/<PoweredByButton/g) ?? []).length, 0, 'not in Many routes any more (Sky, 26 Dec 2026)');
+  assert.equal((readFileSync('components/landing/jade/StoryBar.tsx', 'utf8').match(/<PoweredByButton/g) ?? []).length, 1, 'one button, beside the stories in money in');
   assert.match(readFileSync('components/landing/jade/Bits.tsx', 'utf8'), /What moves your money/);
 });

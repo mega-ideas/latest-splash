@@ -1,0 +1,38 @@
+/* The last call (Sky, 26 Dec 2026): components/landing/jade/LastCall.tsx. */
+.jln .jll { overflow: hidden; background: var(--jl-grain-peach) 0 0 / 240px 240px repeat, radial-gradient(900px 620px at 74% 44%, var(--jl-peach-light), rgba(255, 216, 194, 0)), var(--jl-peach); }
+.jln .jll-in { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); align-items: center; padding-left: max(62px, 62px + (100vw - 1440px) * .22); }
+.jln .jll-say { position: relative; z-index: 1; }
+.jln .jll h2 { font-size: 88px; letter-spacing: -.055em; line-height: 1; }
+.jln .jll h2 em { --pop: #fff; }
+.jln .jll p { max-width: 23em; margin: 26px 0 0; font-size: 22px; font-weight: 500; letter-spacing: -.012em; line-height: 1.4; color: #3B2C25; }
+.jln .jll-go { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 30px; }
+.jln .jll-go .jl-btn { min-height: 62px; padding: 0 28px; border-radius: 17px; font-size: 20px; font-weight: 800; letter-spacing: -.02em; }
+.jln .jll-art { position: relative; aspect-ratio: 760 / 660; justify-self: center; width: min(106%, calc((var(--screen, 100svh) - 118px) * 1.15)); margin-left: -4%; }
+.jln .jll-art svg { display: block; width: 100%; height: auto; overflow: visible; }
+/* In the drawing's own units: 760 by 660, the ride 300 by 270 and half as big again. */
+.jln .jll-ride { position: absolute; left: 28.6%; top: 25.7%; width: 57%; }
+@media (prefers-reduced-motion: no-preference) {
+  .jln .jll:not([data-out]) .jll-ride { opacity: 0; }
+  .jln .jll[data-out] .jll-ride { animation: jll-drive 1.7s cubic-bezier(.16, .8, .24, 1) backwards; }
+  .jln .jll[data-out] .jlw-wheel { animation: jll-turn 1.7s cubic-bezier(.16, .8, .24, 1) backwards; }
+}
+@keyframes jll-drive { from { opacity: 0; transform: translate(-43.3%, -27.8%); } 22% { opacity: 1; } }
+@keyframes jll-turn { from { transform: rotate(-720deg); } }
+/* The light goes green when the ride has arrived. */
+@media (prefers-reduced-motion: no-preference) {
+  .jln .jll[data-out] :is(.jll-go-light, .jll-go-glow) { animation: jll-green .3s 1.25s backwards; }
+}
+@keyframes jll-green { from { opacity: 0; } }
+@media (max-width: 1099.98px) {
+  .jln .jll-in { grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 0 32px; }
+  .jln .jll h2 { font-size: 66px; }
+  .jln .jll-art { width: min(100%, 620px); margin: 0 auto; }
+}
+@media (max-width: 699.98px) {
+  .jln .jll-in { padding: 0 20px; }
+  .jln .jll h2 { font-size: 46px !important; }
+  .jln .jll p { margin-top: 16px; font-size: 17.5px; }
+  .jln .jll-go { display: grid; margin-top: 20px; }
+  .jln .jll-go .jl-btn { min-height: 54px; font-size: 18px; }
+  .jln .jll-art { width: 112%; margin: 0 -6%; }
+}

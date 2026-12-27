@@ -134,7 +134,7 @@ test('Settings, Controls and the Limits figures are shown together in one block 
 });
 
 test('the Limits card no longer promises a ceiling it does not have', () => {
-  assert.doesNotMatch(card, /Most Splash offers|This is the most Splash offers/);
+  assert.doesNotMatch(card, /Most Splashz? offers|This is the most Splashz? offers/);
   assert.doesNotMatch(card, /Every business starts with the same four/);
   assert.doesNotMatch(card, /atCeiling/);
 });
@@ -162,7 +162,7 @@ test('the staff card shows the KYB tier, the answers and the last 30 days beside
   assert.match(queue, /waitingFor/);
   assert.match(queue, /two people|second approval/i);
   assert.match(queue, /stage/);
-  assert.doesNotMatch(queue, /most Splash will ever grant/i, 'the ceiling sentence is gone');
+  assert.doesNotMatch(queue, /most Splashz? will ever grant/i, 'the ceiling sentence is gone');
   assert.doesNotMatch(queue, /dangerouslySetInnerHTML/);
 });
 

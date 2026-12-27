@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import Image from 'next/image';
-import { CircleHelp, Plus, X } from 'lucide-react';
+import { Network, X } from 'lucide-react';
 
 import { POWERED_BY, type PoweredBy } from '@/content/rails';
 
@@ -97,15 +97,26 @@ function NetChip({ n, label }: { n: PoweredBy; label?: string }) {
 
 /**
  * Opens one modal that says what each network does (Sky, 22 Dec 2026). The
- * landing keeps one line; anyone curious clicks for the detail.
+ * landing keeps one line; anyone curious clicks for the detail. It stands beside
+ * the stories in money in (Sky, 26 Dec 2026).
  */
-export function PoweredByButton({ className }: { className?: string }) {
+export function PoweredByButton() {
   const [open, setOpen] = useState(false);
   const [sui, proof, intents, bnb] = POWERED_BY;
   return (
     <>
-      <button type="button" className={`jl-btn jl-btn-peach ${className ?? ''}`} onClick={() => setOpen(true)}>
-        <CircleHelp size={17} aria-hidden /> What moves your money
+      <button
+        type="button"
+        aria-haspopup="dialog"
+        onClick={() => setOpen(true)}
+      >
+        <i aria-hidden>
+          <Network size={24} />
+        </i>
+        <span>
+          <b>What moves your money</b>
+          <small>The networks underneath</small>
+        </span>
       </button>
       {open ? (
         <Modal title="What moves your money" wide onClose={() => setOpen(false)}>
@@ -149,34 +160,5 @@ export function PoweredByButton({ className }: { className?: string }) {
         </Modal>
       ) : null}
     </>
-  );
-}
-
-// ─── FAQ ───────────────────────────────────────────────────────────────────
-
-export function Faq({ items }: { items: Array<{ q: string; a: string }> }) {
-  const [open, setOpen] = useState(0);
-  const base = useId();
-  return (
-    <div className="jl-faq-list">
-      {items.map((it, i) => {
-        const on = open === i;
-        return (
-          <div key={it.q} className="jl-faq-item" data-open={on}>
-            <h3 style={{ margin: 0 }}>
-              <button type="button" className="jl-faq-q" aria-expanded={on} aria-controls={`${base}-${i}`} onClick={() => setOpen(on ? -1 : i)}>
-                {it.q}
-                <span className="jl-faq-icon" aria-hidden>
-                  <Plus size={16} />
-                </span>
-              </button>
-            </h3>
-            <p id={`${base}-${i}`} className="jl-faq-a" hidden={!on}>
-              {it.a}
-            </p>
-          </div>
-        );
-      })}
-    </div>
   );
 }

@@ -1,33 +1,22 @@
 import type { ReactNode } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { ArrowRight, Bot, Fingerprint } from 'lucide-react';
-
 import { BRAND } from '@/content/brand';
+import { notes } from '@/content/notes';
+import { formatUsdcBound, scheduleFromWire } from '@/lib/fees/copy';
+import { COMPARED_MINOR } from '@/lib/landing/fee-comparison';
 
-import { ContactButton, Faq } from './Bits';
+import { Arrive } from './Arrive';
+import AskPaper from './AskPaper';
+import { ContactButton } from './Bits';
+import DeskNotes from './DeskNotes';
 import type { JadeLandingProps } from './JadeLanding';
-import SideName from './SideName';
-import Zeke from './Zeke';
+import LastCall from './LastCall';
+import WhyStreet from './WhyStreet';
 
 /** Sky, 25 Dec 2026: the page names the proof fee and says when it starts, not that there is no fee yet. */
-const NOT_YET = "No Splash fee is charged yet. Once fees start, after 24 hours' public notice:";
+const NOT_YET = "No Splashz fee is charged yet. Once fees start, after 24 hours' public notice:";
 const PROOF = "We charge a proof fee, which starts only after 24 hours' public notice:";
-
-const L = (n: string) => `/jade/landing/${n}.webp`;
-
-/** The four questions a business asks before it trusts anyone with money. The first is the one that matters most, so it is the biggest. */
-const TRUST = [
-  { cell: 'owners', img: 'trust-owners', w: 720, h: 772, q: 'Who can move our money?', a: "Only your owners. Your business wallet is your owners' multisig. Splash holds no key to it." },
-  { cell: 'alone', img: 'trust-approve', w: 720, h: 510, q: 'Can Splash pay someone on its own?', a: 'No. Splash can only carry out a payment your owners approved, up to the amount and before the deadline they approved.' },
-  { cell: 'guards', img: 'trust-guards', w: 720, h: 542, q: 'What stops a mistake?', a: 'Spending rules your owners sign: who can pay, who can be paid, and how much. Any owner can freeze the wallet.' },
-  { cell: 'audit', img: 'trust-audit', w: 720, h: 426, q: 'What can we show an auditor?', a: 'A receipt for every payment, its documents encrypted, and a Sui transaction anyone can check.' },
-];
-const STEPS: [ReactNode, string, string][] = [
-  [<Bot key="z" size={24} />, 'Zeke prepares', 'Payee, route and fee, as a draft'],
-  [<Fingerprint key="p" size={24} />, 'A named person approves', 'From their own wallet'],
-  [<Image key="s" src={L('token-sui')} alt="" width={30} height={30} />, 'Sui keeps the record', 'Receipt and transaction'],
-];
 
 /** The word that names the section, written on an invoice torn off the roll: the same paper as in the hero and in Zeke's hands. */
 function Bill({ children }: { children: ReactNode }) {
@@ -67,135 +56,30 @@ function WhatsAppMark({ size = 18 }: { size?: number }) {
   );
 }
 
-/** The lower half of the page: who can move the money, the notes, the questions, the last call and the footer. */
+/** The lower half of the page: why Splashz, the notes, the questions, the last call and the footer. */
 export function Lower(p: JadeLandingProps) {
   return (
     <>
-      <section id="trust" className="jl-paper jln-sec jln-trust" aria-labelledby="trust-h">
-        <SideName side="right" name="Trust" />
-        <div className="jl-wrap">
-          <h2 id="trust-h" className="jl-h2">
-            Only your <em>(trusted)</em> people can move your money.
-          </h2>
-          <p className="jln-lede">Splash is software. It carries out a payment only when your owners approved it, and only inside the rules they signed.</p>
-          <div className="jln-bento">
-            {TRUST.map((t) => (
-              <article key={t.img} className="jl-card" data-cell={t.cell}>
-                <div>
-                  <h3>{t.q}</h3>
-                  <p>{t.a}</p>
-                </div>
-                <Image src={L(t.img)} alt="" width={t.w} height={t.h} sizes="(max-width: 767px) 60vw, 460px" />
-              </article>
-            ))}
-          </div>
-          <div className="jln-track">
-            <p>
-              Automation assists.
-              <br />
-              People decide.
-            </p>
-            <ol>
-              {STEPS.map(([icon, title, sub]) => (
-                <li key={title}>
-                  <i aria-hidden>{icon}</i>
-                  <span>
-                    <b>{title}</b>
-                    <small>{sub}</small>
-                  </span>
-                </li>
-              ))}
-            </ol>
-          </div>
-        </div>
-      </section>
+      <WhyStreet fees={p.fees} />
 
-      <section id="notes" className="jl-teal-glow jln-sec jln-notes-sec" aria-labelledby="notes-h">
-        <div className="jl-wrap">
-          <h2 id="notes-h" className="jl-h2">
-            <Bill>Notes</Bill> from the desk.
-          </h2>
-          <p className="jln-lede">Short reads on how business money moves on Sui.</p>
-            <div className="jl-tri">
-              {[
-                { href: '/notes/security', img: 'img-vault', e: 'Security', h: "Why Splash can't hold your money", b: 'Your funds sit in your own business wallet. Splash can only carry out what your owners approved.' },
-                { href: '/notes/routes', img: 'img-routes-fiber', e: 'Routes', h: 'USDT on Tron, USDC on Sui', b: 'How money from another chain lands as one dollar balance.' },
-                { href: '/notes/records', img: 'img-records-receipt', e: 'Records', h: 'What a payment receipt should prove', b: 'Who was paid, how much, who approved it, the Sui transaction and the documents.' },
-              ].map((n) => (
-                <Link key={n.href} href={n.href} className="jl-card jl-photo-card">
-                  <Image src={L(n.img)} alt="" width={724} height={453} sizes="(max-width: 767px) 92vw, 420px" />
-                  <p className="jl-eyebrow">{n.e}</p>
-                  <h3>{n.h}</h3>
-                  <p>{n.b}</p>
-                  <span className="jl-read">
-                    Read the note <ArrowRight size={15} aria-hidden />
-                  </span>
-                </Link>
-              ))}
-            </div>
-        </div>
-      </section>
+      <DeskNotes notes={notes(scheduleFromWire(p.fees.schedule), p.fees).map(({ slug, title, minutes }) => ({ slug, title, minutes }))} word={<Bill>Notes</Bill>} />
 
-      <section id="faq" className="jl-paper jln-sec jl-faq" aria-labelledby="faq-h">
-          <div className="jl-wrap jl-faq-grid">
-            <div>
-              <h2 id="faq-h" className="jl-h2">
-                Questions, answered.
-              </h2>
-              <p className="jl-faq-unsure">
-                Still unsure? <ContactButton className="jl-link">Talk to us</ContactButton>.
-              </p>
-              <div className="jln-zeke">
-                <Zeke />
-                <p className="jl-card">
-                  <b>Zeke, Splash AI</b>
-                  I draft payments from your invoices. A person on your team approves them.
-                </p>
-              </div>
-            </div>
-            <div>
-              <Faq items={p.faq.map((f) => ({ ...f, a: f.a.replace(NOT_YET, PROOF) }))} />
-              <p className="jl-faq-unsure jl-faq-unsure-phone">
-                Still unsure? <ContactButton className="jl-link">Talk to us</ContactButton>.
-              </p>
-            </div>
-          </div>
-      </section>
+      <AskPaper faq={p.faq.map((f) => ({ ...f, a: f.a.replace(NOT_YET, PROOF) }))} />
 
-        <section id="cta" className="jl-cta-sec" aria-labelledby="cta-h">
-          <div className="jl-wrap">
-            <div className="jl-card jl-cta">
-              <div>
-                <h2 id="cta-h">
-                  Send your first payment <span>today.</span>
-                </h2>
-                <p>Your wallet is ready as soon as your business check passes. No setup, no gas token.</p>
-                <div className="jl-cta-btns">
-                  <Link href="/signup" className="jl-btn jl-btn-gold">
-                    Open an account <ArrowRight size={18} aria-hidden />
-                  </Link>
-                  <ContactButton className="jl-btn jl-btn-white">Talk to us</ContactButton>
-                </div>
-              </div>
-              <div className="jl-cta-art">
-                <Image src={L('art-cta-pool')} alt="" width={760} height={545} sizes="(max-width: 767px) 86vw, 520px" style={{ width: '100%', height: 'auto' }} />
-              </div>
-            </div>
-          </div>
-        </section>
+      <LastCall paid={formatUsdcBound(COMPARED_MINOR)} />
     </>
   );
 }
 
 export function Footer(p: Pick<JadeLandingProps, 'copyright'>) {
   return (
-      <footer className="jl-teal jl-footer">
+      <Arrive as="footer" className="jl-teal jl-footer">
         <div className="jl-wrap">
           <div className="jl-foot-grid">
             <div>
               <span className="jl-brand">
                 <Image src="/jade/splash-logo-white.png" alt="" width={32} height={32} />
-                Splash
+                Splashz
               </span>
               <p>Stablecoin payments for businesses. Built on Sui.</p>
             </div>
@@ -227,10 +111,10 @@ export function Footer(p: Pick<JadeLandingProps, 'copyright'>) {
           </div>
           <div className="jl-wordmark-row">
             <p className="jl-wordmark" aria-hidden>
-              splash.
+              splashz.
             </p>
             <div className="jl-socials">
-              <span className="jl-social" role="link" aria-disabled="true" aria-label="Splash on X, not open yet" title="Not open yet">
+              <span className="jl-social" role="link" aria-disabled="true" aria-label="Splashz on X, not open yet" title="Not open yet">
                 <XMark size={16} />
               </span>
               <span className="jl-social" role="link" aria-disabled="true" aria-label="WhatsApp, not open yet" title="Not open yet">
@@ -239,7 +123,7 @@ export function Footer(p: Pick<JadeLandingProps, 'copyright'>) {
             </div>
           </div>
           <div className="jl-foot-bottom">
-            <span>{p.copyright} Splash is software, operating as a SaaS. It never holds your money. Not available to US persons.</span>
+            <span>{p.copyright} Splashz is software, operating as a SaaS. It never holds your money. Not available to US persons.</span>
             <span className="jl-founders">
               {BRAND.founders.map((f) => (
                 <span key={f.name} className="jl-founder">
@@ -252,6 +136,6 @@ export function Footer(p: Pick<JadeLandingProps, 'copyright'>) {
             </span>
           </div>
         </div>
-      </footer>
+      </Arrive>
   );
 }

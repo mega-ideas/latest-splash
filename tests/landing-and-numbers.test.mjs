@@ -164,7 +164,7 @@ test('the build fails on an unsourced number: the guard exists and runs under li
 
 test('brand name, domain and support email are configuration, and no entity that does not exist is named', async () => {
   const { BRAND } = await brand();
-  assert.equal(BRAND.name, 'Splash');
+  assert.equal(BRAND.name, 'Splashz', 'as Sky spells it, 26 Dec 2026');
   assert.equal(BRAND.legalEntity, 'Move Labs Tech Sdn Bhd', 'the incorporated operator named in the Jade handoff footer');
   assert.match(BRAND.supportEmail, /@/);
   assert.match(BRAND.siteUrl, /^https?:\/\//);
@@ -192,19 +192,27 @@ test('the landing is the Jade page: sections in order, notes on their own pages,
   // How it works is one section in its own file since 2026-12-25 (money in and
   // money out, one container); it is read where the landing places it.
   const howItWorks = await source('components/landing/jade/HowItWorks.tsx');
-  // Trust, notes, questions and the last call are in one file too, since the
-  // page was shortened on the same day (Sky).
-  const lower = await source('components/landing/jade/Lower.tsx');
-  const placed = landing.replace(/<HowItWorks\b/, () => `${howItWorks}\n<HowItWorks`).replace(/<Lower\b/, () => `${lower}\n<Lower`);
+  // What comes after Routes is in one file too, since the page was shortened on
+  // the same day (Sky). Since 26 Dec each of its sections has its own file.
+  let lower = await source('components/landing/jade/Lower.tsx');
+  for (const part of ['WhyStreet', 'DeskNotes', 'AskPaper', 'LastCall']) {
+    const drawn = await source(`components/landing/jade/${part}.tsx`);
+    lower = lower.replace(new RegExp(`<${part}\\b`), () => `${drawn}\n<${part}`);
+  }
+  // Routes is in its own file too, since it became the lift (Sky, 26 Dec 2026).
+  const routes = await source('components/landing/jade/RoutesLift.tsx');
+  const placed = landing.replace(/<HowItWorks\b/, () => `${howItWorks}\n<HowItWorks`).replace(/<RoutesLift\b/, () => `${routes}\n<RoutesLift`).replace(/<Lower\b/, () => `${lower}\n<Lower`);
 
-  const ids = [...placed.matchAll(/<(?:section|header|footer)[^>]*id="([a-z-]+)"/g)].map((m) => m[1]);
-  const expected = ['top', 'product', 'how', 'routes', 'trust', 'notes', 'faq', 'cta'];
+  // The street starts under the end of Routes, so its name is on its first stop: that is where a link to it lands.
+  const ids = [...placed.matchAll(/<(?:section|header|footer|Arrive|i)[^>]*id=(?:"|\{k \? undefined : ')([a-z-]+)['"]/g)].map((m) => m[1]);
+  const expected = ['top', 'product', 'how', 'routes', 'why', 'notes', 'faq', 'cta'];
   const inOrder = expected.map((id) => ids.indexOf(id));
   assert.ok(inOrder.every((i) => i >= 0), `every section is present; found ${ids.join(', ')}`);
   assert.deepEqual([...inOrder].sort((a, b) => a - b), inOrder, 'in this order');
 
   // The three notes are their own pages; the landing links them.
-  for (const slug of ['security', 'routes', 'records']) assert.match(lower, new RegExp(`/notes/${slug}`));
+  assert.equal(lower.match(/href=\{`\/notes\/\$\{\w+\.slug\}`\}/g).length, 3);
+  for (const slug of ['security', 'routes', 'records']) assert.match(lower, new RegExp(`'${slug}'`));
 
   // The truth rules: no licence or regulator claim, no dead entity, no
   // protocol vocabulary, no three.js, on any Jade landing file.
@@ -257,7 +265,7 @@ test('the copy lint gives a reason for every rule, fails on a planted "licensed 
   assert.ok(planted.every((v) => v.reason.length > 10));
 
   assert.deepEqual(
-    copyViolations('content/money-path.ts', 'Labuan FSA license in process. Splash is not yet a licensed money-services business.'),
+    copyViolations('content/money-path.ts', 'Labuan FSA license in process. Splashz is not yet a licensed money-services business.'),
     [],
     'the locked trust sentence stays legal',
   );

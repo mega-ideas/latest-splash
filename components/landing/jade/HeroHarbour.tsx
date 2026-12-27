@@ -1,108 +1,52 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { Check, Fingerprint, RotateCcw } from 'lucide-react';
 
 import HeroScene from './HeroScene';
-
-const OWNERS = [
-  { initials: 'WJ', name: 'Wei Jie' },
-  { initials: 'NA', name: 'Nurul' },
-] as const;
-
-const still = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-/** How many times it plays by itself for people who only look. */
-const TURNS = 3;
+import { useReduced } from './useStory';
 
 /**
- * The hero's picture you can use (Sky, 25 Dec 2026): two owners approve a
- * sample payment, the gate opens and the money sails, in another coin each
- * time. It plays a few times by itself, and stops for good at the first press.
+ * One payment, from start to end, and how long each part stays: waiting, Wei
+ * Jie says yes, the message goes, Nurul says yes, the message goes, the money
+ * leaves, it has arrived and the ship sails off with it. The next one comes in
+ * while the owners read the next payment.
+ */
+const BEATS = [2600, 2500, 600, 2500, 480, 3600, 4300];
+const LAST = BEATS.length - 1;
+
+/**
+ * The hero's picture plays by itself (Sky, 26 Dec 2026): each owner's key goes
+ * down, a message says who approved, and once both have, the door opens, the
+ * money sails, in another coin each time, and the door shuts behind it. There is nothing to press. It
+ * waits while it is off the screen, and under reduced motion it stands still
+ * with the payment made.
  */
 export default function HeroHarbour() {
-  const [have, setHave] = useState(0);
-  const [sent, setSent] = useState(false);
-  const [run, setRun] = useState(0);
-  const [byHand, setByHand] = useState(false);
+  const [{ beat, run }, set] = useState({ beat: 0, run: 0 });
   const [seen, setSeen] = useState(false);
+  const reduced = useReduced();
   const root = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const el = root.current;
     if (!el) return;
-    const io = new IntersectionObserver(([e]) => setSeen(e.isIntersecting), { threshold: 0.35 });
+    const io = new IntersectionObserver((all) => setSeen(all[all.length - 1].isIntersecting), { threshold: 0.35 });
     io.observe(el);
     return () => io.disconnect();
   }, []);
 
-  // The gate opens with the second yes; the money needs a moment to reach the ship.
   useEffect(() => {
-    if (have < 2 || sent) return;
-    const t = window.setTimeout(() => setSent(true), still() ? 0 : 3500);
+    if (!seen || reduced) return;
+    const t = window.setTimeout(() => set((v) => (v.beat === LAST ? { beat: 0, run: v.run + 1 } : { ...v, beat: v.beat + 1 })), BEATS[beat]);
     return () => window.clearTimeout(t);
-  }, [have, sent]);
+  }, [seen, reduced, beat]);
 
-  useEffect(() => {
-    if (byHand || !seen || have >= 2 || still()) return;
-    const t = window.setTimeout(() => setHave((v) => v + 1), have === 0 ? 3200 : 1900);
-    return () => window.clearTimeout(t);
-  }, [byHand, seen, have]);
-
-  const restart = () => {
-    setHave(0);
-    setSent(false);
-    setRun((v) => v + 1);
-  };
-  useEffect(() => {
-    if (byHand || !seen || !sent || run >= TURNS - 1 || still()) return;
-    const t = window.setTimeout(restart, 4800);
-    return () => window.clearTimeout(t);
-  }, [byHand, seen, sent, run]);
-
-  const press = (k: number) => {
-    setByHand(true);
-    if (have === k) setHave(k + 1);
-  };
-  const again = () => {
-    setByHand(true);
-    restart();
-  };
-
-  const line = have === 0 ? 'Two owners must say yes' : have === 1 ? 'One more yes' : sent ? 'Sent. The receipt is filed.' : 'The gate is open';
-
+  const now = reduced ? LAST : beat;
   return (
-    <div ref={root} className="jln-harbour" data-have={have} data-sent={sent || undefined} data-play={seen || undefined}>
+    <div ref={root} className="jln-harbour" data-open={now >= 5 || undefined} data-play={(seen && !reduced) || undefined}>
+      <p className="jl-sr">In the picture, two owners approve a payment, one after the other. Then the door opens and the money leaves.</p>
       <div className="jln-stage">
-        <HeroScene have={have} sent={sent} run={run} />
-      </div>
-      <div className="jl-card jln-ask" role="group" aria-label="A sample payment">
-        <div className="jln-ask-top">
-          <span>
-            <small>Steel order, to Kinabalu Trading Co.</small>
-            <b>
-              26,500<i>.00 USDC</i>
-            </b>
-          </span>
-          <span className="jln-sample">Sample</span>
-        </div>
-        <p className="jln-ask-line" aria-live={byHand ? 'polite' : 'off'}>
-          {line}
-        </p>
-        {sent ? (
-          <button type="button" className="jl-btn jl-btn-white jln-again" onClick={again}>
-            <RotateCcw size={16} aria-hidden /> Do it again
-          </button>
-        ) : (
-          <div className="jln-yes">
-            {OWNERS.map((o, k) => (
-              <button key={o.name} type="button" className="jl-btn jl-btn-gold" data-done={have > k || undefined} disabled={have !== k} onClick={() => press(k)}>
-                {have > k ? <Check size={17} aria-hidden /> : <Fingerprint size={17} aria-hidden />}
-                {have > k ? `${o.name} said yes` : `Approve as ${o.name}`}
-              </button>
-            ))}
-          </div>
-        )}
+        <HeroScene have={now >= 3 ? 2 : now >= 1 ? 1 : 0} say={now === 1 ? 0 : now === 3 ? 1 : null} open={now === 5} sent={now === LAST} run={run} />
       </div>
     </div>
   );

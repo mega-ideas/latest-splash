@@ -9,6 +9,7 @@ import { proofFeeOf, tryPayment } from '@/lib/landing/try-it';
 
 import '@/styles/jade-landing-d.css';
 
+import Hand from './Hand';
 import PaymentScene from './PaymentScene';
 
 /** proofFee: name the fee to a wallet the proof fee, with its figure from the schedule (the next landing). */
@@ -16,9 +17,9 @@ export type MoneyOutProps = { fees: { schedule: FeeScheduleWire; feesOn: boolean
 
 /** Three sample bills, one for each way a payment gets its yes: a rule, one owner, two owners. Sample businesses. */
 const BILLS = [
-  { no: 'INV-2207', for: 'Packing boxes', initials: 'CP', name: 'Cebu Packaging', sub: 'Splash business', to: 'biz', amount: 1_200n },
+  { no: 'INV-2207', for: 'Packing boxes', initials: 'CP', name: 'Cebu Packaging', sub: 'Splashz business', to: 'biz', amount: 1_200n },
   { no: 'INV-0142', for: 'Container freight', initials: 'MF', name: 'Manila Freight Corp.', sub: 'Wallet on Sui', to: 'wallet', amount: 5_000n },
-  { no: 'INV-0988', for: 'Steel order', initials: 'KT', name: 'Kinabalu Trading Co.', sub: 'Splash business', to: 'biz', amount: 26_500n },
+  { no: 'INV-0988', for: 'Steel order', initials: 'KT', name: 'Kinabalu Trading Co.', sub: 'Splashz business', to: 'biz', amount: 26_500n },
 ] as const;
 const OWNERS = [
   { initials: 'WJ', name: 'Wei Jie', role: 'Owner' },
@@ -33,6 +34,18 @@ const STEPS = [
   { title: 'Reconcile', sub: 'Receipt filed', head: 'Books closed by default.', body: 'Every payment keeps an encrypted receipt and its documents, ready for your accountant.' },
 ] as const;
 const LAST = STEPS.length - 1;
+
+/** One whole coin, no paper round it: USDC in front, the dollar on its back. The file has a quarter of empty margin, so it is drawn larger than its circle. */
+function FullCoin({ size, usd }: { size: number; usd?: boolean }) {
+  return (
+    <span className="jlt-full" data-usd={usd || undefined} style={{ width: size, height: size, fontSize: size }}>
+      <span>
+        <Image src="/jade/landing/coin-usdc.webp" alt="" width={size * 2} height={size * 2} />
+      </span>
+      <span>$</span>
+    </span>
+  );
+}
 
 const REDUCED = '(prefers-reduced-motion: reduce)';
 function subscribeReduced(cb: () => void) {
@@ -119,19 +132,24 @@ export default function MoneyOut({ fees, thresholdMinor, proofFee, active }: Mon
     <div className="jlt-mo">
       <div className="jlt-railrow">
         <div className="jlt-rail" style={{ '--at': step } as CSSProperties}>
-          <span className="jlt-rail-fill" aria-hidden />
+          <span className="jlt-rail-water" aria-hidden>
+            <span className="jlt-rail-fill" />
+          </span>
           <span className="jlt-rail-coin" aria-hidden>
-            <Image src="/jade/landing/coin-usdc.webp" alt="" width={34} height={34} />
+            {/* USDC all the way; the books are kept in dollars. */}
+            <FullCoin size={46} usd={step === LAST} />
           </span>
           <ol>
             {STEPS.map((st, k) => (
               <li key={st.title}>
                 <button type="button" aria-current={k === step ? 'step' : undefined} data-done={k < step || undefined} onClick={() => jump(k)}>
                   <span className="jlt-rail-dot" aria-hidden>
-                    {k < step ? <Check size={14} strokeWidth={3} /> : null}
+                    {k < step ? <Check size={16} strokeWidth={3} /> : null}
                   </span>
-                  <b>{st.title}</b>
-                  <small>{st.sub}</small>
+                  <span className="jlt-rail-card">
+                    <b>{st.title}</b>
+                    <small>{st.sub}</small>
+                  </span>
                 </button>
               </li>
             ))}
@@ -180,7 +198,7 @@ export default function MoneyOut({ fees, thresholdMinor, proofFee, active }: Mon
           </p>
           <dl className="jlt-ticket-rows" data-shown={step > 0 || undefined}>
             <div>
-              <dt>{proof ? 'Proof fee' : proofFee ? 'Fee' : 'Splash fee'}</dt>
+              <dt>{proof ? 'Proof fee' : proofFee ? 'Fee' : 'Splashz fee'}</dt>
               <dd>{proof ?? r.fee}</dd>
             </div>
             <div>
@@ -220,7 +238,7 @@ export default function MoneyOut({ fees, thresholdMinor, proofFee, active }: Mon
           <div className="jlt-lane" data-moved={step > 2 || undefined}>
             <span>Your wallet</span>
             <i aria-hidden>
-              <Image src="/jade/landing/coin-usdc.webp" alt="" width={30} height={30} />
+              <FullCoin size={34} />
             </i>
             <span>{bill.name.split(' ')[0]}</span>
           </div>
@@ -231,8 +249,9 @@ export default function MoneyOut({ fees, thresholdMinor, proofFee, active }: Mon
               </span>
             ))}
           </div>
-          <button type="button" className="jl-btn jl-btn-gold jlt-act" onClick={press}>
-            {act} {step === LAST ? <RotateCcw size={16} aria-hidden /> : <ArrowRight size={18} aria-hidden />}
+          <button type="button" className="jl-btn jl-btn-gold jlt-act" data-guide onClick={press}>
+            {act} {step === LAST ? <RotateCcw size={18} aria-hidden /> : <ArrowRight size={20} aria-hidden />}
+            {proofFee && active ? <Hand key={act} /> : null}
           </button>
           <span className="jlt-stamp" data-shown={step > 2 || undefined} aria-hidden>
             Settled

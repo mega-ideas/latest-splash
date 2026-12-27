@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 
-import { at, Box, Drum, INK, on, TONE, WHITE, type Tone } from './iso';
+import { at, Drum, INK, on, TONE, WHITE, type Tone } from './iso';
 
 export * from './iso';
 
@@ -10,7 +10,7 @@ const pts = (a: P2[]) => a.map(([x, y]) => `${f(x)},${f(y)}`).join(' ');
 export const line = { stroke: INK, strokeWidth: 1.5, strokeLinejoin: 'round' as const };
 
 const tone = (name: string): Tone => [`var(--iso-${name}-1)`, `var(--iso-${name}-2)`, `var(--iso-${name}-3)`];
-export const MORE = { pale: tone('pale'), deep: tone('deep'), ink: tone('ink'), moon: tone('moon'), sea: tone('sea') };
+export const MORE = { pale: tone('pale'), deep: tone('deep'), ink: tone('ink'), moon: tone('moon'), sea: tone('sea'), grass: tone('grass') };
 /** White on top, the brand's own colour down the sides. */
 export const brand = (name: string): Tone => ['var(--iso-white)', `var(--mk-${name})`, `var(--mk-${name})`];
 
@@ -67,6 +67,17 @@ export function Flat({ plan, z = 0, fill, stroke, opacity }: { plan: P2[]; z?: n
 
 export const rect = (x: number, y: number, w: number, d: number): P2[] => [[x, y], [x + w, y], [x + w, y + d], [x, y + d]];
 
+/** The pad that opens a door today: a screen, the keys, and a place for a finger. 30 by 62, on any face. */
+export const Pad = ({ x, y }: { x: number; y: number }) => (
+  <g transform={`translate(${x} ${y})`}>
+    <rect width="30" height="62" rx="7" fill={MORE.ink[2]} {...line} />
+    <rect x="5" y="6" width="20" height="12" rx="3" fill={TONE.gold[0]} />
+    {[0, 1, 2, 3].map((k) => <circle key={k} cx={f(8.8 + k * 4.1)} cy="12" r="1.300" fill={INK} />)}
+    {[0, 1, 2].map((r) => [0, 1, 2].map((c) => <circle key={`${r}${c}`} cx={8 + c * 7} cy={f(25.5 + r * 7)} r="2.100" fill={WHITE} fillOpacity=".92" />))}
+    <rect x="5" y="47" width="20" height="9" rx="4.500" fill={TONE.gold[1]} />
+  </g>
+);
+
 /** What the pointer can touch round a block that floats up: the block where it stands and where it floats to, so it never slips from under the pointer. */
 export function Reach({ x, y, z, s, h, up: by = 20 }: { x: number; y: number; z: number; s: number; h: number; up?: number }) {
   return <polygon points={pts([at(x, y, z + h + by), at(x + s, y, z + h + by), at(x + s, y, z), at(x + s, y + s, z), at(x, y + s, z), at(x, y + s, z + h + by)])} fill="transparent" pointerEvents="all" />;
@@ -101,19 +112,16 @@ export function Mark({ t, s, fill = WHITE }: { t: string; s: number; fill?: stri
   return <path transform={`${t} scale(${(s / 100).toFixed(3)})`} d={MARK} fill={fill} />;
 }
 
-/** The mark cut out of a thick plate and laid on a top, its middle at x, y. White on top; the cut sides run from cyan in the light to dark cyan, or are white too, told apart by the black line. */
-export function RaisedMark({ x, y, z, s, h = 12, white }: { x: number; y: number; z: number; s: number; h?: number; white?: boolean }) {
-  const put = (k: number) => `${up(x - s / 2, y + s / 2, z + k)} scale(${(s / 100).toFixed(3)})`;
-  if (white) {
-    const steps = Array.from({ length: h + 1 }, (_, k) => put(k));
-    return (
-      <>
-        {steps.map((t) => <path key={`o${t}`} transform={t} d={MARK} fill={INK} stroke={INK} strokeWidth="4.4" strokeLinejoin="round" />)}
-        {steps.map((t) => <path key={`f${t}`} transform={t} d={MARK} fill={WHITE} />)}
-        <path transform={put(h)} d={MARK} fill={WHITE} stroke={INK} strokeWidth="2.1" strokeLinejoin="round" />
-      </>
-    );
-  }
+/**
+ * The mark cut out of a thick plate and laid on a top, its middle at x, y:
+ * white above, dark cyan down the cut sides with the page's grain on them, and
+ * a shadow beside it, away from the light.
+ */
+export function RaisedMark({ x, y, z, s, h = 12 }: { x: number; y: number; z: number; s: number; h?: number }) {
+  const put = (k: number, dx = 0, dy = 0) => `${up(x - s / 2 + dx, y + s / 2 + dy, z + k)} scale(${(s / 100).toFixed(3)})`;
+  const id = `jln-cut-${Math.round(x)}-${Math.round(y)}-${Math.round(s)}`;
+  const [cx, cy] = at(x, y, z);
+  const steps = Array.from({ length: h + 1 }, (_, k) => put(k));
   return (
     <>
       <linearGradient id="jln-mark-side" gradientUnits="userSpaceOnUse" x1="14" y1="14" x2="82" y2="82">
@@ -121,40 +129,111 @@ export function RaisedMark({ x, y, z, s, h = 12, white }: { x: number; y: number
         <stop offset=".5" stopColor="var(--mk-side-2)" />
         <stop offset="1" stopColor="var(--mk-side-3)" />
       </linearGradient>
-      <path transform={put(0)} d={MARK} fill={INK} stroke={INK} strokeWidth="4.6" strokeLinejoin="round" />
-      {Array.from({ length: h }, (_, k) => (
-        <g key={k} transform={put(k)}>
+      <clipPath id={id}>
+        {steps.map((t) => <path key={t} transform={t} d={MARK} />)}
+      </clipPath>
+      {[0.55, 1].map((k) => <path key={k} transform={put(0, h * 0.95 * k, h * 0.2 * k)} d={MARK} fill={INK} fillOpacity=".3" />)}
+      <path transform={steps[0]} d={MARK} fill={INK} stroke={INK} strokeWidth="3" strokeLinejoin="round" />
+      {steps.slice(0, -1).map((t, k) => (
+        <g key={t} transform={t}>
           <path d={MARK} fill="url(#jln-mark-side)" />
-          <path d={MARK} fill={INK} fillOpacity={(0.5 * (1 - k / h)).toFixed(2)} />
+          <path d={MARK} fill={INK} fillOpacity={(0.42 * (1 - k / h)).toFixed(2)} />
         </g>
       ))}
-      <path transform={put(h)} d={MARK} fill={WHITE} stroke={INK} strokeWidth="1.5" strokeLinejoin="round" />
+      <rect clipPath={`url(#${id})`} x={f(cx - s)} y={f(cy - s)} width={f(2 * s)} height={f(2 * s)} fill="url(#jl-iso-dots)" />
+      <path transform={put(h)} d={MARK} fill={WHITE} stroke={INK} strokeWidth="1.1" strokeLinejoin="round" />
+    </>
+  );
+}
+
+/**
+ * A button set into a ring: gold until its owner says yes. Pressed, it sinks
+ * into the ring and comes back up mint, with a tick, where it was. The ring
+ * hides whatever is below its rim, so the button never slides over it.
+ */
+export function Key({ id, x, y, z, r = 13, h = 12, on: yes, className }: { id: string; x: number; y: number; z: number; r?: number; h?: number; on: boolean; className: string }) {
+  const [a, b] = at(x, y, z);
+  const hole = r * 1.1;
+  const [rx, ry] = [hole * 1.2247, hole * 0.7071];
+  const t = r / 13;
+  return (
+    <>
+      <ellipse cx={f(a)} cy={f(b)} rx={f(rx)} ry={f(ry)} fill={INK} />
+      <clipPath id={id}>
+        <path d={`M${f(a - rx)} ${f(b - 80)}H${f(a + rx)}V${f(b)}A${f(rx)} ${f(ry)} 0 0 1 ${f(a - rx)} ${f(b)}Z`} />
+      </clipPath>
+      <g clipPath={`url(#${id})`}>
+        <g className={className} data-on={yes || undefined}>
+          <Drum x={x} y={y} z={z - 12} r={r} h={h + 12} tone={TONE.gold} />
+          <g className={`${className}-yes`}>
+            <Drum x={x} y={y} z={z - 12} r={r} h={h + 12} tone={TONE.mint} />
+            <path transform={`matrix(${t.toFixed(2)} 0 0 ${(t * 0.8).toFixed(2)} ${f(a)} ${f(b - h)})`} d="M-6.4 .2l4.4 4.8 8.6-9.8" fill="none" stroke={INK} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+          </g>
+        </g>
+      </g>
     </>
   );
 }
 
 const img = (n: string) => `/jade/landing/${n}`;
 const metal = (n: string): Tone => [`var(--ck-${n}-1)`, `var(--ck-${n}-2)`, `var(--ck-${n}-3)`];
-/** Coins with their own faces. k is how wide the picture is, in coin widths; a peso or a rupiah carries its sign. */
+/** Tether's T in its ring, as on the coin: a 32 by 32 box (cryptocurrency-icons, CC0). */
+const TETHER = 'M17.922 17.383v-.002c-.11.008-.677.042-1.942.042-1.01 0-1.721-.03-1.971-.042v.003c-3.888-.171-6.79-.848-6.79-1.658 0-.809 2.902-1.486 6.79-1.66v2.644c.254.018.982.061 1.988.061 1.207 0 1.812-.05 1.925-.06v-2.643c3.88.173 6.775.85 6.775 1.658 0 .81-2.895 1.485-6.775 1.657m0-3.59v-2.366h5.414V7.819H8.595v3.608h5.414v2.365c-4.4.202-7.709 1.074-7.709 2.118 0 1.044 3.309 1.915 7.709 2.118v7.582h3.913v-7.584c4.393-.202 7.694-1.073 7.694-2.116 0-1.043-3.301-1.914-7.694-2.117';
+/** The riel sign, which the page's font does not have, in a 100 by 100 box: its roof, its stem with the curl, and the bar across. */
+const RIEL = { bold: 'M27 31 57 9 82 20M61 40V84C61 97 34 96 31 76', thin: 'M35 33C50 25 61 29 61 44M16 55C38 66 72 66 88 46', dots: [[17, 53], [34, 70]] } as const;
+type Look = { rim: Tone; face: string } & ({ href: string; k: number } | { sign: string; ink: string } | { draw: 'riel' | 'tether'; ink: string });
+const [PALE, SEA] = ['var(--iso-moon-1)', TONE.teal[2]];
+/** Coins with their own faces. k is how wide the picture is, in coin widths; the money of a country carries its sign. */
 const COIN = {
   usdc: { rim: metal('usdc'), face: 'var(--ck-usdc-2)', href: img('coin-usdc.webp'), k: 1.18 },
-  usdt: { rim: metal('usdt'), face: WHITE, href: img('coin-usdt.webp'), k: 0.86 },
+  usdt: { rim: metal('usdt'), face: 'var(--ck-usdt-2)', draw: 'tether', ink: WHITE },
   usdg: { rim: metal('usdg'), face: 'var(--ck-usdg-3)', href: img('img-logo-usdg.webp'), k: 0.9 },
   usdb: { rim: metal('usdb'), face: 'var(--ck-usdb-2)', href: img('coin-usdb.svg'), k: 0.9 },
   usde: { rim: metal('usde'), face: 'var(--ck-usde-2)', href: img('coin-suiusde.svg'), k: 0.9 },
-  php: { rim: TONE.gold, face: TONE.teal[1], sign: '₱' },
-  idr: { rim: TONE.gold, face: TONE.teal[1], sign: 'Rp' },
-  usd: { rim: TONE.gold, face: TONE.gold[1], sign: '$' },
-} as const;
+  usd: { rim: TONE.gold, face: TONE.gold[1], sign: '$', ink: INK },
+  myr: { rim: TONE.gold, face: PALE, sign: 'RM', ink: SEA },
+  sgd: { rim: TONE.peach, face: PALE, sign: 'S$', ink: SEA },
+  eur: { rim: MORE.sea, face: 'var(--iso-sea-3)', sign: '€', ink: WHITE },
+  php: { rim: TONE.gold, face: TONE.teal[1], sign: '₱', ink: PALE },
+  idr: { rim: TONE.gold, face: TONE.teal[1], sign: 'Rp', ink: PALE },
+  vnd: { rim: TONE.mint, face: PALE, sign: '₫', ink: SEA },
+  khr: { rim: TONE.teal, face: TONE.peach[0], draw: 'riel', ink: SEA },
+} satisfies Record<string, Look>;
 export type CoinKind = keyof typeof COIN;
+
+/** What is on a coin's face: its logo, its sign as letters, or its sign drawn. */
+function Face({ c, r, t }: { c: Look; r: number; t?: string }) {
+  if ('href' in c) {
+    const s = 2 * r * 0.84 * c.k;
+    return <image href={c.href} x={f(-s / 2)} y={f(-s / 2)} width={f(s)} height={f(s)} transform={t} />;
+  }
+  if ('draw' in c && c.draw === 'tether') return <path transform={`${t ?? ''} scale(${(r * 0.062).toFixed(3)}) translate(-15.95 -16.7)`} d={TETHER} fill={c.ink} />;
+  if ('draw' in c) {
+    return (
+      <g transform={`${t ?? ''} scale(${(r * 0.0122).toFixed(4)}) translate(-54 -51)`} fill="none" stroke={c.ink} strokeLinejoin="round">
+        <path d={RIEL.bold} strokeWidth="15" />
+        <path d={RIEL.thin} strokeWidth="11" />
+        {RIEL.dots.map(([u, v]) => <circle key={u} cx={u} cy={v} r="9.5" fill={c.ink} stroke="none" />)}
+      </g>
+    );
+  }
+  const two = c.sign.length > 1;
+  return (
+    <text transform={t} y={f(r * (two ? 0.33 : 0.42))} textAnchor="middle" fontSize={f(r * (two ? 0.92 : 1.2))} letterSpacing={two ? f(r * -0.05) : undefined} fontWeight={900} fontFamily="inherit" fill={c.ink}>
+      {c.sign}
+    </text>
+  );
+}
+
+/** On the top of a coin, the right way up for whoever looks at the page. A coin is round, so it may lie turned any way. */
+const facing = (x: number, y: number, z: number) => `matrix(1.2247 0 0 .7071 ${at(x, y, z).map(f).join(' ')})`;
 
 /** One coin, or a stack of them: milled edge, raised rim, and the real mark on top. */
 export function Coin({ x, y, z = 0, r = 16, h = 7, n = 1, kind }: { x: number; y: number; z?: number; r?: number; h?: number; n?: number; kind: CoinKind }) {
-  const c = COIN[kind];
+  const c: Look = COIN[kind];
   const rx = r * 1.2247;
   const ry = r * 0.7071;
   const top = z + n * h;
-  const s = 'k' in c ? 2 * r * 0.84 * c.k : 0;
   return (
     <>
       {Array.from({ length: n }, (_, i) => {
@@ -172,88 +251,7 @@ export function Coin({ x, y, z = 0, r = 16, h = 7, n = 1, kind }: { x: number; y
       <g transform={on.top(x, y, top)}>
         <circle r={r * 0.84} fill={c.face} stroke={INK} strokeOpacity=".5" strokeWidth="1" />
       </g>
-      {'href' in c ? (
-        <image href={c.href} width={f(s)} height={f(s)} transform={up(x - s / 2, y + s / 2, top)} />
-      ) : (
-        <text transform={up(x, y, top)} x="0" y={f(r * 0.4)} textAnchor="middle" fontSize={f(r * (c.sign.length > 1 ? 0.92 : 1.2))} fontWeight={900} fontFamily="inherit" fill={kind === 'usd' ? INK : 'var(--iso-moon-1)'}>
-          {c.sign}
-        </text>
-      )}
-    </>
-  );
-}
-
-/** The long, ribbed side of a shipping container, l by h, drawn flat. */
-function Ribs({ l, h, plate, label }: { l: number; h: number; plate?: boolean; label?: string }) {
-  const n = Math.floor((l - 12) / 5.4);
-  const step = (l - 12) / n;
-  return (
-    <>
-      {Array.from({ length: n }, (_, i) => (
-        <g key={i}>
-          <rect x={f(6 + i * step)} y="5" width={f(step * 0.42)} height={f(h - 10)} fill={INK} fillOpacity=".2" />
-          <rect x={f(6 + (i + 0.5) * step)} y="5" width={f(step * 0.22)} height={f(h - 10)} fill={WHITE} fillOpacity=".34" />
-        </g>
-      ))}
-      <path d={`M0 5H${l}M0 ${h - 5}H${l}M5 5V${h - 5}M${l - 5} 5V${h - 5}`} stroke={INK} strokeWidth="1.1" fill="none" />
-      {plate ? (
-        <>
-          <rect x={f(l / 2 - 11)} y={f(h / 2 - 9)} width="22" height="18" rx="3" fill={WHITE} stroke={INK} strokeWidth="1.1" />
-          <path transform={`translate(${f(l / 2 - 8)} ${f(h / 2 - 8)}) scale(.16)`} d={MARK} fill={TONE.teal[1]} />
-        </>
-      ) : null}
-      {label ? (
-        <>
-          <rect x="10" y={f(h / 2 - 13)} width={l - 20} height="26" rx="3.5" fill={WHITE} stroke={INK} strokeWidth="1.3" />
-          <text x={l / 2} y={f(h / 2 + 7)} textAnchor="middle" fontSize="19.5" fontWeight={800} fontFamily="inherit" letterSpacing=".2" fill={INK}>{label}</text>
-        </>
-      ) : null}
-      <Castings l={l} h={h} />
-    </>
-  );
-}
-/** The steel corners a crane locks on to. */
-const Castings = ({ l, h }: { l: number; h: number }) => (
-  <>
-    {[[0, 0], [l - 5, 0], [0, h - 5], [l - 5, h - 5]].map(([u, v]) => (
-      <rect key={`${u} ${v}`} x={u} y={v} width="5" height="5" fill={INK} />
-    ))}
-  </>
-);
-/** The end with the two doors: locking rods, handles and hinges. */
-function Doors({ l, h }: { l: number; h: number }) {
-  const m = l / 2;
-  return (
-    <>
-      <path d={`M0 5H${l}M0 ${h - 5}H${l}M${m} 5V${h - 5}`} stroke={INK} strokeWidth="1.2" fill="none" />
-      {[m - l * 0.3, m - l * 0.12, m + l * 0.12, m + l * 0.3].map((u) => (
-        <g key={u}>
-          <path d={`M${f(u)} 3V${f(h - 3)}`} stroke={INK} strokeWidth="2.6" />
-          <path d={`M${f(u)} 4V${f(h - 4)}`} stroke={WHITE} strokeWidth="1.1" />
-        </g>
-      ))}
-      <path d={`M${f(m - l * 0.31)} ${f(h * 0.58)}h${f(l * 0.17)}M${f(m + l * 0.14)} ${f(h * 0.58)}h${f(l * 0.17)}`} stroke={INK} strokeWidth="2.4" strokeLinecap="round" />
-      <Castings l={l} h={h} />
-    </>
-  );
-}
-
-/** A shipping container: ribbed sides, a ribbed roof, doors on the short end. It lies along x, or along y. */
-export function Crate({ x, y, z = 0, l = 88, d = 38, h = 40, along = 'x', tone: t, plate, label }: { x: number; y: number; z?: number; l?: number; d?: number; h?: number; along?: 'x' | 'y'; tone: Tone; plate?: boolean; label?: string }) {
-  const [w, dd] = along === 'x' ? [l, d] : [d, l];
-  const n = Math.floor(l / 11);
-  return (
-    <>
-      <Box x={x} y={y} z={z} w={w} d={dd} h={h} tone={t} />
-      <g transform={on.top(x, y, z + h)}>
-        {Array.from({ length: n - 1 }, (_, i) => {
-          const v = f(((i + 1) * l) / n);
-          return <path key={i} d={along === 'x' ? `M${v} 4V${dd - 4}` : `M4 ${v}H${w - 4}`} stroke={INK} strokeOpacity=".3" strokeWidth="1.3" />;
-        })}
-        <rect x="3" y="3" width={w - 6} height={dd - 6} fill="none" stroke={INK} strokeOpacity=".5" strokeWidth="1" />
-      </g>
-      <g transform={on.left(x, y + dd, z + h)}>{along === 'x' ? <Ribs l={l} h={h} plate={plate} label={label} /> : <Doors l={d} h={h} />}</g>
-      <g transform={on.right(x + w, y + dd, z + h)}>{along === 'x' ? <Doors l={d} h={h} /> : <Ribs l={l} h={h} plate={plate} />}</g>
+      <Face c={c} r={r} t={facing(x, y, top)} />
     </>
   );
 }
@@ -267,10 +265,9 @@ const TURN = {
 
 /** One coin on its edge, its middle at 0, 0. */
 export function Disc({ way, r = 32, t = 9, kind }: { way: keyof typeof TURN; r?: number; t?: number; kind: CoinKind }) {
-  const c = COIN[kind];
+  const c: Look = COIN[kind];
   const { m, back } = TURN[way];
   const put = (k: number) => `matrix(${m} ${f(back[0] * k)} ${f(back[1] * k)})`;
-  const s = 'k' in c ? 2 * r * 0.84 * c.k : 0;
   const steps = Array.from({ length: t + 1 }, (_, k) => t - k);
   return (
     <>
@@ -279,13 +276,7 @@ export function Disc({ way, r = 32, t = 9, kind }: { way: keyof typeof TURN; r?:
       <g transform={put(0)}>
         <circle r={r} fill={c.rim[0]} stroke={INK} strokeWidth="1.5" />
         <circle r={r * 0.84} fill={c.face} stroke={INK} strokeOpacity=".5" strokeWidth="1" />
-        {'href' in c ? (
-          <image href={c.href} x={f(-s / 2)} y={f(-s / 2)} width={f(s)} height={f(s)} />
-        ) : (
-          <text y={f(r * 0.4)} textAnchor="middle" fontSize={f(r * (c.sign.length > 1 ? 0.92 : 1.2))} fontWeight={900} fontFamily="inherit" fill={kind === 'usd' ? INK : 'var(--iso-moon-1)'}>
-            {c.sign}
-          </text>
-        )}
+        <Face c={c} r={r} />
       </g>
     </>
   );

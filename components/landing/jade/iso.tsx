@@ -33,10 +33,12 @@ export const move = (x: number, y: number, z = 0) => {
 
 type BoxProps = { x: number; y: number; z?: number; w: number; d: number; h: number; tone?: Tone; children?: ReactNode };
 export function Box({ x, y, z = 0, w, d, h, tone = TONE.paper, children }: BoxProps) {
+  const left = pts([at(x, y + d, z + h), at(x + w, y + d, z + h), at(x + w, y + d, z), at(x, y + d, z)]);
   const side = pts([at(x + w, y + d, z + h), at(x + w, y, z + h), at(x + w, y, z), at(x + w, y + d, z)]);
   return (
     <>
-      <polygon points={pts([at(x, y + d, z + h), at(x + w, y + d, z + h), at(x + w, y + d, z), at(x, y + d, z)])} fill={tone[1]} {...line} />
+      <polygon points={left} fill={tone[1]} />
+      <polygon points={left} fill="url(#jl-iso-fall)" opacity=".7" {...line} />
       <polygon points={side} fill={tone[2]} {...line} />
       <polygon points={side} fill="url(#jl-iso-dots)" />
       <polygon points={pts([at(x, y, z + h), at(x + w, y, z + h), at(x + w, y + d, z + h), at(x, y + d, z + h)])} fill={tone[0]} {...line} />
@@ -54,7 +56,7 @@ export function Drum({ x, y, z = 0, r, h, tone = TONE.gold }: DrumProps) {
   return (
     <>
       <path d={`${body}Z`} fill={tone[1]} />
-      <path d={`M${f(a + rx * 0.2)} ${f(b)}V${f(b + h + ry)}A${f(rx)} ${f(ry)} 0 0 0 ${f(a + rx)} ${f(b + h)}V${f(b)}Z`} fill={tone[2]} />
+      <path d={`${body}Z`} fill="url(#jl-iso-round)" />
       <path d={body} fill="none" {...line} />
       <ellipse cx={f(a)} cy={f(b)} rx={f(rx)} ry={f(ry)} fill={tone[0]} {...line} />
     </>
@@ -66,10 +68,41 @@ export function Patch({ x, y, z = 0, w, d, fill, opacity }: { x: number; y: numb
   return <polygon points={pts([at(x, y, z), at(x + w, y, z), at(x + w, y + d, z), at(x, y + d, z)])} fill={fill} fillOpacity={opacity} />;
 }
 
-/** The stipple the shaded sides carry, like the printed grain on the rest of the page. One per drawing. */
+/**
+ * The stipple the shaded sides carry, like the printed grain on the rest of
+ * the page, and the light: how it falls down a flat side, and round a round
+ * one. The last three are pressed steel, for the containers. One per drawing.
+ */
 export function IsoDefs() {
   return (
     <defs>
+      <linearGradient id="jl-iso-fall" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stopColor={WHITE} stopOpacity=".2" />
+        <stop offset=".34" stopColor={WHITE} stopOpacity="0" />
+        <stop offset="1" stopColor={INK} stopOpacity=".3" />
+      </linearGradient>
+      <linearGradient id="jl-iso-round">
+        <stop offset="0" stopColor={INK} stopOpacity=".16" />
+        <stop offset=".2" stopColor={WHITE} stopOpacity=".34" />
+        <stop offset=".46" stopColor={WHITE} stopOpacity="0" />
+        <stop offset="1" stopColor={INK} stopOpacity=".48" />
+      </linearGradient>
+      <pattern id="jl-iso-rib" width="5.4" height="10" patternUnits="userSpaceOnUse">
+        <rect width="1.9" height="10" fill={WHITE} fillOpacity=".1" />
+        <rect x="1.9" width=".9" height="10" fill={INK} fillOpacity=".42" />
+        <rect x="2.8" width="1.7" height="10" fill={INK} fillOpacity=".15" />
+        <rect x="4.5" width=".9" height="10" fill={WHITE} fillOpacity=".42" />
+      </pattern>
+      <pattern id="jl-iso-roof-x" width="9" height="10" patternUnits="userSpaceOnUse">
+        <rect x="3" width="1" height="10" fill={INK} fillOpacity=".26" />
+        <rect x="4" width="3.4" height="10" fill={INK} fillOpacity=".07" />
+        <rect x="7.4" width="1.1" height="10" fill={WHITE} fillOpacity=".7" />
+      </pattern>
+      <pattern id="jl-iso-roof-y" width="10" height="9" patternUnits="userSpaceOnUse">
+        <rect y="3" width="10" height="1" fill={INK} fillOpacity=".26" />
+        <rect y="4" width="10" height="3.4" fill={INK} fillOpacity=".07" />
+        <rect y="7.4" width="10" height="1.1" fill={WHITE} fillOpacity=".7" />
+      </pattern>
       <pattern id="jl-iso-dots" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(24)">
         <circle cx="1" cy="1" r=".7" fill={INK} fillOpacity=".24" />
       </pattern>

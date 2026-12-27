@@ -1,4 +1,4 @@
-import { at, Box, Drum, INK, IsoDefs, move, on, Patch, Tick, TONE, WHITE } from './iso';
+import { at, Box, Coin, Drum, INK, IsoDefs, Key, move, on, Patch, Tick, TONE, WHITE } from './kit';
 
 type Props = {
   /** 0 prepare, 1 review, 2 approve, 3 settle, 4 reconcile */
@@ -83,7 +83,7 @@ export default function PaymentScene({ step, amount, no, payee, owners, have, re
         </g>
         <Box x={262} y={-6} z={Z} w={13} d={13} h={92} tone={TONE.teal} />
 
-        {/* The owners: one stand each, with a button that goes down when they approve */}
+        {/* The owners: one stand each, with a button that is pressed and comes back up mint */}
         {owners.length === 0 ? (
           <>
             <Patch x={412} y={-88} z={Z} w={112} d={32} fill={INK} opacity={0.14} />
@@ -105,9 +105,7 @@ export default function PaymentScene({ step, amount, no, payee, owners, have, re
                 <text x="24" y="36" fontSize="19" textAnchor="middle" {...text} fill={WHITE}>{o.initials}</text>
               </g>
               <Drum x={spots[k]} y={-63} z={Z + 58} r={17} h={4} tone={TONE.paper} />
-              <g className="jlt-key" data-on={k < have || undefined}>
-                <Drum x={spots[k]} y={-63} z={Z + 62} r={12.5} h={13} tone={k < have ? TONE.mint : TONE.gold} />
-              </g>
+              <Key id={`jlt-key-${k}`} className="jlt-key" x={spots[k]} y={-63} z={Z + 62} r={12.5} h={12} on={k < have} />
             </g>
           ))
         )}
@@ -163,11 +161,12 @@ export default function PaymentScene({ step, amount, no, payee, owners, have, re
         {/* The money */}
         <g className="jlt-money" style={{ transform: move(COIN[step], 0) }}>
           <Patch x={-14} y={22} z={Z} w={36} d={26} fill={INK} opacity={0.3} />
-          <Drum x={0} y={34} z={Z} r={17} h={7} />
-          <Drum x={0} y={34} z={Z + 7} r={17} h={7} />
-          <g transform={on.top(0, 34, Z + 14)}>
-            <circle r="12.5" fill="none" stroke={INK} strokeWidth="1.2" />
-            <text y="6.5" fontSize="18" textAnchor="middle" {...text}>$</text>
+          {/* USDC until it is in the books, then dollars */}
+          <g className="jlt-swap" data-on={step < 4 || undefined}>
+            <Coin x={0} y={34} z={Z} r={18} h={7.5} n={2} kind="usdc" />
+          </g>
+          <g className="jlt-swap" data-on={step > 3 || undefined}>
+            <Coin x={0} y={34} z={Z} r={18} h={7.5} n={2} kind="usd" />
           </g>
         </g>
 

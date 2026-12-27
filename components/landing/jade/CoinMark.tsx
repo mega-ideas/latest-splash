@@ -14,6 +14,9 @@ export const COIN_ICON: Record<string, string> = {
   suiUSDe: '/jade/landing/coin-suiusde.svg',
   FDUSD: '/jade/landing/coin-fdusd.svg',
   USDB: '/jade/landing/coin-usdb.svg',
+  /* The issuer's own symbol from idrx.co/en/brand (Sky approved the download, 26 Dec 2026).
+     Its rules: never recoloured, stretched, turned or given effects, and 24 px or more. */
+  IDRX: '/jade/landing/coin-idrx.webp',
   SOL: '/jade/landing/img-logo-solana.webp',
   ETH: '/jade/landing/coin-eth.webp',
   TRX: '/jade/landing/coin-tron.webp',

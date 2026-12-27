@@ -17,7 +17,7 @@ export default function BuilderScene() {
       <g transform={on.right(78, 188, 136)}>
         <rect x="8" y="8" width="128" height="88" rx="7" fill={MORE.ink[2]} {...line} />
         {[
-          [18, 20, 34, TONE.mint[1]],
+          [18, 20, 34, TONE.peach[1]],
           [58, 20, 44, WHITE],
           [18, 34, 12, WHITE],
           [28, 48, 30, TONE.gold[1]],
@@ -25,7 +25,7 @@ export default function BuilderScene() {
           [28, 62, 42, TONE.gold[1]],
           [76, 62, 26, WHITE],
           [18, 76, 12, WHITE],
-          [36, 76, 24, TONE.mint[1]],
+          [36, 76, 24, TONE.peach[1]],
         ].map(([x, y, w, c], k) => (
           <rect key={k} x={x} y={y} width={w} height="6.5" rx="3.2" fill={String(c)} />
         ))}

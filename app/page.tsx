@@ -5,9 +5,8 @@ import JadeLanding from "@/components/landing/jade/JadeLanding";
 import { landingFaq } from "@/content/landing-faq";
 import { BRAND } from "@/content/brand";
 import StructuredData from "@/components/landing/StructuredData";
-import { pricingSummary, scheduleToWire } from "@/lib/fees/copy";
+import { scheduleToWire } from "@/lib/fees/copy";
 import { publishedFeeSchedule } from "@/lib/fees/fee-config";
-import { landingFeeRows } from "@/lib/landing/try-it";
 import { DEFAULT_SECOND_APPROVAL_MINOR } from "@/lib/transfer/plan";
 
 /**
@@ -27,7 +26,6 @@ export default async function Home() {
   // (lib/fees/fee-config.ts). Never typed into the page. While the
   // FeeConfig's fees are off, the page says no Splash fee is charged yet.
   const { schedule, feesOn } = await publishedFeeSchedule();
-  const pricing = pricingSummary(schedule, { feesOn });
   const faq = landingFaq(schedule, { feesOn });
 
   return (
@@ -36,11 +34,9 @@ export default async function Home() {
       <JadeLanding
         fees={{ schedule: scheduleToWire(schedule), feesOn }}
         thresholdMinor={DEFAULT_SECOND_APPROVAL_MINOR.toString()}
-        feeRows={landingFeeRows(schedule, feesOn)}
         faq={faq}
         supportEmail={BRAND.supportEmail}
         copyright={BRAND.copyright()}
-        pricingLine={pricing.line}
       />
     </>
   );
