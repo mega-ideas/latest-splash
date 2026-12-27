@@ -722,6 +722,13 @@
       "when": 1798848000000,
       "tag": "0102_staff_logins",
       "breakpoints": true
+    },
+    {
+      "idx": 103,
+      "version": "7",
+      "when": 1798934400000,
+      "tag": "0103_bsc_payout_fee_kind",
+      "breakpoints": true
     }
   ]
 }

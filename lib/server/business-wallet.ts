@@ -438,7 +438,7 @@ export async function currentWalletMembers(
   const executed = await listSigningRequests(db, orgId, ['executed']);
   const source = executed.find((r) => (r.purpose === 'register_wallet' || r.purpose === 'confirm_wallet_rotation') && r.senderAddress === account.wallet);
   const members = source ? membersOf(source) : null;
-  if (!members) return refuse(409, 'wallet_unknown', 'the business account names a wallet Splash has no record of setting up, so nothing is built for it');
+  if (!members) return refuse(409, 'wallet_unknown', 'the business account names a wallet Splashz has no record of setting up, so nothing is built for it');
   return { ok: true, address: account.wallet, members, account };
 }
 
@@ -659,7 +659,8 @@ export async function requestWalletPayment(
     };
     /**
      * A payout to a supplier on BNB Chain (lib/server/bsc-payouts.ts): the
-     * bytes pay the route's Sui deposit address, kind WALLET. That address is
+     * bytes pay the route's Sui deposit address, kind EXCHANGE (money that
+     * leaves Sui; WALLET before 26 Dec 2026). That address is
      * not a saved recipient and is not screened as one: the supplier's own
      * BNB Chain address is screened instead, before the quote and before
      * every signature. The owners see the summary text.
@@ -669,7 +670,7 @@ export async function requestWalletPayment(
 ): Promise<Result> {
   if (input.nearBsc) {
     if (input.withdrawal) return refuse(400, 'wrong_shape', 'a payout on BNB Chain is not a bank payout');
-    if (input.payment.kind !== V2_KIND.WALLET) return refuse(400, 'wrong_kind', 'a payout on BNB Chain is paid as a wallet payment');
+    if (input.payment.kind !== V2_KIND.EXCHANGE && input.payment.kind !== V2_KIND.WALLET) return refuse(400, 'wrong_kind', 'a payout on BNB Chain pays a plain address on Sui');
     if (normalizeSuiAddress(input.payment.recipient) !== normalizeSuiAddress(input.nearBsc.depositAddress)) {
       return refuse(400, 'wrong_recipient', "a payout on BNB Chain pays the route's deposit address only");
     }

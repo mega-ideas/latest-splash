@@ -1,5 +1,5 @@
 /**
- * Splash's fee in words, rendered from a schedule (Amendment A1 §2.7).
+ * Splashz's fee in words, rendered from a schedule (Amendment A1 §2.7).
  *
  * Every rate, minimum and band a customer reads comes out of here, computed
  * from the schedule it is handed: the pricing line, the calculator, the fee
@@ -12,6 +12,7 @@
  * units (6 decimals), formatted from bigint without floating point.
  */
 import {
+  BPS_DENOM,
   FEE_CEILING_BPS,
   FEE_KIND,
   FEE_KIND_COUNT,
@@ -30,7 +31,7 @@ const USDC_UNIT = 10n ** USDC_DECIMALS;
 // ─── Labels ─────────────────────────────────────────────────────────────────
 
 const KIND_LABELS: Readonly<Record<FeeKind, string>> = Object.freeze({
-  [FEE_KIND.SPLASH_BUSINESS]: 'Splash business',
+  [FEE_KIND.SPLASH_BUSINESS]: 'Splashz business',
   [FEE_KIND.WALLET]: 'Sui wallet',
   [FEE_KIND.EXCHANGE]: 'Exchange',
   [FEE_KIND.CROSS_CHAIN]: 'Another chain',
@@ -129,9 +130,34 @@ function sameSchedule(a: KindSchedule, b: KindSchedule): boolean {
     && a.tiers.every((t, i) => t.upperMinor === b.tiers[i].upperMinor && t.bps === b.tiers[i].bps);
 }
 
-/** "0.02% to any Sui wallet (min 0.25 USDC)": one kind's price, as a phrase. */
+/** A price that is the same on every amount: no rate on any tier, so the minimum is the fee. Null when it is not one. */
+export function fixedFee(s: KindSchedule): bigint | null {
+  return s.minMinor > 0n && s.tiers.every((t) => t.bps === 0n) ? s.minMinor : null;
+}
+
+/** A fixed price on smaller payments and one rate from an amount up: no rate on the first tier, one on all the rest. */
+export function fixedThenRate(s: KindSchedule): { fixedMinor: bigint; fromMinor: bigint; bps: bigint } | null {
+  const [first, ...rest] = s.tiers;
+  const bps = rest[0]?.bps ?? 0n;
+  if (first.bps !== 0n || s.minMinor === 0n || bps === 0n || rest.some((t) => t.bps !== bps)) return null;
+  // Where the rate gives less than the minimum the fixed price goes on, so "from" would be wrong.
+  if ((first.upperMinor * bps) / BPS_DENOM < s.minMinor) return null;
+  return { fixedMinor: s.minMinor, fromMinor: first.upperMinor, bps };
+}
+const orFrom = (r: { fromMinor: bigint; bps: bigint }) => `, or ${formatRate(r.bps)} from ${formatUsdcBound(r.fromMinor)} USDC`;
+
+/** Where a kind's price starts, short: "0.25 USDC" for a fixed one, else its rates. */
+export function priceFrom(s: KindSchedule): string {
+  const fixed = fixedFee(s) ?? fixedThenRate(s)?.fixedMinor;
+  return fixed ? `${formatUsdcBound(fixed)} USDC` : rateRange(s);
+}
+
+/** "0.02% to any Sui wallet (min 0.25 USDC)", "0.25 USDC to any Sui wallet": one kind's price, as a phrase. */
 function pricePhrase(s: KindSchedule, where: string, { tiered }: { tiered: boolean }): string {
   if (isFree(s)) return `Free ${where}`;
+  if (fixedFee(s)) return `${priceFrom(s)} ${where}`;
+  const then = fixedThenRate(s);
+  if (then) return `${priceFrom(s)} ${where}${orFrom(then)}`;
   const min = s.minMinor > 0n ? ` (min ${formatUsdcBound(s.minMinor)} USDC)` : '';
   const lower = tiered && lowerForLarger(s) ? ', lower for larger payments' : '';
   return `${rateRange(s)} ${where}${min}${lower}`;
@@ -142,15 +168,16 @@ function samePrice(a: KindSchedule, b: KindSchedule): boolean {
   return sameSchedule({ ...a, maxMinor: b.maxMinor }, b);
 }
 
-/** The sentence after the prices: the fees Splash does not set are their own lines. */
-export const PRICING_FOOTNOTE = 'Payout-partner or Circle fees are shown separately before you approve.';
+/** The sentence after the prices: the fees Splashz does not set are their own lines. */
+export const PRICING_FOOTNOTE = "The bank off-ramp quote and Circle's fee are shown separately before you approve.";
 
 /**
- * The prices, one phrase per kind, in A1 §2.7's order: between Splash
+ * The prices, one phrase per kind, in A1 §2.7's order: between Splashz
  * businesses, to a Sui wallet, to an exchange, to a bank or another chain
  * (one phrase while their schedules are the same, two once they differ). When
- * every wallet outside Splash costs the same, on Sui, at an exchange or on
- * another chain, that is one phrase too.
+ * every wallet outside Splashz costs the same, on Sui, at an exchange or on
+ * another chain, that is one phrase too; and so are an exchange and another
+ * chain, the two where money leaves Sui, when only they do.
  */
 export function pricingParts(schedule: FeeSchedule): string[] {
   const k = (kind: FeeKind) => {
@@ -163,9 +190,17 @@ export function pricingParts(schedule: FeeSchedule): string[] {
   const exchange = k(FEE_KIND.EXCHANGE);
   const bank = k(FEE_KIND.BANK_PAYOUT);
   const chain = k(FEE_KIND.CROSS_CHAIN);
-  const first = isFree(business) ? 'Free between Splash businesses' : pricePhrase(business, 'between Splash businesses', { tiered: false });
+  const first = isFree(business) ? 'Free between Splashz businesses' : pricePhrase(business, 'between Splashz businesses', { tiered: false });
   if (samePrice(wallet, exchange) && samePrice(wallet, chain)) {
     return [first, pricePhrase(wallet, 'to any other wallet', { tiered: true }), pricePhrase(bank, 'to a bank', { tiered: true })];
+  }
+  if (sameSchedule(exchange, chain) && !sameSchedule(bank, chain)) {
+    return [
+      first,
+      pricePhrase(wallet, 'to any Sui wallet', { tiered: false }),
+      pricePhrase(chain, 'to an exchange or a wallet outside Sui', { tiered: true }),
+      pricePhrase(bank, 'to a bank', { tiered: true }),
+    ];
   }
   const parts = [
     first,
@@ -183,12 +218,12 @@ export function pricingParts(schedule: FeeSchedule): string[] {
  * only when a fee recipient is applied, and that change waits 24 hours after
  * it is proposed, in public.
  */
-export const FEES_OFF_NOTICE = "No Splash fee is charged yet. Fees start only after 24 hours' public notice.";
-const FEES_OFF_LEAD = "No Splash fee is charged yet. Once fees start, after 24 hours' public notice:";
+export const FEES_OFF_NOTICE = "No Splashz fee is charged yet. Fees start only after 24 hours' public notice.";
+const FEES_OFF_LEAD = "No Splashz fee is charged yet. Once fees start, after 24 hours' public notice:";
 
 /**
  * A1 §2.7's pricing line, from `schedule`. While the fees are off
- * (`feesOn: false`) it says no Splash fee is charged yet, then the schedule
+ * (`feesOn: false`) it says no Splashz fee is charged yet, then the schedule
  * that applies once they start.
  */
 export function pricingLine(schedule: FeeSchedule, { feesOn = true }: { feesOn?: boolean } = {}): string {
@@ -201,8 +236,20 @@ export function kindPrice(schedule: FeeSchedule, kind: FeeKind): string {
   const s = schedule[kind];
   if (!s) throw new RangeError(`the schedule has no kind ${kind}`);
   if (isFree(s)) return 'Free';
+  if (fixedFee(s)) return priceFrom(s);
+  const then = fixedThenRate(s);
+  if (then) return `${priceFrom(s)}${orFrom(then)}`;
   const min = s.minMinor > 0n ? ` (min ${formatUsdcBound(s.minMinor)} USDC)` : '';
   return `${rateRange(s)}${min}${lowerForLarger(s) ? ', lower for larger payments' : ''}`;
+}
+
+/**
+ * The price on the "wallet" choice when paying: it covers a wallet on Sui and an
+ * exchange account, so where the exchange can cost more it says where it starts.
+ */
+export function walletChoicePrice(schedule: FeeSchedule): string {
+  const wallet = schedule[FEE_KIND.WALLET];
+  return fixedFee(wallet) && !sameSchedule(wallet, schedule[FEE_KIND.EXCHANGE]) ? `From ${priceFrom(wallet)}` : kindPrice(schedule, FEE_KIND.WALLET);
 }
 
 // ─── A schedule as data, for a client component ─────────────────────────────
@@ -267,15 +314,17 @@ export type FeeBreakdownRow = {
 const CEILING_WORDS = `${formatRate(FEE_CEILING_BPS).replace(/\.00%$/, '%')}`;
 
 /**
- * What set Splash's fee, in words (the A1 review). Only the bound that set it
+ * What set Splashz's fee, in words (the A1 review). Only the bound that set it
  * is named: the tier's rate ("0.20%"), the kind's minimum or maximum, which
  * is then the fee itself ("minimum 0.25 USDC"), or the ceiling, which only
  * ever lowers a minimum above 1% of the amount ("1% ceiling, lower than the
  * minimum"). A rate the minimum or maximum overrode is not shown beside a
- * fee it did not set.
+ * fee it did not set. A kind with no rate at this amount has a fixed fee.
  */
 function basisWords(s: FeeQuoteWire['splashFee']): string {
   switch (s.basis) {
+    case 'fixed':
+      return `fixed ${formatUsdcBound(BigInt(s.minor))} USDC`;
     case 'minimum':
       return `minimum ${formatUsdcBound(BigInt(s.minor))} USDC`;
     case 'maximum':
@@ -288,17 +337,17 @@ function basisWords(s: FeeQuoteWire['splashFee']): string {
 }
 
 /**
- * The lines a fee breakdown shows, the same on every surface: Splash's fee
+ * The lines a fee breakdown shows, the same on every surface: Splashz's fee
  * with its kind, tier and the bound that set it; the payout partner's or
  * Circle's fee with its source; the total debited. While the fees are off
- * Splash's line says so and shows 0.
+ * Splashz's line says so and shows 0.
  */
 export function feeBreakdownRows(q: FeeQuoteWire): FeeBreakdownRow[] {
   const s = q.splashFee;
   const detail = q.feesOn
     ? [s.kindLabel, s.tierLabel, basisWords(s)].join(' · ')
-    : `${s.kindLabel} · Splash's fee is not charged yet`;
-  const rows: FeeBreakdownRow[] = [{ key: 'splash', label: 'Splash fee', detail, amount: `${formatUsdc(BigInt(s.minor))} USDC` }];
+    : `${s.kindLabel} · Splashz's fee is not charged yet`;
+  const rows: FeeBreakdownRow[] = [{ key: 'splash', label: 'Splashz fee', detail, amount: `${formatUsdc(BigInt(s.minor))} USDC` }];
   // A partner's or Circle's fee is theirs: it comes out of what they pay out
   // or mint, so the line says so, and the total below does not include it.
   const third = (key: 'partner' | 'circle', label: string, f: { minor: string | null; source: string } | undefined, where: string) => {
@@ -313,14 +362,14 @@ export function feeBreakdownRows(q: FeeQuoteWire): FeeBreakdownRow[] {
 // ─── The landing's pricing, as data a client component can take ────────────
 
 /**
- * Splash's prices in the phrases the landing uses, all from one schedule,
+ * Splashz's prices in the phrases the landing uses, all from one schedule,
  * and whether they are charged yet. The per-kind prices and `bankRange` are
  * the schedule (the price list); a surface that shows what a payment pays
  * now uses `bankFee`, `bankFeePhrase` and `notice`, which say "none yet"
  * while the fees are off.
  */
 export type PricingSummary = {
-  /** False while FeeConfig has no fee recipient: Splash charges nothing. */
+  /** False while FeeConfig has no fee recipient: Splashz charges nothing. */
   feesOn: boolean;
   /** A1 §2.7's pricing line; while the fees are off it says none is charged yet. */
   line: string;
@@ -334,9 +383,9 @@ export type PricingSummary = {
   chain: string;
   /** The bank schedule's range alone: "0.05–0.30%". */
   bankRange: string;
-  /** Splash's fee to a bank now, as a value: the range, or "None yet". */
+  /** Splashz's fee to a bank now, as a value: the range, or "None yet". */
   bankFee: string;
-  /** The same as a phrase: "0.05–0.30% Splash fee to a bank", or "No Splash fee charged yet". */
+  /** The same as a phrase: "0.05–0.30% Splashz fee to a bank", or "No Splashz fee charged yet". */
   bankFeePhrase: string;
   /** While the fees are off, a sentence saying so; null while they are on. */
   notice: string | null;
@@ -355,7 +404,7 @@ export function pricingSummary(schedule: FeeSchedule, { feesOn = true }: { feesO
     chain: kindPrice(schedule, FEE_KIND.CROSS_CHAIN),
     bankRange,
     bankFee: feesOn ? bankRange : 'None yet',
-    bankFeePhrase: feesOn ? `${bankRange} Splash fee to a bank` : 'No Splash fee charged yet',
+    bankFeePhrase: feesOn ? `${bankRange} Splashz fee to a bank` : 'No Splashz fee charged yet',
     notice: feesOn ? null : FEES_OFF_NOTICE,
   };
 }

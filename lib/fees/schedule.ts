@@ -100,7 +100,7 @@ export const LAUNCH_SCHEDULE: FeeSchedule = freezeSchedule([
 ]);
 
 /**
- * The price list Splash switches on (Sky, 22 Dec 2026; wallet prices changed 25 Dec 2026). It is not the chain's
+ * The price list Splash switches on (Sky, 22 Dec 2026; wallet prices changed 26 Dec 2026). It is not the chain's
  * default, which stays LAUNCH_SCHEDULE as audited: it reaches the FeeConfig as
  * a schedule proposal, through the same 24-hour public path, when the first
  * fee recipient is proposed. Until fees are on, every surface shows it as the
@@ -108,20 +108,26 @@ export const LAUNCH_SCHEDULE: FeeSchedule = freezeSchedule([
  * `publishedFeeSchedule`); once they are on, the surfaces show the live
  * FeeConfig and a quote is always the chain's.
  *
- * Between Splash businesses free. To any wallet one rule, on Sui, at an
- * exchange or on another chain: 0.25 USDC or 0.05%, whichever is higher, so the
- * rate takes over from 500 USDC. It pays for the screening and the proof, not
- * for the sending. A Sui wallet keeps its 5 USDC maximum. To a bank 0.40% at
- * every size; a large customer's price comes down through its FeeConfig
- * discount, not through bands. Adding money carries no Splash fee: a conversion
+ * Between Splash businesses free. To a wallet on Sui the sending is free too,
+ * and only the proof is paid for: 0.25 USDC, whatever the amount. Where the
+ * money leaves Sui, to a wallet on another chain or an exchange account: the
+ * same 0.25 USDC under 1,000 USDC, and 0.05% from 1,000 USDC. To a bank 0.25%
+ * at every size (Sky, 26 Dec 2026), and the off-ramp's own quote on top of it
+ * (lib/landing/bank-price.ts); a large customer's price comes down through its
+ * FeeConfig discount, not through bands. Adding money carries no Splash fee: a conversion
  * pays only the route's own fee.
+ *
+ * On chain a payment through NEAR Intents is a payment to a plain Sui address,
+ * so it is declared EXCHANGE, the kind for money that leaves Sui
+ * (lib/fees/destination.ts). EXCHANGE and CROSS_CHAIN keep one price.
  */
+const OUTSIDE_SUI: KindSchedule = { tiers: [{ upperMinor: 1_000_000_000n, bps: 0n }, { upperMinor: U64_MAX, bps: 5n }], minMinor: 250_000n, maxMinor: U64_MAX };
 export const PLANNED_SCHEDULE: FeeSchedule = freezeSchedule([
   { tiers: [{ upperMinor: U64_MAX, bps: 0n }], minMinor: 0n, maxMinor: 0n },
-  { tiers: [{ upperMinor: U64_MAX, bps: 5n }], minMinor: 250_000n, maxMinor: 5_000_000n },
-  { tiers: [{ upperMinor: U64_MAX, bps: 5n }], minMinor: 250_000n, maxMinor: U64_MAX },
-  { tiers: [{ upperMinor: U64_MAX, bps: 5n }], minMinor: 250_000n, maxMinor: U64_MAX },
-  { tiers: [{ upperMinor: U64_MAX, bps: 40n }], minMinor: 0n, maxMinor: U64_MAX },
+  { tiers: [{ upperMinor: U64_MAX, bps: 0n }], minMinor: 250_000n, maxMinor: 250_000n },
+  OUTSIDE_SUI,
+  OUTSIDE_SUI,
+  { tiers: [{ upperMinor: U64_MAX, bps: 25n }], minMinor: 0n, maxMinor: U64_MAX },
 ]);
 
 // ─── The computation (A1 §2.4) ──────────────────────────────────────────────

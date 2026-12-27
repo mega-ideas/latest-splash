@@ -6,7 +6,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ArrowLeft, ArrowRight, Check, CircleAlert, CircleHelp, Landmark, Loader2, Wallet, X } from 'lucide-react';
 
 import PhoneBar from '@/components/dashboard/PhoneBar';
-import { formatUsdc, kindPrice } from '@/lib/fees/copy';
+import { formatUsdc, kindPrice, walletChoicePrice } from '@/lib/fees/copy';
 import { FEE_KIND } from '@/lib/fees/schedule';
 import { usePublishedFees } from '@/lib/fees/use-published-pricing';
 import { checkPayeeField } from '@/lib/transfer/addresses';
@@ -32,7 +32,7 @@ const PHONE_INPUT = 'h-14 w-full rounded-xl border border-[#326273]/25 bg-white 
 const QUESTION: Record<Exclude<Screen, 'receipt' | 'review'>, { title: string; hint?: string }> = {
   'who': { title: 'Who are you paying?', hint: 'This decides the questions that follow.' },
   'supplier': { title: 'Which supplier?', hint: 'A supplier’s business bank account. They are paid in local currency.' },
-  'business': { title: 'Which business on Splash?', hint: 'Search by registered name. There is no account number to type.' },
+  'business': { title: 'Which business on Splashz?', hint: 'Search by registered name. There is no account number to type.' },
   'address': { title: 'Where does the USDC go?', hint: 'An address you save once and check once. Payments on Sui are final.' },
   'b.country': { title: 'Which country is the bank in?' },
   'b.holder': { title: 'Who holds the account?' },
@@ -152,7 +152,7 @@ export default function PhoneTransfer(props: PhoneTransferProps) {
 
   if (ctxState === 'loading') return <p role="status" className="dash-surface flex items-center gap-2 p-4 text-sm text-[#326273]"><Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />Loading…</p>;
   if (ctxState === 'denied') return <p role="alert" className="dash-surface p-4 text-sm font-medium text-[var(--error)]">You do not have a place in a business here yet, so there is nothing to pay from.</p>;
-  if (ctxState === 'failed') return <p role="alert" className="dash-surface p-4 text-sm font-medium text-[var(--error)]">Splash could not load your business just now. Nothing was sent. Try again in a moment.</p>;
+  if (ctxState === 'failed') return <p role="alert" className="dash-surface p-4 text-sm font-medium text-[var(--error)]">Splashz could not load your business just now. Nothing was sent. Try again in a moment.</p>;
 
   const paid = screen === 'receipt';
   // Once the request is made, what was asked is what is out for signature: no Back, so the draft cannot be changed under it.
@@ -275,28 +275,28 @@ export default function PhoneTransfer(props: PhoneTransferProps) {
               {flow.amountText && plan.amount === null ? <p role="alert" className="mt-1.5 text-[13px] font-medium text-[var(--error)]">Enter an amount above zero, with at most six decimals.</p> : null}
               <p id="pt-amt-help" className="mt-1.5 text-[13px] leading-5 text-[#326273]">
                 {plan.bank && flow.chosen?.kind === 'bank' ? `${flow.chosen.name} receives ${flow.chosen.currency}. The rate is quoted once your funds are in. ` : ''}
-                {plan.estimateUp !== null && plan.amount !== null ? `Splash fee about ${formatUsdc(plan.estimateUp)} USDC. ` : ''}The exact fee is shown before you approve.
+                {plan.estimateUp !== null && plan.amount !== null ? `Splashz fee about ${formatUsdc(plan.estimateUp)} USDC. ` : ''}The exact fee is shown before you approve.
               </p>
             </div>
             <div className="flex items-center gap-3 rounded-xl border border-[#326273]/15 bg-white p-4">
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#eef4f5] text-[#145d6a]"><Wallet className="h-5 w-5" aria-hidden="true" /></span>
               <div className="min-w-0 flex-1">
-                <p className="text-sm font-bold text-[#0c3e48]">Splash Wallet · USDC</p>
-                <p className="text-[13px] text-[#326273]">Held by your business. Splash has no key to it.</p>
+                <p className="text-sm font-bold text-[#0c3e48]">Splashz Wallet · USDC</p>
+                <p className="text-[13px] text-[#326273]">Held by your business. Splashz has no key to it.</p>
               </div>
               <p className="font-mono text-base font-bold tabular-nums text-[#0c3e48]">{balance.state === 'ok' ? formatUsdc(balance.usdcMinor) : balance.state === 'loading' ? '…' : 'Not available'}</p>
             </div>
             {balance.state === 'off' || balance.state === 'none' || balance.state === 'unavailable' ? (
               <p role="status" className="flex items-start gap-2 rounded-xl border border-[var(--warn)] bg-[var(--warn-bg)] p-4 text-sm leading-6 text-[#1F4452]">
                 <CircleAlert className="mt-1 h-4 w-4 shrink-0" aria-hidden="true" />
-                {balance.state === 'none' ? 'Your business has no Splash Wallet yet. Set it up in Wallet, then come back; this draft is kept.' : balance.state === 'off' ? 'Business wallets are not switched on for this business here, so there is nothing to pay from.' : 'The wallet balance could not be read just now. Try again in a moment.'}
+                {balance.state === 'none' ? 'Your business has no Splashz Wallet yet. Set it up in Wallet, then come back; this draft is kept.' : balance.state === 'off' ? 'Business wallets are not switched on for this business here, so there is nothing to pay from.' : 'The wallet balance could not be read just now. Try again in a moment.'}
               </p>
             ) : null}
             {funds && !funds.unknown && !funds.enough ? (
               <div className="space-y-3">
                 <p role="status" className="flex items-start gap-2 text-sm font-bold text-[var(--warn-ink)]">
                   <CircleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-                  Short by {formatUsdc(funds.shortByMinor)} USDC, counting the Splash fee.
+                  Short by {formatUsdc(funds.shortByMinor)} USDC, counting the Splashz fee.
                 </p>
                 <TopUpPanel shortByMinor={funds.shortByMinor} intentKey={flow.intentKey} existingIntentId={topUpId} onStarted={onTopUp} onArrived={reload} />
               </div>
@@ -407,7 +407,8 @@ function Who({ flow, patch }: { flow: Flow; patch: (change: Partial<Flow>) => vo
   const fees = usePublishedFees();
   const price = (kind: PayeeKind): string | null => {
     if (!fees) return null;
-    return kindPrice(fees.schedule, kind === 'bank' ? FEE_KIND.BANK_PAYOUT : kind === 'splash_business' ? FEE_KIND.SPLASH_BUSINESS : FEE_KIND.WALLET);
+    if (kind === 'wallet') return walletChoicePrice(fees.schedule);
+    return kindPrice(fees.schedule, kind === 'bank' ? FEE_KIND.BANK_PAYOUT : FEE_KIND.SPLASH_BUSINESS);
   };
   return (
     <Choices label="Payment type">

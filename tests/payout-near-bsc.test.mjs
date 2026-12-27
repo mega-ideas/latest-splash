@@ -103,7 +103,7 @@ async function world(over = {}) {
     kyt: fakeKyt(verdicts, clock),
     maxAgeMs: 24 * 3_600_000,
     walletMembers: async () => ({ ok: true, address: WALLET, members: { quorum: 2 }, singleSigner: false }),
-    walletFee: async (principalMinor) => {
+    payoutFee: async (principalMinor) => {
       feeAsked.push(principalMinor);
       return { feeMinor: 250_000n, feesOn: true };
     },
@@ -158,7 +158,7 @@ const storedRequest = (r, over = {}) => ({
   requestedBy: 'user_owner',
   status: 'collecting',
   executedDigest: null,
-  summary: { description: { actions: [{ type: 'withdraw' }, { type: 'open_intent', recipient: r.depositAddress, amountMinor: r.amountMinor.toString(), kind: 1 }] } },
+  summary: { description: { actions: [{ type: 'withdraw' }, { type: 'open_intent', recipient: r.depositAddress, amountMinor: r.amountMinor.toString(), kind: r.feeKind }] } },
   ...over,
 });
 
@@ -204,8 +204,8 @@ test('the address must be EIP-55 (lower case accepted, mixed case checked); a wr
   assert.equal(reading.state, 'unreadable');
 });
 
-test('the fee is the WALLET kind, from the one fee source; a deposit address held as a business wallet is refused', async () => {
-  assert.equal(destinationKind({ type: 'near_intents_bsc', address: SUPPLIER, token: 'USDT' }), FEE_KIND.WALLET);
+test('the fee is the kind for money that leaves Sui, from the one fee source, and is kept with the payout; a deposit address held as a business wallet is refused', async () => {
+  assert.equal(destinationKind({ type: 'near_intents_bsc', address: SUPPLIER, token: 'USDT' }), FEE_KIND.EXCHANGE);
   assert.throws(() => destinationKind({ type: 'near_intents_bsc', address: SUPPLIER, token: 'USDT' }, { isBusinessWallet: true, isPartnerAddress: false }), FeeKindMismatchError);
   const w = await world();
   const r = await supplier(w);
@@ -213,7 +213,8 @@ test('the fee is the WALLET kind, from the one fee source; a deposit address hel
   assert.equal(made.ok, true);
   assert.ok(w.feeAsked.every((p) => p === 500_000_000n), 'the fee is asked of FeeConfig for this principal');
   const pay = w.opened[0].payment;
-  assert.equal(pay.kind, V2_KIND.WALLET);
+  assert.equal(pay.kind, V2_KIND.EXCHANGE);
+  assert.equal((await w.db.select().from(bscPayouts))[0].feeKind, FEE_KIND.EXCHANGE);
   assert.equal(pay.maxFeeMinor, 250_000n);
   assert.equal(pay.recipient, w.opened[0].depositAddress);
   assert.equal(pay.settleByMs, BigInt(T0.getTime() + quoteWindowMs(ENV)), "Splash's deadline is the chain's too");
@@ -226,13 +227,27 @@ test('the fee is the WALLET kind, from the one fee source; a deposit address hel
   assert.equal(w2.opened.length, 0);
 });
 
-test('the owners sign only the composed WALLET payment to this deposit address', () => {
+test('the owners sign only the composed payment to this deposit address, as either kind of a plain address', () => {
   const dep = normalizeSuiAddress(`0x${'d'.repeat(64)}`);
-  const d = (o = {}) => ({ actions: [{ type: 'withdraw', amountMinor: '1000250000' }, { type: 'open_intent', recipient: dep, amountMinor: '1000000000', kind: 1, expiresAtMs: '100', ...o }, { type: 'pay_intent', maxFeeMinor: '250000', settleByMs: '100' }, { type: 'anchor_receipt' }, { type: 'delete_intent' }] });
-  assertPurposeShape('near_bsc_payout', d(), { recipient: dep, amountMinor: 1_000_000_000n });
+  const d = (o = {}) => ({ actions: [{ type: 'withdraw', amountMinor: '1000250000' }, { type: 'open_intent', recipient: dep, amountMinor: '1000000000', kind: 2, expiresAtMs: '100', ...o }, { type: 'pay_intent', maxFeeMinor: '250000', settleByMs: '100' }, { type: 'anchor_receipt' }, { type: 'delete_intent' }] });
+  for (const kind of [1, 2]) assertPurposeShape('near_bsc_payout', d({ kind }), { recipient: dep, amountMinor: 1_000_000_000n });
+  for (const kind of [0, 3]) assert.throws(() => assertPurposeShape('near_bsc_payout', d({ kind }), { recipient: dep, amountMinor: 1_000_000_000n }));
   assert.throws(() => assertPurposeShape('near_bsc_payout', d({ kind: 4 }), { recipient: dep, amountMinor: 1_000_000_000n }));
   assert.throws(() => assertPurposeShape('near_bsc_payout', d({ recipient: WALLET }), { recipient: dep, amountMinor: 1_000_000_000n }));
   assert.throws(() => assertPurposeShape('near_bsc_payout', d(), { recipient: dep, amountMinor: 1n }));
+});
+
+test('a payout is signed as the kind it was prepared with: one from before the new price still is, a swapped kind never', async () => {
+  const w = await world();
+  const made = await payout(w, (await supplier(w)).id);
+  assert.equal(made.ok, true);
+  const sign = async (feeKind) => bscPayoutBeforeSign(w.deps, storedRequest({ ...(await row(w, made.payout.id)), feeKind }));
+  assert.equal(await sign(2), null);
+  assert.equal((await sign(1))?.code, 'payout_changed', 'a cheaper kind in the bytes is refused');
+  await w.db.update(bscPayouts).set({ feeKind: 1 });
+  assert.equal(await sign(1), null, 'prepared before 26 Dec 2026');
+  assert.equal((await sign(2))?.code, 'payout_changed');
+  await assert.rejects(w.db.update(bscPayouts).set({ feeKind: 4 }), 'the table takes no other kind');
 });
 
 // ─── The payout ─────────────────────────────────────────────────────────────

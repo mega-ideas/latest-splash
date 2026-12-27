@@ -68,7 +68,7 @@ generated `move/splash_core/tests/fee_vectors_tests.move` run every row):
 
 ### The price list Splash switches on
 
-Decided by Sky on 22 December 2026, wallet prices changed on 25 December 2026.
+Decided by Sky on 22 December 2026, wallet prices changed on 26 December 2026.
 It is `PLANNED_SCHEDULE` in `lib/fees/schedule.ts`. It is not on chain yet:
 governance proposes it together with the fee recipient, and both wait 24 hours
 in public. Until then no Splash fee is charged.
@@ -76,15 +76,22 @@ in public. Until then no Splash fee is charged.
 | Kind | Rate | Minimum | Maximum |
 |---|---|---|---|
 | Splash business | free | none | none |
-| Sui wallet | 0.05% | 0.25 USDC | 5 USDC |
-| Exchange | 0.05% | 0.25 USDC | none |
-| Another chain | 0.05% | 0.25 USDC | none |
-| Bank payout | 0.40% | none | none |
+| Sui wallet | none, a fixed 0.25 USDC | 0.25 USDC | 0.25 USDC |
+| Exchange | none under 1,000; 0.05% from 1,000 | 0.25 USDC | none |
+| Another chain | none under 1,000; 0.05% from 1,000 | 0.25 USDC | none |
+| Bank payout | 0.25%, and the off-ramp quote on top | none | none |
 
-To a wallet the fee is 0.25 USDC or 0.05%, whichever is higher: 0.25 USDC on a
-payment of up to 500 USDC, 0.50 on 1,000, 5.00 on 10,000. It is the proof fee,
-for screening the wallet and keeping the record, not for the sending. The 1%
-ceiling still applies, so a 10 USDC payment pays 0.10 USDC.
+To a wallet on Sui the sending is free and only the proof is paid for, 0.25
+USDC at every size: screening the wallet and keeping the record cost the same
+whatever the amount. Where the money leaves Sui, to a wallet on another chain or
+an exchange account, it is the same 0.25 USDC under 1,000 USDC and 0.05% from
+1,000 USDC: 0.50 on 1,000, 5.00 on 10,000, 50.00 on 100,000. The 1% ceiling
+still applies, so a 10 USDC payment pays 0.10 USDC.
+
+A payout to BNB Chain pays the route's own deposit address on Sui, a plain
+address, so it is declared an exchange (kind 2) and gets the price outside Sui
+from the contract as it stands. `bsc_payouts.fee_kind` keeps the kind each
+payout was signed with; payouts prepared before 26 December 2026 have 1.
 
 The schedule is data, not code. Governance can change any kind's schedule
 through the 24-hour path below without a package upgrade. What it cannot

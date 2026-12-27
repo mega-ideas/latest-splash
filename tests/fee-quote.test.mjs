@@ -28,17 +28,21 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
-import { FEE_KIND, LAUNCH_SCHEDULE, U64_MAX, settlementKind } from '../lib/fees/schedule.ts';
+import { FEE_KIND, LAUNCH_SCHEDULE, PLANNED_SCHEDULE, U64_MAX, settlementKind } from '../lib/fees/schedule.ts';
 import {
   feeBreakdownRows,
+  fixedThenRate,
   formatRate,
   formatUsdc,
   kindLabel,
+  kindPrice,
+  priceFrom,
   pricingLine,
   rateRange,
   scheduleFromWire,
   scheduleToWire,
   tierLabel,
+  walletChoicePrice,
 } from '../lib/fees/copy.ts';
 import { buildFeeQuote, feeQuoteFromWire, feeQuoteToWire } from '../lib/fees/quote.ts';
 
@@ -47,8 +51,8 @@ const OFF = { feesOn: false, schedule: LAUNCH_SCHEDULE };
 const vectors = JSON.parse(readFileSync('lib/fees/vectors.json', 'utf8'));
 
 const A1_PRICING_LINE =
-  'Free between Splash businesses · 0.02% to any Sui wallet (min 0.25 USDC) · 0.05–0.15% to supported exchanges · ' +
-  '0.05–0.30% to a bank or another chain, lower for larger payments. Payout-partner or Circle fees are shown separately before you approve.';
+  'Free between Splashz businesses · 0.02% to any Sui wallet (min 0.25 USDC) · 0.05–0.15% to supported exchanges · ' +
+  '0.05–0.30% to a bank or another chain, lower for larger payments. The bank off-ramp quote and Circle\'s fee are shown separately before you approve.';
 
 // ─── Copy, rendered from the schedule ──────────────────────────────────────
 
@@ -87,6 +91,28 @@ test('rates, amounts, kinds and tiers are labelled from the schedule', () => {
   assert.equal(tierLabel(LAUNCH_SCHEDULE[FEE_KIND.WALLET], 0), 'Any amount');
   assert.equal(rateRange(bank), '0.05–0.30%');
   assert.equal(rateRange(LAUNCH_SCHEDULE[FEE_KIND.WALLET]), '0.02%');
+});
+
+test('a fixed price, and a fixed price that becomes a rate, are said as what they are', () => {
+  const [, sui, exchange, chain] = PLANNED_SCHEDULE;
+  assert.equal(kindPrice(PLANNED_SCHEDULE, FEE_KIND.WALLET), '0.25 USDC');
+  assert.equal(kindPrice(PLANNED_SCHEDULE, FEE_KIND.CROSS_CHAIN), '0.25 USDC, or 0.05% from 1,000 USDC');
+  assert.deepEqual(exchange, chain, 'one price wherever the money leaves Sui');
+  assert.equal(priceFrom(sui), '0.25 USDC');
+  assert.equal(priceFrom(chain), '0.25 USDC');
+  assert.equal(walletChoicePrice(PLANNED_SCHEDULE), 'From 0.25 USDC', 'one choice covers a wallet and an exchange, which pays 0.05% from 1,000');
+  assert.equal(walletChoicePrice(LAUNCH_SCHEDULE), kindPrice(LAUNCH_SCHEDULE, FEE_KIND.WALLET));
+  assert.equal(priceFrom(LAUNCH_SCHEDULE[FEE_KIND.WALLET]), '0.02%');
+  // A minimum the rate has not passed yet at the band is not "from" there: said as a rate with a minimum.
+  assert.equal(fixedThenRate({ ...chain, minMinor: 900_000n }), null);
+  const state = { feesOn: true, schedule: PLANNED_SCHEDULE };
+  const quote = (kind, usdc) => buildFeeQuote({ kind, principalMinor: BigInt(usdc) * 1_000_000n, state });
+  const said = (q) => feeBreakdownRows(feeQuoteToWire(q))[0].detail;
+  assert.equal(quote(FEE_KIND.WALLET, 5_000).splashFee.basis, 'fixed');
+  assert.equal(said(quote(FEE_KIND.WALLET, 5_000)), 'Sui wallet · Any amount · fixed 0.25 USDC');
+  assert.equal(said(quote(FEE_KIND.CROSS_CHAIN, 999)), 'Another chain · Under 1,000 USDC · fixed 0.25 USDC');
+  assert.equal(said(quote(FEE_KIND.CROSS_CHAIN, 1_000)), 'Another chain · 1,000 USDC and above · 0.05%');
+  assert.deepEqual(feeQuoteFromWire(JSON.parse(JSON.stringify(feeQuoteToWire(quote(FEE_KIND.WALLET, 5_000))))), quote(FEE_KIND.WALLET, 5_000));
 });
 
 test('a schedule crosses to the browser as data and comes back the same', () => {
@@ -232,7 +258,7 @@ test('the fee breakdown is three lines: Splash fee with kind and tier, the partn
   );
   const rows = feeBreakdownRows(q);
   assert.deepEqual(rows.map((r) => r.key), ['splash', 'partner', 'total']);
-  assert.equal(rows[0].label, 'Splash fee');
+  assert.equal(rows[0].label, 'Splashz fee');
   assert.equal(rows[0].detail, 'Bank payout · 1,000 to under 10,000 USDC · 0.20%');
   assert.equal(rows[0].amount, '2.00 USDC');
   assert.equal(rows[1].label, 'Payout-partner fee');

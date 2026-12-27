@@ -11,6 +11,7 @@ import { eq } from 'drizzle-orm';
 import { normalizeSuiAddress } from '@mysten/sui/utils';
 
 import { organizations } from '@/lib/db/schema';
+import { LEAVES_SUI_KIND } from '@/lib/fees/destination';
 import { bscReaderFromEnv } from '@/lib/payouts/bsc-delivery';
 import { nearBscPayoutPartner } from '@/lib/payouts/registry';
 import { corePackageOriginalIdFor, withdrawalIntentId } from '@/lib/payouts/withdrawal-rules';
@@ -67,11 +68,10 @@ export async function bscPayoutDepsFor(route: WalletRoute, env: NodeJS.ProcessEn
       const singleSigner = ms.getPublicKeys().some((k) => k.weight >= ms.getThreshold());
       return { ok: true, address: current.address, members: current.members, singleSigner };
     },
-    // Read live each time: FeeConfig's WALLET price, the one fee source (decision A).
-    walletFee: async (principalMinor) => {
+    // Read live each time: FeeConfig's price for money that leaves Sui, the one fee source (decision A).
+    payoutFee: async (principalMinor) => {
       const { currentSplashFee } = await import('@/lib/fees/fee-config');
-      const { FEE_KIND } = await import('@/lib/fees/schedule');
-      const fee = await currentSplashFee({ businessId: normalizeSuiAddress(ctx.account.objectId), kind: FEE_KIND.WALLET, principalMinor });
+      const fee = await currentSplashFee({ businessId: normalizeSuiAddress(ctx.account.objectId), kind: LEAVES_SUI_KIND, principalMinor });
       return { feeMinor: fee.feeMinor, feesOn: fee.feesOn };
     },
     registry: async (address) => {

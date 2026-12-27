@@ -12,8 +12,9 @@
  *      out, Splash's fee, the rate, and Splash's deadline.
  *   3. Confirm: a fresh screening, the caps, then a real quote whose deadline
  *      is Splash's own (PAYOUT_NEAR_BSC_QUOTE_WINDOW_MINUTES). Its Sui
- *      deposit address is paid by the owners' multisig as a WALLET payment
- *      (no new fee kind on Sui, decision A), refunding to the business's own
+ *      deposit address is paid by the owners' multisig, declared as the kind
+ *      priced for money that leaves Sui (LEAVES_SUI_KIND; no new fee kind on
+ *      Sui, decision A), refunding to the business's own
  *      Sui wallet (decision B). The intent id, derived from the payment
  *      reference, is the payout's idempotency key for life.
  *   4. Before every signature, and so immediately before the last one sends
@@ -40,8 +41,8 @@ import { and, asc, desc, eq, gte, inArray, sql } from 'drizzle-orm';
 import { travelRuleSnapshot, type OriginatorRecord } from '../compliance/travel-rule.ts';
 import type { KytProvider } from '../compliance/kyt.ts';
 import { bscPayoutEvents, bscPayoutRecipients, bscPayouts } from '../db/schema.ts';
-import { destinationKind, type RegistryClass } from '../fees/destination.ts';
-import { FEE_KIND, FeeKindMismatchError } from '../fees/schedule.ts';
+import { LEAVES_SUI_KIND, destinationKind, type RegistryClass } from '../fees/destination.ts';
+import { FeeKindMismatchError } from '../fees/schedule.ts';
 import { OneClickError } from '../funding/near-intents.ts';
 import { signedByWallet } from '../funding/wallet-proof-secp.ts';
 import type { LimitValues } from '../limits/rules.ts';
@@ -52,7 +53,7 @@ import { PayoutPartnerUnavailable } from '../payouts/partner.ts';
 import { crossChainRecipientGate, screenRecipient } from './kyt-screenings.ts';
 import type { OperatorAlert } from './operator-alerts.ts';
 import type { PaymentRecorder } from './payment-record.ts';
-import { V2_KIND, type WalletPayment } from './sui-v2-builders.ts';
+import type { WalletPayment } from './sui-v2-builders.ts';
 import type { RequestView, SigningSummaryText } from './wallet-signing.ts';
 import type { DrizzleDb, StoredRequest } from './wallet-signing-store.ts';
 
@@ -84,8 +85,8 @@ export type BscPayoutDeps = {
    * owners, and whether one owner's key alone meets its threshold.
    */
   walletMembers: () => Promise<{ ok: true; address: string; members: unknown; singleSigner: boolean } | { ok: false; status: number; code: string; error: string }>;
-  /** Splash's fee for a WALLET payment of this principal, from FeeConfig (the one fee source). */
-  walletFee: (principalMinor: bigint) => Promise<{ feeMinor: bigint; feesOn: boolean }>;
+  /** Splash's fee on this principal when it leaves Sui (LEAVES_SUI_KIND), from FeeConfig (the one fee source). */
+  payoutFee: (principalMinor: bigint) => Promise<{ feeMinor: bigint; feesOn: boolean }>;
   /** What Splash's address registry holds for a Sui address (the route's deposit address). */
   registry: (address: string) => Promise<RegistryClass>;
   /** This business's app limits (lib/server/business-limits.ts currentLimits). */
@@ -154,7 +155,7 @@ export async function screenSupplier(deps: Pick<BscPayoutDeps, 'db' | 'orgId' | 
   const gate = await crossChainRecipientGate({ db: deps.db, orgId: deps.orgId, now, kyt: deps.kyt, maxAgeMs: deps.maxAgeMs, requestedBy, env: deps.env as NodeJS.ProcessEnv }, SCREENING_CHAIN, address);
   if (!gate) return null;
   if (gate.status === 403) return refuse(403, 'recipient_blocked', 'Cannot pay this address. It failed screening. Nothing was sent.');
-  return refuse(409, 'screening_hold', 'The screening of this address was not a clear answer, so it is held and nothing was sent. Splash reviews it.', { screening: gate.code });
+  return refuse(409, 'screening_hold', 'The screening of this address was not a clear answer, so it is held and nothing was sent. Splashz reviews it.', { screening: gate.code });
 }
 
 // ─── Recipients ─────────────────────────────────────────────────────────────
@@ -180,7 +181,7 @@ export function notPayableBecause(r: Pick<BscRecipientRow, 'status' | 'proofStat
   if (r.proofState === 'proven' || r.exchangeConfirmedAt) return null;
   if (r.isContract === false) return null;
   if (r.isContract === true) return `This address is a contract on ${BNB_CHAIN}. It is paid only once the supplier proves it is theirs, or an owner confirms it is an exchange deposit address.`;
-  return `Splash could not read whether this address is a contract on ${BNB_CHAIN}. Ask the supplier to prove it is theirs, or an owner to confirm it is an exchange deposit address.`;
+  return `Splashz could not read whether this address is a contract on ${BNB_CHAIN}. Ask the supplier to prove it is theirs, or an owner to confirm it is an exchange deposit address.`;
 }
 
 export function recipientView(r: BscRecipientRow): BscRecipientView {
@@ -230,7 +231,7 @@ export async function addBscRecipient(
   const [existing] = await deps.db.select().from(bscPayoutRecipients).where(and(eq(bscPayoutRecipients.orgId, deps.orgId), eq(bscPayoutRecipients.address, address), eq(bscPayoutRecipients.status, 'active'))).limit(1);
   if (existing) return { ok: true, created: false, recipient: recipientView(existing) };
   const screened = await screenSupplier(deps, address, userId);
-  if (screened) return { ...screened, error: screened.code === 'recipient_blocked' ? 'Cannot pay this address. It failed screening, so it was not added.' : 'The screening of this address was not a clear answer, so it was not added. Splash reviews it.' };
+  if (screened) return { ...screened, error: screened.code === 'recipient_blocked' ? 'Cannot pay this address. It failed screening, so it was not added.' : 'The screening of this address was not a clear answer, so it was not added. Splashz reviews it.' };
   const isContract = await deps.reader.isContract(address);
   const now = deps.now();
   const id = `bsr_${randomUUID()}`;
@@ -358,7 +359,7 @@ function quoteWire(q: PayoutQuote, supplier: string, fee: { feeMinor: bigint; fe
     amountOutUnits: q.amountOutUnits.toString(),
     minAmountOutUnits: q.minAmountOutUnits.toString(),
     rateMicro: q.rateMicro.toString(),
-    splashFee: { kind: FEE_KIND.WALLET, minor: fee.feeMinor.toString(), feesOn: fee.feesOn },
+    splashFee: { kind: LEAVES_SUI_KIND, minor: fee.feeMinor.toString(), feesOn: fee.feesOn },
     maxFeeMinor: fee.feeMinor.toString(),
     totalDebitMinor: (q.amountMinor + fee.feeMinor).toString(),
     expiresAt: expiresAt.toISOString(),
@@ -369,13 +370,13 @@ function quoteWire(q: PayoutQuote, supplier: string, fee: { feeMinor: bigint; fe
 
 async function feeFor(deps: BscPayoutDeps, amountMinor: bigint, to: { supplier: string; token: BscToken }, registry?: RegistryClass): Promise<{ feeMinor: bigint; feesOn: boolean } | Refusal> {
   try {
-    // The kind is the destination's (decision A): WALLET, from the one FeeConfig.
+    // The kind is the destination's (decision A): LEAVES_SUI_KIND, from the one FeeConfig.
     destinationKind({ type: 'near_intents_bsc', address: to.supplier, token: to.token }, registry);
   } catch (error) {
-    if (error instanceof FeeKindMismatchError) return refuse(409, 'wrong_destination', "NEAR Intents' deposit address is held by Splash's registry as a business wallet or a partner address, so it is not paid. Nothing was sent.");
+    if (error instanceof FeeKindMismatchError) return refuse(409, 'wrong_destination', "NEAR Intents' deposit address is held by Splashz's registry as a business wallet or a partner address, so it is not paid. Nothing was sent.");
     throw error;
   }
-  return deps.walletFee(amountMinor);
+  return deps.payoutFee(amountMinor);
 }
 
 function parseAmount(v: unknown): bigint | null {
@@ -514,7 +515,7 @@ function summaryFor(row: { amountMinor: bigint; maxFeeMinor: bigint; token: stri
     headline: `Pay ${recipient.label} ${units(row.amountOutUnits)} ${row.token} on ${BNB_CHAIN}, about, for ${usdc(row.amountMinor)}`,
     lines: [
       `Supplier: ${recipient.holderName}, ${checksumAddress(recipient.address)} on ${BNB_CHAIN} (chain id 56).`,
-      `The wallet pays ${usdc(row.amountMinor)} to NEAR Intents' deposit address ${row.depositAddress} on Sui; Splash's fee is at most ${usdc(row.maxFeeMinor)}.`,
+      `The wallet pays ${usdc(row.amountMinor)} to NEAR Intents' deposit address ${row.depositAddress} on Sui; Splashz's fee is at most ${usdc(row.maxFeeMinor)}.`,
       `The supplier receives about ${units(row.amountOutUnits)} ${row.token}, and at least ${units(row.minAmountOutUnits)} ${row.token}, or the USDC comes back to the business's own Sui wallet.`,
       `Sign by ${row.quoteDeadline.toISOString().slice(0, 16).replace('T', ' ')} UTC. After that this price cannot be sent; it is priced again and signed again.`,
     ],
@@ -557,7 +558,7 @@ export async function createBscPayout(
   if (cap) return cap;
   const fee = await feeFor(deps, amountMinor, { supplier: r.recipient.address, token: r.token });
   if ('ok' in fee) return fee;
-  if (fee.feeMinor > shownFee) return refuse(409, 'fee_above_shown', "Splash's fee is now above the one you were shown. Nothing was sent.", { feeMinor: fee.feeMinor.toString() });
+  if (fee.feeMinor > shownFee) return refuse(409, 'fee_above_shown', "Splashz's fee is now above the one you were shown. Nothing was sent.", { feeMinor: fee.feeMinor.toString() });
 
   const now = deps.now();
   const quoteDeadline = new Date(now.getTime() + quoteWindowMs(deps.env));
@@ -570,7 +571,7 @@ export async function createBscPayout(
     throw error;
   }
   if (q.minAmountOutUnits < accepted) return refuse(409, 'quote_changed', 'The price moved below the one you accepted. Nothing was sent; look at the new price.', { quote: quoteWire(q, r.recipient.address, fee, quoteDeadline) });
-  // The deposit address the Sui payment pays must be a plain WALLET recipient in Splash's registry.
+  // The deposit address the Sui payment pays must be a plain address in Splash's registry.
   const registered = await feeFor(deps, amountMinor, { supplier: r.recipient.address, token: r.token }, await deps.registry(q.depositAddress));
   if ('ok' in registered) return registered;
 
@@ -602,6 +603,7 @@ export async function createBscPayout(
       intentId,
       amountMinor,
       maxFeeMinor: shownFee,
+      feeKind: LEAVES_SUI_KIND,
       depositAddress: q.depositAddress,
       amountOutUnits: q.amountOutUnits.toString(),
       minAmountOutUnits: q.minAmountOutUnits.toString(),
@@ -657,7 +659,7 @@ async function openForSigning(
       targetCurrency: 'USDC',
       fxRateUsdLocal: 1_000_000n,
       commitment: new Uint8Array(sha(`splash-near-bsc|${deps.orgId}|${row.id}|${row.depositAddress}|${row.supplierAddress}|${row.token}|${row.amountMinor}|${row.minAmountOutUnits}`)),
-      kind: V2_KIND.WALLET,
+      kind: row.feeKind,
       railCommitment: new Uint8Array(sha(`splash-near-bsc-rail|${row.depositAddress}|${(row.quote as { correlationId?: string }).correlationId ?? ''}`)),
       // Splash's deadline is the chain's too: pay_intent refuses after settle_by.
       expiresAtMs: settleByMs,
@@ -723,6 +725,7 @@ export async function requoteBscPayout(deps: BscPayoutDeps, userId: string, payo
       amountOutUnits: q.amountOutUnits.toString(),
       minAmountOutUnits: q.minAmountOutUnits.toString(),
       maxFeeMinor: fee.feeMinor > row.maxFeeMinor ? fee.feeMinor : row.maxFeeMinor,
+      feeKind: LEAVES_SUI_KIND,
       quoteDeadline,
       routeDeadline: q.routeDeadline,
       quote: quoteRecord,
@@ -761,7 +764,7 @@ export async function bscPayoutBeforeSign(deps: BscSigningHookDeps, request: Sto
   if (now.getTime() >= row.quoteDeadline.getTime()) return { code: 'price_expired', error: 'This price has passed and cannot be sent. Get a new price; the owners approve it again. Nothing was signed.' };
   const description = (request.summary as { description?: { actions?: Array<{ type: string; recipient?: string; amountMinor?: string; kind?: number }> } } | null)?.description;
   const open = description?.actions?.find((a) => a.type === 'open_intent');
-  if (!open || !open.recipient || normalizeSuiAddress(open.recipient) !== normalizeSuiAddress(row.depositAddress) || BigInt(open.amountMinor ?? '-1') !== row.amountMinor || open.kind !== 1) {
+  if (!open || !open.recipient || normalizeSuiAddress(open.recipient) !== normalizeSuiAddress(row.depositAddress) || BigInt(open.amountMinor ?? '-1') !== row.amountMinor || open.kind !== row.feeKind) {
     return { code: 'payout_changed', error: "The transaction does not pay this payout's deposit address. Nothing was signed." };
   }
   const screened = await screenSupplier({ ...deps, orgId: request.orgId }, row.supplierAddress, request.requestedBy);
@@ -910,7 +913,7 @@ export async function pollBscPayout(deps: BscPollDeps, row: BscPayoutRow): Promi
 
   if (claim?.claim === 'failed' || late) {
     if (row.status !== 'delayed') await move(deps, row, 'delayed', {}, 'delayed', { routeStatus: claim?.execution.status ?? null, late });
-    await alertOnce(deps, { ...row, status: 'delayed' }, 'delayed', claim?.claim === 'failed' ? 'NEAR Intents reports the swap failed; waiting for its refund to the business wallet.' : `NEAR Intents has not delivered on ${BNB_CHAIN} by Splash's deadline.`);
+    await alertOnce(deps, { ...row, status: 'delayed' }, 'delayed', claim?.claim === 'failed' ? 'NEAR Intents reports the swap failed; waiting for its refund to the business wallet.' : `NEAR Intents has not delivered on ${BNB_CHAIN} by Splashz's deadline.`);
     return 'delayed';
   }
   return row.status as BscPayoutStatus;

@@ -70,12 +70,13 @@ test('the landing renders its pricing from the schedule app/page.tsx reads', () 
   const page = read('app/page.tsx');
   assert.match(page, /publishedFeeSchedule\(/, 'the page reads the schedule in force');
   assert.match(page, /<JadeLanding[\s\S]*fees=\{\{ schedule: scheduleToWire\(schedule\), feesOn \}\}/, 'and hands the landing the schedule');
-  assert.match(page, /feeRows=\{landingFeeRows\(schedule, feesOn\)\}/, 'the fee table is built from it');
-  assert.match(page, /pricingLine=\{pricing\.line\}/);
   assert.match(page, /landingFaq\(/, 'the FAQ JSON-LD is built from the same schedule');
 
   const landing = read('components/landing/jade/JadeLanding.tsx');
-  assert.match(landing, /pricingLine/, 'the pricing line is on the page');
+  assert.match(landing, /<RoutesLift fees=\{p\.fees\}/, 'Routes gets the schedule');
+  const routes = read('components/landing/jade/RoutesLift.tsx');
+  for (const kind of ['WALLET', 'CROSS_CHAIN']) assert.ok(routes.includes(`s[FEE_KIND.${kind}]`), `${kind}: the price on that floor is read from it`);
+  assert.match(routes, /bank: bankPrice\(s\)/, 'and the bank price too');
   for (const f of readdirSync('components/landing/jade')) {
     const text = read(`components/landing/jade/${f}`);
     assert.doesNotMatch(text, /lockedCopy\.fee/, `${f}: no flat rate from the claims register`);
@@ -85,10 +86,11 @@ test('the landing renders its pricing from the schedule app/page.tsx reads', () 
 
 test("the FAQ's cost answer is the pricing line", async () => {
   const { landingFaq } = await import('../content/landing-faq.ts');
+  const { named } = await import('../content/brand.ts');
   const faq = landingFaq(LAUNCH_SCHEDULE);
   const cost = faq.find((item) => /cost/i.test(item.q));
   assert.ok(cost, 'there is a cost question');
-  assert.ok(cost.a.includes(LINE), cost.a);
+  assert.ok(cost.a.includes(named(LINE)), cost.a);
 });
 
 test('the claims register and the numbers page carry the schedule, with a source and a date', async () => {
@@ -110,7 +112,7 @@ test('the claims register and the numbers page carry the schedule, with a source
 test('the fee breakdown renders the three lines from the quote', async () => {
   const { default: FeeBreakdown } = await import('../components/fees/FeeBreakdown.tsx');
   const out = text(renderToStaticMarkup(createElement(FeeBreakdown, { quote })));
-  assert.match(out, /Splash fee Bank payout · 1,000 to under 10,000 USDC · 0\.20% 2\.00 USDC/);
+  assert.match(out, /Splashz fee Bank payout · 1,000 to under 10,000 USDC · 0\.20% 2\.00 USDC/);
   assert.match(out, /Payout-partner fee Our Philippines payout partner, live quote\. Taken from the payout, not debited\. 2\.00 USDC/);
   assert.match(out, /Total debited 1,002\.00 USDC/);
 });
@@ -130,7 +132,7 @@ test('the receipt shows the breakdown it was charged', async () => {
     }),
   );
   const out = text(html);
-  assert.match(out, /Splash fee Bank payout · 1,000 to under 10,000 USDC · 0\.20% 2\.00 USDC/);
+  assert.match(out, /Splashz fee Bank payout · 1,000 to under 10,000 USDC · 0\.20% 2\.00 USDC/);
   assert.match(out, /Payout-partner fee Our Philippines payout partner, live quote\. Taken from the payout, not debited\. 2\.00 USDC/);
   assert.match(out, /Total debited 1,002\.00 USDC/);
   assert.doesNotMatch(out, /incl\./, 'the fee is no longer inside the amount');
@@ -159,7 +161,7 @@ test('the calculator renders the breakdown from the schedule it is given', async
   const { default: FeeCalculator } = await import('../components/landing/FeeCalculator.tsx');
   const out = text(renderToStaticMarkup(createElement(FeeCalculator, { schedule: scheduleToWire(LAUNCH_SCHEDULE) })));
   // The default amount, US$1,000, is a bank payout in the 1,000 to 10,000 band.
-  assert.match(out, /Splash fee Bank payout · 1,000 to under 10,000 USDC · 0\.20% 2\.00 USDC/);
+  assert.match(out, /Splashz fee Bank payout · 1,000 to under 10,000 USDC · 0\.20% 2\.00 USDC/);
   assert.match(out, /Payout-partner fee/);
   assert.match(out, /Total debited 1,002\.00 USDC/);
 
@@ -170,7 +172,7 @@ test('the calculator renders the breakdown from the schedule it is given', async
 
 test('the transfer review shows the fee and sends the fee it showed', () => {
   const step = read('components/transfer/StepReview.tsx');
-  assert.match(step, /Splash fee/);
+  assert.match(step, /Splashz fee/);
   assert.match(step, /kindLabel\(quote\.kind\)/, 'the fee is shown with its kind');
   assert.match(step, /maxFeeToSend\(/, 'the fee shown is what goes back as max_fee');
   assert.doesNotMatch(step, /All-in fee/);

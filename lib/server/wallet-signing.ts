@@ -336,11 +336,11 @@ export function assertPurposeShape(purpose: SigningPurpose, d: WalletTxDescripti
         if (BigInt(w.amountMinor) !== BigInt(o.amountMinor) + BigInt(p.maxFeeMinor)) bad(`payment ${i + 1}: the withdrawal is not the amount plus the maximum fee`);
         if (BigInt(p.settleByMs) > BigInt(o.expiresAtMs)) bad(`payment ${i + 1}: the quote outlives the intent`);
         // A bank payout, another chain and an exchange (whose Travel Rule message is sent per payment) are paid one at a time, never here.
-        if (o.kind === 4 || o.kind === 3 || o.kind === 2) bad(`payment ${i + 1}: only a Splash business or a wallet is paid in a batch`);
+        if (o.kind === 4 || o.kind === 3 || o.kind === 2) bad(`payment ${i + 1}: only a Splashz business or a wallet is paid in a batch`);
         if (o.kind !== row.kind) bad(`payment ${i + 1} is not the kind of payment the row names`);
         if (o.recipient !== normalizeSuiAddress(row.recipient)) bad(`payment ${i + 1} does not pay the recipient the row names`);
         if (BigInt(o.amountMinor) !== row.amountMinor) bad(`payment ${i + 1} is not the amount the row names`);
-        if (BigInt(p.maxFeeMinor) !== row.maxFeeMinor) bad(`payment ${i + 1} allows another Splash fee from the one the row names`);
+        if (BigInt(p.maxFeeMinor) !== row.maxFeeMinor) bad(`payment ${i + 1} allows another Splashz fee from the one the row names`);
       });
       return;
     }
@@ -364,8 +364,10 @@ export function assertPurposeShape(purpose: SigningPurpose, d: WalletTxDescripti
       return;
     }
     case 'near_bsc_payout': {
-      // BSC build spec section 5 (decision A): a new WALLET payment (kind 1)
-      // from the wallet to the NEAR Intents quote's own Sui deposit address,
+      // BSC build spec section 5 (decision A): a new payment from the wallet to
+      // the NEAR Intents quote's own Sui deposit address, declared EXCHANGE
+      // (kind 2, the price outside Sui), or WALLET (kind 1) when it was prepared
+      // before that price existed. bscPayoutBeforeSign holds it to the payout's own,
       // of exactly the amount the route was quoted. No bank payout, and no
       // other recipient or amount.
       if (shape !== 'withdraw,open_intent,pay_intent,anchor_receipt,delete_intent') bad(shape);
@@ -374,7 +376,7 @@ export function assertPurposeShape(purpose: SigningPurpose, d: WalletTxDescripti
       const p = d.actions[2] as Extract<WalletAction, { type: 'pay_intent' }>;
       if (BigInt(w.amountMinor) !== BigInt(o.amountMinor) + BigInt(p.maxFeeMinor)) bad('the withdrawal is not the amount plus the maximum fee');
       if (BigInt(p.settleByMs) > BigInt(o.expiresAtMs)) bad('the quote outlives the intent');
-      if (o.kind !== 1) bad('a payout on BNB Chain is paid as a wallet payment');
+      if (o.kind !== 1 && o.kind !== 2) bad('a payout on BNB Chain pays a plain address on Sui');
       if (!context.recipient || o.recipient !== normalizeSuiAddress(context.recipient)) bad("it does not pay the route's deposit address for this payout");
       if (context.amountMinor === undefined || BigInt(o.amountMinor) !== context.amountMinor) bad('the amount is not the one the route was quoted');
       return;
@@ -421,12 +423,12 @@ export function assertPurposeShape(purpose: SigningPurpose, d: WalletTxDescripti
       if (bound.allowance !== normalizeSuiAddress(stored.allowanceId)) bad('it does not draw on this person’s rule');
       if (o.recipient !== normalizeSuiAddress(stored.recipient)) bad('it does not pay the recipient that was approved');
       if (BigInt(o.amountMinor) !== stored.amountMinor) bad('it is not the amount that was approved');
-      if (BigInt(p.maxFeeMinor) !== stored.maxFeeMinor) bad('it allows another Splash fee from the one shown');
+      if (BigInt(p.maxFeeMinor) !== stored.maxFeeMinor) bad('it allows another Splashz fee from the one shown');
       if (BigInt(bound.withdrawalMinor) !== BigInt(o.amountMinor) + BigInt(p.maxFeeMinor)) bad('it draws more or less than the amount and the fee bound');
       if (BigInt(p.settleByMs) > BigInt(o.expiresAtMs)) bad('the quote outlives the intent');
       // A rule pays a recipient tagged a wallet (A1 §2.3), or an exchange account when an owner allowed this person to (kind 2, named by
       // the server, never by the bytes). A bank payout and another chain are the owners' whatever the switch says.
-      if (o.kind !== (stored.kind ?? 1) || o.beneficiaryRef !== '') bad('a rule pays a wallet or a Splash business, or an exchange account an owner allowed, never a bank or another chain');
+      if (o.kind !== (stored.kind ?? 1) || o.beneficiaryRef !== '') bad('a rule pays a wallet or a Splashz business, or an exchange account an owner allowed, never a bank or another chain');
       return;
     }
     case 'spend_approval': {
@@ -1020,7 +1022,7 @@ async function submitWhenReady(deps: SigningDeps, request: StoredRequest, now: D
         orgId: request.orgId,
         id: request.id,
         from: ['submitting'],
-        error: 'sent to the network, which has not confirmed it yet; Splash checks the digest until it does',
+        error: 'sent to the network, which has not confirmed it yet; Splashz checks the digest until it does',
         now,
       });
       return;
@@ -1133,7 +1135,7 @@ export async function reconcileSigningRequestsForStaff(deps: {
         orgId: request.orgId,
         id: request.id,
         from: ['submitting'],
-        error: 'the submission did not finish; Splash checks the digest until the network answers',
+        error: 'the submission did not finish; Splashz checks the digest until the network answers',
         now,
       });
     }
