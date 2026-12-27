@@ -3,6 +3,7 @@ import {
   bigint,
   bigserial,
   boolean,
+  customType,
   date,
   index,
   integer,
@@ -109,6 +110,8 @@ export const organizations = pgTable('organizations', {
    *  lib/server/business-account-opening.ts); set once, never replaced. Whether
    *  Splash has marked it verified is read from the chain (is_verified), not here. */
   suiBusinessAccountId: text('sui_business_account_id'),
+  /** Money in and money out only with wallets the business saved and proved (0106). On for every business; no route turns it off. */
+  savedWalletsOnly: boolean('saved_wallets_only').notNull().default(true),
   /**
    * The business's choice (owners only; migration 0084): may a person's name go to an exchange in the details of a payment they
    * sent? On by default. Off: the exchange is told "Sent by COMPANY NAME" and no name or title. Changes only what the exchange is told
@@ -267,8 +270,9 @@ export const memberships = pgTable('memberships', {
 export const passkeyCredentials = pgTable('passkey_credentials', {
   id: text('id').primaryKey(),
   userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
-  /** WebAuthn credential id, base64url. Returned on every assertion, so it is
-   *  how an incoming signature is matched to a stored key. */
+  /** What enrolment sends to name the passkey: its Sui address, one to one with
+   *  its key. NOT the browser's own passkey id, so never pass it to WebAuthn's
+   *  allowCredentials: the browser would find no passkey (lib/auth/ask-passkey.ts). */
   credentialId: text('credential_id').notNull(),
   /** 33-byte compressed secp256r1 point, base64. Captured at creation because
    *  the authenticator will never send it again. */
@@ -290,6 +294,10 @@ export const passkeyCredentials = pgTable('passkey_credentials', {
    *  removing the row would orphan that evidence. */
   revokedAt: timestamp('revoked_at', { withTimezone: true }),
   lastUsedAt: timestamp('last_used_at', { withTimezone: true }),
+  /** 'synced' (kept in their Google, Apple or password manager account) or 'this_device', as the device last said
+   *  (lib/auth/passkey-backup.ts). Null until asked. It words a reminder and gates nothing. */
+  backup: text('backup').$type<'synced' | 'this_device'>(),
+  backupSeenAt: timestamp('backup_seen_at', { withTimezone: true }),
   ...timestamps,
 }, (table) => [
   uniqueIndex('passkey_credentials_credential_unique').on(table.credentialId),
@@ -328,6 +336,9 @@ export const walletIdentities = pgTable('wallet_identities', {
    *  both a Mysten best practice and an IACR 2026/227 mitigation. */
   oauthAud: text('oauth_aud').notNull(),
   emailAtLogin: text('email_at_login'),
+  /** When the person connected this account themselves, signed in (lib/auth/linked-sign-in.ts). Null for one that opened
+   *  the account by its email address. Only a connected one may carry a different email. */
+  linkedAt: timestamp('linked_at', { withTimezone: true }),
   ...timestamps,
 }, (table) => [
   uniqueIndex('wallet_identities_sui_address_unique').on(table.suiAddress),
@@ -799,7 +810,7 @@ export const approverChannels = pgTable('approver_channels', {
 export const stepUpCodes = pgTable('step_up_codes', {
   id: text('id').primaryKey(),
   orgId: text('org_id').notNull().references(() => organizations.id),
-  /** 'WHATSAPP_PASSKEY' | 'CLICK' — the workspace's approval style at the time. */
+  /** 'WHATSAPP_PASSKEY' | 'CLICK' — the workspace's approval style at the time — or 'PASSKEY', a saved wallet's (0106). */
   method: text('method').notNull(),
   /** Who approves: the person the code was sent to (WHATSAPP_PASSKEY), or the
    *  person who clicked (CLICK). */
@@ -1912,6 +1923,16 @@ export const fundingSources = pgTable('funding_sources', {
   firstUseResult: text('first_use_result'),
   firstUseDetail: text('first_use_detail'),
   createdBy: text('created_by').notNull(),
+  /** A proven wallet that may also receive money (0106): from `withdrawFrom`, 24 hours after the owners approved it. */
+  canWithdraw: boolean('can_withdraw').notNull().default(false),
+  withdrawFrom: timestamp('withdraw_from', { withTimezone: true }),
+  /** The owner who asked for money out, and the one who approved it (the same person only where there is one owner). */
+  withdrawRequestedBy: text('withdraw_requested_by'),
+  withdrawRequestedAt: timestamp('withdraw_requested_at', { withTimezone: true }),
+  approvedBy: text('approved_by'),
+  approvedAt: timestamp('approved_at', { withTimezone: true }),
+  /** The kind of signature that proved it: key | multisig | zklogin | passkey | personal_sign | ed25519 */
+  proofKind: text('proof_kind'),
   ...timestamps,
 }, (table) => [
   // One live row per source: a revoked one may be added again (0039).
@@ -2049,7 +2070,7 @@ export const walletDeposits = pgTable('wallet_deposits', {
   sender: text('sender'),
   originChain: text('origin_chain'),
   originAddress: text('origin_address'),
-  /** held | cleared | blocked */
+  /** held | cleared | blocked | returned */
   status: text('status').notNull(),
   holdReasons: jsonb('hold_reasons').notNull().default(sql`'[]'::jsonb`),
   screening: jsonb('screening').notNull(),
@@ -2057,6 +2078,9 @@ export const walletDeposits = pgTable('wallet_deposits', {
   arrivedAt: timestamp('arrived_at', { withTimezone: true }),
   /** arrival: what the transaction delivered (or a CCTP mint, up to what Circle minted). remainder: the rest of a mixed CCTP transaction, the sender's (0039). */
   part: text('part').notNull().default('arrival'),
+  /** Status returned (0106): the owners' transaction that sent it back, and when. */
+  returnedDigest: text('returned_digest'),
+  returnedAt: timestamp('returned_at', { withTimezone: true }),
   ...timestamps,
 }, (table) => [
   uniqueIndex('wallet_deposits_arrival_part_unique').on(table.suiDigest, table.walletAddress, table.coinType, table.part),
@@ -2087,16 +2111,36 @@ export const fundingSourceEvents = pgTable('funding_source_events', {
   id: text('id').primaryKey(),
   seq: bigserial('seq', { mode: 'number' }).notNull(),
   orgId: text('org_id').notNull().references(() => organizations.id),
-  sourceId: text('source_id').notNull().references(() => fundingSources.id),
+  /** Null only for a change of the business's saved_wallets_only setting (0106). */
+  sourceId: text('source_id').references(() => fundingSources.id),
   /** A user id, or `system` for a first-use check run on a deposit. */
   actorUserId: text('actor_user_id').notNull(),
-  /** added | verified | revoked | first_use_passed | first_use_failed */
+  /** added | verified | revoked | first_use_passed | first_use_failed | withdraw_requested | withdraw_approved | withdraw_cancelled | saved_wallets_only_on | saved_wallets_only_off */
   action: text('action').notNull(),
   evidenceSha256: text('evidence_sha256'),
   detail: jsonb('detail').notNull().default({}),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [
   index('funding_source_events_org_idx').on(table.orgId, table.createdAt),
+]);
+
+/**
+ * Money out to the business's own saved wallet (0106, lib/server/own-wallet-withdrawals.ts).
+ * How it stands is its signing request's (dedupe key `own:<id>`), never copied here.
+ */
+export const ownWalletWithdrawals = pgTable('own_wallet_withdrawals', {
+  id: text('id').primaryKey(),
+  orgId: text('org_id').notNull().references(() => organizations.id),
+  clientKey: text('client_key').notNull(),
+  sourceId: text('source_id').notNull().references(() => fundingSources.id),
+  destination: text('destination').notNull(),
+  amountMinor: bigint('amount_minor', { mode: 'bigint' }).notNull(),
+  createdBy: text('created_by').notNull(),
+  ...timestamps,
+}, (table) => [
+  uniqueIndex('own_wallet_withdrawals_client_key_unique').on(table.orgId, table.clientKey),
+  index('own_wallet_withdrawals_org_idx').on(table.orgId, table.createdAt),
+  index('own_wallet_withdrawals_source_idx').on(table.orgId, table.sourceId),
 ]);
 
 /** Each funding-partner webhook, once. */
@@ -3347,6 +3391,7 @@ export const bscPayouts = pgTable('bsc_payouts', {
   refundDigest: text('refund_digest'),
   refundedMinor: bigint('refunded_minor', { mode: 'bigint' }),
   refundedAt: timestamp('refunded_at', { withTimezone: true }),
+  /** The last alert to ops. What each one said is an `alerted` event. */
   alertedAt: timestamp('alerted_at', { withTimezone: true }),
   /** lib/compliance/travel-rule.ts travelRuleSnapshot, written when the payout is prepared. */
   travelRule: jsonb('travel_rule').notNull(),
@@ -3374,3 +3419,129 @@ export const bscPayoutEvents = pgTable('bsc_payout_events', {
   detail: jsonb('detail'),
   at: timestamp('at', { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [index('bsc_payout_events_payout_idx').on(table.orgId, table.payoutId, table.at)]);
+
+/** Raw bytes (migration 0105): a sealed document. */
+const bytea = customType<{ data: Buffer; driverData: Buffer }>({
+  dataType: () => 'bytea',
+  fromDriver: (value) => Buffer.from(value),
+});
+
+/**
+ * Splashz's own company check (migration 0105, lib/server/company-check.ts).
+ * One per business. The people (names, birth dates, ID numbers) are one sealed
+ * blob; nothing about them is stored in the clear.
+ */
+export const companyChecks = pgTable('company_checks', {
+  id: text('id').primaryKey(),
+  orgId: text('org_id').notNull().references(() => organizations.id),
+  /** draft | submitted | more_needed | approved | rejected */
+  status: text('status').notNull().default('draft'),
+  legalName: text('legal_name').notNull().default(''),
+  registrationNumber: text('registration_number').notNull().default(''),
+  country: text('country').notNull().default(''),
+  /** Where a company from a country at war is run from (migration 0109). Empty for every other company. */
+  runFrom: text('run_from').notNull().default(''),
+  addressLine: text('address_line').notNull().default(''),
+  city: text('city').notNull().default(''),
+  postcode: text('postcode').notNull().default(''),
+  businessActivity: text('business_activity').notNull().default(''),
+  website: text('website').notNull().default(''),
+  volumeBand: text('volume_band').notNull().default(''),
+  sourceOfFunds: text('source_of_funds').notNull().default(''),
+  peopleSealed: text('people_sealed'),
+  declarations: jsonb('declarations').notNull().default({}),
+  submittedByUserId: text('submitted_by_user_id'),
+  submittedByEmail: text('submitted_by_email'),
+  submittedAt: timestamp('submitted_at', { withTimezone: true }),
+  decidedBy: text('decided_by'),
+  decidedAt: timestamp('decided_at', { withTimezone: true }),
+  decisionNote: text('decision_note'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  uniqueIndex('company_checks_org_unique').on(table.orgId),
+  index('company_checks_status_idx').on(table.status, table.submittedAt),
+]);
+
+export const companyCheckDocuments = pgTable('company_check_documents', {
+  id: text('id').primaryKey(),
+  checkId: text('check_id').notNull().references(() => companyChecks.id, { onDelete: 'cascade' }),
+  orgId: text('org_id').notNull().references(() => organizations.id),
+  /** registration | id | address | ownership */
+  kind: text('kind').notNull(),
+  personId: text('person_id'),
+  fileName: text('file_name').notNull(),
+  mediaType: text('media_type').notNull(),
+  sizeBytes: integer('size_bytes').notNull(),
+  sha256: text('sha256').notNull(),
+  sealed: bytea('sealed').notNull(),
+  uploadedBy: text('uploaded_by').notNull(),
+  uploadedAt: timestamp('uploaded_at', { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  index('company_check_documents_check_idx').on(table.checkId),
+]);
+
+/** Who sent, opened, decided, paused: added to, never changed. */
+export const companyCheckEvents = pgTable('company_check_events', {
+  id: text('id').primaryKey(),
+  seq: bigserial('seq', { mode: 'number' }).notNull(),
+  orgId: text('org_id').notNull().references(() => organizations.id),
+  checkId: text('check_id'),
+  actor: text('actor').notNull(),
+  action: text('action').notNull(),
+  detail: jsonb('detail').notNull().default({}),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+}, (table) => [
+  index('company_check_events_org_idx').on(table.orgId, table.seq),
+]);
+
+/** What a person's profile says, and each change they asked for (lib/server/customer-profile.ts). */
+export const customerProfiles = pgTable('customer_profiles', {
+  email: text('email').primaryKey(),
+  profile: jsonb('profile').notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const customerProfileRequests = pgTable('customer_profile_requests', {
+  id: text('id').primaryKey(),
+  email: text('email').notNull(),
+  /** PENDING | APPROVED | REJECTED | CANCELLED */
+  state: text('state').notNull(),
+  request: jsonb('request').notNull(),
+  submittedAt: timestamp('submitted_at', { withTimezone: true }).notNull(),
+}, (table) => [
+  uniqueIndex('customer_profile_requests_one_pending').on(table.email).where(sql`"state" = 'PENDING'`),
+  index('customer_profile_requests_submitted_idx').on(table.submittedAt),
+]);
+
+/** When each business wallet's signatures were last matched with what its owners approved here (lib/server/wallet-watch.ts). */
+export const walletWatch = pgTable('wallet_watch', {
+  orgId: text('org_id').primaryKey().references(() => organizations.id),
+  wallet: text('wallet').notNull(),
+  lookedAt: timestamp('looked_at', { withTimezone: true }).notNull(),
+});
+
+/** A transaction a business wallet signed that Splashz has no record of. */
+export const walletUnknownSends = pgTable('wallet_unknown_sends', {
+  orgId: text('org_id').notNull().references(() => organizations.id),
+  digest: text('digest').notNull(),
+  wallet: text('wallet').notNull(),
+  sentAt: timestamp('sent_at', { withTimezone: true }),
+  foundAt: timestamp('found_at', { withTimezone: true }).notNull(),
+  toldAt: timestamp('told_at', { withTimezone: true }),
+}, (table) => [
+  primaryKey({ columns: [table.orgId, table.digest] }),
+  index('wallet_unknown_sends_org_found_idx').on(table.orgId, table.foundAt),
+]);
+
+/** A business's names on Splashz: the current one, and any it had before. Never another business's (lib/server/business-names.ts). */
+export const businessNames = pgTable('business_names', {
+  name: text('name').primaryKey(),
+  orgId: text('org_id').notNull().references(() => organizations.id),
+  current: boolean('current').notNull().default(true),
+  chosenBy: text('chosen_by').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+}, (table) => [
+  uniqueIndex('business_names_one_current').on(table.orgId).where(sql`"current"`),
+  index('business_names_org_idx').on(table.orgId),
+]);
