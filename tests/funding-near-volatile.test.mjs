@@ -11,7 +11,11 @@ import test from 'node:test';
 
 import { OneClickError, buildOneClickQuoteRequest, parseOneClickQuote, priceExposureRefusal } from '../lib/funding/near-intents.ts';
 import { ONE_CLICK_ASSETS, ONE_CLICK_ORIGINS, PRICE_EXPOSED_LIMITS, isPriceExposed, originContract } from '../lib/funding/near-origins.ts';
+import { EVM_BURN_CHAINS } from '../lib/funding/cctp-evm-burn.ts';
+import { FUNDING_CHAINS } from '../lib/payments/cctp.ts';
+import { TRY_CIRCLE_CHAINS, TRY_MORE_COINS, TRY_MOVING_COINS, TRY_MOVING_MAX_MINOR, TRY_NETWORKS, tryNetworkGroups, tryPayment } from '../lib/landing/try-it.ts';
 import { originReaderFromEnv } from '../lib/server/funding-near-origin.ts';
+import { LAUNCH_SCHEDULE } from '../lib/fees/schedule.ts';
 
 const WALLET = `0x${'a'.repeat(64)}`;
 const NOW = new Date('2026-12-20T10:00:00.000Z');
@@ -34,6 +38,8 @@ test('the price-exposed coins are the route\'s own ids, kinds and decimals', () 
     ['HOOD_WETH', 'volatile', 'nep141:hood-0x0bd7d308f8e1639fab988df18a8011f41eacad73.omft.near'],
     ['BSC_BNB', 'volatile', 'nep141:bnb.omdep.near'],
     ['ETH_ETH', 'volatile', 'nep141:eth.omft.near'],
+    ['BASE_ETH', 'volatile', 'nep141:base.omft.near'],
+    ['BASE_WETH', 'volatile', 'nep141:base-0x4200000000000000000000000000000000000006.omft.near'],
   ]);
   // Memecoins are not taken: none on the list, and none by name.
   assert.equal(ONE_CLICK_ORIGINS.some((o) => o.kind === 'meme'), false);
@@ -123,4 +129,35 @@ test('native ETH: the payer is the signer of a final transaction straight to the
   // Robinhood Chain's ETH is read from Robinhood Chain's own node, never Arbitrum's.
   const hood = node({ receipt, tx });
   assert.equal((await originReaderFromEnv({}, hood.fetcher)({ origin: 'HOOD_ETH', depositAddress: DEPOSIT, txIds: [TX] })).state, 'confirmed');
+});
+
+test('the landing offers four of the coins whose price moves, on the networks they are taken on, never a rate, never above their limit', () => {
+  assert.deepEqual(TRY_MOVING_COINS.map((c) => [c.id, c.networks]), [['SOL', ['Solana']], ['ETH', ['Arbitrum', 'Robinhood Chain']], ['TRX', ['Tron']], ['ARB', ['Arbitrum']]]);
+  assert.equal(TRY_MOVING_MAX_MINOR, PRICE_EXPOSED_LIMITS.volatile.maxOutMinor);
+  const pay = (amountMinor, typed = false) => tryPayment({ coin: 'SOL', from: 'any', network: 'Solana', amountMinor, to: 'biz', typed }, { schedule: LAUNCH_SCHEDULE, feesOn: false, thresholdMinor: 10n ** 10n });
+  const at = pay(TRY_MOVING_MAX_MINOR);
+  assert.equal(at.converts, true);
+  assert.match(at.route, /SOL from your own wallet on Solana becomes USDC through NEAR Intents, at a live rate you see before you send/);
+  for (const typed of [true, false]) assert.equal(pay(TRY_MOVING_MAX_MINOR + 1n, typed).fee, 'Up to 5,000 USDC at a time');
+  assert.equal(pay(TRY_MOVING_MAX_MINOR * 5n, true).fee, 'Up to 5,000 USDC at a time');
+});
+
+test('the landing offers no other such coin, and USDC on Ethereum and Base on its own Circle line', () => {
+  for (const exposed of ['BTC', 'WETH', 'GMX', 'SWEAT', 'PONS', 'CASHCAT', 'USDe']) {
+    assert.equal(TRY_MORE_COINS.some((c) => c.id === exposed), false, exposed);
+    assert.equal(exposed in TRY_NETWORKS, false, exposed);
+  }
+  // Every Circle chain on the landing is one the Add funds lane builds a burn for.
+  for (const c of TRY_CIRCLE_CHAINS) {
+    assert.ok(EVM_BURN_CHAINS[c.chain], c.chain);
+    assert.ok(FUNDING_CHAINS[c.chain], c.chain);
+  }
+  assert.deepEqual(tryNetworkGroups('USDC').map((g) => [g.route, g.networks]), [['sui', ['Sui']], ['near', ['Solana', 'Arbitrum']], ['circle', ['Ethereum', 'Base']]]);
+  assert.deepEqual(tryNetworkGroups('USDT').map((g) => g.route), ['near']);
+  const schedule = LAUNCH_SCHEDULE;
+  const r = tryPayment({ coin: 'USDC', from: 'any', network: 'Base', amountMinor: 1_000_000_000n, to: 'biz' }, { schedule, feesOn: false, thresholdMinor: 10n ** 12n });
+  assert.equal(r.converts, false, 'USDC moved by Circle stays USDC');
+  assert.match(r.route, /USDC from your own wallet on Base moves to Sui by Circle's CCTP/);
+  const n = tryPayment({ coin: 'USDC', from: 'any', network: 'Arbitrum', amountMinor: 1_000_000_000n, to: 'biz' }, { schedule, feesOn: false, thresholdMinor: 10n ** 12n });
+  assert.match(n.route, /becomes USDC through NEAR Intents/);
 });

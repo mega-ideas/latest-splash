@@ -6,26 +6,15 @@ import { Check, Clock3 } from 'lucide-react';
 import { call, errorText } from '@/components/transfer/api';
 import { Field, PrimaryButton, QuietButton, TextInput } from '@/components/transfer/ui';
 import { formatUsdc } from '@/lib/fees/copy';
+import { EVM_TX_HASH as TX_HASH, NO_WALLET_WORDS, browserWallet, shortAddress as short, walletErrorWords as walletError, type Eip1193 } from '@/lib/funding/evm-wallet';
 import { Address, Note } from './parts';
 
 type EvmCall = { to: string; data: string; value: string };
 export type CctpBurnPlan = { chain: string; chainId: number; chainIdHex: string; amountMinor: string; approve: EvmCall; burn: EvmCall };
 type Stage = 'awaiting_burn' | 'attesting' | 'ready_to_mint' | 'checking' | 'arrived' | 'mismatch';
 type Status = { stage?: Stage; reason?: string; mintsMinor?: string; txHash?: string | null };
-type Eip1193 = { request(args: { method: string; params?: unknown[] }): Promise<unknown> };
 
-const TX_HASH = /^0x[0-9a-fA-F]{64}$/;
 const sleep = (ms: number) => new Promise((r) => window.setTimeout(r, ms));
-const short = (v: string) => `${v.slice(0, 6)}…${v.slice(-4)}`;
-
-/** What the wallet said, in words a person can act on. Never the raw error. */
-function walletError(error: unknown): string {
-  const code = (error as { code?: number } | null)?.code;
-  if (code === 4001) return 'You declined it in your wallet. Nothing was sent.';
-  if (code === 4902) return 'Your wallet does not have this network yet. Add it in your wallet, then try again.';
-  if (code === -32002) return 'Your wallet is already waiting for you. Open it to continue.';
-  return 'Your wallet did not complete that. Nothing was sent; try again.';
-}
 
 /** Wait for a transaction to be included, and say whether it succeeded. */
 async function included(eth: Eip1193, hash: string): Promise<boolean> {
@@ -115,13 +104,13 @@ export default function CctpTopUp({ intentId, destination, chainLabel, wait, bur
   }
 
   async function run() {
-    const eth = (window as unknown as { ethereum?: Eip1193 }).ethereum;
+    const eth = browserWallet();
     if (!eth) {
-      setError('No wallet was found in this browser. Open this page in a browser with your wallet (MetaMask, Rabby, Coinbase Wallet), or in your wallet’s own browser.');
+      setError(NO_WALLET_WORDS);
       return;
     }
     if (!namesWallet) {
-      setError('This transfer does not name your Splash Wallet, so it was not sent. Start a new top-up.');
+      setError('This transfer does not name your Splashz Wallet, so it was not sent. Start a new top-up.');
       return;
     }
     setError(null);
@@ -162,17 +151,17 @@ export default function CctpTopUp({ intentId, destination, chainLabel, wait, bur
   const rows: Array<{ label: string; detail: string; state: 'done' | 'now' | 'next' }> = [
     { label: 'Connect your wallet', detail: account ? `${short(account)} · ${chainLabel}` : `On ${chainLabel}`, state: account || stage !== 'awaiting_burn' ? 'done' : step === 'connecting' ? 'now' : 'next' },
     { label: `Allow exactly ${amount}`, detail: 'Circle’s contract may take this amount and no more.', state: allowed || stage !== 'awaiting_burn' ? 'done' : step === 'approving' ? 'now' : 'next' },
-    { label: 'Send it to your Splash Wallet', detail: `Leaves ${chainLabel}. You pay ${chainLabel}’s network fee.`, state: stage !== 'awaiting_burn' ? 'done' : step === 'burning' || step === 'reporting' ? 'now' : 'next' },
+    { label: 'Send it to your Splashz Wallet', detail: `Leaves ${chainLabel}. You pay ${chainLabel}’s network fee.`, state: stage !== 'awaiting_burn' ? 'done' : step === 'burning' || step === 'reporting' ? 'now' : 'next' },
     { label: 'Circle confirms', detail: wait ? `${wait.charAt(0).toUpperCase()}${wait.slice(1)} from ${chainLabel}. You can close this page.` : 'You can close this page.', state: stage === 'attesting' ? 'now' : stage === 'ready_to_mint' || stage === 'checking' || stage === 'arrived' ? 'done' : 'next' },
-    { label: 'Arrives in your Splash Wallet', detail: 'Splash sends this step and pays its fee.', state: stage === 'ready_to_mint' ? 'now' : stage === 'checking' || stage === 'arrived' ? 'done' : 'next' },
+    { label: 'Arrives in your Splashz Wallet', detail: 'Splashz sends this step and pays its fee.', state: stage === 'ready_to_mint' ? 'now' : stage === 'checking' || stage === 'arrived' ? 'done' : 'next' },
     { label: 'Checked', detail: 'We check the wallet that sent it. You can spend it as soon as this clears.', state: stage === 'checking' ? 'now' : stage === 'arrived' ? 'done' : 'next' },
   ];
 
   return (
     <div className="space-y-3 rounded-xl border border-[#326273]/15 bg-white p-4" aria-live="polite">
-      <p className="text-sm font-bold text-[#0c3e48]">{stage === 'arrived' ? 'It is in your Splash Wallet' : stage === 'checking' ? 'Arrived, being checked' : `Sending ${amount} from ${chainLabel}`}</p>
+      <p className="text-sm font-bold text-[#0c3e48]">{stage === 'arrived' ? 'It is in your Splashz Wallet' : stage === 'checking' ? 'Arrived, being checked' : `Sending ${amount} from ${chainLabel}`}</p>
       <div className="text-[13px] text-[#1F4452]">
-        <p>It can only arrive at your Splash Wallet. Check this address when your wallet asks:</p>
+        <p>It can only arrive at your Splashz Wallet. Check this address when your wallet asks:</p>
         <div className="mt-1"><Address value={destination} /></div>
       </div>
       <ol className="divide-y divide-[#326273]/10">

@@ -1,0 +1,60 @@
+[
+  {
+    "assetId": "nep141:base.omft.near",
+    "decimals": 18,
+    "blockchain": "base",
+    "symbol": "ETH",
+    "price": 1572.19,
+    "priceUpdatedAt": "2026-12-26T12:37:30.955Z",
+    "coingeckoId": "ethereum"
+  },
+  {
+    "assetId": "nep141:base-0x4200000000000000000000000000000000000006.omft.near",
+    "decimals": 18,
+    "blockchain": "base",
+    "symbol": "WETH",
+    "price": 1572.19,
+    "priceUpdatedAt": "2026-12-26T12:37:30.955Z",
+    "contractAddress": "0x4200000000000000000000000000000000000006",
+    "coingeckoId": "ethereum"
+  },
+  {
+    "assetId": "nep141:base-0x833589fcd6edb6e08f4c7c32d4f71b54bda02913.omft.near",
+    "decimals": 6,
+    "blockchain": "base",
+    "symbol": "USDC",
+    "price": 0.999899,
+    "priceUpdatedAt": "2026-12-26T12:37:30.955Z",
+    "contractAddress": "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+    "coingeckoId": "usd-coin"
+  },
+  {
+    "assetId": "nep141:base-0xc2bc2a4cd04358281c7cf36a057fc15e5552b18b.omdep.near",
+    "decimals": 18,
+    "blockchain": "base",
+    "symbol": "SSC1_PIT",
+    "price": 0.10129067131695084,
+    "priceUpdatedAt": "2026-12-26T12:37:30.955Z",
+    "contractAddress": "0xc2bc2a4cd04358281c7cf36a057fc15e5552b18b",
+    "coingeckoId": "custom:ssc1-pit"
+  },
+  {
+    "assetId": "nep141:base-0x98d0baa52b2d063e780de12f615f963fe8537553.omft.near",
+    "decimals": 18,
+    "blockchain": "base",
+    "symbol": "KAITO",
+    "price": 0.112356,
+    "priceUpdatedAt": "2026-12-26T12:37:30.955Z",
+    "contractAddress": "0x98d0baa52b2d063e780de12f615f963fe8537553",
+    "coingeckoId": "kaito"
+  },
+  {
+    "assetId": "nep141:eth.omft.near",
+    "decimals": 18,
+    "blockchain": "eth",
+    "symbol": "ETH",
+    "price": 1572.19,
+    "priceUpdatedAt": "2026-12-26T12:37:30.955Z",
+    "coingeckoId": "ethereum"
+  }
+]

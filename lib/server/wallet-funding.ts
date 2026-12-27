@@ -83,6 +83,8 @@ import { suiHeldStable, takenSuiHeldStables, type SuiHeldStable } from '../fundi
 import type { OriginReader } from './funding-near-origin.ts';
 import { NEAR_ROUTE_ID, NearRouteUnavailable, confirmedLanes, nearFundingQuote, nearOrigins, usdcMinorForPeg, type NearRoute } from './funding-near.ts';
 import { sendOperatorAlert, type OperatorAlertSink } from './operator-alerts.ts';
+import { idrxOpen } from './funding-idrx.ts';
+import { myrcOpen } from './funding-myrc.ts';
 import { claimArrivals, receivingMoveQuote, type Receiving } from './funding-receiving.ts';
 import { isSwapRouteId, isUsdcSymbol, swapRoute, swapRouteEnabled, swapRouteLabel, SwapRouteUnavailable, SWAP_ROUTE_IDS } from '../funding/swap-routes.ts';
 import { partnerLabel, type PartnerId } from '../partners/signed-partners.ts';
@@ -175,11 +177,11 @@ export async function fundingDestination(deps: FundingDeps): Promise<{ ok: true;
   } catch {
     return refuse(502, 'wallet_unreadable', 'The business wallet could not be read from the chain, so nothing was made.');
   }
-  if (!wallet) return refuse(409, 'no_business_wallet', 'This business has no Splash wallet yet. Set one up first; funds only ever go to it.');
+  if (!wallet) return refuse(409, 'no_business_wallet', 'This business has no Splashz wallet yet. Set one up first; funds only ever go to it.');
   const address = normalizeSuiAddress(wallet);
   if (deps.splashAddresses.some((a) => normalizeSuiAddress(a) === address)) {
     // Cannot happen with a registered multisig; refused all the same (D3).
-    return refuse(500, 'destination_refused', 'Funds never go to an address Splash controls. Nothing was made.');
+    return refuse(500, 'destination_refused', 'Funds never go to an address Splashz controls. Nothing was made.');
   }
   return { ok: true, wallet: address };
 }
@@ -241,6 +243,10 @@ export async function fundingOptions(deps: FundingDeps) {
       swap: { routes: SWAP_ROUTE_IDS.filter((r) => swapRouteEnabled(r, deps.env)).map((r) => ({ id: r, label: swapRouteLabel(r) })) },
       near: { enabled: Boolean(deps.nearRoute), origins: deps.nearRoute ? nearOrigins(deps.env, await confirmedLanes(deps.nearRoute, deps.env)) : [] },
       receiving: { enabled: Boolean(deps.nearRoute && deps.receiving) },
+      // IDRX on Base: changed to USDC in the business's own wallet first (funding-idrx.ts), then sent in as USDC on Base.
+      idrx: { enabled: await idrxOpen(deps) },
+      // MYRC on Arbitrum: the same (funding-myrc.ts), then sent in as USDC on Arbitrum.
+      myrc: { enabled: await myrcOpen(deps) },
     },
     sources: sources.map(sourceView),
     heldMinor: held.toString(),
@@ -332,7 +338,7 @@ export async function quoteFunding(deps: FundingDeps, input: QuoteInput): Promis
           if (!type) return refuse(400, 'asset_not_accepted', `${held.symbol} is not accepted on this server.`);
           return { ok: true, quote: { channel: 'wallet', destination: dest.wallet, asset: held.asset, amountMinor: amount.minor.toString(), arrivesMinMinor: amount.minor.toString(), lines: [], expiresAt: null, sandbox: false, detail: { network: 'Sui', held: true, symbol: held.symbol, decimals: held.decimals, coinType: type } } };
         }
-        if (asset !== 'USDT' && asset !== 'USDSUI') return refuse(400, 'bad_asset', 'Send USDC, USDT, USDsui or a stablecoin Splash keeps on Sui.');
+        if (asset !== 'USDT' && asset !== 'USDSUI') return refuse(400, 'bad_asset', 'Send USDC, USDT, USDsui or a stablecoin Splashz keeps on Sui.');
         if (!deps.coinTypes[asset]) return refuse(400, 'asset_not_accepted', `${asset} is not accepted on this server.`);
         // The conversion's quote is shown first, and the peg guard decides.
         const conv = await quoteConversion({ asset: CONVERTIBLE[asset], amountInMinor: amount.minor, slippageBps: input.slippageBps, now }, deps.bookReader);
@@ -621,7 +627,7 @@ export async function createFundingIntent(deps: FundingDeps, input: IntentInput)
     const message = error instanceof Error ? error.message : 'the partner refused the order';
     await store.advanceIntent(deps.db, { orgId: deps.orgId, id: row.id, from: ['awaiting_funds'], to: 'failed', patch: { failure: message }, now });
     if (error instanceof FundingProviderUnavailable) return refuse(error.status, error.code, error.message);
-    return refuse(502, 'provider_error', 'The funding partner did not take the order. Nothing was charged by Splash.');
+    return refuse(502, 'provider_error', 'The funding partner did not take the order. Nothing was charged by Splashz.');
   }
 }
 
@@ -771,7 +777,7 @@ export function cctpMint(tx: FundingChainTx, network: 'mainnet' | 'testnet', wal
   const json = received[0].json ?? {};
   const domain = Number(json.source_domain ?? json.sourceDomain);
   const chain = Number.isInteger(domain) ? chainForDomain(domain) : null;
-  if (!chain) return { kind: 'unattributable', reason: 'a source domain Splash does not fund from' };
+  if (!chain) return { kind: 'unattributable', reason: 'a source domain Splashz does not fund from' };
   const body = bytesOf(json.message_body ?? json.messageBody);
   const burn = body ? decodeBurnMessageV2(body) : null;
   if (!burn) return { kind: 'unattributable', reason: 'the burn message could not be read' };
@@ -951,7 +957,7 @@ async function recordTransaction(
     arrivals.set(key, { asset, amount: (arrivals.get(key)?.amount ?? 0n) + BigInt(bc.amount) });
   }
   const positive = [...arrivals.entries()].filter(([, v]) => v.amount > 0n);
-  if (positive.length === 0) return refuse(409, 'nothing_arrived', 'That transaction delivered no stablecoin Splash takes to your wallet.');
+  if (positive.length === 0) return refuse(409, 'nothing_arrived', 'That transaction delivered no stablecoin Splashz takes to your wallet.');
 
   const mint = cctpMint(tx, deps.network, wallet);
   // The sender's own deposit: a plain transfer, or what is left of a mixed CCTP transaction.
@@ -1002,7 +1008,7 @@ async function recordTransaction(
     for (const [coinType, { asset, amount }] of positive) {
       parts.push(origin ? {
         part: 'arrival', coinType, asset, amount, channel: 'swap', originChain: origin.chain, originAddress: origin.address,
-        // One proven EVM wallet is the same wallet on every EVM chain: Arbitrum, Robinhood Chain, BNB Chain and Ethereum look it up as EVM.
+        // One proven EVM wallet is the same wallet on every EVM chain: Arbitrum, Robinhood Chain, BNB Chain, Ethereum and Base look it up as EVM.
         lookup: () => walletSourceFor(deps, isEvmOriginChain(origin.chain) ? 'EVM' : origin.chain as SourceChain, origin.address),
         originConfirmed: true,
         ...review,
@@ -1474,7 +1480,7 @@ export async function walletSourceChallenge(deps: FundingDeps, sourceId: string)
   if (source.status !== 'pending') return refuse(409, 'not_pending', source.status === 'verified' ? 'This wallet is already verified.' : 'This wallet can no longer be verified.');
   const chain = source.chain as SourceChain;
   if (!walletProofSupported(chain)) {
-    return refuse(501, 'proof_not_supported', 'Splash cannot check signatures from this kind of wallet yet.');
+    return refuse(501, 'proof_not_supported', 'Splashz cannot check signatures from this kind of wallet yet.');
   }
   const company = (await deps.companyName()) ?? 'this business';
   const now = deps.now();

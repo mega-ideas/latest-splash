@@ -37,6 +37,10 @@ export type FundingOptions = {
     near?: { enabled: boolean; origins: Array<{ id: string; chain: string; token: string; label: string; chainLabel: string }> };
     /** The business's own account at NEAR Intents with permanent addresses (off unless the server switches it on). */
     receiving?: { enabled: boolean };
+    /** IDRX on Base, changed to USDC in the business's own wallet, then sent in as USDC on Base. Absent on an older server. */
+    idrx?: { enabled: boolean };
+    /** MYRC on Arbitrum, changed the same way, then sent in as USDC on Arbitrum. Absent on an older server. */
+    myrc?: { enabled: boolean };
   };
   sources: FundingSource[];
   heldMinor: string;

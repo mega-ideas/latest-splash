@@ -1,0 +1,19 @@
+/*
+ * The steps of changing IDRX or MYRC to USDC (components/wallet/IdrxSwap.tsx),
+ * in the Jade colours the wallet page already sets. No new colours.
+ */
+
+/* Text: a step's name 15px, supporting 14px. */
+.jw-sub { color: var(--ink-body); font-size: 14px; line-height: 1.55; }
+.jw-h { color: var(--ink-outline); font-size: 15px; font-weight: 800; line-height: 1.35; }
+
+/* One step. */
+.jw-panel { border: 2px solid var(--mint-slab); border-radius: 16px; background: #fff; padding: 16px; color: var(--ink-text); }
+/* The price a person accepts: outlined, so it reads as the thing being agreed to. */
+.jw-quote { border: 2px solid var(--ink-outline); border-radius: 16px; background: #fff; padding: 16px; color: var(--ink-text); box-shadow: -4px 4px 0 var(--mint-slab); }
+
+/* A step's marker: done, now, later. Later is an outlined circle a reader can still see (3:1). */
+.jw-dot { display: flex; height: 28px; width: 28px; flex-shrink: 0; align-items: center; justify-content: center; border-radius: 9999px; margin-top: 1px; }
+.jw-dot-done { background: var(--mint-jade-text); color: #fff; }
+.jw-dot-now { background: var(--warn-bg); color: var(--warn-ink); border: 2px solid var(--warn); }
+.jw-dot-next { border: 2px dashed var(--ink-faint); color: transparent; background: #fff; }
