@@ -68,7 +68,7 @@ const quote = feeQuoteToWire(
 
 test('the landing renders its pricing from the schedule app/page.tsx reads', () => {
   const page = read('app/page.tsx');
-  assert.match(page, /publishedFeeSchedule\(/, 'the page reads the schedule in force');
+  assert.match(page, /publicPrices\(/, 'the page reads the schedule in force');
   assert.match(page, /<JadeLanding[\s\S]*fees=\{\{ schedule: scheduleToWire\(schedule\), feesOn \}\}/, 'and hands the landing the schedule');
   assert.match(page, /landingFaq\(/, 'the FAQ JSON-LD is built from the same schedule');
 

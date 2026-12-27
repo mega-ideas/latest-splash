@@ -115,17 +115,17 @@ test('with no collection account the payer is told to pay the issuer, and why, i
 // client money, so the sweep account and the stored balance leave the
 // landing rather than wait for a licence. Money waits in the business's own
 // Splash Wallet, which Splash has no key to.
-test('the landing ladder offers no Splashz account that holds funds: a bank, a wallet, the Splashz Wallet', async () => {
+test('the landing ladder offers no Splash account that holds funds: a bank, a wallet, the Splash Wallet', async () => {
   const landing = await source('components/IsometricLanding.tsx');
   const start = landing.indexOf('const recipientLadder');
   assert.ok(start > 0, 'the ladder exists');
   const ladder = landing.slice(start, landing.indexOf('];', start));
-  assert.doesNotMatch(ladder, /Sweep account|Stored balance|Phase 1 launch|Corridor gated|sweep value into a Splashz account/);
-  for (const title of ['Bank payout', 'Wallet payout', 'Splashz Wallet']) {
+  assert.doesNotMatch(ladder, /Sweep account|Stored balance|Phase 1 launch|Corridor gated|sweep value into a Splash account/);
+  for (const title of ['Bank payout', 'Wallet payout', 'Splash Wallet']) {
     assert.match(ladder, new RegExp(`title: '${title}'`), title);
   }
   assert.match(ladder, /Held by your business/);
-  assert.match(ladder, /Splashz has no key to it/);
+  assert.match(ladder, /Splash has no key to it/);
 });
 
 /* ── Settings ──────────────────────────────────────────────────────────── */

@@ -147,6 +147,9 @@ test('publishedFeeSchedule and GET /api/fees/schedule carry whether the fees are
   const { publishedFeeSchedule } = await import('../lib/fees/fee-config.ts');
   const launch = await publishedFeeSchedule({ SUI_NETWORK: 'testnet' });
   assert.equal(launch.source, 'launch-schedule');
+  // The public pages never show the contract's default: a missing setting shows the approved prices.
+  const { publicPrices } = await import('../lib/fees/fee-config.ts');
+  assert.deepEqual(await publicPrices({ SUI_NETWORK: 'testnet' }), { schedule: PLANNED_SCHEDULE, feesOn: true });
   assert.equal(launch.feesOn, true, 'off mainnet with no FeeConfig, as a testnet quote charges the launch schedule');
 });
 

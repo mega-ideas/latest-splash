@@ -535,3 +535,14 @@ export async function publishedFeeSchedule(
     return { schedule: LAUNCH_SCHEDULE, source: 'launch-schedule', feesOn: true };
   }
 }
+
+/**
+ * The prices on the pages anyone can open (the home page and the notes): the
+ * same as `publishedFeeSchedule`, but when the FeeConfig is not configured or
+ * cannot be read, the price list Splash has approved and not the contract's
+ * default, which is what a quote uses and was never the public price.
+ */
+export async function publicPrices(env: NodeJS.ProcessEnv = process.env): Promise<{ schedule: FeeSchedule; feesOn: boolean }> {
+  const { schedule, source, feesOn } = await publishedFeeSchedule(env);
+  return { schedule: source === 'launch-schedule' ? PLANNED_SCHEDULE : schedule, feesOn };
+}

@@ -6,7 +6,7 @@ import { landingFaq } from "@/content/landing-faq";
 import { BRAND } from "@/content/brand";
 import StructuredData from "@/components/landing/StructuredData";
 import { scheduleToWire } from "@/lib/fees/copy";
-import { publishedFeeSchedule } from "@/lib/fees/fee-config";
+import { publicPrices } from "@/lib/fees/fee-config";
 import { DEFAULT_SECOND_APPROVAL_MINOR } from "@/lib/transfer/plan";
 
 /**
@@ -22,10 +22,10 @@ import { DEFAULT_SECOND_APPROVAL_MINOR } from "@/lib/transfer/plan";
 
 export default async function Home() {
   // Splash's prices, from the fee schedule in force: the live FeeConfig when
-  // it can be read, the launch schedule when it cannot
+  // it can be read, the approved price list when it cannot
   // (lib/fees/fee-config.ts). Never typed into the page. While the
   // FeeConfig's fees are off, the page says no Splash fee is charged yet.
-  const { schedule, feesOn } = await publishedFeeSchedule();
+  const { schedule, feesOn } = await publicPrices();
   const faq = landingFaq(schedule, { feesOn });
 
   return (

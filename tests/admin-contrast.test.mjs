@@ -40,7 +40,7 @@ const RESULT = auditPages({ entries: CONSOLE, layouts: ['app/admin/(console)/lay
 const SIGN_IN_CSS = ['app/globals.css', 'styles/jade-staff-signin.css'];
 const LOGIN = auditPages({ entries: ['app/admin/login/page.tsx'], css: SIGN_IN_CSS });
 const JOIN = auditPages({ entries: ['app/admin/join/page.tsx'], css: SIGN_IN_CSS });
-const LOADING = auditPages({ entries: ['app/loading.tsx'] });
+const LOADING = auditPages({ entries: ['app/loading.tsx'], css: ['app/globals.css', 'styles/jade-loading.css'] });
 const FINDINGS = [...RESULT.findings, ...LOGIN.findings, ...JOIN.findings, ...LOADING.findings];
 const report = (lines) => `\n  ${lines.join('\n  ')}\n`;
 const failures = (pattern) => FINDINGS.filter((line) => pattern.test(line));
@@ -56,7 +56,7 @@ test('the check finds the console’s surfaces: its page, the teal rail, cards, 
     [LOGIN, 'the sign-in panel, the centre of its radial fill', [28, 101, 114]],
     [LOGIN, 'the sign-in panel, its edge', [21, 85, 97]],
     [LOGIN, 'a sign-in field', [255, 255, 255]],
-    [LOADING, 'the loading screen, the cream it fades to', [248, 240, 229]],
+    [LOADING, 'the loading screen, its Jade teal (app/loading.tsx, styles/jade-loading.css)', [21, 85, 97]],
   ];
   for (const [result, label, colour] of expected) {
     assert.ok(result.surfacesSeen.has(hex(colour)), `${label} ${hex(colour)} was not found`);

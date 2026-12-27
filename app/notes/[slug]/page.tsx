@@ -9,7 +9,7 @@ import Contents from "@/components/legal/Contents";
 import PageFrame from "@/components/legal/PageFrame";
 import { DeskArt, FreezeArt, LimitArt, NoticeArt, ReceiptArt, SecondArt, SpareArt, SwapArt, WalletArt, WaysArt, YoursArt } from "@/components/legal/PageArt";
 import { NOTE_SLUGS, notes, type Note, type NoteBlock } from "@/content/notes";
-import { publishedFeeSchedule } from "@/lib/fees/fee-config";
+import { publicPrices } from "@/lib/fees/fee-config";
 import { LAUNCH_SCHEDULE } from "@/lib/fees/schedule";
 
 // After the frame, whose styles come first.
@@ -168,7 +168,7 @@ function Block({ b }: { b: NoteBlock }) {
 
 export default async function NotePage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const { schedule, feesOn } = await publishedFeeSchedule();
+  const { schedule, feesOn } = await publicPrices();
   const all = notes(schedule, { feesOn });
   const note = all.find((n) => n.slug === slug);
   if (!note) notFound();
