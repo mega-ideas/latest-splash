@@ -57,7 +57,8 @@
    footer marks.
    ───────────────────────────────────────────────────────────────────────── */
 .jl { --jl-nav-offset: 88px; }
-html:has(.jl) { scroll-padding-top: 88px; }
+/* On <html> itself, set by SectionStops.tsx: with :has() the browser would check the whole page at every change in it. */
+html[data-landing] { scroll-padding-top: 88px; }
 
 /* ── Hero nav (Round A3, Sky): the clear nav over the hero, brand and
    account buttons pulled halfway in toward the links. The four free spaces
@@ -259,7 +260,7 @@ html:has(.jl) { scroll-padding-top: 88px; }
    bar never covers a heading and the section below it fits the window. Phones
    scroll freely. Proximity, never mandatory: a long section reads normally. */
 @media (min-width: 1024px) {
-  html:has(.jl) { scroll-snap-type: y proximity; scroll-padding-top: 96px; }
+  html[data-landing] { scroll-snap-type: y proximity; scroll-padding-top: 96px; }
   .jl main > #top,
-  .jl main > section :has(> h2) { scroll-snap-align: start; }
+  .jl main > section h2 { scroll-snap-align: start; }
 }

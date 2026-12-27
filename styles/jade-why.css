@@ -2,9 +2,10 @@
  * Why Splash, the close of the talk (Sky, 26 Dec 2026):
  * components/landing/jade/WhyStreet.tsx, and useStreet.ts for how it moves.
  * The section lies over the end of Routes: its first screen is the hand-over,
- * and then every [data-stop] is one push of the wheel.
+ * and then every [data-stop] is one push of the wheel. Its last screen stays
+ * where it is while the notes come up over it (StreetSeed.ts).
  */
-.jln .jlw { --screen: calc(100svh / var(--fit, 1)); --side: max(62px, 62px + (100vw - 1440px) * .22); --word: var(--jl-ink); --soft: #1F474D; position: relative; z-index: 1; height: calc((var(--stops) + 1) * var(--screen)); margin-top: calc(-2 * var(--screen)); padding: 0; pointer-events: none; }
+.jln .jlw { --screen: calc(100svh / var(--fit, 1)); --side: max(62px, 62px + (100vw - 1440px) * .22); --word: var(--jl-ink); --soft: #1F474D; position: relative; z-index: 1; height: calc((var(--stops) + 2) * var(--screen)); margin-top: calc(-2 * var(--screen)); padding: 0; pointer-events: none; }
 .jln .jlw > [data-stop] { position: absolute; left: 0; top: calc(var(--k) * var(--screen)); width: 1px; height: var(--screen); }
 @media (min-width: 1200px) and (min-height: 600px) { .jln .jlw > [data-stop] { scroll-snap-align: start; scroll-snap-stop: always; } }
 .jln .jlw-pin { position: sticky; top: 0; height: calc(100dvh / var(--fit, 1)); overflow: hidden; visibility: hidden; pointer-events: auto; }
@@ -98,6 +99,12 @@
 .jln .jlw-talk > :nth-child(3) { --late: .24s; }
 .jln .jlw-talk > :nth-child(4) { --late: .36s; }
 .jln .jlw li[data-now] .jlw-go:active { transform: translateY(3px); transition-duration: .08s; transition-delay: 0s; }
+
+/* On its way to the notes the button stays while everything else goes: only its own words go. */
+.jln .jlw[data-go] .jlw-talk > .jlw-go { opacity: 1; transform: none; color: transparent; transition: color .14s; }
+.jln :is(.jlw-seed, .jlw-seed-edge) { position: absolute; z-index: 4; inset: 0; visibility: hidden; pointer-events: none; }
+.jln .jlw-seed-edge { background: var(--jl-ink); }
+.jln .jlw-seed-gold { position: absolute; inset: 0; background: var(--jl-gold); }
 
 /* The same three answers under every house, on a card that goes down before the street moves. */
 .jln .jlw-board { position: absolute; left: var(--side); right: 116px; bottom: 26px; max-width: 1180px; padding: 15px 28px 13px; border: 2px solid var(--jl-ink); border-radius: 20px; background: #fff; box-shadow: -1px 1px 0 var(--edge), -2px 2px 0 var(--edge), -3px 3px 0 var(--edge), -4px 4px 0 var(--edge), -5px 5px 0 var(--edge), -6px 6px 0 var(--jl-ink); --edge: var(--iso-pale-3); transform: translateY(calc(100% + 50px)); transition: transform .38s .07s cubic-bezier(.5, 0, .9, .6); }

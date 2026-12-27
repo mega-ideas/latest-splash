@@ -5,7 +5,7 @@
  * leave an iPhone about 660, so that is the height these are drawn for.
  */
 /* A link lands on the section itself: each one keeps its own room for the button. */
-@media (max-width: 1199.98px) { html:has(.jln) { scroll-padding-top: 0; } }
+@media (max-width: 1199.98px) { html[data-landing] { scroll-padding-top: 0; } }
 /* A tablet: the headings start under the small button too. */
 @media (min-width: 700px) and (max-width: 1199.98px) {
   .jln main > :is(#faq, #cta, #notes) { padding-top: 88px; }
@@ -22,9 +22,7 @@
   .jln .jl-totop { display: none !important; }
 
   /* ── The first screen ─────────────────────────────────────────── */
-  .jln .jln-hero { padding-top: 88px; }
-  .jln .jln-hero-words .jln-hero-copy { margin-top: 24px; font-size: 16.5px; line-height: 1.42; }
-  .jln .jln-hero-ctas { grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 18px; }
+  .jln .jln-hero-ctas { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 18px; }
   .jln .jln-hero-ctas .jl-btn { min-height: 50px; padding: 0 8px; justify-content: center; gap: 6px; font-size: 15.5px; white-space: nowrap; }
   .jln .jln-built { padding-top: 14px; padding-bottom: 40px; }
 
@@ -132,7 +130,7 @@
   .jln .jlv-steps > li:last-child .jln-routes-h > span { display: inline; }
   .jln .jlv-steps > li:last-child .jln-routes-h em { font-size: 1.36em; }
   .jln .jlv-steps > li:last-child .jlv-rest { margin-top: 12px; }
-  .jln .jlv-steps > li:last-child .jl-btn { display: none; }
+  .jln .jlv-go { display: none; }
   .jln .jlv :is(table, thead, tbody) { display: block; }
   .jln .jlv table { margin: 0; }
   .jln .jlv caption { display: block; padding: 0; font-size: 17px; }
@@ -146,6 +144,10 @@
   .jln .jlv tbody td { font-size: 21px; }
   .jln .jlv tbody td small { display: inline; margin-left: 5px; font-size: 14px; }
   .jln .jlv tbody tr + tr { border-top: 1.5px solid rgba(230, 244, 242, .2); }
+  /* The two prices that change stand on one peach card, as they do beside the lift on a wide screen. */
+  .jln .jlv tbody tr:not([data-us]) td[data-on] { align-self: stretch; min-width: 128px; margin-right: -10px; padding: 3px 10px; background: var(--jl-peach); }
+  .jln .jlv tbody tr:first-child td[data-on] { border-radius: 12px 12px 0 0; }
+  .jln .jlv tbody tr:nth-child(2) td[data-on] { margin-top: -1.5px; border-radius: 0 0 12px 12px; }
   .jln .jlv tr:not([data-us]) + [data-us] > * { padding-top: 3px; }
   .jln .jlv-steps .jlv-fine { margin-top: 5px; font-size: 13px; line-height: 1.35; }
   .jln .jlv-more { display: none; }
@@ -231,6 +233,12 @@
   .jln .jlm-from p small { display: none; }
   .jln .jlm-from b { font-size: 15.5px; white-space: nowrap; }
   .jln .jld-read { font-size: 15px; white-space: nowrap; }
+}
+/* A tall phone has room for the button under the prices, and for the arrow that points to it. */
+@media (max-width: 699.98px) and (min-height: 740px) {
+  .jln .jlv-go { display: flex; margin: 12px 0 10px; }
+  .jln .jlv-go .jl-btn { min-height: 46px; padding: 0 18px; font-size: 16px; }
+  .jln .jlv-arrow { flex-basis: 128px; margin: -22px 0 -2px; }
 }
 /* A short phone, or one with every bar showing: Routes gives up some air. */
 @media (max-width: 699.98px) and (max-height: 699.98px) {

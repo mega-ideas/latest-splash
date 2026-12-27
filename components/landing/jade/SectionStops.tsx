@@ -69,9 +69,13 @@ export default function SectionStops() {
       stops[to].scrollIntoView({ block: end ? 'end' : 'start', behavior: calm.matches ? 'instant' : 'smooth' });
     };
 
+    // The stops in the styles are for this page only, so the page says it is here.
+    const root = document.documentElement;
+    root.dataset.landing = '';
     window.addEventListener('wheel', wheel, { passive: false });
     document.addEventListener('scrollend', arrived);
     return () => {
+      delete root.dataset.landing;
       window.clearTimeout(moving);
       window.removeEventListener('wheel', wheel);
       document.removeEventListener('scrollend', arrived);

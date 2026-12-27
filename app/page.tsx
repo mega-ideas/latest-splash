@@ -2,6 +2,7 @@ import "@/styles/jade-landing.css";
 import "@/styles/jade-landing-a.css";
 import "@/styles/jade-landing-b.css";
 import JadeLanding from "@/components/landing/jade/JadeLanding";
+import Opening from "@/components/landing/jade/Opening";
 import { landingFaq } from "@/content/landing-faq";
 import { BRAND } from "@/content/brand";
 import StructuredData from "@/components/landing/StructuredData";
@@ -31,6 +32,7 @@ export default async function Home() {
   return (
     <>
       <StructuredData faq={faq} />
+      <Opening />
       <JadeLanding
         fees={{ schedule: scheduleToWire(schedule), feesOn }}
         thresholdMinor={DEFAULT_SECOND_APPROVAL_MINOR.toString()}

@@ -61,26 +61,33 @@
 .jln .jlv tbody tr:not([data-us]) td { padding-left: 10px; }
 .jln .jlv tbody tr:not([data-us]) th { white-space: nowrap; }
 .jln .jlv caption small { font-size: .7em; font-weight: 600; letter-spacing: 0; color: var(--jl-on-teal); }
-/* The route that is being read stands in the light; the towers beside it show the same one. */
+/* The route that is being read is a peach card (Sky, 27 Dec 2026); the towers beside it show the same one. */
 .jln .jlv :is(thead th, tbody tr:not([data-us]) td) { padding-right: 10px; transition: background-color .3s, color .3s; }
 .jln .jlv tbody tr:not([data-us]) td:not([data-on]) { color: #C4DEDB; }
 .jln .jlv tr:not([data-us]) > th[scope=row], .jln .jlv tr:not([data-us]) > th:first-child:not([data-on]) { padding-right: 16px; }
-.jln .jlv [data-on] { background: rgba(255, 190, 154, .24); }
-.jln .jlv thead [data-on] { border-radius: 12px 12px 0 0; color: #fff; }
-.jln .jlv tbody tr:nth-child(2) [data-on] { border-radius: 0 0 12px 12px; }
+.jln .jlv [data-on], .jln .jlv [data-on] small { color: var(--jl-ink); }
+.jln .jlv [data-on] { background: var(--jl-peach); }
+.jln .jlv thead [data-on] { border-radius: 14px 14px 0 0; font-weight: 800; }
+.jln .jlv tbody tr:nth-child(2) [data-on] { border-radius: 0 0 14px 14px; box-shadow: 0 5px 0 var(--iso-peach-3); }
+.jln .jlv td small { transition: color .3s; }
 .jln .jlv [data-us] td { padding-right: 10px; }
 .jln .jlv td small { display: block; line-height: 1.2; }
-.jln .jlv [data-us] > * { color: var(--jl-gold-hover); transition: background-color .3s; }
-/* After the last route: our own prices light up, and with the next push the button does. */
-.jln .jlv[data-look] [data-us] > * { background: rgba(255, 190, 154, .24); }
-/* Lit, the names are white: gold is only strong enough on it for the big prices. */
-.jln .jlv[data-look] [data-us] > th { box-shadow: -12px 0 rgba(255, 190, 154, .24); color: #fff; }
-.jln .jlv[data-look] tr:not([data-us]) + [data-us] > th { border-radius: 12px 0 0; }
-.jln .jlv[data-look] tr:not([data-us]) + [data-us] > td { border-radius: 0 12px 0 0; }
-.jln .jlv[data-look] [data-us]:last-child > th { border-radius: 0 0 0 12px; }
-.jln .jlv[data-look] [data-us]:last-child > td { border-radius: 0 0 12px; }
-.jln .jlv .jl-btn { transition: box-shadow .3s; }
-.jln .jlv[data-look="2"] .jl-btn { box-shadow: 0 4px 0 var(--jl-shadow), 0 0 0 7px rgba(255, 190, 154, .5); }
+.jln .jlv [data-us] > * { color: var(--jl-gold-hover); }
+/* On the last route an arrow is drawn from our prices to the button, and the button answers. */
+.jln .jlv-go { display: flex; align-items: flex-end; gap: 12px; }
+/* Peach with the grain of the Notes desk, and no ring behind it (Sky, 28 Dec 2026). */
+.jln .jlv-go .jl-btn { flex: none; background: var(--jl-grain-paper) 0 0 / 240px 240px repeat, var(--jl-peach); background-blend-mode: multiply, normal; }
+.jln .jlv-go .jl-btn:hover { background-color: var(--jl-peach-light); }
+.jln .jlv-arrow { flex: 0 1 200px; min-width: 0; margin: -34px 0 -6px; overflow: visible; fill: none; stroke-linecap: round; stroke-linejoin: round; opacity: 0; }
+.jln .jlv-arrow [data-part=edge] { stroke: var(--jl-ink); stroke-width: 13; }
+.jln .jlv-arrow [data-part=ink] { stroke: var(--jl-peach); stroke-width: 7.500; }
+.jln .jlv[data-look] .jlv-arrow { opacity: 1; }
+@media (prefers-reduced-motion: no-preference) {
+  .jln .jlv[data-look] .jlv-arrow { animation: jlv-point 1s ease-in-out 1.5s 4 alternate; }
+  .jln .jlv[data-look] .jlv-arrow path { stroke-dasharray: 1 2; animation: jlv-draw .5s .55s cubic-bezier(.5, 0, .3, 1) both; }
+  .jln .jlv[data-look] .jlv-arrow path + path { animation-duration: .2s; animation-delay: 1s; }
+  .jln .jlv[data-look] .jl-btn { animation: jlv-yes .5s 1.12s cubic-bezier(.3, .7, .4, 1); }
+}
 .jln .jlv tr:not([data-us]) + [data-us] > * { padding-top: 16px; }
 .jln .jlv-steps .jlv-fine { margin-top: 18px; font-size: 14px; line-height: 1.5; }
 .jln .jlv-fine a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
@@ -91,6 +98,8 @@
 .jln .jlv-dial [data-now] { color: #fff; }
 
 /* ── The building ─────────────────────────────────────────────────── */
+/* Read by the stage itself and by nothing in it, so a new value does not make the browser look at the whole drawing again. */
+@property --cut { syntax: '<length>'; inherits: false; initial-value: 0px; }
 .jln .jlv-stage { position: relative; min-width: 0; }
 .jln .jlv-world { position: absolute; left: 0; right: 0; top: 52%; width: min(100%, 81svh / var(--fit, 1)); margin: 0 auto; aspect-ratio: 690 / 3142; transform-origin: 50% 0; will-change: transform; }
 .jln .jlv-world svg, .jln .jlv-moves { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
@@ -105,6 +114,10 @@
 @media (prefers-reduced-motion: reduce) {
   .jln .jlv-steps > li :is(.jln-routes-h, .jlv-rest > *) { transform: none; transition: none; }
 }
+/* The dash starts just before the line, so no dot of it shows before it is drawn. */
+@keyframes jlv-draw { 0% { opacity: 0; stroke-dashoffset: 1.050; } 1% { opacity: 1; } 100% { stroke-dashoffset: 0; } }
+@keyframes jlv-point { from { transform: none; } to { transform: translateX(-9px); } }
+@keyframes jlv-yes { 40% { transform: scale(1.07) rotate(-1.5deg); } }
 @keyframes jlv-belt { to { stroke-dashoffset: -30; } }
 @keyframes jlv-drop { from { opacity: 0; transform: translateY(-46px); } }
 @media (min-width: 1200px) and (min-height: 600px) { .jln .jlv > [data-stop] { scroll-snap-align: start; scroll-snap-stop: always; } }
@@ -150,10 +163,6 @@
 }
 @media (max-width: 760px) {
   .jln .jlv-say { padding-top: 80px; }
-  /* The rows are flex here, so the row itself lights up, a little wider than its words. */
-  .jln .jlv tbody tr[data-us] { transition: background-color .3s, box-shadow .3s; }
-  .jln .jlv[data-look] tbody tr[data-us] { background: rgba(255, 190, 154, .24); box-shadow: -8px 0 rgba(255, 190, 154, .24), 8px 0 rgba(255, 190, 154, .24); }
-  .jln .jlv[data-look] tbody [data-us] > * { background: none; border-radius: 0; box-shadow: none; }
   .jln .jlv .jln-routes-h { font-size: 33px; }
   .jln .jlv-steps .jlv-do { font-size: 25px; }
   .jln .jlv-steps .jlv-big, .jln .jlv-steps li:first-child .jlv-big { font-size: 66px; }

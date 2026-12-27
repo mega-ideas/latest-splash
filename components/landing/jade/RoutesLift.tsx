@@ -24,9 +24,13 @@ import '@/styles/jade-lift.css';
 
 const STOPS = ['Coins in', 'Business', 'Wallet', 'Bank', 'Compare'];
 const LAST = STOPS.length - 1;
-/** The routes in the table of fees, one push of the wheel each; then our own prices light up, and then the button (Sky, 27 Dec 2026). */
+/**
+ * The routes in the table of fees, one push of the wheel each. The last of them
+ * points to the button as well, and stays for one push more, on which nothing
+ * changes: the prices are to be read, not run past (Sky, 27 Dec 2026).
+ */
 const ROUTES = COMPARED_ROUTES.length - 1;
-const HOLD = ROUTES + 2;
+const HOLD = ROUTES + 1;
 const NETWORKS = [...new Set([...Object.values(TRY_NETWORKS), ...TRY_LOCAL_COINS.map((c) => c.networks)].flat())];
 /** The two dollars everyone knows, then a country's own money, then the rest. */
 const COINS = Object.keys(TRY_NETWORKS).toSpliced(2, 0, ...TRY_LOCAL_COINS.map((c) => c.id));
@@ -62,7 +66,7 @@ const pct = (v: number, of: number) => `${((v / of) * 100).toFixed(3)}%`;
  * for a moment after every change in the table, nobody can go on (held.ts).
  */
 function useRide(root: RefObject<HTMLElement | null>, still: boolean, near: boolean) {
-  const [now, setNow] = useState({ step: 0, route: 0, look: 0 });
+  const [now, setNow] = useState({ step: 0, route: 0, look: false });
   useEffect(() => {
     if (!near) return;
     const el = root.current!;
@@ -89,6 +93,11 @@ function useRide(root: RefObject<HTMLElement | null>, still: boolean, near: bool
     };
     const frame = (time: number) => {
       const b = el.getBoundingClientRect();
+      // Not laid out yet (a hidden page): there is no floor to be on.
+      if (!b.height) {
+        raf = requestAnimationFrame(frame);
+        return;
+      }
       // Its last screen lies under the street that follows: the lift stays on the ground.
       const v = -b.top / (b.height / (LAST + HOLD + 2));
       const to = track(Math.min(LAST, Math.max(0, v)));
@@ -128,10 +137,11 @@ function useRide(root: RefObject<HTMLElement | null>, still: boolean, near: bool
       if (k !== shown || fresh || look) {
         // On a phone the building starts where this floor's words end, also when those are still being laid out.
         fresh = false;
-        stage.style.setProperty('--cut', `${Math.round(floors[k].getBoundingClientRect().bottom - stage.getBoundingClientRect().top)}px`);
+        const cut = `${Math.round(floors[k].getBoundingClientRect().bottom - stage.getBoundingClientRect().top)}px`;
+        if (stage.style.getPropertyValue('--cut') !== cut) stage.style.setProperty('--cut', cut);
       }
       if (k !== shown || held !== read) {
-        setNow({ step: (shown = k), route: Math.min(ROUTES, held), look: Math.max(0, held - ROUTES) });
+        setNow({ step: (shown = k), route: Math.min(ROUTES, held), look: held >= ROUTES });
         read = held;
       }
       raf = requestAnimationFrame(frame);
@@ -312,9 +322,20 @@ export default function RoutesLift({ fees, thresholdMinor }: { fees: { schedule:
                         ))}
                       </tbody>
                     </table>
-                    <Link href="/signup" className="jl-btn jl-btn-gold">
-                      Open an account <ArrowRight size={18} aria-hidden />
-                    </Link>
+                    <div className="jlv-go">
+                      <Link href="/signup" className="jl-btn jl-btn-peach">
+                        Open an account <ArrowRight size={18} aria-hidden />
+                      </Link>
+                      {/* From our prices to the button */}
+                      <svg className="jlv-arrow" viewBox="0 0 200 84" aria-hidden>
+                        {['edge', 'ink'].map((c) => (
+                          <g key={c} data-part={c}>
+                            <path pathLength="1" d="M186 9C186 50 122 66 16 56" />
+                            <path pathLength="1" d="M42 35L14 56L45 74" />
+                          </g>
+                        ))}
+                      </svg>
+                    </div>
                     <WhySource fees={fees} className="jlv-fine" />
                   </div>
                 </li>

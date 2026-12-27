@@ -2,7 +2,8 @@ import type { CSSProperties } from 'react';
 
 import { RECEIPT_MARK } from '@/content/rails';
 import Crate, { Shade, STEEL } from './Container';
-import { GateIn, Hub, Lock, Say, Vault, Waterways } from './HeroPieces';
+import { CraneArm, CraneHook, CraneMast, LIFT } from './HeroCrane';
+import { Belts, GateIn, Hub, Lock, Say, Vault } from './HeroPieces';
 import { Ship, SHIPS } from './HeroShips';
 import { Checker } from './People';
 import { at, Box, brand, Coin, Drum, Flat, INK, IsoDefs, Key, line, MORE, move, on, OnTop, Prism, Reach, rect, round, Tick, TONE, up, WHITE, type CoinKind, type Tone } from './kit';
@@ -30,43 +31,41 @@ const TILE = 14;
 /** Coins on their way in: down a chain's channel, or from a paid invoice, into the pool. */
 const INTO: [CoinKind, CSSProperties][] = [
   ['usdt', lane(2)],
-  ['usdb', { '--a': move(368, 62), '--b': move(368, 74), '--c': move(368, 152), '--d': move(342, 202) } as CSSProperties],
+  ['usdb', { '--a': move(218, 450), '--b': move(218, 436), '--c': move(218, 330), '--d': move(250, 290) } as CSSProperties],
   ['usdc', lane(4)],
   ['usdg', lane(0)],
 ];
 /** A part of it goes on, from the pool to the treasury. */
-const SAVE = { '--a': move(252, 222), '--b': move(208, 184), '--c': move(208, 112), '--d': move(208, 74, 6) } as CSSProperties;
-/** What goes out changes every time: the payee picks what they are paid in. */
+const SAVE = { '--a': move(252, 206), '--b': move(206, 200), '--c': move(187, 187), '--d': move(184, 112), '--e': move(184, 74) } as CSSProperties;
+/** What goes out: dollars that stay dollars, no country's own money (Sky, 27 Dec 2026). Another one on top each time. */
 const PAID_IN: CoinKind[][] = [
-  ['usdc', 'myr', 'usdc'],
-  ['idr', 'usdt', 'idr'],
-  ['myr', 'usdc', 'usdt'],
+  ['usdt', 'usdg', 'usdc'],
+  ['usdc', 'usdt', 'usdg'],
+  ['usdg', 'usdc', 'usdt'],
 ];
-/** How thick a coin is: they land on each other. */
+/** How thick a coin is: they lie on each other. */
 const THICK = 8;
 /**
- * The way out for coin k: from under the pool, along the water, through the
- * door, to the edge, and one hop on the ship, on top of the coins before it.
+ * The way out for coin k: from under the pool, along the belt, through the
+ * door, round the bend, and up on the coins before it, on the plate.
  */
-const out = (k: number, hold: { x: number; y: number; z: number }) => {
-  const [x, y, z] = [418, 266, Z - 6];
-  const from = [606 - x, 0, 0];
-  const to = [hold.x - x, hold.y - y, hold.z + k * THICK - z];
-  const hop = [0.25, 0.5, 0.75, 1].map((t, i) => [`--o${i + 2}`, move(from[0] + (to[0] - from[0]) * t, to[1] * t, to[2] * t + 150 * t * (1 - t))]);
-  return { '--o0': move(-46, 0), '--o1': move(from[0], 0), ...Object.fromEntries(hop), animationDelay: `${0.5 + k * 0.4}s` } as CSSProperties;
+const out = (k: number) => {
+  const [x, y] = [418, 266];
+  const [X, Y, r] = [LIFT.x, LIFT.y, 34];
+  const bend = [30, 60, 90].map((a) => (a * Math.PI) / 180).map((a) => [X - r + r * Math.sin(a), y - r + r * Math.cos(a), 0]);
+  const way = [[372, y, 0], [X - r, y, 0], ...bend, [X, Y + 12, k ? k * THICK + 9 : 0], [X, Y, k * THICK]];
+  return { ...Object.fromEntries(way.map(([a, b, c], i) => [`--o${i}`, move(a - x, b - y, c)])), animationDelay: `${0.45 + k * 0.42}s` } as CSSProperties;
 };
-const SEAS: Tone = ['var(--sea-1)', 'var(--sea-2)', 'var(--sea-3)'];
 /** A few short waves, along the front. */
-const WAVES = ([[20, 566], [128, 580], [236, 562], [352, 582], [470, 568], [588, 584], [664, 520], [716, 560], [656, 440]] as const).map(([x, y]) => `M${at(x, y, -22).map((v) => v.toFixed(1)).join(' ')}q7-5 14 0t14 0`).join('');
-/** The sea round the island, widest in front, where the ships sail off (Sky, 27 Dec 2026). */
-const SEA: [number, number][] = [[-16, -56], [790, -56], [830, -16], [830, 530], [760, 600], [-16, 600], [-56, 560], [-56, -16]];
+const WAVES = ([[20, 566], [128, 580], [236, 562], [352, 582], [470, 568], [588, 584], [664, 520], [656, 440]] as const).map(([x, y]) => `M${at(x, y, -22).map((v) => v.toFixed(1)).join(' ')}q7-5 14 0t14 0`).join('');
 
 /**
  * The hero as one place, drawn in code (Sky, 25 Dec 2026). Stablecoins run in
  * from other chains and from invoices, and gather in the business's own pool.
  * There is one way out: a steel door with the lock on its seam, and it stays
  * shut until the owners approve. Then the lock turns green, the two halves slide
- * into the wall and the money leaves. Decorative: the words beside it say the
+ * into the wall, the money rides out and is stacked, and the crane lifts all of
+ * it onto the ship (Sky, 27 Dec 2026). Decorative: the words beside it say the
  * same.
  *
  * have is how many owners have said yes, say is whose message is up.
@@ -77,18 +76,18 @@ export default function HeroScene({ have, say, open, sent, run }: { have: number
   const { hold } = SHIPS[run % SHIPS.length];
   /** Both owners said yes, and the money is not on the ship yet. */
   const free = have === 2 && !sent;
-  // Each coin is drawn twice: behind the door until it is through, in front of everything after.
+  // Each coin is drawn twice: behind the door until it is through, and with the ship after that.
   const coins = (side: 'before' | 'after') =>
     paid.map((kind, k) => (
-      <g key={k} className="jln-out" data-side={side} data-gone={sent || undefined} style={out(k, hold)}>
-        <Coin x={418} y={266} z={Z - 6} r={17} h={THICK} kind={kind} />
+      <g key={k} className="jln-out" data-side={side} data-gone={sent || undefined} style={out(k)}>
+        <Coin x={418} y={266} z={Z} r={17} h={THICK} kind={kind} />
       </g>
     ));
+  const stack = (x: number, y: number, z: number) => paid.map((kind, k) => <Coin key={k} x={x} y={y} z={z + k * THICK} r={17} h={THICK} kind={kind} />);
   return (
     <svg className="jln-place" viewBox="-486 -80 1096 800" aria-hidden>
       <IsoDefs />
-      {/* The sea, a shade lighter than the page, with an edge of its own; the foam round the island; and the sand it stands on */}
-      <Prism plan={SEA} z={-35} h={13} tone={SEAS} dots={false} />
+      {/* The page itself is the sea (Sky, 27 Dec 2026): the foam round the island, a few waves, and the sand it stands on */}
       <g className="jln-sea">
         <Flat plan={round(-36, -36, 700, 600, 76)} z={-22} fill={WHITE} opacity={0.16} />
         <Flat plan={round(-24, -24, 672, 572, 66)} z={-22} fill={WHITE} opacity={0.34} />
@@ -96,7 +95,7 @@ export default function HeroScene({ have, say, open, sent, run }: { have: number
       <path d={WAVES} fill="none" stroke={WHITE} strokeOpacity=".55" strokeWidth="2.200" strokeLinecap="round" />
       <Prism plan={round(-12, -12, 644, 544, 52)} z={-22} h={22} tone={TONE.gold} />
       <Prism plan={round(0, 0, 620, 520, 44)} h={Z} tone={MORE.pale} />
-      <Waterways z={Z} spouts={SPOUT} />
+      <Belts z={Z} spouts={SPOUT} plate={LIFT} />
 
       {/* Chains, each on its own block, pouring in */}
       {FROM.map(([key, href], k) => (
@@ -112,30 +111,23 @@ export default function HeroScene({ have, say, open, sent, run }: { have: number
         </g>
       ))}
 
-      {/* An invoice that has been paid: money from customers */}
-      <Flat plan={rect(322, 48, 114, 34)} z={Z} fill={INK} opacity={0.12} />
-      <Box x={314} y={26} z={Z} w={108} d={40} h={24} tone={TONE.teal} />
-      <Box x={320} y={42} z={Z + 24} w={96} d={7} h={112} />
-      <g transform={on.left(320, 49, Z + 136)}>
-        <text x="10" y="21" fontSize="12.5" {...text}>INVOICE</text>
-        {[31, 41, 51].map((y, k) => <rect key={y} x="10" y={y} width={[76, 58, 68][k]} height="4" rx="2" fill={INK} fillOpacity=".2" />)}
-        <text x="10" y="78" fontSize="19" letterSpacing="-.6" {...text}>4,200</text>
-        <rect x="10" y="86" width="50" height="18" rx="5" fill={TONE.mint[1]} stroke={INK} strokeWidth="1.2" />
-        <text x="35" y="99" fontSize="11.5" textAnchor="middle" {...text}>PAID</text>
-      </g>
-
-      {/* What is set aside: into the treasury, and written down */}
-      <Vault x={176} y={26} z={Z}>
+      {/* What is set aside: into the treasury */}
+      <Vault x={150} y={24} z={Z}>
         <g className="jln-save" style={SAVE}>
-          <Coin x={0} y={0} z={Z - 6} r={11.5} h={6} kind="usdc" />
+          <Coin x={0} y={0} z={Z} r={11.5} h={6} kind="usdc" />
         </g>
       </Vault>
+
+      {/* Dollars that are kept, each stack its own coin, between the treasury and the pool */}
+      <Coin x={298} y={98} z={Z} r={23} h={9} n={4} kind="usdt" />
+      <Coin x={344} y={70} z={Z} r={23} h={9} n={5} kind="usdc" />
+      <Coin x={347} y={121} z={Z} r={23} h={9} n={3} kind="usdg" />
 
       {/* Coins on their way in, under the gate (moved by HeroHarbour) */}
       <GateIn z={Z}>
         {INTO.map(([kind, style], k) => (
           <g key={kind} className="jln-in" data-in={k} style={style}>
-            <Coin x={0} y={0} z={Z - 6} r={17} h={8} kind={kind} />
+            <Coin x={0} y={0} z={Z} r={17} h={8} kind={kind} />
           </g>
         ))}
       </GateIn>
@@ -200,10 +192,17 @@ export default function HeroScene({ have, say, open, sent, run }: { have: number
 
       <Checker x={597} y={392} z={Z} have={have} />
 
-      {/* Dollars set aside, each stack its own coin */}
-      <Coin x={256} y={400} z={Z} r={23} h={9} n={3} kind="usdt" />
-      <Coin x={234} y={452} z={Z} r={23} h={9} n={4} kind="usdc" />
-      <Coin x={288} y={480} z={Z} r={23} h={9} n={2} kind="usdg" />
+      {/* An invoice that has been paid, beside the proof of it: money from customers, behind it onto the belt */}
+      <Flat plan={rect(222, 474, 114, 26)} z={Z} fill={INK} opacity={0.12} />
+      <Box x={214} y={456} z={Z} w={108} d={36} h={14} tone={TONE.teal} />
+      <Box x={220} y={474} z={Z + 14} w={96} d={7} h={104} />
+      <g transform={on.left(220, 481, Z + 118)}>
+        <text x="10" y="20.500" fontSize="13.500" {...text}>INVOICE</text>
+        {[29, 38, 47].map((y, k) => <rect key={y} x="10" y={y} width={[76, 58, 68][k]} height="4" rx="2" fill={INK} fillOpacity=".2" />)}
+        <text x="10" y="72.500" fontSize="20" letterSpacing="-.6" {...text}>4,200</text>
+        <rect x="10" y="79" width="50" height="18" rx="5" fill={TONE.mint[1]} stroke={INK} strokeWidth="1.2" />
+        <text x="35" y="92" fontSize="11.5" textAnchor="middle" {...text}>PAID</text>
+      </g>
 
       {/* The record of it: a cabinet with the letter of the network that keeps the receipts */}
       <Flat plan={rect(374, 440, 96, 62)} z={Z} fill={INK} opacity={0.13} />
@@ -228,17 +227,12 @@ export default function HeroScene({ have, say, open, sent, run }: { have: number
         <Tick x={88} y={11} r={11} />
       </g>
 
-      {/* Over the edge, down to the ship */}
-      <polygon points={[at(620, 249, Z - 1), at(620, 283, Z - 1), at(626, 283, -22), at(626, 249, -22)].map((p) => p.map((v) => v.toFixed(1)).join(',')).join(' ')} fill="var(--iso-water-2)" stroke={INK} strokeWidth="1.2" />
-      {[256, 266, 276].map((y) => <path key={y} className="jln-flow" d={`M${at(622, y, Z - 4).map((v) => v.toFixed(1)).join(' ')}L${at(626, y, -18).map((v) => v.toFixed(1)).join(' ')}`} stroke={WHITE} strokeWidth="2" strokeDasharray="9 11" strokeOpacity=".8" />)}
-      <Flat plan={round(622, 236, 46, 60, 20)} z={-22} fill={WHITE} opacity={0.35} />
-
-      <Ship
-        run={run}
-        sent={sent}
-        cargo={paid.map((kind, k) => <Coin key={k} x={hold.x} y={hold.y} z={hold.z + k * THICK} r={17} h={THICK} kind={kind} />)}
-      />
-      {coins('after')}
+      {/* The crane beside the containers, the stack it takes, the ship, and what the crane moves over all of it */}
+      <CraneMast z={Z} />
+      <g className="jln-stack">{coins('after')}</g>
+      <Ship run={run} sent={sent} berth={LIFT.y} cargo={stack(hold.x, hold.y, hold.z)} />
+      <CraneHook z={Z} deck={hold} high={paid.length * THICK} load={(z) => stack(LIFT.x, LIFT.y, z)} />
+      <CraneArm />
 
       {/* Who just approved, said from their own key */}
       <Say x={490} y={386} z={Z + 64} up={say === 0} of={0} who="Wei Jie" then="One more to go" />

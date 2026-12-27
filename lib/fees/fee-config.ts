@@ -543,6 +543,24 @@ export async function publishedFeeSchedule(
  * default, which is what a quote uses and was never the public price.
  */
 export async function publicPrices(env: NodeJS.ProcessEnv = process.env): Promise<{ schedule: FeeSchedule; feesOn: boolean }> {
-  const { schedule, source, feesOn } = await publishedFeeSchedule(env);
-  return { schedule: source === 'launch-schedule' ? PLANNED_SCHEDULE : schedule, feesOn };
+  const read = publishedFeeSchedule(env).then(({ schedule, source, feesOn }) => {
+    if (source === 'launch-schedule') return { schedule: PLANNED_SCHEDULE, feesOn };
+    shownPrices = { schedule, feesOn, at: Date.now() };
+    return { schedule, feesOn };
+  });
+  // A page does not wait for a slow node (a read may take eight seconds): it
+  // shows the last prices read in the past ten minutes, or the approved list.
+  // The read goes on, and the next page has its answer.
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const soon = new Promise<{ schedule: FeeSchedule; feesOn: boolean }>((done) => {
+    timer = setTimeout(() => {
+      const last = shownPrices && Date.now() - shownPrices.at < LAST_READ_MS ? shownPrices : null;
+      done(last ? { schedule: last.schedule, feesOn: last.feesOn } : { schedule: PLANNED_SCHEDULE, feesOn: true });
+    }, PAGE_WAIT_MS);
+  });
+  return Promise.race([read, soon]).finally(() => clearTimeout(timer));
 }
+/** How long a public page waits for the FeeConfig, and how old the prices may be that it shows instead. */
+const PAGE_WAIT_MS = 1_000;
+const LAST_READ_MS = 10 * 60_000;
+let shownPrices: { schedule: FeeSchedule; feesOn: boolean; at: number } | undefined;

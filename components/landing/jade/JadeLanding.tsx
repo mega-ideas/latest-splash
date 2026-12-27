@@ -53,20 +53,18 @@ export default function JadeLanding(p: JadeLandingProps) {
       <LandingNav />
       <main id="main">
         <section id="top" className="jl-teal jln-hero">
-          <div className="jln-hero-in">
-            <div className="jln-hero-words">
-              <HeroTitle />
-              <p className="jln-hero-copy">Pay, get paid and hold your dollars across borders, in seconds. Only your owners can approve a payment.</p>
-              <div className="jln-hero-ctas">
-                <Link href="/signup" className="jl-btn jl-btn-gold">
-                  Open an account <ArrowRight size={18} aria-hidden />
-                </Link>
-                <a href="#how" className="jl-btn jl-btn-white jln-see">
-                  See how it works
-                </a>
-              </div>
+          <HeroTitle />
+          <HeroHarbour />
+          <div className="jln-hero-words">
+            <p className="jln-hero-copy">Banks take days. You take seconds. Pay, get paid and hold dollars on a post-quantum ready network. Nothing moves without your yes.</p>
+            <div className="jln-hero-ctas">
+              <Link href="/signup" className="jl-btn jl-btn-gold">
+                Open an account <ArrowRight size={18} aria-hidden />
+              </Link>
+              <a href="#how" className="jl-btn jl-btn-white jln-see">
+                See how it works
+              </a>
             </div>
-            <HeroHarbour />
           </div>
           <div className="jln-built">
             <span>Built with</span>

@@ -91,10 +91,17 @@ export function notes(schedule: FeeSchedule, { feesOn = true }: { feesOn?: boole
           ],
         },
         {
+          title: 'Ready for post-quantum keys',
+          blocks: [
+            { kind: 'p', text: 'One day a new kind of computer may be able to break the signatures the world uses now. Your wallet is on Sui, and Sui already accepts the newer, post-quantum kind on its main network, alone or as one of the keys in a shared wallet.' },
+            { kind: 'p', text: "Phones and laptops can't make a post-quantum passkey for Sui yet. When they can, you add one to your wallet and keep the same business account." },
+          ],
+        },
+        {
           title: 'Any owner can freeze Splashz out',
           blocks: [
             { kind: 'p', text: 'Any one owner can freeze the account. That stops every way Splashz can move money for you: payments, spending rules and staff access.' },
-            { kind: 'callout', title: 'A freeze never locks your wallet.', text: "Your owners hold the keys and can always move your money directly. Only your wallet, signed by your owners, can lift an owner's freeze." },
+            { kind: 'callout', title: 'A freeze never locks your wallet.', text: "Your owners hold the only keys, so Splashz can't take your money or keep it. Only your wallet, signed by your owners, can lift an owner's freeze." },
           ],
         },
         {

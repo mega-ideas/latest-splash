@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -105,8 +105,8 @@ test('Routes is a lift: one price on every floor, all from the schedule in force
   const plain = (html) => html.replace(/<[^>]+>/g, '').replace(/&#x27;/g, "'").replace(/\s+/g, ' ').trim();
   for (const [schedule, feesOn, wallet] of [[LAUNCH_SCHEDULE, true, '0.02%'], [PLANNED_SCHEDULE, false, '0.25 USDC']]) {
     const page = renderToStaticMarkup(createElement(RoutesLift, { fees: { schedule: scheduleToWire(schedule), feesOn }, thresholdMinor: DEFAULT_SECOND_APPROVAL_MINOR.toString() })).replace(/&#x27;/g, "'");
-    // The last floor stays for one push more for each route it compares, and two more after them (Sky, 27 Dec 2026).
-    const floors = page.match(/<i data-stop/g).length - (COMPARED_ROUTES.length - 1) - 2;
+    // The last floor stays for one push more for each route it compares, and one more after them (Sky, 27 Dec 2026).
+    const floors = page.match(/<i data-stop/g).length - (COMPARED_ROUTES.length - 1) - 1;
     const heads = [...page.matchAll(/<h[23][^>]*>(.*?)<\/h[23]>/gs)].map((m) => plain(m[1]));
     assert.equal(heads.length, floors, 'every floor has its words');
     assert.equal(new Set(heads).size, floors, 'and no two floors say the same');
@@ -185,10 +185,14 @@ test('nothing turns by itself for a reader who asked for less motion', () => {
   assert.doesNotMatch(turn + read('components/landing/jade/MoneyOut.tsx'), /[\u2013\u2014]/);
 });
 
-test('the fees keep two pushes after the last route, and the street opens before its ride comes', () => {
+test('the fees keep one quiet push after the last route, and the street opens before its ride comes', () => {
   const [lift, css, street] = ['components/landing/jade/RoutesLift.tsx', 'styles/jade-lift.css', 'components/landing/jade/useStreet.ts'].map(read);
   assert.equal(COMPARED_ROUTES.length, 2);
-  assert.match(lift, /const ROUTES = COMPARED_ROUTES\.length - 1;\nconst HOLD = ROUTES \+ 2;/);
+  assert.match(lift, /const ROUTES = COMPARED_ROUTES\.length - 1;\nconst HOLD = ROUTES \+ 1;/);
+  // The last route points to the button too, by itself; then nothing changes, and our own prices are never lit.
+  assert.match(lift, /look: held >= ROUTES \}\)/);
+  assert.match(css, /\.jlv\[data-look\] \.jlv-arrow \{ opacity: 1; \}/);
+  assert.doesNotMatch(css, /\[data-look\][^{]*\[data-us\]|data-look="2"/);
   assert.match(css, /height: calc\(\(var\(--floors\) \+ var\(--hold\) \+ 1\) \* var\(--screen\)\)/, 'the section has a screen for each');
   assert.match(street, /ride\.style\.visibility = drive > 0 \? 'inherit' : 'hidden';/, 'the ride is not there while the street is still opening');
   assert.match(street, /const drive = clamp\(\(at - READY\) \/ \(1 - READY\)\);/);
@@ -200,7 +204,8 @@ test('nobody runs past a story that is still being told, and nobody is kept (Sky
   assert.match(wheel, /\|\| \(down && held\(\)\)\) return;/);
   assert.match(touch, /&& !\(dy > 0 && held\(\)\)/);
   for (const s of [lift, street]) assert.match(s, /hold\(el, !still && /);
-  assert.match(street, /pos < READY \+ 0\.04/, 'on the bank it holds until the ride comes in');
+  assert.match(street, /pos < 1 \? pos < BANK_IN/, 'on the bank it holds until the street is open and the ride has come in');
+  assert.ok(Number(street.match(/BANK_IN, HOUSE_IN\] = \[([\d.]+)/)[1]) > 0.97, 'all of it, not only the opening');
   const { hold, held } = await import('../components/landing/jade/held.ts');
   const before = globalThis.document;
   const el = { dataset: {}, hasAttribute: () => 'busy' in el.dataset };
@@ -216,6 +221,49 @@ test('nobody runs past a story that is still being told, and nobody is kept (Sky
   } finally {
     globalThis.document = before;
   }
+});
+
+test('the button at the end of the street becomes the desk the notes land on (Sky, 27 Dec 2026)', async () => {
+  const { seedOf, SEED_OPEN, DESK } = await import('../components/landing/jade/StreetSeed.ts');
+  // A button in a window of 1440 by 900, as the street has it.
+  const [W, H, at] = [1440, 900, { left: 840, top: 640, width: 260, height: 60 }];
+  const made = {};
+  const part = (name, box) => (made[name] = { style: {}, getBoundingClientRect: () => box });
+  for (const n of ['.jlw-seed-edge', '.jlw-seed', '.jlw-seed-gold']) part(n);
+  part('.jlw-go', at);
+  const seed = seedOf({ offsetWidth: W, offsetHeight: H, getBoundingClientRect: () => ({ left: 0, top: 0, width: W, height: H }), querySelector: (c) => made[c] });
+  const shape = (t) => {
+    seed.draw(t);
+    const [top, right, bottom, left, round] = made['.jlw-seed-edge'].style.clipPath.match(/-?[\d.]+(?=px)/g).map(Number);
+    return { x: (left + W - right) / 2, y: (top + H - bottom) / 2, w: W - right - left, h: H - bottom - top, round };
+  };
+  seed.draw(0.1);
+  assert.notEqual(made['.jlw-seed'].style.visibility, 'visible', 'first only the words go');
+  const [start, ball, low, open] = [0.2, 0.64, 1.16, SEED_OPEN].map(shape);
+  assert.equal(made['.jlw-go'].style.visibility, 'hidden', 'one shape, never the button and the ball');
+  assert.ok(Math.abs(start.x - 970) < 1 && Math.abs(start.w - at.width) < 1 && Math.abs(start.h - at.height) <= 4, 'it starts as the button');
+  assert.ok(Math.abs(ball.w - ball.h) < 1 && Math.abs(ball.round * 2 - ball.w) < 1, 'it is a ball');
+  assert.ok(low.y > ball.y + 40 && low.y < H, 'it falls, and stays in the window');
+  for (const [x, y] of [[0, 0], [W, 0], [0, H], [W, H]]) assert.ok(Math.hypot(x - open.x, y - open.y) < open.round, `the desk covers the corner ${x},${y}`);
+  seed.stop();
+  assert.equal(made['.jlw-seed'].style.visibility + made['.jlw-go'].style.visibility, '', 'and nothing of it is left behind');
+
+  const [street, touch, why, desk] = ['components/landing/jade/useStreet.ts', 'components/landing/jade/TouchStops.tsx', 'styles/jade-why.css', 'styles/jade-desk.css'].map(read);
+  assert.match(why, /height: calc\(\(var\(--stops\) \+ 2\) \* var\(--screen\)\)/, 'one screen of the street lies under the notes');
+  assert.match(street, /b\.height \/ \(LEGS \+ 2\)/);
+  assert.match(desk, /\.jld \{[^}]*margin-top: calc\(-1 \* var\(--screen\)\)/);
+  assert.match(touch, /const STOPS = '[^']*#notes'/, 'a swipe out of the street goes to the notes, no further');
+  const drag = Number(touch.match(/const most = window\.innerHeight \* ([\d.]+)/)[1]);
+  assert.ok(Number(street.match(/const SET_OFF = ([\d.]+)/)[1]) > drag, 'it waits until the finger has let go');
+  assert.match(desk, /\.jld\[data-under\] \{ opacity: 0; pointer-events: none; \}/, 'out of sight, but the keyboard still reaches its links');
+  // The notes are there without JavaScript, and for a reader who asked for less motion.
+  assert.doesNotMatch(read('components/landing/jade/DeskNotes.tsx'), /data-under/);
+  assert.match(street, /if \(still\) phase = 'done';/);
+  assert.match(street, /under\(phase === 'wait' \|\| \(phase === 'go' && clock < SEED_OPEN\)\)/);
+  // What they are called first, then the letter, the ticket, the receipt, and the coffee last.
+  const lates = [/\.jld-paper \{ animation: jld-land [\d.]+s var\(--late, ([\d.]+)s\)/, /\.jld-ticket \{ --late: ([\d.]+)s/, /\.jld-receipt \{ --late: ([\d.]+)s/, /\.jld-things \{ animation: jld-land [\d.]+s ([\d.]+)s/].map((r) => Number(desk.match(r)[1]));
+  assert.ok(lates[0] > 0 && lates.every((v, k) => !k || v > lates[k - 1]), lates.join(' '));
+  assert.ok(DESK / 1000 >= lates[2], 'nobody goes on before the last note is on its way');
 });
 
 test('why Splash is the close of the talk: the bank, the app, Splash, and one button', async () => {
@@ -245,8 +293,15 @@ test('Zeke answers on paper: every question and its whole answer are there witho
   assert.ok(css.indexOf('animation:') > css.indexOf('prefers-reduced-motion: no-preference'), 'it prints only for a reader who did not ask for less');
 });
 
+test('what goes on the ships is stablecoins only', () => {
+  const kinds = [...read('components/landing/jade/HeroScene.tsx').match(/const PAID_IN[^=]*= \[([\s\S]*?)\n\];/)[1].matchAll(/'(\w+)'/g)].map((m) => m[1]);
+  assert.equal(kinds.length, 9);
+  assert.deepEqual([...new Set(kinds)].sort(), ['usdc', 'usdg', 'usdt']);
+});
+
 test('three ships take turns at the quay, and each sails off whole with the coins on its deck (Sky, 27 Dec 2026)', async () => {
   const { default: HeroScene } = await import('../components/landing/jade/HeroScene.tsx');
+  const { SHIPS } = await import('../components/landing/jade/HeroShips.tsx');
   const draw = (run, sent = false) => renderToStaticMarkup(createElement(HeroScene, { have: 2, say: null, open: false, sent, run }));
   const ship = (svg) => svg.slice(svg.indexOf('class="jln-ship"'), svg.indexOf('class="jln-cargo"'));
   const hull = (run) => ship(draw(run)).match(/font-size="17" font-weight="800"[^>]*>([A-Z]+)</)[1];
@@ -254,6 +309,14 @@ test('three ships take turns at the quay, and each sails off whole with the coin
   assert.doesNotMatch(draw(0).match(/<g class="jln-ship"[^>]*>/)[0], /data-in|data-off/, 'the first one is there when the page opens');
   assert.match(draw(1).match(/<g class="jln-ship"[^>]*>/)[0], /data-in/, 'the next one comes in');
   assert.match(draw(1, true).match(/<g class="jln-ship"[^>]*>/)[0], /data-off/);
+  // Selat's house stands between us and its deck: it is drawn after the coins, those in the air and those on deck.
+  const selat = SHIPS.findIndex((s) => s.key === 'selat');
+  const house = renderToStaticMarkup(createElement('svg', null, createElement(SHIPS[selat].Over))).replace(/^<svg>|<\/svg>$/g, '');
+  const at = draw(selat).indexOf(house);
+  assert.ok(at > draw(selat).lastIndexOf('class="jln-out"') && at > draw(selat).indexOf('class="jln-cargo"'), 'a coin never covers the house');
+  // And the coins lie clear of it: the house reaches back to y 300 and right to x 768, a coin is 17 wide each way.
+  const { hold } = SHIPS[selat];
+  assert.ok((hold.x - hold.y) * 0.866 - 17 * 1.2247 > (768 - 300) * 0.866, 'the house never covers a coin that has landed');
   // Nothing of it is drawn past the edge of the water.
   assert.match(draw(0), /<g mask="url\(#jln-lane\)"><g class="jln-ship"/);
   const css = read('styles/jade-landing-next.css');
@@ -267,15 +330,20 @@ test('the hero says who approved and how many have', async () => {
   assert.equal(svg.match(/>Approved</g).length, 2);
 });
 
-test('the money in the sentence: four stablecoins, two chains, and a coin of six countries', async () => {
+test('the money in the sentence: nine logos, one dollar and one euro, and no other (Sky, 27 Dec 2026)', async () => {
   const { default: Money } = await import('../components/landing/jade/Money.tsx');
   const kinds = [...read('components/landing/jade/HeroTitle.tsx').match(/const COINS: MoneyKind\[\] = \[(.*?)\]/)[1].matchAll(/'(\w+)'/g)].map((m) => m[1]);
-  assert.deepEqual([...kinds].sort(), ['bnb', 'idr', 'myr', 'php', 'sgd', 'sui', 'thb', 'usd', 'usdc', 'usde', 'usdg', 'usdt']);
+  assert.deepEqual([...kinds].sort(), ['bnb', 'btc', 'eth', 'eur', 'sol', 'sui', 'usd', 'usdc', 'usde', 'usdg', 'usdt']);
   const css = read('styles/jade-hero.css');
+  const drawn = Object.fromEntries(kinds.map((kind) => [kind, renderToStaticMarkup(createElement('svg', null, createElement(Money, { kind })))]));
   for (const kind of kinds) {
-    assert.match(renderToStaticMarkup(createElement('svg', null, createElement(Money, { kind }))), new RegExp(`data-kind="${kind}"`));
-    if (kind !== 'myr') assert.ok(css.includes(`[data-kind=${kind}]`), `${kind} has its own metal; the ringgit is the gold everything starts from`);
+    assert.ok(drawn[kind].includes(`data-kind="${kind}"`), kind);
+    assert.ok(css.includes(`[data-kind=${kind}]`), `${kind} has its own metal`);
+    // A logo is its owner's own picture, and the file is there.
+    for (const [, file] of drawn[kind].matchAll(/href="(\/jade\/[^"]+)"/g)) assert.ok(existsSync(new URL(`../public${file}`, import.meta.url)), file);
   }
+  for (const words of ['UNITED STATES', 'OF AMERICA', '$1']) assert.ok(drawn.usd.includes(`>${words}<`), `the dollar says ${words}`);
+  assert.equal(drawn.eur.match(/<g transform="translate\([^"]*"><path d="M0-2\.100/g).length, 12, 'the euro has twelve stars');
 });
 
 test('your own wallet: red, then green, then a tick, and the screen in the door comes on last', async () => {

@@ -68,6 +68,17 @@ export const useNow = () => useSyncExternalStore(subscribe, () => now, () => STA
  */
 /** Drawings nobody is near yet are made one at a time, while the page is standing still. */
 const line: (() => void)[] = [];
+/** Every drawing that is not made yet. */
+const undrawn = new Set<() => void>();
+/** Makes them all, one at a time so the page keeps answering: behind the opening screen (Opening.tsx). */
+export async function drawAll(stopped: () => boolean) {
+  while (undrawn.size && !stopped()) {
+    const [go] = undrawn;
+    undrawn.delete(go);
+    go();
+    await new Promise((done) => window.setTimeout(done, 16));
+  }
+}
 function next() {
   window.setTimeout(() => {
     if (!now.moving) line.shift()?.();
@@ -80,11 +91,13 @@ export function useNear(root: RefObject<Element | null>, margin = '150% 0px') {
   useEffect(() => {
     if (near || !root.current) return;
     const go = () => setNear(true);
+    undrawn.add(go);
     const io = new IntersectionObserver((all) => all.some((e) => e.isIntersecting) && go(), { rootMargin: margin });
     io.observe(root.current);
     const later = window.setTimeout(() => line.push(go) === 1 && next(), 2500);
     return () => {
       io.disconnect();
+      undrawn.delete(go);
       window.clearTimeout(later);
       if (line.includes(go)) line.splice(line.indexOf(go), 1);
     };

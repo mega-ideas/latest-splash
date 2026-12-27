@@ -208,6 +208,11 @@ export default function HowItWorks({ inHead, inBody, moneyOut, turn, name }: { i
     };
   }, [go, stopAll]);
 
+  // The tab on the edge (SectionTab.tsx) turns pale beside the pale side.
+  useEffect(() => {
+    document.querySelector('.jln-tab')?.toggleAttribute('data-pale', face === 'out');
+  }, [face]);
+
   const label = turn?.in;
   const next = useMemo(
     () => ({
