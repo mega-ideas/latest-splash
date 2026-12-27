@@ -26,6 +26,14 @@ const MIN_MS = 1200;
 let held: { node: HTMLElement; start: number; timer: number } | null = null;
 let mountedBefore = false;
 
+/** Takes away a copy that is still on top: the home page's own opening screen goes on from there (components/landing/jade/Opening.tsx). */
+export function dropHeld() {
+  if (!held) return;
+  window.clearTimeout(held.timer);
+  held.node.remove();
+  held = null;
+}
+
 const APP_PREFIXES = ['/dashboard', '/login', '/signup', '/settings', '/queue', '/admin', '/approve', '/verify-email', '/reset-password', '/forgot-password', '/onboarding'];
 
 type Variant = 'app' | 'site';
@@ -33,7 +41,7 @@ type Variant = 'app' | 'site';
 const STEPS: Record<Variant, readonly string[]> = {
   // Only what is true on every signed-in route (no second factor at sign-in).
   app: ['Secure connection', 'Checking your sign-in', 'Opening your workspace'],
-  site: ['Getting the website ready', 'Getting settlement ready', "Getting today's prices ready"],
+  site: ['Getting the website ready', "Getting today's prices ready", 'Getting the pictures ready'],
 };
 
 export function variantFor(pathname: string | null): Variant {
@@ -123,7 +131,8 @@ export default function JadeLoader({ variant, title, marks = DEFAULT_MARKS }: { 
   // background (and the contrast audit reads them that way).
   if (v === 'site') {
     return (
-      <div ref={ref} className="jload jload-site">
+      // The home page goes on with an opening screen of its own, which waits for its pictures: this one never says they are ready.
+      <div ref={ref} className={pathname === '/' ? 'jload jload-site is-home' : 'jload jload-site'}>
         <div className="jload-mark" aria-hidden="true">
           <span className="jload-halo" />
           <span className="jload-ring" />
@@ -178,12 +187,12 @@ export default function JadeLoader({ variant, title, marks = DEFAULT_MARKS }: { 
   );
 }
 
-/** The white card of steps, the same on both faces. */
-function StepCard({ steps }: { steps: readonly string[] }) {
+/** The white card of steps, the same on both faces. The steps tick by the clock, or, with `done`, when they are done. */
+export function StepCard({ steps, done }: { steps: readonly string[]; done?: number }) {
   return (
     <div className="jload-card" aria-hidden="true">
       {steps.map((s, k) => (
-        <div key={s} className="jload-row" style={{ '--at': `${300 + k * 330}ms` } as CSSProperties}>
+        <div key={s} className="jload-row" data-done={(done !== undefined && k < done) || undefined} style={{ '--at': `${300 + k * 330}ms` } as CSSProperties}>
           <span className="jload-icon">
             <span className="jload-off">
               <span className="jload-spin" />

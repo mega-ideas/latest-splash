@@ -32,7 +32,7 @@
   .jln .jln-tab .jln-name-in[data-here] { transition: transform .66s .1s cubic-bezier(.2, .9, .3, 1.12); }
   .jln .jln-tab[data-from=edge] .jln-name-in[data-here] { transition-delay: 0s; }
   .jln .jln-tab .jln-name-in[data-big] { padding: 32px 16px 32px 14px; border-radius: 19px 0 0 19px; font-size: 27px; }
-  .jln.jl:has(#how[data-face=out]) .jln-tab .jln-name-in:not([data-big]) { --side: var(--iso-pale-2); background: #FDFBFA; color: var(--jl-ink); }
+  .jln .jln-tab[data-pale] .jln-name-in:not([data-big]) { --side: var(--iso-pale-2); background: #FDFBFA; color: var(--jl-ink); }
   .jln .jln-product > .jln-name, .jln #how > .jln-name { display: none; }
 }
 
@@ -90,5 +90,8 @@
 }
 @keyframes jln-name-up { from { opacity: 0; transform: translateY(42%); clip-path: inset(0 0 60% 0); } to { clip-path: inset(0 0 0 0); } }
 
-/* What is off the screen does not keep moving. */
-.jln [data-wait] *, .jln [data-wait] *::before, .jln [data-wait] *::after { animation-play-state: paused !important; }
+/* What is off the screen does not keep moving. Named one by one: a rule for
+   everything in a section makes the browser look at every shape in it again the
+   moment the section is reached, and that is a stall on a slow laptop. */
+.jln [data-wait] :is(.jln-tr-moon, .jlt-coin, .jlt-coin-body, .jlt-turn-out, .jlt-turn-out svg, .jln-hand svg, .jln-zeke-eyes, .jln-zeke-paper, .jlv-belt),
+.jln [data-wait] .jln-hand::before { animation-play-state: paused !important; }

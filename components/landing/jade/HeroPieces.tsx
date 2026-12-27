@@ -1,20 +1,56 @@
 import type { ReactNode } from 'react';
 
-import { at, Box, Canals, Coin, Drum, Flat, INK, line, MORE, on, RaisedMark, rect, round, TONE, WHITE, type Tone } from './kit';
+import { at, Box, Coin, Drum, Flat, INK, line, MORE, on, Prism, RaisedMark, rect, round, TONE, WHITE, type Tone } from './kit';
 import Swing from './Swing';
 
 const text = { fill: INK, fontWeight: 800, fontFamily: 'inherit' };
 const dot = (r: number, deg: number) => [(r * Math.cos((deg * Math.PI) / 180)).toFixed(1), (r * Math.sin((deg * Math.PI) / 180)).toFixed(1)] as const;
 
-/** Every channel in the quay: in from the chains and from invoices, through the pool, into the treasury, and the one way out. */
-export function Waterways({ z, spouts }: { z: number; spouts: number[] }) {
+/** The middle of the quay: where the pool stands, and how far out the belt round it runs. */
+const [MX, MY, RING] = [310, 266, 100];
+const ring = `M${MX - RING} ${MY}a${RING} ${RING} 0 1 1 ${2 * RING} 0a${RING} ${RING} 0 1 1 ${-2 * RING} 0`;
+/** Where the two halves of the long belt meet and turn in. */
+const [JX, JY] = [107, 266];
+
+/**
+ * Every road in the quay is a moving belt (Sky, 27 Dec 2026: no water, a road
+ * that carries): in from the chains and from invoices, round the pool, into the
+ * treasury, and the one way out, which bends to the plate under the crane. Each
+ * path is drawn the way it runs, lying on the ground, so its slats are always
+ * square to it, in the bends too. w is how wide it is.
+ */
+export function Belts({ z, spouts, plate }: { z: number; spouts: number[]; plate: { x: number; y: number } }) {
+  const bend = plate.x - 34;
+  const belts: { w: number; d: string }[] = [
+    { w: 15, d: spouts.map((y) => `M66 ${y}H94`).join('') },
+    { w: 32, d: `M${JX} 42V${JY}M${JX} 492V${JY}M${JX} ${JY}H${MX - RING}M218 452V300M${MX + RING - 6} ${MY}H${bend}A34 34 0 0 0 ${plate.x} ${MY - 34}V${plate.y + 8}` },
+    { w: 24, d: `M240 200H204A20 20 0 0 1 184 180V92` },
+    { w: 26, d: ring },
+  ];
+  const lay = (wider: number, stroke: string) => belts.map(({ w, d }) => <path key={w} d={d} stroke={stroke} strokeWidth={w + wider} />);
   return (
-    <Canals
-      z={z}
-      shapes={[rect(90, 40, 34, 456), rect(120, 249, 100, 34), rect(351, 60, 34, 118), rect(196, 90, 24, 124), round(196, 152, 228, 228, 62), rect(410, 249, 210, 34), ...spouts.map((y) => rect(66, y - 8, 28, 16))]}
-      walls={[[[90, 40], [124, 40]], [[124, 249], [198, 249]], [[258, 152], [362, 152]], [[424, 249], [620, 249]], [[90, 66], [90, 129]]]}
-      flow={[[[107, 56], [107, 266], [222, 266]], [[107, 480], [107, 266], [222, 266]], [[368, 74], [368, 158], [348, 192]], [[208, 206], [208, 98]], [[396, 266], [616, 266]]]}
-    />
+    <g transform={on.top(0, 0, z)} fill="none" strokeLinejoin="round">
+      {lay(7, INK)}
+      {lay(4, 'var(--steel-1)')}
+      {lay(-1, INK)}
+      {lay(-3, 'var(--belt-1)')}
+      {/* The one round the pool runs over the ends of the others, so no slats cross */}
+      {belts.map(({ w, d }) => (
+        <g key={w}>
+          {d === ring ? <path d={d} stroke="var(--belt-1)" strokeWidth={w - 3} /> : null}
+          <path className="jln-belt" d={d} stroke="var(--belt-2)" strokeWidth={w - 3} strokeDasharray="3 11" />
+        </g>
+      ))}
+      {/* Where two belts become one: a turning plate */}
+      <circle cx={JX} cy={JY} r="23" fill="var(--steel-1)" stroke={INK} strokeWidth="1.800" />
+      <circle cx={JX} cy={JY} r="18.500" fill="var(--belt-1)" stroke={INK} strokeWidth="1.500" />
+      <circle className="jln-spin" cx={JX} cy={JY} r="11.500" stroke="var(--belt-2)" strokeWidth="11" strokeDasharray="4 8.040" style={{ transformOrigin: `${JX}px ${JY}px` }} />
+      <circle cx={JX} cy={JY} r="4.500" fill={TONE.gold[1]} stroke={INK} strokeWidth="1.500" />
+      {/* Where the money is stacked, under the crane */}
+      <circle cx={plate.x + 3} cy={plate.y + 3} r="29" fill={INK} fillOpacity=".16" />
+      <circle cx={plate.x} cy={plate.y} r="28" fill="var(--steel-1)" stroke={INK} strokeWidth="1.800" />
+      <circle cx={plate.x} cy={plate.y} r="22.500" fill="var(--steel-2)" stroke={TONE.gold[1]} strokeWidth="3" />
+    </g>
   );
 }
 
@@ -44,7 +80,7 @@ const FACE = [
  * said yes, and how many of the two have. Its tail stands at x, y, z. A card
  * like the page's own buttons, with the same hard shadow (Sky, 27 Dec 2026).
  */
-export function Say({ x, y, z, up, who, then, of }: { x: number; y: number; z: number; up: boolean; who: string; then: string; of: 0 | 1 }) {
+export function Say({ x, y, z, up, who, then, of, whose = of }: { x: number; y: number; z: number; up: boolean; who: string; then: string; of: 0 | 1; whose?: 0 | 1 }) {
   const [a, b] = at(x, y, z);
   const card = (w: number, h: number) => {
     const d = `M2 -${h + 15}H${w - 32}a16 16 0 0 1 16 16V-31a16 16 0 0 1 -16 16H21C15 -15 9 -9 0 0 1.500 -7 1 -13 -3 -15.500A16 16 0 0 1 -14 -31V-${h - 1}a16 16 0 0 1 16 -16Z`;
@@ -58,7 +94,7 @@ export function Say({ x, y, z, up, who, then, of }: { x: number; y: number; z: n
   const face = (
     <g transform="translate(16 -47)">
       <clipPath id={`jln-face-${of}`}><circle r="21" /></clipPath>
-      <g clipPath={`url(#jln-face-${of})`}>{FACE[of]}</g>
+      <g clipPath={`url(#jln-face-${of})`}>{FACE[whose]}</g>
       <circle r="21" fill="none" stroke={INK} strokeWidth="1.800" />
     </g>
   );
@@ -90,7 +126,7 @@ export function Say({ x, y, z, up, who, then, of }: { x: number; y: number; z: n
   );
 }
 
-/** The business's own wallet, in the middle of everything: rings on the water, a stone step, a milled gold and jade plinth, and the mark on top. */
+/** The business's own wallet, in the middle of everything, with a belt running round it: a stone step, a milled gold and jade plinth, and the mark on top. */
 export function Hub({ x, y, z }: { x: number; y: number; z: number }) {
   return (
     <>
@@ -99,14 +135,10 @@ export function Hub({ x, y, z }: { x: number; y: number; z: number }) {
         <stop offset=".5" stopColor="var(--hub-2)" />
         <stop offset="1" stopColor="var(--hub-3)" />
       </radialGradient>
-      <g transform={on.top(x, y, z - 6)} fill="none" stroke={WHITE}>
-        <circle r="105" strokeOpacity=".28" strokeWidth="1.6" />
-        <circle r="96" strokeOpacity=".5" strokeWidth="2" />
+      <g transform={on.top(x + 7, y + 3, z)}>
+        <circle r="84" fill={INK} fillOpacity=".3" />
       </g>
-      <g transform={on.top(x + 9, y + 3, z - 6)}>
-        <circle r="88" fill={INK} fillOpacity=".24" />
-      </g>
-      <Drum x={x} y={y} z={z - 6} r={86} h={13} tone={TONE.paper} />
+      <Drum x={x} y={y} z={z} r={83} h={7} tone={TONE.paper} />
       <Drum x={x} y={y} z={z + 7} r={77} h={6} tone={TONE.gold} />
       <Drum x={x} y={y} z={z + 13} r={74} h={24} tone={['var(--hub-2)', TONE.teal[1], TONE.teal[2]]} />
       {Array.from({ length: 25 }, (_, k) => 14 + k * 6.35).map((d) => {
@@ -193,22 +225,26 @@ export function Lock({ x, y, r, free }: { x: number; y: number; r: number; free:
 /** How thick the strong room's door is. */
 const SLAB = 6;
 const STEEL_ROD: Tone = ['var(--steel-1)', 'var(--steel-2)', 'var(--steel-3)'];
+/** The sign of a bank, in a square of 100: a gable, three columns and a step. */
+const BANK = 'M50 6L94 31V41H6V31ZM15 47H29V75H15ZM43 47H57V75H43ZM71 47H85V75H71ZM6 81H94V94H6Z';
 /**
- * The treasury: a small strong room. The light turns green, the door swings, a
- * coin goes in, the door shuts and the light is red again (the clock is
- * .jln-save's, in styles/jade-landing-next.css). The lights say it all: there is
- * no lock to watch (Sky, 26 Dec 2026). A dollar lies on the roof. `children` is
- * the coin: it shows on the quay and through the doorway, never through the wall.
+ * The treasury: a small bank (Sky, 27 Dec 2026), white stone with columns down
+ * its side, lit windows behind them, and the sign of a bank on its roof, cut
+ * like our own mark. The light turns green, the door swings, a coin goes in, the
+ * door shuts and the light is red again (the clock is .jln-save's, in
+ * styles/jade-landing-next.css). The lights say it all: there is no lock to
+ * watch. `children` is the coin: it shows on the quay and through the doorway,
+ * never through the wall.
  */
 export function Vault({ x, y, z, children }: { x: number; y: number; z: number; children?: ReactNode }) {
-  const [w, d, h] = [80, 64, 50];
+  const [w, d, h, porch] = [84, 70, 56, 17];
   const [front, side, top] = [y + d, x + w, z + h];
   // The doorway on the front wall, from its left end; it goes down to the ground.
-  const [du, dw, dv] = [10, 44, 6];
+  const [du, dw, dv] = [12, 44, 8];
   const hole = `M${du} ${h}V${dv}h${dw}V${h}Z`;
   const [a, b] = [at(x - 70, front, z), at(side + 70, front, z)];
-  const stone = { fill: TONE.paper[1], ...line, strokeWidth: 1.1 };
-  const shade = { fill: TONE.paper[2], ...line, strokeWidth: 1.1 };
+  const stone = { fill: TONE.paper[0], ...line, strokeWidth: 1.1 };
+  const wide = w + porch + 8;
   return (
     <>
       <clipPath id="jln-vault-hole">
@@ -218,8 +254,8 @@ export function Vault({ x, y, z, children }: { x: number; y: number; z: number; 
         <path transform={on.left(x, front, top)} d={hole} />
         <path d={`M${a.join(' ')}L${b.join(' ')}v300L${a[0]} ${a[1] + 300}Z`} />
       </clipPath>
-      <Flat plan={rect(x + 6, y + 6, w + 14, d + 5)} z={z} fill={INK} opacity={0.14} />
-      <Box x={x} y={y} z={z} w={w} d={d} h={h} tone={MORE.ink} />
+      <Flat plan={rect(x + 6, y + 6, w + porch + 14, d + 5)} z={z} fill={INK} opacity={0.14} />
+      <Box x={x} y={y} z={z} w={w} d={d} h={h} tone={TONE.teal} />
 
       {/* Inside: a lit room with what is saved so far */}
       <g clipPath="url(#jln-vault-hole)">
@@ -227,52 +263,62 @@ export function Vault({ x, y, z, children }: { x: number; y: number; z: number; 
         <path transform={on.left(x, front - 42, top)} d={`M-30 0H${w + 20}V${h}H-30Z`} fill={TONE.gold[1]} />
         <path transform={on.right(x + 2, front, top)} d={`M0 0H42V${h}H0Z`} fill={TONE.gold[2]} {...line} strokeWidth="1.1" />
         <Flat plan={rect(x + 2, front - 42, w, 42)} z={z} fill={TONE.gold[0]} stroke />
-        <Coin x={x + 17} y={front - 32} z={z} r={9} h={4} n={5} kind="usd" />
-        <Coin x={x + 40} y={front - 34} z={z} r={9} h={4} n={7} kind="usdc" />
-        <Coin x={x + 62} y={front - 32} z={z} r={9} h={4} n={4} kind="usdt" />
+        <Coin x={x + 19} y={front - 32} z={z} r={9} h={4} n={5} kind="usdg" />
+        <Coin x={x + 42} y={front - 32} z={z} r={9} h={4} n={7} kind="usdc" />
+        <Coin x={x + 64} y={front - 32} z={z} r={9} h={4} n={4} kind="usdt" />
       </g>
 
-      {/* The front: stone at the corners and along the ground, a steel frame round the doorway */}
+      {/* The front: a stone pillar at each end and a course along the ground, a gold frame round the doorway, and the light */}
       <g transform={on.left(x, front, top)}>
-        <rect x="0" y="0" width="6" height={h} {...stone} />
-        <rect x={w - 6} y="0" width="6" height={h} {...stone} />
-        <path d={`M0 ${h - 7}H${du - 2}V${h}H0ZM${du + dw + 2} ${h - 7}H${w}V${h}H${du + dw + 2}Z`} {...stone} />
+        {[0, w - 7].map((u) => (
+          <g key={u}>
+            <rect x={u} y="0" width="7" height={h} {...stone} />
+            <path d={`M${u + 2.500} 7V${h - 9}M${u + 4.700} 7V${h - 9}`} stroke={INK} strokeOpacity=".28" strokeWidth=".9" />
+          </g>
+        ))}
+        <path d={`M0 ${h - 6}H${du - 2}V${h}H0ZM${du + dw + 2} ${h - 6}H${w}V${h}H${du + dw + 2}Z`} {...stone} />
         <path d={`M${du - 1.6} ${h}V${dv - 1.6}h${dw + 3.2}V${h}`} fill="none" stroke={INK} strokeWidth="5" />
         <path d={`M${du - 1.6} ${h}V${dv - 1.6}h${dw + 3.2}V${h}`} fill="none" stroke={TONE.gold[0]} strokeWidth="2.6" />
-        <rect x="58.500" y="8" width="14" height="29" rx="7" fill={INK} stroke="var(--steel-2)" strokeWidth="1.200" />
-        {[16, 29].map((v) => <circle key={v} cx="65.500" cy={v} r="4.700" fill={MORE.ink[0]} />)}
-        <g className="jln-shut"><circle cx="65.500" cy="16" r="8.500" fill="var(--stop)" fillOpacity=".32" /><circle cx="65.500" cy="16" r="4.700" fill="var(--stop)" /></g>
-        <g className="jln-ajar"><circle cx="65.500" cy="29" r="8.500" fill="var(--go)" fillOpacity=".34" /><circle cx="65.500" cy="29" r="4.700" fill="var(--go)" /></g>
+        <rect x="60" y="11" width="14" height="29" rx="7" fill={INK} stroke="var(--steel-2)" strokeWidth="1.200" />
+        {[19, 32].map((v) => <circle key={v} cx="67" cy={v} r="4.700" fill={MORE.ink[0]} />)}
+        <g className="jln-shut"><circle cx="67" cy="19" r="8.500" fill="var(--stop)" fillOpacity=".32" /><circle cx="67" cy="19" r="4.700" fill="var(--stop)" /></g>
+        <g className="jln-ajar"><circle cx="67" cy="32" r="8.500" fill="var(--go)" fillOpacity=".34" /><circle cx="67" cy="32" r="4.700" fill="var(--go)" /></g>
       </g>
 
-      {/* The side: one plain wall between the stone */}
+      {/* The side: lit windows, and in front of them a row of columns on a step */}
       <g transform={on.right(side, front, top)}>
-        <rect width={d} height={h} fill={TONE.teal[1]} />
-        <rect width={d} height={h} fill="url(#jl-iso-dots)" {...line} strokeWidth="1.1" />
-        <rect x="0" y="0" width="6" height={h} {...shade} />
-        <rect x={d - 6} y="0" width="6" height={h} {...shade} />
-        <rect x="0" y={h - 7} width={d} height="7" {...shade} />
+        {[6, 23.300, 40.700, 58].map((u) => (
+          <g key={u}>
+            <rect x={u} y="9" width="7.500" height={h - 16} rx="3.750" fill={TONE.gold[1]} {...line} strokeWidth="1.1" />
+            <path d={`M${u} 27H${u + 7.500}`} stroke={INK} strokeWidth="1" />
+          </g>
+        ))}
       </g>
+      <Box x={side} y={y} z={z} w={porch} d={d} h={5} />
+      {[9, 26.300, 43.700, 61].map((v) => (
+        <g key={v}>
+          <Box x={side + 2.500} y={y + v - 6} z={z + 5} w={12} d={12} h={3} />
+          <Drum x={side + 8.500} y={y + v} z={z + 8} r={4.400} h={h - 12} tone={TONE.paper} />
+          <Box x={side + 2.500} y={y + v - 6} z={top - 4} w={12} d={12} h={4} />
+        </g>
+      ))}
 
       <g clipPath="url(#jln-vault-way)">{children}</g>
 
-      {[5, 28].map((k) => <Drum key={k} x={x + du - 2} y={front + 3.5} z={z + k} r={2.5} h={9} tone={STEEL_ROD} />)}
+      {[5, 33].map((k) => <Drum key={k} x={x + du - 2} y={front + 3.5} z={z + k} r={2.5} h={9} tone={STEEL_ROD} />)}
       <g transform={`translate(${at(x + du, front, top - dv).map((v) => v.toFixed(1)).join(' ')})`}>
         <Swing w={dw} h={h - dv} n={SLAB} />
       </g>
 
-      {/* The name on a gold beam, a stone slab, and a dollar */}
-      <Box x={x - 5} y={y - 5} z={top} w={w + 10} d={d + 10} h={19} tone={TONE.gold} />
-      <g transform={on.left(x - 5, front + 5, top + 19)}>
-        <text x={(w + 10) / 2} y="15.6" textAnchor="middle" fontSize="15" letterSpacing=".1" {...text}>
-          TREASURY
-        </text>
+      {/* The name in the stone, a gold cornice, a step, and the sign */}
+      <Box x={x - 4} y={y - 4} z={top} w={wide} d={d + 8} h={24} />
+      <g transform={on.left(x - 4, front + 4, top + 24)}>
+        <text x={wide / 2} y="20" textAnchor="middle" fontSize="17" letterSpacing=".2" {...text} fontWeight={900}>TREASURY</text>
       </g>
-      <g transform={on.right(side + 5, front + 5, top + 19)}>
-        {[14, 28, 42, 56].map((u) => <rect key={u} x={u} y="6.5" width="7" height="8" rx="1.4" fill={INK} fillOpacity=".55" />)}
-      </g>
-      <Box x={x - 6.5} y={y - 6.5} z={top + 19} w={w + 13} d={d + 13} h={5} tone={TONE.teal} />
-      <Coin x={x + w / 2} y={y + d / 2} z={top + 24} r={26} h={8} kind="usd" />
+      <Box x={x - 8} y={y - 8} z={top + 24} w={wide + 8} d={d + 16} h={5} tone={TONE.gold} />
+      <Box x={x + 5} y={y + 1} z={top + 29} w={wide - 18} d={d - 2} h={6} />
+      <Prism plan={round(x + wide / 2 - 35, y + d / 2 - 31, 62, 62, 14)} z={top + 35} h={11} tone={TONE.teal} />
+      <RaisedMark x={x + wide / 2 - 4} y={y + d / 2} z={top + 46} s={44} h={6} d={BANK} />
     </>
   );
 }

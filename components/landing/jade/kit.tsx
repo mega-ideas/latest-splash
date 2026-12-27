@@ -83,20 +83,6 @@ export function Reach({ x, y, z, s, h, up: by = 20 }: { x: number; y: number; z:
   return <polygon points={pts([at(x, y, z + h + by), at(x + s, y, z + h + by), at(x + s, y, z), at(x + s, y + s, z), at(x, y + s, z), at(x, y + s, z + h + by)])} fill="transparent" pointerEvents="all" />;
 }
 
-/** Water cut into a top at height z: the shapes join without lines between them, and the far walls show. */
-export function Canals({ z, shapes, walls, flow }: { z: number; shapes: P2[][]; walls: [P2, P2][]; flow: P2[][] }) {
-  return (
-    <>
-      {shapes.map((s, i) => <Flat key={`l${i}`} plan={s} z={z} fill="var(--iso-water-2)" stroke />)}
-      {shapes.map((s, i) => <Flat key={`f${i}`} plan={s} z={z} fill="var(--iso-water-2)" />)}
-      {walls.map(([a, b], i) => <polygon key={`w${i}`} points={pts([at(a[0], a[1], z), at(b[0], b[1], z), at(b[0], b[1], z - 7), at(a[0], a[1], z - 7)])} fill="var(--iso-water-3)" />)}
-      {flow.map((p, i) => (
-        <polyline key={`d${i}`} className="jln-flow" points={pts(p.map(([x, y]) => at(x, y, z - 5)))} fill="none" stroke="var(--iso-white)" strokeOpacity=".75" strokeWidth="2.2" strokeLinecap="round" strokeDasharray="14 22" />
-      ))}
-    </>
-  );
-}
-
 /** A picture flat on a square top of side s. */
 export function OnTop({ href, x, y, z, s, k = 0.66 }: { href: string; x: number; y: number; z: number; s: number; k?: number }) {
   const w = s * k;
@@ -113,11 +99,12 @@ export function Mark({ t, s, fill = WHITE }: { t: string; s: number; fill?: stri
 }
 
 /**
- * The mark cut out of a thick plate and laid on a top, its middle at x, y:
+ * A mark in a square of 100, ours unless d says another, cut out of a thick
+ * plate and laid on a top, its middle at x, y:
  * white above, dark cyan down the cut sides with the page's grain on them, and
  * a shadow beside it, away from the light.
  */
-export function RaisedMark({ x, y, z, s, h = 12 }: { x: number; y: number; z: number; s: number; h?: number }) {
+export function RaisedMark({ x, y, z, s, h = 12, d = MARK }: { x: number; y: number; z: number; s: number; h?: number; d?: string }) {
   const put = (k: number, dx = 0, dy = 0) => `${up(x - s / 2 + dx, y + s / 2 + dy, z + k)} scale(${(s / 100).toFixed(3)})`;
   const id = `jln-cut-${Math.round(x)}-${Math.round(y)}-${Math.round(s)}`;
   const [cx, cy] = at(x, y, z);
@@ -130,18 +117,18 @@ export function RaisedMark({ x, y, z, s, h = 12 }: { x: number; y: number; z: nu
         <stop offset="1" stopColor="var(--mk-side-3)" />
       </linearGradient>
       <clipPath id={id}>
-        {steps.map((t) => <path key={t} transform={t} d={MARK} />)}
+        {steps.map((t) => <path key={t} transform={t} d={d} />)}
       </clipPath>
-      {[0.55, 1].map((k) => <path key={k} transform={put(0, h * 0.95 * k, h * 0.2 * k)} d={MARK} fill={INK} fillOpacity=".3" />)}
-      <path transform={steps[0]} d={MARK} fill={INK} stroke={INK} strokeWidth="3" strokeLinejoin="round" />
+      {[0.55, 1].map((k) => <path key={k} transform={put(0, h * 0.95 * k, h * 0.2 * k)} d={d} fill={INK} fillOpacity=".3" />)}
+      <path transform={steps[0]} d={d} fill={INK} stroke={INK} strokeWidth="3" strokeLinejoin="round" />
       {steps.slice(0, -1).map((t, k) => (
         <g key={t} transform={t}>
-          <path d={MARK} fill="url(#jln-mark-side)" />
-          <path d={MARK} fill={INK} fillOpacity={(0.42 * (1 - k / h)).toFixed(2)} />
+          <path d={d} fill="url(#jln-mark-side)" />
+          <path d={d} fill={INK} fillOpacity={(0.42 * (1 - k / h)).toFixed(2)} />
         </g>
       ))}
       <rect clipPath={`url(#${id})`} x={f(cx - s)} y={f(cy - s)} width={f(2 * s)} height={f(2 * s)} fill="url(#jl-iso-dots)" />
-      <path transform={put(h)} d={MARK} fill={WHITE} stroke={INK} strokeWidth="1.1" strokeLinejoin="round" />
+      <path transform={put(h)} d={d} fill={WHITE} stroke={INK} strokeWidth="1.1" strokeLinejoin="round" />
     </>
   );
 }

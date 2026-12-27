@@ -7,7 +7,7 @@ import { held } from './held';
 /** Laptops have their own rule for the wheel: SectionStops.tsx. */
 const SCREENS = '(min-width: 1200px) and (min-height: 600px)';
 /** Every part of the two sections that stay put while their story moves: Routes, then the street. They follow each other without a gap. */
-const STOPS = '.jln main > section > [data-stop]';
+const STOPS = '.jln main > section > [data-stop], .jln #notes';
 /** What has the finger to itself. */
 const OWN = 'dialog, [role="dialog"], [aria-modal="true"], .jl-nav-shell, input, textarea, select';
 /** A swipe: this far in px, or this fast in px a millisecond. */
@@ -21,6 +21,7 @@ const ease = (t: number) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2);
  * swipe run on for as long as it likes, so one could pass two floors and the
  * next none. While Routes or the street fills the screen, a swipe here moves
  * exactly one stop, whatever the size of the screen and however hard the swipe.
+ * The top of the notes is the last of them: the street turns into it.
  * Above the first stop and below the last the browser scrolls as always; a
  * swipe that runs into the first stop is caught there. Tapping, zooming with
  * two fingers, menus and forms are left alone. A swipe on, while the story is

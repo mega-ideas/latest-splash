@@ -23,14 +23,15 @@ type Say = { on: string; then?: string } | { id: string; head: ReactNode; pitch:
  * and the app, to your own wallet. Two pushes of the wheel for every house: at
  * the house, what it means for you; on the road, what a customer thinks then,
  * and on a Saturday that takes two.
- * How it moves is in useStreet.ts.
+ * How it moves is in useStreet.ts. At the end the button itself becomes the desk
+ * of the notes (StreetSeed.ts).
  */
 export default function WhyStreet({ fees }: WhyProps) {
   const root = useRef<HTMLElement>(null);
   const still = useReduced();
   const p = whyPrices(fees);
   const near = useNear(root);
-  const { stop, air, then, paid } = useStreet(root, still, near);
+  const { stop, air, then, paid, go } = useStreet(root, still, near);
   const send = `To send ${p.sent} dollars`;
   const says: Say[] = [
     { id: 'bank', head: <>Why not a <em>bank</em>?</>, pitch: "Your supplier can't wait for Monday. And banks charge the most to send.", a: [['Who holds your money', 'The bank'], [send, p.bank.cost, `${p.bank.toUs} to the US`], ['When it moves', 'Bank hours']] },
@@ -42,7 +43,7 @@ export default function WhyStreet({ fees }: WhyProps) {
   // Someone tabbing to a link here is taken to where it can be seen.
   const show = (k: number) => root.current?.querySelectorAll('[data-stop]')[WAY.indexOf(k + 1) - 1].scrollIntoView({ behavior: 'instant' });
   return (
-    <section ref={root} className="jlw" data-air={['bank', 'app', 'us'][air]} data-paid={paid || undefined} style={{ '--stops': WAY.length - 1 } as CSSProperties} aria-labelledby="why-h">
+    <section ref={root} className="jlw" data-air={['bank', 'app', 'us'][air]} data-paid={paid || undefined} data-go={go || undefined} style={{ '--stops': WAY.length - 1 } as CSSProperties} aria-labelledby="why-h">
       {WAY.slice(1).map((_, k) => <i key={k} id={k ? undefined : 'why'} data-stop style={{ '--k': k + 1 } as CSSProperties} aria-hidden />)}
       <div className="jlw-pin">
         <i className="jlw-rim" aria-hidden />
@@ -98,6 +99,8 @@ export default function WhyStreet({ fees }: WhyProps) {
             </li>
           ))}
         </ol>
+        <i className="jlw-seed-edge" aria-hidden />
+        <i className="jlw-seed" aria-hidden><i className="jlw-seed-gold" /></i>
       </div>
     </section>
   );

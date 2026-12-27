@@ -1,48 +1,81 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 
-import Money, { type MoneyKind } from './Money';
+import Money, { LOGOS, type MoneyKind } from './Money';
+import { useOpened } from './opened';
 import { useReduced } from './useStory';
 
-/** What money does, and last the name. */
-const WORDS = ['freely.', 'faster.', 'safer.', 'on time.', 'smarter.', 'together.', 'anywhere.', null];
-/** The coin in "money" is always the next one to fall: a stablecoin or a chain's own coin, then one from somebody's pocket (Sky, 27 Dec 2026). */
-const COINS: MoneyKind[] = ['usdc', 'usd', 'usdt', 'myr', 'sui', 'sgd', 'usdg', 'idr', 'bnb', 'thb', 'usde', 'php'];
-/** How long one word stays, in ms. */
-const STAY = 2900;
+/** How money moves, and last the name. */
+const WORDS = ['safely.', 'freely.', 'faster.', 'on time.', 'anywhere.', null];
+/** The two o's take turns, and each time the next one of these comes. Eleven of them and no other (Sky, 27 Dec 2026). The first two are drawn in code, so they are there at once. */
+const COINS: MoneyKind[] = ['usd', 'usdt', 'btc', 'usdc', 'eth', 'eur', 'usdg', 'sol', 'usde', 'sui', 'bnb'];
+/** How long until the other one moves, in ms: a word stays for two of these. */
+const STAY = 2100;
 
-/** The letter o, as a coin. */
-const O = ({ kind, role }: { kind: MoneyKind; role: 'next' | 'here' | 'gone' }) => (
-  <svg className="jlh-coin" data-role={role} viewBox="-48 -50 96 100">
+type Role = 'was' | 'now';
+const Coin = ({ kind, role }: { kind: MoneyKind; role: Role }) => (
+  <svg viewBox="-48 -50 96 100" data-role={role}>
     <Money kind={kind} />
   </svg>
 );
-const Word = ({ of, was }: { of: string | null; was?: boolean }) => (
-  <em data-was={was || undefined} data-name={of === null || undefined}>
-    {of ?? (
-      <>
-        <Image src="/jade/splash-logo-white.png" alt="" width={96} height={96} />
-        Splashz.
-      </>
-    )}
-  </em>
+const kindAt = (first: 0 | 1, k: number) => COINS[(first + k * 2) % COINS.length];
+
+/** The o of move: thrown up, and it comes down as another coin. */
+const Tossed = ({ k }: { k: number }) => (
+  <i className="jlh-o" data-toss={k > 0 || undefined}>
+    {k > 0 ? <Coin key={`${k}-`} kind={kindAt(0, k - 1)} role="was" /> : null}
+    <Coin key={k} kind={kindAt(0, k)} role="now" />
+  </i>
+);
+/** The o of money: it turns half round, and its other side is another coin. */
+const Turned = ({ k }: { k: number }) => (
+  <i className="jlh-o">
+    <i key={k} className="jlh-turn" data-go={k > 0 || undefined}>
+      <i className="jlh-rim jlh-money" data-kind={kindAt(1, k)} />
+      {k > 0 ? <Coin kind={kindAt(1, k - 1)} role="was" /> : null}
+      <Coin kind={kindAt(1, k)} role="now" />
+    </i>
+  </i>
+);
+
+/** The letters that stand beside the coin of move: they feel it land. */
+const Beside = ({ k, children }: { k: number; children: ReactNode }) => (
+  <span key={k} className="jlh-t" data-bump={k > 0 || undefined}>
+    {children}
+  </span>
+);
+/** The word under it. Its letters roll over one after the other, like the board at an airport. */
+const Word = ({ of, role }: { of: string | null; role: Role }) => (
+  <span className="jlh-word" data-role={role} data-name={of === null || undefined}>
+    {of === null ? <Image src="/jade/splash-logo-white.png" alt="" width={128} height={128} className="jlh-l" /> : null}
+    {[...(of ?? 'Splashz.')].map((c, i) => (
+      <span key={i} className="jlh-t jlh-l" style={{ '--i': of === null ? i + 1 : i } as CSSProperties}>
+        {c === ' ' ? '\u00a0' : c}
+      </span>
+    ))}
+  </span>
 );
 
 /**
- * Make money move (Sky, 26 Dec 2026). The sentence does what it says: the o in
- * money is a coin, it falls into the o of move under it, and where it lands the
- * last word changes. Another coin each time. The letters are
- * plain and big: the coins are what shines. Read aloud it is one plain sentence.
- * It rests while it is off the screen, and stands still for whoever asked for
- * less motion.
+ * Move money (Sky, 27 Dec 2026), in the footer's own lettering, with the
+ * harbour in front of it. The o of move is thrown up and lands as another coin,
+ * and where it lands the word under it changes; then the o of money turns over.
+ * Read aloud it is one plain sentence. It rests while it is off the screen, and
+ * stands still for whoever asked for less motion.
  */
 export default function HeroTitle() {
   const root = useRef<HTMLHeadingElement>(null);
   const still = useReduced();
   const [n, setN] = useState(0);
-  const [seen, setSeen] = useState(true);
+  const [shown, setSeen] = useState(true);
+  const seen = useOpened() && shown;
+  // Every logo is fetched before its coin comes in, and kept, so that no coin is ever blank.
+  useEffect(() => {
+    const kept = LOGOS.map((src) => Object.assign(new window.Image(), { src }));
+    return () => { kept.length = 0; };
+  }, []);
   useEffect(() => {
     const io = new IntersectionObserver((all) => setSeen(all[all.length - 1].isIntersecting));
     io.observe(root.current!);
@@ -53,26 +86,17 @@ export default function HeroTitle() {
     const t = window.setInterval(() => setN((v) => v + 1), STAY);
     return () => window.clearInterval(t);
   }, [seen, still]);
-  const word = (k: number) => WORDS[(n + k + WORDS.length) % WORDS.length];
-  const coin = (k: number) => COINS[(n + k + COINS.length) % COINS.length];
+  const [toss, turn] = [Math.ceil(n / 2), Math.floor(n / 2)];
   return (
-    <h1 ref={root} className="jlh" data-ran={n > 0 || undefined}>
-      <span className="jl-sr">Make money move freely.</span>
+    <h1 ref={root} className="jlh">
+      <span className="jl-sr">Move money safely.</span>
       <span aria-hidden>
-        <span>Make</span>
-        <span>
-          m<i className="jlh-o"><O key={n} kind={coin(1)} role="next" /></i>ney
-        </span>
-        <span>
-          m<i className="jlh-o">
-            {n ? <O key={`${n}-`} kind={coin(-1)} role="gone" /> : null}
-            <O key={n} kind={coin(0)} role="here" />
-          </i>ve
-        </span>
-        <span>
-          {n ? <Word key={`${n}-`} of={word(-1)} was /> : null}
-          <Word key={n} of={word(0)} />
-        </span>
+        <b><Beside key={`M${toss}`} k={toss}>M</Beside><Tossed k={toss} /><Beside key={`v${toss}`} k={toss}>ve</Beside> </b>
+        <b><span className="jlh-t">m</span><Turned k={turn} /><span className="jlh-t">ney</span></b>
+      </span>
+      <span aria-hidden className="jlh-line">
+        {toss ? <Word key={`${toss}-`} of={WORDS[(toss - 1) % WORDS.length]} role="was" /> : null}
+        <Word key={toss} of={WORDS[toss % WORDS.length]} role="now" />
       </span>
     </h1>
   );

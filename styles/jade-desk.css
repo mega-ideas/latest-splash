@@ -1,5 +1,10 @@
 /* Notes from the desk (Sky, 26 Dec 2026): components/landing/jade/DeskNotes.tsx. A desk from above, and three papers on it. */
-.jln .jld { --kopi: #7A4629; --crema: #F3D9B4; --desk: #F0C677; overflow: hidden; color: var(--jl-ink); background: var(--jl-grain-paper) 0 0 / 240px 240px repeat, radial-gradient(1000px 640px at 26% 20%, #F9DB9E, rgba(249, 219, 158, 0)), var(--desk); background-blend-mode: multiply, normal, normal; }
+.jln .jld { --kopi: #7A4629; --crema: #F3D9B4; overflow: hidden; color: var(--jl-ink); }
+/* The desk, and the ball at the end of the street that opens into it (StreetSeed.ts). */
+.jln :is(.jld, .jlw-seed) { --desk: #F0C677; background: var(--jl-grain-paper) 0 0 / 240px 240px repeat, radial-gradient(1000px 640px at 26% 20%, #F9DB9E, rgba(249, 219, 158, 0)), var(--desk); background-blend-mode: multiply, normal, normal; }
+/* It comes up over the last screen of the street, and is not seen until the ball has opened. Its links can still be reached with the keyboard. */
+.jln .jld { --screen: calc(100svh / var(--fit, 1)); z-index: 2; margin-top: calc(-1 * var(--screen)); }
+.jln .jld[data-under] { opacity: 0; pointer-events: none; }
 /* The front edge of the desk. */
 .jln .jld::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 24px; border-top: 2.4px solid var(--jl-ink); background: var(--iso-gold-3); }
 .jln .jld-desk { position: relative; display: grid; grid-template-columns: 500px minmax(0, 1fr) 330px; grid-template-rows: auto auto 1fr; column-gap: 48px; align-items: start; }
@@ -51,15 +56,20 @@
 .jln .jld-things svg { display: block; width: 100%; height: auto; overflow: visible; }
 .jln .jld-steam { fill: none; stroke: #fff; stroke-width: 4.5; stroke-linecap: round; opacity: .72; }
 
-/* They land one after the other, from the side they came from. */
+/* First what it is called, then they land one after the other, from the side they came from: the letter, the ticket, the receipt, and last what else lies there (Sky, 27 Dec 2026). */
 @media (prefers-reduced-motion: no-preference) {
-  .jln .jld:not([data-out]) :is(.jld-paper, .jld-things) { opacity: 0; transform: translate(var(--from)) rotate(calc(var(--turn, 0deg) * 4)); }
-  .jln .jld[data-out] .jld-paper { animation: jld-land .7s var(--late, 0s) cubic-bezier(.2, .85, .3, 1.06) backwards; }
-  .jln .jld[data-out] .jld-ticket { --late: .11s; }
-  .jln .jld[data-out] .jld-receipt { --late: .22s; }
-  .jln .jld[data-out] .jld-things { animation: jld-land .7s .33s cubic-bezier(.2, .85, .3, 1.06) backwards; }
-  .jln .jld[data-out] .jld-steam { animation: jld-steam 3.8s ease-in-out infinite; }
+  .jln .jld:is(:not([data-out]), [data-under]) :is(h2, .jld-paper, .jld-things) { opacity: 0; }
+  .jln .jld:is(:not([data-out]), [data-under]) :is(.jld-paper, .jld-things) { transform: translate(var(--from)) rotate(calc(var(--turn, 0deg) * 4)); }
+  .jln .jld[data-out]:not([data-under]) h2 { animation: jld-name .6s cubic-bezier(.2, .85, .3, 1.04) backwards; }
+  .jln .jld[data-out]:not([data-under]) .jld-paper { animation: jld-land .7s var(--late, .34s) cubic-bezier(.2, .85, .3, 1.06) backwards; }
+  .jln .jld .jld-ticket { --late: .62s; }
+  .jln .jld .jld-receipt { --late: .9s; }
+  .jln .jld[data-out]:not([data-under]) .jld-things { animation: jld-land .7s 1.14s cubic-bezier(.2, .85, .3, 1.06) backwards; }
+  .jln .jld[data-out]:not([data-under])::after { animation: jld-edge .5s cubic-bezier(.2, .85, .3, 1) backwards; }
+  .jln .jld[data-out]:not([data-under]) .jld-steam { animation: jld-steam 3.8s ease-in-out infinite; }
 }
+@keyframes jld-name { from { opacity: 0; transform: translate(-70px, 0); } }
+@keyframes jld-edge { from { transform: translateY(100%); } }
 @keyframes jld-land { from { opacity: 0; transform: translate(var(--from)) rotate(calc(var(--turn) * 4)); } 40% { opacity: 1; } }
 @keyframes jld-steam { 0% { opacity: 0; transform: translateY(9px); } 45% { opacity: .82; } 100% { opacity: 0; transform: translateY(-13px); } }
 

@@ -53,6 +53,7 @@
 @keyframes jload-off { from { opacity: 1; } to { opacity: 0; } }
 @keyframes jload-txt { from { color: #4e6f78; } to { color: #132f38; } }
 @keyframes jload-bar { from { transform: scaleX(.06); } to { transform: scaleX(1); } }
+@keyframes jload-part { from { transform: scaleX(.06); } to { transform: scaleX(.3); } }
 
 /* A copy left on top while the steps finish: it never takes a click. */
 .jload.is-held { z-index: 1000; pointer-events: none; transition: opacity .2s ease-in; }
@@ -79,9 +80,27 @@
 .jload-site .jload-halo { background: radial-gradient(circle, rgba(91, 230, 196, .45), rgba(91, 230, 196, 0) 70%); }
 .jload-site .jload-ring { background: conic-gradient(from 0deg, rgba(14, 138, 111, 0) 0deg, #0e8a6f 290deg, rgba(14, 138, 111, 0) 360deg); }
 .jload-site .jload-mark img { width: 56px; height: 56px; margin: -28px 0 0 -28px; filter: none; }
-.jload-site .jload-head h1 { font-size: 30px; color: #0b2a30; text-shadow: none; letter-spacing: -.03em; }
+.jload-site .jload-head h1 { margin: 0; font-size: 30px; font-weight: 900; line-height: 1.02; color: #0b2a30; text-shadow: none; letter-spacing: -.03em; }
 .jload-site .jload-head p { font-size: 15px; color: #3a5a62; }
 .jload-site .jload-card { max-width: 400px; box-shadow: -1px 1px 0 #cfede6, -2px 2px 0 #cfede6, -3px 3px 0 #cfede6, -4px 4px 0 #cfede6, -5px 5px 0 #cfede6, -6px 6px 0 #0b2a30, -12px 16px 26px rgba(11, 42, 48, .12); }
+/* ── The home page's opening screen (components/landing/jade/Opening.tsx): the
+   same face, but its last step and its bar follow what is really loaded. If
+   the page's scripts never run, it goes away by itself. ── */
+/* Before the home page's opening screen: two steps done, the pictures still coming, the bar where that screen takes it over. */
+.jload.is-home .jload-bar { animation-name: jload-part; transform: scaleX(.3); }
+.jload.is-home .jload-row:nth-child(3) :is(.jload-on, .jload-off, .jload-txt) { animation: none; }
+.jload.is-home .jload-row:nth-child(3) .jload-on { opacity: 0; }
+.jload.is-home .jload-row:nth-child(3) .jload-off { opacity: 1; }
+.jload.is-home .jload-row:nth-child(3) .jload-txt { color: #4e6f78; }
+.jload.jopen { z-index: 1000; transition: opacity .42s ease-in; animation: jopen-out .3s 16s forwards; }
+.jopen[data-leaving] { opacity: 0; pointer-events: none; }
+.jopen .jload-head .jload-name { font-size: 30px; font-weight: 900; line-height: 1.02; letter-spacing: -.03em; color: #0b2a30; }
+.jopen :is(.jload-on, .jload-off, .jload-txt, .jload-bar) { animation: none; }
+.jopen .jload-row:not([data-done]) .jload-on, .jopen .jload-row[data-done] .jload-off { opacity: 0; }
+.jopen .jload-row[data-done] .jload-txt { color: #132f38; }
+.jopen .jload-bar { transform: scaleX(.3); transition: transform .25s ease-out; }
+html[data-opening] { overflow: hidden; scrollbar-gutter: stable; }
+@keyframes jopen-out { to { opacity: 0; visibility: hidden; } }
 @media (max-width: 520px) {
   .jload { gap: 22px; padding: 84px 18px 48px; }
   .jload-secure span { display: none; }

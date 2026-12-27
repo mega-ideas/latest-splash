@@ -1,5 +1,6 @@
 import { useEffect, useState, type RefObject } from 'react';
 
+import { DESK, seedOf, SEED_OPEN } from './StreetSeed';
 import { hold } from './held';
 import { BLOCK, FOOT, PLAN } from './StreetScene';
 
@@ -18,6 +19,10 @@ const LEGS = WAY.length - 1;
 const THEN = WAY.lastIndexOf(2) - 0.5;
 /** At the last house, how long until the light is green, in ms: nobody goes on before that. */
 const SAFE_IN = 3700;
+/** Of the way to a stop: this near, everything that moves has come to rest. */
+const [BANK_IN, HOUSE_IN] = [0.985, 0.1];
+/** How far the notes have come up, of a screen, when the button sets off. A finger on the glass moves the page a tenth at most (TouchStops.tsx), and has not let go yet. */
+const SET_OFF = 0.12;
 const clamp = (v: number, most = 1) => Math.min(most, Math.max(0, v));
 /** How far one part of a move is, eased at both ends. */
 const part = (v: number, from: number, to: number) => {
@@ -43,14 +48,14 @@ const [AX, AY] = [0.866, 0.5];
 const CAMERA = [0, 0.5, 1, 1.29, 2];
 const AHEAD = [0, 250, 0, 130, 0];
 
-/** What is on the screen: which stop has the word (or none, while the street moves), whose air it is, whether the whole of a thought is said, and whether the payment has come to your wallet. */
-export type Street = { stop: number | null; air: 0 | 1 | 2; then: boolean; paid: boolean };
+/** What is on the screen: which stop has the word (or none, while the street moves), whose air it is, whether the whole of a thought is said, whether the payment has come to your wallet, and whether the button is on its way to the notes. */
+export type Street = { stop: number | null; air: 0 | 1 | 2; then: boolean; paid: boolean; go: boolean };
 
 /** A diamond as wide as the tiles of these drawings. */
 const diamond = (x: number, y: number, w: number) => [[x, y - w * 0.577], [x + w, y], [x, y + w * 0.577], [x - w, y], [x, y - w * 0.577]].map((p) => p.map((v) => `${v.toFixed(1)}px`).join(' ')).join(', ');
 
 export function useStreet(root: RefObject<HTMLElement | null>, still: boolean, near: boolean): Street {
-  const [now, setNow] = useState<Street>({ stop: null, air: 0, then: false, paid: false });
+  const [now, setNow] = useState<Street>({ stop: null, air: 0, then: false, paid: false, go: false });
   useEffect(() => {
     if (!near) return;
     const el = root.current!;
@@ -58,6 +63,16 @@ export function useStreet(root: RefObject<HTMLElement | null>, still: boolean, n
     const [pin, sheet, rim, view, road, ground, bank, rest, ride] = ['.jlw-pin', '.jlw-sheet', '.jlw-rim', '.jlw-view', '.jlw-road', '.jlw-ground', '.jlw-bank', '.jlw-rest', '.jlw-ride'].map(get);
     const [body, turns] = [el.querySelector<SVGElement>('.jlw-body')!, el.querySelectorAll<SVGElement>('.jlw-wheel')];
     let [raf, pos, last, said, paid, since] = [0, -1, 0, '', false, 0];
+    const seed = seedOf(pin);
+    const notes = document.getElementById('notes')!;
+    /**
+     * The hand-over to the notes, which come up over the last screen of the
+     * street (Sky, 27 Dec 2026). wait: nobody has gone on yet, and the notes are
+     * not there. go: the button turns into the desk they lie on. done: they are
+     * there, and the street is as it was, under them. clock is how far, in seconds.
+     */
+    let [phase, clock, landed] = ['' as '' | 'wait' | 'go' | 'done', 0, 0];
+    const under = (yes: boolean) => yes !== notes.hasAttribute('data-under') && notes.toggleAttribute('data-under', yes);
     /** Where the pile of the banks stands in the lift, from the left top of the window. */
     let from = { x: 0, y: 0 };
 
@@ -110,7 +125,8 @@ export function useStreet(root: RefObject<HTMLElement | null>, still: boolean, n
 
     const frame = (time: number) => {
       const b = el.getBoundingClientRect();
-      const v = clamp(-b.top / (b.height / (LEGS + 1)), LEGS);
+      const screen = b.height / (LEGS + 2);
+      const v = clamp(-b.top / screen, LEGS);
       const to = track(v);
       const dt = Math.min(64, time - last) / 1000;
       last = time;
@@ -132,18 +148,45 @@ export function useStreet(root: RefObject<HTMLElement | null>, still: boolean, n
       paid = pos > LAST - 0.02 || (paid && pos > LAST - 0.96);
       if (paid && !was) since = time;
       const then = v > THEN;
-      if (said !== `${stop} ${air} ${then} ${paid}`) {
-        said = `${stop} ${air} ${then} ${paid}`;
-        setNow({ stop, air, then, paid });
+      // How much of the last screen the notes have come up: 0 they are below it, 1 they fill it.
+      const come = 1 - notes.getBoundingClientRect().top / screen;
+      if (still) phase = 'done';
+      else if (!phase) phase = come > SET_OFF ? 'done' : 'wait';
+      else if (phase === 'done' && come < 0.03) phase = 'wait';
+      else if (phase === 'wait' && come > SET_OFF) {
+        // Only from the last house: whoever comes past it from further up, by the menu, is not kept.
+        phase = pos > LAST - 0.02 && time - since > SAFE_IN ? 'go' : 'done';
+        clock = 0;
       }
-      // Nobody goes on before the ride comes in, before it is where it was going, or before the money is safe.
-      hold(el, !still && b.top <= 1 && ((to > pos && (pos < 1 ? pos < READY + 0.04 : to - pos > (to === LAST ? 0.02 : 0.14))) || (paid && time - since < SAFE_IN)), time);
+      if (phase === 'go') {
+        const was = clock;
+        // Back up again, it goes the same way back, faster. Run past, it is there at once.
+        clock = come > 1.04 ? SEED_OPEN : clamp(clock + (come > 0.05 ? dt : -2 * dt), SEED_OPEN);
+        if (clock === SEED_OPEN && was < SEED_OPEN) landed = time;
+        if (clock === 0 && come < 0.05) phase = 'wait';
+        // The notes lie on it now: what is under them can go back to what it was.
+        else if (clock === SEED_OPEN && come > 0.998) phase = 'done';
+      }
+      if (phase === 'go') seed.draw(clock);
+      else seed.stop();
+      under(phase === 'wait' || (phase === 'go' && clock < SEED_OPEN));
+      const go = phase === 'go';
+      const words = go ? null : stop;
+      if (said !== `${words} ${air} ${then} ${paid} ${go}`) {
+        said = `${words} ${air} ${then} ${paid} ${go}`;
+        setNow({ stop: words, air, then, paid, go });
+      }
+      // Nobody goes on before the street is open and its ride has come in, before it is where it was going, before the money is safe, or before the notes lie on their desk (Sky, 27 Dec 2026).
+      hold(el, !still && b.top <= 1 && ((go && clock < SEED_OPEN) || time - landed < DESK || (to > pos && (pos < 1 ? pos < BANK_IN : to - pos > (to === LAST ? 0.02 : HOUSE_IN))) || (paid && !go && phase !== 'done' && time - since < SAFE_IN)), time);
       raf = requestAnimationFrame(frame);
     };
     // A busy phone can report off and on the screen together: the last word counts.
     const io = new IntersectionObserver((all) => {
       cancelAnimationFrame(raf);
       pos = -1;
+      phase = '';
+      seed.stop();
+      under(false);
       hold(el, false, 0);
       if (all[all.length - 1].isIntersecting) raf = requestAnimationFrame(frame);
     });
@@ -151,6 +194,8 @@ export function useStreet(root: RefObject<HTMLElement | null>, still: boolean, n
     return () => {
       io.disconnect();
       cancelAnimationFrame(raf);
+      seed.stop();
+      under(false);
       hold(el, false, 0);
     };
   }, [root, still, near]);

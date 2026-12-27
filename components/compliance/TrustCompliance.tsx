@@ -21,7 +21,7 @@ const CANT = [
   'Start or approve a payment for you',
   'Change who gets paid, or pay more than you approved',
   'Use an approval after it runs out',
-  'Lock your wallet: your owners can always move the money directly',
+  'Lock your wallet or take money from it: only your owners hold its keys',
   'Undo a payment once it is final',
 ];
 
