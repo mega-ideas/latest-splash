@@ -6,7 +6,7 @@ import { Card } from '@/components/wallet/parts';
 /** How Splash operates: what it is and is not, in plain words (lib/settings-page/about.ts). */
 export default function AboutCard() {
   return (
-    <Card id="about" title="How Splash operates">
+    <Card id="about" title="How Splashz operates">
       <p className="flex items-center gap-2 text-[13px] text-[#326273]"><ShieldCheck className="h-4 w-4 shrink-0 text-[var(--info)]" aria-hidden="true" />The plain-language position, without over-claiming.</p>
       <dl className="mt-4 grid gap-3 md:grid-cols-2">
         {ABOUT.map((item) => (
