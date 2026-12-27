@@ -16,6 +16,8 @@
  */
 import type { Check } from './health-checks.ts';
 import { relyingPartyId } from '../auth/passkey.ts';
+import { PROVIDER_NAME, SIGN_IN_RETURN_PATH } from '../auth/sign-in-providers.ts';
+import { expectedAudience, providerSetup, readyProviders, userSaltProblem, zkLoginEnabled } from '../auth/zklogin.ts';
 import { readUsdyOracle } from './ondo-oracle.ts';
 import { getPegStatus } from './peg.ts';
 import { laneClient } from './stablecoin-chain.ts';
@@ -214,6 +216,51 @@ export function checkPasskeyDomain(env: NodeJS.ProcessEnv = process.env): Check 
     ? ' Set PASSKEY_RP_ID to your root domain so every subdomain shares the same passkeys.'
     : '';
   return ok(`passkeys are bound to ${rpId} (from ${source}); a passkey made for another domain is a different wallet address.${advice}`);
+}
+
+/* ── Sign in with Google and Microsoft ────────────────────────────────── */
+
+const GOOGLE_CLIENT_ID = /^[\w-]+\.apps\.googleusercontent\.com$/;
+const MICROSOFT_CLIENT_ID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
+/**
+ * Which buttons people see on the sign-in and sign-up pages, and the return
+ * address both consoles must list. Read from the settings alone: only a real
+ * sign-in proves the console side. No setting's value is shown.
+ */
+export function checkProviderSignIn(env: NodeJS.ProcessEnv = process.env): Check {
+  const guide = 'docs/SIGN-IN-GOOGLE-MICROSOFT.md';
+  if (!zkLoginEnabled(env)) {
+    return skipped(`Continue with Google and Continue with Microsoft are off (FEATURE_ZKLOGIN), so people use email and password. To switch them on: ${guide}`);
+  }
+  const google = expectedAudience('google', env);
+  const microsoft = expectedAudience('microsoft', env);
+  if (!google && !microsoft) {
+    return failed(`FEATURE_ZKLOGIN is on but neither ZKLOGIN_GOOGLE_CLIENT_ID nor ZKLOGIN_MICROSOFT_CLIENT_ID is set, so no button shows. See ${guide}`);
+  }
+  if (google) {
+    if (!GOOGLE_CLIENT_ID.test(google)) {
+      return failed(`ZKLOGIN_GOOGLE_CLIENT_ID is not a Google client id: it ends in .apps.googleusercontent.com. Copy it again (${guide}).`);
+    }
+    const salt = userSaltProblem(env.ZKLOGIN_USER_SALT);
+    if (salt === 'missing') return failed(`ZKLOGIN_USER_SALT is not set, so Continue with Google does not show. Make it once and never change it (${guide}).`);
+    if (salt === 'unreadable') return failed(`ZKLOGIN_USER_SALT is not a whole number, so Continue with Google does not show (${guide}).`);
+    if (salt === 'too_large') return failed(`ZKLOGIN_USER_SALT is 2^128 or more. Sign-in works, but the Sui addresses made from it can never sign. Ask an engineer before changing it: a new salt gives every Google person a new address.`);
+  }
+  if (microsoft && !MICROSOFT_CLIENT_ID.test(microsoft)) {
+    return failed(`ZKLOGIN_MICROSOFT_CLIENT_ID is not an Application (client) ID: 32 letters and digits in five groups. Copy it again (${guide}).`);
+  }
+  const ready = readyProviders(env).map(({ provider }) => PROVIDER_NAME[provider]);
+  if (ready.length === 0) {
+    const setup = providerSetup(google ? 'google' : 'microsoft', env);
+    return failed(`no button shows: ${setup.ready ? 'unknown' : setup.reason}`);
+  }
+  let origin = 'http://localhost:3000';
+  try { if ((env.NEXT_PUBLIC_APP_URL ?? '').trim()) origin = new URL(env.NEXT_PUBLIC_APP_URL as string).origin; } catch { /* the env contract validates the URL */ }
+  const signup = env.NODE_ENV === 'production' && env.CUSTOMER_SELF_SIGNUP_ENABLED !== 'true'
+    ? ' New people cannot open an account this way until CUSTOMER_SELF_SIGNUP_ENABLED=true, the same as with a password.'
+    : '';
+  return ok(`people can continue with ${ready.join(' and ')}. The return address to list in ${ready.length === 2 ? 'both consoles' : `the ${ready[0]} console`} is ${origin}${SIGN_IN_RETURN_PATH}.${signup}`);
 }
 
 /* ── Wallet screening (Chainalysis) ───────────────────────────────────── */

@@ -109,6 +109,8 @@ const allowedHexes = new Set([
   // render, and listed here rather than exempting the file, so any OTHER
   // arbitrary hex added to it still fails.
   '#4285f4', '#34a853', '#fbbc05', '#ea4335',
+  // Microsoft's mark, in the same file and for the same reason.
+  '#f25022', '#7fba00', '#00a4ef', '#ffb900',
 ]);
 const hexPattern = /#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{4}|[0-9a-fA-F]{3})(?![0-9a-fA-F])/g;
 function hexViolations(text) {

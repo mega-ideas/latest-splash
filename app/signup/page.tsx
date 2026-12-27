@@ -6,6 +6,7 @@ import { ArrowRight, Building2, CheckCircle2, Eye, EyeOff, Globe2, Lock, Mail } 
 import { toast } from 'sonner';
 
 import IsometricAuthShell from '@/components/auth/IsometricAuthShell';
+import ZkLoginButton from '@/components/auth/ZkLoginButton';
 
 export default function SignUpPage() {
   const [sent, setSent] = useState(false);
@@ -166,6 +167,8 @@ export default function SignUpPage() {
         </button>
       </form>
       )}
+
+      {!sent ? <ZkLoginButton page="signup" onError={setError} /> : null}
 
       <div className="iso-auth-next">
         <strong>What happens next?</strong>

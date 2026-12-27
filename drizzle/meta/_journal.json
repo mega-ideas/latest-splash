@@ -729,6 +729,13 @@
       "when": 1798934400000,
       "tag": "0103_bsc_payout_fee_kind",
       "breakpoints": true
+    },
+    {
+      "idx": 104,
+      "version": "7",
+      "when": 1799020800000,
+      "tag": "0104_sign_in_without_address",
+      "breakpoints": true
     }
   ]
 }

@@ -1,5 +1,7 @@
 import { createHash, createPublicKey, verify as cryptoVerify } from 'node:crypto';
 
+import { SIGN_IN_PROVIDERS, type SignInProvider } from './sign-in-providers.ts';
+
 /**
  * Server-side zkLogin JWT verification (wallet spec §4.1, threat T1).
  *
@@ -27,7 +29,7 @@ import { createHash, createPublicKey, verify as cryptoVerify } from 'node:crypto
  * real Coin<T> plus the policy engine (spec §4.2).
  */
 
-export type ZkLoginProvider = 'google' | 'microsoft';
+export type ZkLoginProvider = SignInProvider;
 
 export type ZkLoginClaims = {
   iss: string;
@@ -38,6 +40,14 @@ export type ZkLoginClaims = {
    *  Absent, false, or the string "true" are all false: the account is not
    *  marked verified on a guess. */
   emailVerified: boolean;
+  /** Google only: the Google Workspace that runs this account (`hd`). Absent
+   *  for a personal Google account, whatever address it was made with. */
+  hostedDomain?: string;
+  /** Microsoft only: the tenant that issued the token. Checked against `iss`. */
+  tenantId?: string;
+  /** Microsoft only: `xms_edov`, whether the tenant has proven it owns the
+   *  email's domain. False for Google and whenever the claim is not there. */
+  emailDomainVerified: boolean;
   nonce?: string;
   exp: number;
   iat: number;
@@ -59,6 +69,24 @@ const ISSUER_PATTERNS: Record<ZkLoginProvider, RegExp[]> = {
   microsoft: [/^https:\/\/login\.microsoftonline\.com\/[0-9a-fA-F-]+\/v2\.0$/],
 };
 
+/** Every personal Microsoft account (Outlook, Hotmail) is in this one tenant. */
+export const MICROSOFT_PERSONAL_TENANT = '9188040d-6c67-4c5b-b112-36a304b66dad';
+
+const TENANT_ID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+
+const microsoftIssuer = (tenantId: string) => `https://login.microsoftonline.com/${tenantId}/v2.0`;
+
+/** Google's two spellings are one issuer. Compare identities on this. */
+export function canonicalIssuer(iss: string): string {
+  return iss === 'accounts.google.com' ? 'https://accounts.google.com' : iss;
+}
+
+/** Every spelling an identity from this issuer may be stored under. */
+export function issuerSpellings(iss: string): string[] {
+  const canonical = canonicalIssuer(iss);
+  return canonical === 'https://accounts.google.com' ? [canonical, 'accounts.google.com'] : [canonical];
+}
+
 const JWKS_URI: Record<ZkLoginProvider, string> = {
   google: 'https://www.googleapis.com/oauth2/v3/certs',
   // `common` validates tokens from any tenant (Workspace-equivalent 365 orgs).
@@ -67,6 +95,54 @@ const JWKS_URI: Record<ZkLoginProvider, string> = {
 
 export function zkLoginEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
   return env.FEATURE_ZKLOGIN === 'true';
+}
+
+/**
+ * Why a salt cannot be used, or null when it can. It is a whole number: Google
+ * people's Sui addresses are derived from it. `unreadable` can never work;
+ * `too_large` derives an address, but one no zkLogin proof will ever match.
+ */
+export function userSaltProblem(salt: string | undefined): 'missing' | 'unreadable' | 'too_large' | null {
+  const value = (salt ?? '').trim();
+  if (!value) return 'missing';
+  if (!/^(?:\d+|0x[0-9a-fA-F]+)$/.test(value)) return 'unreadable';
+  return BigInt(value) < BigInt(2) ** BigInt(128) ? null : 'too_large';
+}
+
+/**
+ * Whether one provider can complete a sign-in here, or the setting that stops
+ * it. One answer for the buttons, the sign-in route and the go-live page, so
+ * none of them can offer what another refuses. Names settings, never values.
+ */
+export function providerSetup(
+  provider: ZkLoginProvider,
+  env: NodeJS.ProcessEnv = process.env,
+): { ready: true; clientId: string } | { ready: false; reason: string } {
+  if (!zkLoginEnabled(env)) return { ready: false, reason: 'FEATURE_ZKLOGIN is not enabled in this environment.' };
+  const clientId = expectedAudience(provider, env);
+  if (!clientId) {
+    return {
+      ready: false,
+      reason: provider === 'google' ? 'ZKLOGIN_GOOGLE_CLIENT_ID is not configured.' : 'ZKLOGIN_MICROSOFT_CLIENT_ID is not configured.',
+    };
+  }
+  // Without the accounts table there is nothing to bind the identity to, and
+  // an identity that is not bound could not be told from someone else's later.
+  if (!(env.DATABASE_URL ?? '').trim()) return { ready: false, reason: 'DATABASE_URL is not configured.' };
+  if (provider === 'google') {
+    const problem = userSaltProblem(env.ZKLOGIN_USER_SALT);
+    if (problem === 'missing') return { ready: false, reason: 'The Google sign-in salt is not configured.' };
+    if (problem === 'unreadable') return { ready: false, reason: 'The Google sign-in salt is not a whole number.' };
+  }
+  return { ready: true, clientId };
+}
+
+/** The providers that can complete here, in the order the buttons show them. */
+export function readyProviders(env: NodeJS.ProcessEnv = process.env): { provider: ZkLoginProvider; clientId: string }[] {
+  return SIGN_IN_PROVIDERS.flatMap((provider) => {
+    const setup = providerSetup(provider, env);
+    return setup.ready ? [{ provider, clientId: setup.clientId }] : [];
+  });
 }
 
 /** Our OAuth client id for THIS environment — the cross-app impersonation guard. */
@@ -123,9 +199,28 @@ export function readEmailVerifiedClaim(payload: Record<string, unknown>): boolea
   return payload.email_verified === true;
 }
 
+/**
+ * Microsoft's `xms_edov` ("email domain owner verified") optional claim.
+ *
+ * Without it a tenant's admin can put any address in the `email` claim,
+ * another company's included, and an app that trusts it hands over that
+ * person's account (the "nOAuth" takeover). Microsoft documents the claim as a
+ * Boolean and does not say how it is written, so the four ways a true value
+ * can be written are accepted and everything else is false.
+ */
+export function readEmailDomainVerifiedClaim(payload: Record<string, unknown>): boolean {
+  const value = payload.xms_edov;
+  return value === true || value === 1 || value === '1' || value === 'true';
+}
+
 // ── JWKS ────────────────────────────────────────────────────────────────────
 
-type Jwk = { kid?: string; kty?: string; alg?: string; use?: string; n?: string; e?: string };
+type Jwk = {
+  kid?: string; kty?: string; alg?: string; use?: string; n?: string; e?: string;
+  /** Microsoft names, per key, whose tokens it may sign: a fixed tenant, or
+   *  `{tenantid}` for any. Google's keys carry none. */
+  issuer?: string;
+};
 
 const jwksCache = new Map<ZkLoginProvider, { keys: Jwk[]; fetchedAt: number }>();
 const JWKS_TTL_MS = 10 * 60 * 1000;
@@ -157,6 +252,23 @@ export function clearJwksCacheForTesting(): void {
 }
 
 // ── Verification ────────────────────────────────────────────────────────────
+
+/**
+ * Microsoft: the token's issuer must be the tenant it says it is from, and the
+ * key that signed it must be allowed to sign for that tenant. Both are in
+ * Microsoft's own rules for an app open to every tenant; a check on the
+ * signature alone would let one tenant's key speak for another.
+ */
+function checkMicrosoftTenant(payload: Record<string, unknown>, iss: string, signingKey: Jwk): string {
+  const tenantId = requireString(payload, 'tid');
+  if (!TENANT_ID.test(tenantId) || iss !== microsoftIssuer(tenantId)) {
+    throw new ZkLoginVerificationError('bad_tenant', 'token issuer does not match its tenant');
+  }
+  if (signingKey.issuer !== undefined && String(signingKey.issuer).replace('{tenantid}', tenantId) !== iss) {
+    throw new ZkLoginVerificationError('bad_tenant', 'signing key is not valid for the token issuer');
+  }
+  return tenantId;
+}
 
 export type VerifyZkLoginInput = {
   jwt: string;
@@ -206,7 +318,7 @@ export async function verifyZkLoginJwt(input: VerifyZkLoginInput): Promise<ZkLog
 
   const signingInput = Buffer.from(`${headerSeg}.${payloadSeg}`, 'utf8');
   const signature = Buffer.from(signatureSeg, 'base64url');
-  const signatureValid = candidates.some((jwk) => {
+  const signingKey = candidates.find((jwk) => {
     try {
       const key = createPublicKey({ key: jwk as never, format: 'jwk' });
       return cryptoVerify('RSA-SHA256', signingInput, key, signature);
@@ -214,7 +326,7 @@ export async function verifyZkLoginJwt(input: VerifyZkLoginInput): Promise<ZkLog
       return false;
     }
   });
-  if (!signatureValid) {
+  if (!signingKey) {
     throw new ZkLoginVerificationError('bad_signature', 'JWT signature did not verify against the provider JWKS');
   }
 
@@ -223,6 +335,8 @@ export async function verifyZkLoginJwt(input: VerifyZkLoginInput): Promise<ZkLog
   if (!ISSUER_PATTERNS[input.provider].some((pattern) => pattern.test(iss))) {
     throw new ZkLoginVerificationError('bad_issuer', `issuer ${iss} is not allowlisted for ${input.provider}`);
   }
+
+  const tenantId = input.provider === 'microsoft' ? checkMicrosoftTenant(payload, iss, signingKey) : undefined;
 
   const sub = requireString(payload, 'sub');
   const aud = requireString(payload, 'aud');
@@ -260,6 +374,9 @@ export async function verifyZkLoginJwt(input: VerifyZkLoginInput): Promise<ZkLog
     aud,
     email: typeof payload.email === 'string' ? payload.email : undefined,
     emailVerified: readEmailVerifiedClaim(payload),
+    hostedDomain: input.provider === 'google' && typeof payload.hd === 'string' && payload.hd ? payload.hd : undefined,
+    tenantId,
+    emailDomainVerified: input.provider === 'microsoft' && readEmailDomainVerifiedClaim(payload),
     nonce,
     exp,
     iat,

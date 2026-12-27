@@ -57,6 +57,10 @@ export const RATE_LIMITS = {
    *  customer can type any address, prefix included (C5, pre-audit fix). The
    *  network bucket above is shared by both sign-ins on purpose. */
   loginFailureStaffEmail: { bucket: 'login-failure-staff:email', limit: 5, windowMs: 15 * MINUTE },
+  /** Google and Microsoft sign-ins that did not go through, per network. A
+   *  token cannot be guessed, so this bounds the work a flood of bad ones
+   *  causes. Its own bucket: a flood here must not close the password form. */
+  providerSignInIp: { bucket: 'provider-sign-in:ip', limit: 20, windowMs: HOUR },
 
   /* ── Money, documents, model credits (WS7) ─────────────────────────── */
   /** The public pay link: marks an invoice paid and creates a recipient. */

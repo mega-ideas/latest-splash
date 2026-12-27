@@ -1,30 +1,55 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { useEffect, useRef, useState } from 'react';
+import { toast } from 'sonner';
 
 import SplashLoading from '@/components/SplashLoading';
+import IsometricAuthShell from '@/components/auth/IsometricAuthShell';
+import { PROVIDER_NAME, isSignInProvider, type PendingSignIn } from '@/lib/auth/sign-in-providers';
 
 /**
- * Where Google returns after a zkLogin sign-in.
+ * Where Google and Microsoft return after a sign-in.
  *
- * Google sends the id_token in the URL FRAGMENT, not the query string, so it
+ * Both send the id_token in the URL FRAGMENT, not the query string, so it
  * never reaches the server as part of the request line and never lands in an
  * access log or a Referer header. This page reads it client-side and POSTs it
  * to /api/auth/zklogin, which verifies it independently — the token is not
  * trusted because it arrived here, it is trusted because the server checked
- * its signature against Google's JWKS and recomputed the nonce.
+ * its signature against the provider's keys and recomputed the nonce.
  *
- * The ephemeral key material is read back from sessionStorage and cleared
- * immediately, whatever the outcome. A stale ephemeral key in a tab is a
- * signing key nobody is watching.
+ * Which provider it is comes from what this tab stored before leaving, never
+ * from the address bar. That record is read once and cleared, whatever the
+ * outcome. Text the provider puts in the address is never shown: anyone can
+ * write a link to this page.
  */
+
+type Failure = { message: string; code?: string };
+
+const RESTART = 'This sign-in link is incomplete. Start again from the sign-in page.';
+
+function readPending(raw: string | null): PendingSignIn | null {
+  if (!raw) return null;
+  try {
+    const value = JSON.parse(raw) as Partial<PendingSignIn>;
+    return isSignInProvider(value.provider) ? (value as PendingSignIn) : null;
+  } catch {
+    return null;
+  }
+}
+
 export default function ZkLoginCallbackPage() {
   const router = useRouter();
-  const [error, setError] = useState('');
+  const [failure, setFailure] = useState<Failure | null>(null);
+  // The address and the stored record can be read once. In development React
+  // runs an effect twice, and the second run would find both empty and report
+  // a sign-in that was going through as incomplete.
+  const started = useRef(false);
 
   useEffect(() => {
-    let cancelled = false;
+    if (started.current) return;
+    started.current = true;
 
     void (async () => {
       const fragment = new URLSearchParams(window.location.hash.replace(/^#/, ''));
@@ -34,23 +59,20 @@ export default function ZkLoginCallbackPage() {
       // Whatever happens next, the fragment does not stay in history.
       window.history.replaceState(null, '', window.location.pathname);
 
-      const pendingRaw = sessionStorage.getItem('splash.zklogin.pending');
+      const pending = readPending(sessionStorage.getItem('splash.zklogin.pending'));
       sessionStorage.removeItem('splash.zklogin.pending');
 
       if (oauthError) {
-        if (!cancelled) setError('Google sign-in was cancelled.');
+        const name = pending ? PROVIDER_NAME[pending.provider] : 'The';
+        setFailure({
+          message: oauthError === 'access_denied'
+            ? `${name} sign-in was cancelled.`
+            : `${name} sign-in did not go through. Try again, or use email and password. If your company blocks it, ask your admin.`,
+        });
         return;
       }
-      if (!jwt || !pendingRaw) {
-        if (!cancelled) setError('This sign-in link is incomplete. Start again from the login page.');
-        return;
-      }
-
-      let pending: { maxEpoch: number; randomness: string; ephemeralPublicKey: string };
-      try {
-        pending = JSON.parse(pendingRaw) as typeof pending;
-      } catch {
-        if (!cancelled) setError('This sign-in could not be completed. Start again from the login page.');
+      if (!jwt || !pending) {
+        setFailure({ message: RESTART });
         return;
       }
 
@@ -60,17 +82,22 @@ export default function ZkLoginCallbackPage() {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             jwt,
-            provider: 'google',
+            provider: pending.provider,
             ephemeralPublicKey: pending.ephemeralPublicKey,
             maxEpoch: pending.maxEpoch,
             randomness: pending.randomness,
+            accepted: pending.accepted === true,
           }),
         });
+        const body = (await res.json().catch(() => ({}))) as { error?: string; code?: string; passwordRemoved?: boolean };
 
         if (!res.ok) {
-          const body = (await res.json().catch(() => ({}))) as { error?: string };
-          if (!cancelled) setError(body.error ?? 'Sign-in could not be verified.');
+          setFailure({ message: body.error ?? 'Sign-in could not be verified.', code: body.code });
           return;
+        }
+        if (body.passwordRemoved) {
+          // Someone had registered this address and never confirmed it.
+          toast.info('This email was registered before but never confirmed, so its old password no longer works. Use Forgot password to set a new one.', { duration: 12_000 });
         }
 
         // Identity is established. Authority is not — and neither is the
@@ -83,22 +110,33 @@ export default function ZkLoginCallbackPage() {
         // banner links to verification.
         router.replace('/dashboard');
       } catch {
-        if (!cancelled) setError('Sign-in could not be completed. Check your connection and try again.');
+        setFailure({ message: 'Sign-in could not be completed. Check your connection and try again.' });
       }
     })();
-
-    return () => {
-      cancelled = true;
-    };
   }, [router]);
 
-  if (error) {
+  if (failure) {
+    const needsAccount = failure.code === 'no_account';
     return (
-      <main className="iso-auth-callback">
-        <h1>Sign-in did not complete</h1>
-        <p role="alert">{error}</p>
-        <a href="/login">Back to sign in</a>
-      </main>
+      <IsometricAuthShell
+        eyebrow="Business workspace"
+        title={needsAccount ? 'Create your account first' : 'Sign-in did not complete'}
+        description="You are not signed in yet."
+        art="/isometric/payment-intent.svg"
+        artAlt="Isometric atomic payment intent"
+        visualTitle="Settlement without limbo"
+        visualCopy="Every payment completes or returns safely."
+      >
+        <p className="iso-auth-error" role="alert">{failure.message}</p>
+        <Link href={needsAccount ? '/signup' : '/login'} className="iso-auth-submit iso-auth-return">
+          {needsAccount ? 'Create a business account' : 'Back to sign in'}
+        </Link>
+        {needsAccount ? (
+          <p className="iso-auth-switch">
+            Already have an account? <Link href="/login">Sign in</Link>
+          </p>
+        ) : null}
+      </IsometricAuthShell>
     );
   }
 

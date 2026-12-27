@@ -32,6 +32,7 @@ import 'server-only';
 
 import { eq } from 'drizzle-orm';
 
+import { isMicrosoftMailDomain } from '@/lib/auth/sign-in-providers';
 import { organizations } from '@/lib/db/schema';
 
 /**
@@ -39,7 +40,9 @@ import { organizations } from '@/lib/db/schema';
  *
  * Not exhaustive and does not need to be: an unlisted public domain costs a
  * user their own workspace, which is the harmless outcome. A listed corporate
- * domain would cost a stranger access, which is not.
+ * domain would cost a stranger access, which is not. Microsoft's own mail
+ * domains in every country (hotmail.co.uk, outlook.fr) count as public too:
+ * see isMicrosoftMailDomain.
  */
 const PUBLIC_MAILBOX_DOMAINS = new Set([
   'gmail.com', 'googlemail.com', 'outlook.com', 'hotmail.com', 'live.com',
@@ -71,7 +74,7 @@ export function workspaceForEmail(email: string): WorkspaceIdentity {
   const normalised = email.trim().toLowerCase();
   const [local, domain] = normalised.split('@');
 
-  if (!domain || PUBLIC_MAILBOX_DOMAINS.has(domain)) {
+  if (!domain || PUBLIC_MAILBOX_DOMAINS.has(domain) || isMicrosoftMailDomain(domain)) {
     // A personal workspace, keyed by the whole address. Two gmail users are not
     // colleagues, and putting them together is the defect this file fixes.
     return {

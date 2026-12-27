@@ -109,7 +109,7 @@ function finish(code) {
 
 const pkg = JSON.parse(await (await import('node:fs/promises')).readFile(path.join(ROOT, 'package.json'), 'utf8'));
 
-console.log(`\n${bold('Splashz doctor')} ${dim(`— ${new Date().toISOString()}`)}\n`);
+console.log(`\n${bold('Splash doctor')} ${dim(`— ${new Date().toISOString()}`)}\n`);
 
 const rows = [nodeVersionCheck(pkg), envFileCheck()];
 
@@ -138,7 +138,7 @@ const NAMES = {
   // Go-live: the setup steps a person does by hand.
   laneNode: 'Sui mainnet (USDC)', peg: 'Peg (DeepBook)', usdyPrice: 'USDY price (Ondo)', feeAddress: 'Fee wallet',
   twilio: 'WhatsApp (Twilio)', passkeyDomain: 'Passkey domain', screening: 'Wallet screening',
-  launchScope: 'Launch scope',
+  signIn: 'Google, Microsoft sign-in', launchScope: 'Launch scope',
 };
 for (const [key, check] of Object.entries(report.checks)) {
   rows.push({ name: NAMES[key] ?? key, status: check.status, detail: check.detail, latencyMs: check.latencyMs });

@@ -181,6 +181,38 @@ test('verification sets the password entered now, so a pre-registered password s
   await client.close();
 });
 
+test('the first proof of a mailbox retires passkeys added before it; a proven account keeps its own', async () => {
+  const { client, db } = await migratedDb();
+  const { issueVerificationToken, completeEmailVerification, completePasswordReset } = await verification();
+  const passkeys = (userId) => db.select().from(schema.passkeyCredentials).where(eq(schema.passkeyCredentials.userId, userId));
+  const add = (userId, id, rpId = 'localhost') =>
+    db.insert(schema.passkeyCredentials).values({ id, userId, credentialId: `cred_${id}`, publicKey: 'AA==', suiAddress: `0x${id}`, rpId });
+
+  // Someone registers the CFO's address and adds a passkey. The CFO then opens the link.
+  const attacker = await createAccount(db, { email: VICTIM, password: ATTACKER_PASSWORD, name: 'Not the CFO' });
+  await add(attacker.userId, 'theirs');
+  const link = await issueVerificationToken(db, { userId: attacker.userId, purpose: 'verify_email' });
+  await completeEmailVerification(db, { token: link.token, password: OWNER_PASSWORD });
+  const [theirs] = await passkeys(attacker.userId);
+  assert.ok(theirs.revokedAt instanceof Date, 'the passkey is retired, and its row is kept as a record');
+
+  // The owner adds their own on the same site, then resets a forgotten password: it stays.
+  await add(attacker.userId, 'owners');
+  const reset = await issueVerificationToken(db, { userId: attacker.userId, purpose: 'reset_password' });
+  await completePasswordReset(db, { token: reset.token, password: 'a-brand-new-passphrase-2026' });
+  const active = (await passkeys(attacker.userId)).filter((row) => row.revokedAt === null);
+  assert.deepEqual(active.map((row) => row.id), ['owners']);
+
+  // A reset link opened on an address that was never proven is a first proof too.
+  const other = await createAccount(db, { email: 'other@victim.example', password: ATTACKER_PASSWORD, name: 'Not them' });
+  await add(other.userId, 'early');
+  const first = await issueVerificationToken(db, { userId: other.userId, purpose: 'reset_password' });
+  await completePasswordReset(db, { token: first.token, password: OWNER_PASSWORD });
+  assert.ok((await passkeys(other.userId))[0].revokedAt instanceof Date);
+
+  await client.close();
+});
+
 test('a session minted before verification is rejected after it', async () => {
   const { client, db } = await migratedDb();
   const { issueVerificationToken, completeEmailVerification } = await verification();
@@ -418,8 +450,14 @@ test('zkLogin marks the mailbox proven only when the provider asserts email_veri
   assert.equal(readEmailVerifiedClaim({ email_verified: false }), false);
   assert.equal(readEmailVerifiedClaim({}), false);
 
+  // The claim is read by one function, and nothing is written before it has
+  // said yes. The behaviour is in tests/provider-sign-in.test.mjs: no other
+  // value gets a session at all, so none marks an address proven.
+  const signIn = code(await readFile(new URL('../lib/auth/provider-sign-in.ts', import.meta.url), 'utf8'));
+  assert.match(signIn, /if \(claims\.emailVerified === true\) return email;/, 'it reads the claim; it does not assume');
+  assert.match(signIn, /const email = provenEmail\(input\.provider, input\.claims\);\s+return db\.transaction\([\s\S]+markEmailVerified\(tx, email, now\)/);
   const route = code(await readFile(new URL('../app/api/auth/zklogin/route.ts', import.meta.url), 'utf8'));
-  assert.match(route, /emailVerified\s*===\s*true[\s\S]{0,300}markEmailVerified/, 'the route reads the claim; it does not assume');
+  assert.doesNotMatch(route, /markEmailVerified/, 'the route has no second way to mark one');
 });
 
 test('resend and signup are rate limited per address and per IP', async () => {
