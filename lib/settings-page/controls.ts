@@ -8,4 +8,4 @@ export const canEditControls = (role: string | null | undefined): boolean => rol
 
 /** Settings shows two approval thresholds; this says which is which. */
 export const CONTROLS_SCOPE_NOTE =
-  'These limits, in US dollars, apply to transfers and approvals made in Splash. The spending policy above, in USDC, is set on the chain by your owners and applies to payments from your business wallet. The two are separate.';
+  'These limits, in US dollars, apply to transfers and approvals made in Splashz. The spending policy above, in USDC, is set on the chain by your owners and applies to payments from your business wallet. The two are separate.';

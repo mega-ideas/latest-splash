@@ -40,7 +40,7 @@ const CARDS: Array<{
     // v2 D9: USDY in the business's own wallet, swapped by its owners.
     // Present tense that holds whether or not this server has a swap route
     // (production has none yet), with the same caveats as the page and Zeke.
-    copy: 'Hold idle USDC as USDY in your own Splash Wallet. Your owners sign every swap. Yield is variable and not promised. USDY is not Shariah-compliant.',
+    copy: 'Hold idle USDC as USDY in your own Splashz Wallet. Your owners sign every swap. Yield is variable and not promised. USDY is not Shariah-compliant.',
     bestFor: 'A business holding idle USDC between payouts.',
   },
 ];

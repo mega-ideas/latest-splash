@@ -75,7 +75,7 @@ export default function BillingCard({ owner }: { owner: boolean }) {
             {owner ? <QuietButton type="button" disabled={busy} onClick={() => setCancelling(true)} className="!h-10 !text-[13px]">Cancel the plan</QuietButton> : null}
           </div>
         ) : (
-          <Note>No plan yet. A plan lets Splash draw its monthly price from your wallet under an allowance your owners sign. Billing never holds a payment back. Revoke any time.</Note>
+          <Note>No plan yet. A plan lets Splashz draw its monthly price from your wallet under an allowance your owners sign. Billing never holds a payment back. Revoke any time.</Note>
         )}
         {pending ? <Note>A plan change is waiting for signatures: {pending.planName}.</Note> : null}
 
@@ -118,7 +118,7 @@ export default function BillingCard({ owner }: { owner: boolean }) {
 
       <Modal open={cancelling} onClose={() => setCancelling(false)} title="Cancel the plan?">
         <div className="space-y-4">
-          <p className="text-sm leading-6 text-[#1F4452]">The owners revoke the allowance, so Splash can draw nothing more. Nothing already paid is returned, and your payments are not affected.</p>
+          <p className="text-sm leading-6 text-[#1F4452]">The owners revoke the allowance, so Splashz can draw nothing more. Nothing already paid is returned, and your payments are not affected.</p>
           <div className="flex flex-wrap gap-2">
             <PrimaryButton type="button" disabled={busy} onClick={() => void ask({ action: 'cancel' })}>Ask the owners to sign</PrimaryButton>
             <QuietButton type="button" onClick={() => setCancelling(false)}>Keep the plan</QuietButton>

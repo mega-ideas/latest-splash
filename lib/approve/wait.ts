@@ -124,7 +124,7 @@ const WHAT: Record<string, string> = {
   migration_transfer: 'a move of USDC into the business wallet',
   rotation_transfer: 'a move of USDC to the new business wallet',
   partner_test_deposit: 'a small test deposit',
-  subscription: 'a change to the Splash billing allowance',
+  subscription: 'a change to the Splashz billing allowance',
 };
 
 /** What is waiting, in a few plain words and without an amount or a payee. */
@@ -193,7 +193,7 @@ export function lapseNotice(f: Facts): NoticeWords {
   const what = whatIsWaiting(f.kind, f.purpose);
   return {
     title: `Nobody approved in time: ${what}`,
-    body: `${LAPSE_WORDS}\n\nThe request for ${what} ended at ${utcWhen(f.expiresAt)}. Nobody approved it, so it was not paid and cannot be approved now. Ask again from Splash when you are ready.`,
+    body: `${LAPSE_WORDS}\n\nThe request for ${what} ended at ${utcWhen(f.expiresAt)}. Nobody approved it, so it was not paid and cannot be approved now. Ask again from Splashz when you are ready.`,
   };
 }
 

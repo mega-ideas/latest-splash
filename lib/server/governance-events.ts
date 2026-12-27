@@ -517,7 +517,7 @@ function shortType(typeName: string): string {
 
 /** Who pays each kind's fee, as a phrase: "payments to a bank". */
 const FEE_WHERE: Record<number, string> = {
-  0: 'payments to another Splash business',
+  0: 'payments to another Splashz business',
   1: 'payments to a Sui wallet',
   2: 'payments to an exchange',
   3: 'payments to another chain',
@@ -543,10 +543,10 @@ function scheduleWords(s: KindSchedule): string {
 }
 
 /** What the max_fee bound (A1 §2.6) guarantees whatever the schedule does. */
-const FEE_PROTECT = 'A payment never pays more than the Splash fee its approvers were shown: if the fee rises before it settles, the chain refuses it and it needs a new approval.';
+const FEE_PROTECT = 'A payment never pays more than the Splashz fee its approvers were shown: if the fee rises before it settles, the chain refuses it and it needs a new approval.';
 /** What `propose_fee_recipient` checks: the address is derived from the multisig's members, and one any single member can sign for aborts. */
 const MULTISIG_CHECKED = 'a multisig account the contract checked when the change was proposed: no single key can sign for it alone.';
-const FEES_OFF = 'No Splash fee is charged yet.';
+const FEES_OFF = 'No Splashz fee is charged yet.';
 
 // ─── Deriving alerts ──────────────────────────────────────────────────────────
 
@@ -599,7 +599,7 @@ export function deriveGovernanceAlerts(state: GovernanceState, previous: Governa
       proposedAtMs,
       etaMs,
       activeUntilMs: etaMs + PROPOSAL_WINDOW_MS,
-      summary: `Splash has announced an update to its payment contract. It can take effect from ${formatUtc(etaMs)}. ${ACT} before then.`,
+      summary: `Splashz has announced an update to its payment contract. It can take effect from ${formatUtc(etaMs)}. ${ACT} before then.`,
       detail: [`The update's bytecode digest is ${digest}.`, policyLine(wrapper.policy), policyMeaning(wrapper.policy)].filter(Boolean).join(' '),
     });
   }
@@ -617,7 +617,7 @@ export function deriveGovernanceAlerts(state: GovernanceState, previous: Governa
       newOwner,
       etaMs,
       activeUntilMs: etaMs + PROPOSAL_WINDOW_MS,
-      summary: `Splash has announced a change to who can update its payment contract. It can take effect from ${formatUtc(etaMs)}. ${ACT} before then.`,
+      summary: `Splashz has announced a change to who can update its payment contract. It can take effect from ${formatUtc(etaMs)}. ${ACT} before then.`,
       detail: `The key that can announce updates would move from ${wrapper.owner} to ${newOwner}, a multisig account: no single key can sign for it alone. Whoever holds that key can announce updates, each with 24 hours of notice.`,
     });
   }
@@ -637,7 +637,7 @@ export function deriveGovernanceAlerts(state: GovernanceState, previous: Governa
       proposedAtMs: p.proposedAtMs,
       etaMs: p.etaMs,
       activeUntilMs: p.etaMs + ADDITION_WINDOW_MS,
-      summary: `Splash has announced ${REGISTRY_NOUN[p.registry]} (${shortType(p.typeName)}). It can take effect from ${formatUtc(p.etaMs)}. ${ACT} before then.`,
+      summary: `Splashz has announced ${REGISTRY_NOUN[p.registry]} (${shortType(p.typeName)}). It can take effect from ${formatUtc(p.etaMs)}. ${ACT} before then.`,
       detail: `${REGISTRY_POWER[p.registry].proposed} Full type: ${p.typeName}.`,
     });
   }
@@ -654,7 +654,7 @@ export function deriveGovernanceAlerts(state: GovernanceState, previous: Governa
       packageId: wrapper.latestPackage,
       packageVersion: wrapper.capVersion,
       activeUntilMs: nowMs + SHOW_EFFECT_MS,
-      summary: `An update to Splash's payment contract has taken effect. ${ACT}.`,
+      summary: `An update to Splashz's payment contract has taken effect. ${ACT}.`,
       detail: [
         `The contract is now at version ${wrapper.capVersion}, package ${wrapper.latestPackage}.`,
         policyLine(wrapper.policy),
@@ -678,7 +678,7 @@ export function deriveGovernanceAlerts(state: GovernanceState, previous: Governa
           registry,
           typeName,
           activeUntilMs: nowMs + SHOW_EFFECT_MS,
-          summary: `Splash has added ${REGISTRY_NOUN[registry]} (${shortType(typeName)}). It has now taken effect. ${ACT}.`,
+          summary: `Splashz has added ${REGISTRY_NOUN[registry]} (${shortType(typeName)}). It has now taken effect. ${ACT}.`,
           detail: `${REGISTRY_POWER[registry].activated} Full type: ${typeName}.`,
         });
       }
@@ -708,7 +708,7 @@ export function deriveGovernanceAlerts(state: GovernanceState, previous: Governa
 function deriveFeeAlerts(fee: FeeGovernanceState, previous: GovernanceSnapshots, nowMs: number, alerts: GovernanceAlert[]): FeeConfigSnapshot {
   const feePending: string[] = [];
   const feeBase = { ...empty, subjectId: fee.id, reviewPath: FEE_REVIEW_PATH };
-  const offNote = fee.feeRecipient === null ? ' No Splash fee is charged yet: this schedule would apply once fees start.' : '';
+  const offNote = fee.feeRecipient === null ? ' No Splashz fee is charged yet: this schedule would apply once fees start.' : '';
   fee.pendingSchedules.forEach((p, kind) => {
     if (!p || nowMs >= p.etaMs + PROPOSAL_WINDOW_MS) return;
     const key = `fee_schedule_proposed|${fee.id}|${kind}|${scheduleKey(p)}|${p.etaMs}`;
@@ -720,7 +720,7 @@ function deriveFeeAlerts(fee: FeeGovernanceState, previous: GovernanceSnapshots,
       feeKind: kind,
       etaMs: p.etaMs,
       activeUntilMs: p.etaMs + PROPOSAL_WINDOW_MS,
-      summary: `Splash has announced a change to its fee for ${FEE_WHERE[kind]}. It can take effect from ${formatUtc(p.etaMs)}.`,
+      summary: `Splashz has announced a change to its fee for ${FEE_WHERE[kind]}. It can take effect from ${formatUtc(p.etaMs)}.`,
       detail: `Proposed: ${scheduleWords(p)}. In force now: ${scheduleWords(fee.schedules[kind])}.${offNote} ${FEE_PROTECT}`,
     });
   });
@@ -737,8 +737,8 @@ function deriveFeeAlerts(fee: FeeGovernanceState, previous: GovernanceSnapshots,
       etaMs: pr.etaMs,
       activeUntilMs: pr.etaMs + PROPOSAL_WINDOW_MS,
       summary: first
-        ? `Splash has announced that its fees start. They can start from ${formatUtc(pr.etaMs)}.`
-        : `Splash has announced a change to the account its fees are paid to. It can take effect from ${formatUtc(pr.etaMs)}.`,
+        ? `Splashz has announced that its fees start. They can start from ${formatUtc(pr.etaMs)}.`
+        : `Splashz has announced a change to the account its fees are paid to. It can take effect from ${formatUtc(pr.etaMs)}.`,
       detail: first
         ? `${FEES_OFF} Fees would be paid to ${pr.recipient}, ${MULTISIG_CHECKED} From then, each payment is charged the published fee for its kind, never more than its approvers were shown.`
         : `Fees would be paid to ${pr.recipient} instead of ${fee.feeRecipient}. It is ${MULTISIG_CHECKED} No payment pays a fee to anyone but this account, and the fee itself does not change.`,
@@ -755,7 +755,7 @@ function deriveFeeAlerts(fee: FeeGovernanceState, previous: GovernanceSnapshots,
         kind: 'fee_schedule_applied',
         feeKind: kind,
         activeUntilMs: nowMs + SHOW_EFFECT_MS,
-        summary: `Splash has changed its fee for ${FEE_WHERE[kind]}. The new schedule has taken effect.`,
+        summary: `Splashz has changed its fee for ${FEE_WHERE[kind]}. The new schedule has taken effect.`,
         detail: `Now: ${scheduleWords(s)}.${fee.feeRecipient === null ? ` ${FEES_OFF}` : ''} ${FEE_PROTECT}`,
       });
     });
@@ -768,8 +768,8 @@ function deriveFeeAlerts(fee: FeeGovernanceState, previous: GovernanceSnapshots,
         feeRecipient: fee.feeRecipient,
         activeUntilMs: nowMs + SHOW_EFFECT_MS,
         summary: started
-          ? "Splash's fees have started. They are paid to the account announced 24 hours or more ago."
-          : 'Splash has changed the account its fees are paid to. The change has taken effect.',
+          ? "Splashz's fees have started. They are paid to the account announced 24 hours or more ago."
+          : 'Splashz has changed the account its fees are paid to. The change has taken effect.',
         detail: started
           ? `Fees are paid to ${fee.feeRecipient}. Each payment is charged the published fee for its kind, never more than its approvers were shown.`
           : `Fees are now paid to ${fee.feeRecipient} instead of ${prevFee.feeRecipient}.`,
@@ -794,7 +794,7 @@ function deriveFeeAlerts(fee: FeeGovernanceState, previous: GovernanceSnapshots,
           kind: 'fee_schedule_withdrawn',
           feeKind: kind,
           activeUntilMs: nowMs + SHOW_EFFECT_MS,
-          summary: `Splash has withdrawn the change it announced to its fee for ${FEE_WHERE[kind]}. The fee in force is unchanged.`,
+          summary: `Splashz has withdrawn the change it announced to its fee for ${FEE_WHERE[kind]}. The fee in force is unchanged.`,
           detail: `In force: ${scheduleWords(fee.schedules[kind])}.${fee.feeRecipient === null ? ` ${FEES_OFF}` : ''}`,
         });
       }
@@ -811,8 +811,8 @@ function deriveFeeAlerts(fee: FeeGovernanceState, previous: GovernanceSnapshots,
           feeRecipient: recipient,
           activeUntilMs: nowMs + SHOW_EFFECT_MS,
           summary: neverOn
-            ? 'Splash has withdrawn its announcement that its fees start. No Splash fee is charged.'
-            : 'Splash has withdrawn the change it announced to the account its fees are paid to. Fees are still paid to the same account.',
+            ? 'Splashz has withdrawn its announcement that its fees start. No Splashz fee is charged.'
+            : 'Splashz has withdrawn the change it announced to the account its fees are paid to. Fees are still paid to the same account.',
           detail: neverOn ? `The withdrawn proposal named ${recipient}.` : `The withdrawn proposal named ${recipient}. Fees are paid to ${fee.feeRecipient}.`,
         });
       }

@@ -11,7 +11,7 @@ export const ASK: Record<AskKind, { tab: string; title: string; lead: string; ta
   builder: {
     tab: 'Builder',
     title: 'Join early access',
-    lead: 'Prepare payments from your own system. Your owners still approve every one in Splash.',
+    lead: 'Prepare payments from your own system. Your owners still approve every one in Splashz.',
     tag: 'Builder',
     pick: 'What do you want to build?',
     options: ['Payments inside our own system', 'A marketplace or platform', 'Payroll or HR software', 'Accounting or ERP connection', 'An AI agent that prepares payments', 'A checkout or online shop', 'Something else'],
@@ -20,7 +20,7 @@ export const ASK: Record<AskKind, { tab: string; title: string; lead: string; ta
   partner: {
     tab: 'Partner',
     title: 'Become a partner',
-    lead: 'Plug in once and reach every business on Splash.',
+    lead: 'Plug in once and reach every business on Splashz.',
     tag: 'Partner',
     pick: 'What kind of partner are you?',
     options: ['Bank or payout company', 'Wallet or exchange', 'Stablecoin issuer', 'Card or payment gateway', 'Accounting or ERP software', 'Identity and compliance checks', 'Audit firm', 'Blockchain or infrastructure', 'Referral or reseller', 'Something else'],
@@ -33,7 +33,7 @@ export const ASK: Record<AskKind, { tab: string; title: string; lead: string; ta
     tag: 'Question',
     pick: 'What is it about?',
     options: ['Opening an account', 'Paying suppliers or a team', 'Getting paid by customers', 'Treasury and Bulan', 'Security and approvals', 'Press', 'Something else'],
-    hint: 'Ask us anything about Splash.',
+    hint: 'Ask us anything about Splashz.',
   },
 };
 

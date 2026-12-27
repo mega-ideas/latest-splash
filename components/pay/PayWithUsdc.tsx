@@ -58,7 +58,7 @@ export default function PayWithUsdc({ slug, issuer, usdc }: { slug: string; issu
       const reason = body.reason ?? body.error ?? `the check failed (${res.status})`;
       setCheck({ kind: 'message', tone: 'problem', text: `Couldn't check Sui just now: ${reason} Try again shortly.` });
     } catch {
-      setCheck({ kind: 'message', tone: 'problem', text: 'Couldn’t reach Splash. Check your connection and try again.' });
+      setCheck({ kind: 'message', tone: 'problem', text: 'Couldn’t reach Splashz. Check your connection and try again.' });
     }
   }
 
@@ -66,7 +66,7 @@ export default function PayWithUsdc({ slug, issuer, usdc }: { slug: string; issu
     <section aria-labelledby="pay-usdc-title" className="mt-7 border-t border-foreground/10 pt-6">
       <h2 id="pay-usdc-title" className="text-xl font-black">Or pay in USDC on Sui</h2>
       <p className="mt-1 text-sm text-foreground/60">
-        Straight to {issuer}&rsquo;s own wallet — Splash never holds it.
+        Straight to {issuer}&rsquo;s own wallet — Splashz never holds it.
       </p>
 
       {check.kind === 'paid' ? (

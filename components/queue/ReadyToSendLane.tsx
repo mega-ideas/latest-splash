@@ -45,7 +45,7 @@ function describe(status: number, body: SubmitAnswer | null): { sent: boolean; m
     return { sent: false, message: detail ? `Not sent: ${detail}` : 'Not sent.' };
   }
   if (status === 401) return { sent: false, message: 'Your session has ended. Sign in again to send it.' };
-  return { sent: false, message: body?.error ?? `Splash refused to send it (HTTP ${status}). Nothing moved.` };
+  return { sent: false, message: body?.error ?? `Splashz refused to send it (HTTP ${status}). Nothing moved.` };
 }
 
 export default function ReadyToSendLane({ items }: { items: ReadyToSendItem[] }) {
@@ -83,7 +83,7 @@ export default function ReadyToSendLane({ items }: { items: ReadyToSendItem[] })
         [item.id]: {
           item,
           sent: false,
-          message: 'The connection dropped before Splash answered. Check this payment before trying again.',
+          message: 'The connection dropped before Splashz answered. Check this payment before trying again.',
         },
       }));
     } finally {

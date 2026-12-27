@@ -83,7 +83,7 @@ test('a pending upgrade in the canonical wrapper is one alert: its bytecode dige
   assert.equal(REVIEW_PATH, '/dashboard/settings/spending-rules');
   assert.equal(
     alert.summary,
-    `Splash has announced an update to its payment contract. It can take effect from ${formatUtc(ETA)}. ` +
+    `Splashz has announced an update to its payment contract. It can take effect from ${formatUtc(ETA)}. ` +
       'Review your spending rules and revoke any allowance you are not comfortable with before then.',
   );
   assert.equal(formatUtc(ETA), '25 October 2026, 08:00 UTC');
@@ -119,17 +119,17 @@ test('a pending owner change and pending registry additions alert, naming what t
   const owner = by.owner_change_proposed;
   assert.equal(owner.key, `owner_change_proposed|${WRAP}|${NEW_GOVERNANCE}|${ETA}`);
   assert.equal(owner.newOwner, NEW_GOVERNANCE);
-  assert.match(owner.summary, /^Splash has announced a change to who can update its payment contract\. It can take effect from 25 October 2026, 08:00 UTC\./);
+  assert.match(owner.summary, /^Splashz has announced a change to who can update its payment contract\. It can take effect from 25 October 2026, 08:00 UTC\./);
   assert.match(owner.detail, new RegExp(`would move from ${GOVERNANCE} to ${NEW_GOVERNANCE}, a multisig account: no single key can sign for it alone\\.`));
 
-  assert.match(by[1].summary, /^Splash has announced a new payment asset \(usdt::USDT\)\. It can take effect from /);
-  assert.match(by[2].summary, /^Splash has announced a new settlement app \(payroll_app::PAYROLL_APP\)\./);
+  assert.match(by[1].summary, /^Splashz has announced a new payment asset \(usdt::USDT\)\. It can take effect from /);
+  assert.match(by[2].summary, /^Splashz has announced a new settlement app \(payroll_app::PAYROLL_APP\)\./);
   assert.equal(
     by[2].detail,
     "Once it takes effect, this app can open payment requests in your account's name and settle them. " +
       `It can spend from your wallet only under an allowance you grant to this app. Full type: ${APP_TYPE}.`,
   );
-  assert.match(by[3].summary, /^Splash has announced a new cross-chain bridge adapter \(cctp_adapter::CCTP\)\./);
+  assert.match(by[3].summary, /^Splashz has announced a new cross-chain bridge adapter \(cctp_adapter::CCTP\)\./);
   assert.equal(by[2].key, `registry_addition_proposed|${CONFIG}|2|${APP_TYPE}|${ETA}`);
   assert.equal(snapshots.config.pendingKeys.length, 3);
   for (const alert of alerts) assert.equal(alert.reviewPath, REVIEW_PATH);
@@ -167,11 +167,11 @@ test('what took effect is told only against an older stored state: a committed u
   assert.equal(by.upgrade_committed.key, `upgrade_committed|${WRAP}|2|${CORE_V2}`);
   assert.equal(by.upgrade_committed.packageId, CORE_V2);
   assert.equal(by.upgrade_committed.packageVersion, 2);
-  assert.match(by.upgrade_committed.summary, /^An update to Splash's payment contract has taken effect\./);
+  assert.match(by.upgrade_committed.summary, /^An update to Splashz's payment contract has taken effect\./);
   assert.match(by.upgrade_committed.detail, new RegExp(`^The contract is now at version 2, package ${CORE_V2}\\. Upgrade policy: additive \\(128\\)\\.`));
   assert.equal(by.upgrade_committed.activeUntilMs, NOW + 8 * DAY);
   assert.equal(by.registry_addition_activated.key, `registry_addition_activated|${CONFIG}|2|${APP_TYPE}|900`);
-  assert.match(by.registry_addition_activated.summary, /^Splash has added a new settlement app \(payroll_app::PAYROLL_APP\)\. It has now taken effect\./);
+  assert.match(by.registry_addition_activated.summary, /^Splashz has added a new settlement app \(payroll_app::PAYROLL_APP\)\. It has now taken effect\./);
   assert.match(by.registry_addition_activated.detail, /^This app can now open payment requests in your account's name/);
 
   // A lagging read (older object versions than what is stored) can never
@@ -289,7 +289,7 @@ test('the objects parse exactly as Sui testnet GraphQL rendered them (24 October
   assert.equal(parsed.state.config.objectVersion, 1064231216);
   const { alerts } = deriveGovernanceAlerts(parsed.state, NO_HISTORY, 1792877373810 - DAY + 60_000);
   assert.deepEqual(alerts.map((a) => [a.kind, a.typeName]), [['registry_addition_proposed', 'c69ab1af37da3c0b15b9f692e893aee5b4aeb56e2fafdb2291cde1ab6857025a::splash_spend::SettleWitness']]);
-  assert.match(alerts[0].summary, /^Splash has announced a new settlement app \(splash_spend::SettleWitness\)\./);
+  assert.match(alerts[0].summary, /^Splashz has announced a new settlement app \(splash_spend::SettleWitness\)\./);
 });
 
 // ─── 2. Configuration fails closed ─────────────────────────────────────────
@@ -444,8 +444,8 @@ test('a pending announcement is recorded once and reaches every owner of every o
 
     assert.deepEqual(h.emails.map((m) => m.to).sort(), ['alice@acme.example', 'bob@acme.example', 'dave@northwind.example', 'erin@both.example']);
     const email = h.emails[0];
-    assert.equal(email.subject, 'An update to the Splash payment contract has been announced');
-    assert.match(email.text, /^Splash has announced an update to its payment contract\./);
+    assert.equal(email.subject, 'An update to the Splashz payment contract has been announced');
+    assert.match(email.text, /^Splashz has announced an update to its payment contract\./);
     assert.match(email.text, new RegExp(`bytecode digest is ${DIGEST_HEX}`));
     assert.match(email.text, /https:\/\/v1\.splashz\.xyz\/dashboard\/settings\/spending-rules/);
     assert.equal(email.link, 'https://v1.splashz.xyz/dashboard/settings/spending-rules');
@@ -582,7 +582,7 @@ test('what took effect reaches every owner once: an upgrade committed after its 
     assert.equal(done.active.length, 1, 'the announcement is no longer pending; what took effect is shown');
     const committed = h.emails.slice(4);
     assert.equal(committed.length, 4);
-    assert.equal(committed[0].subject, 'An update to the Splash payment contract has taken effect');
+    assert.equal(committed[0].subject, 'An update to the Splashz payment contract has taken effect');
     assert.match(committed[0].text, new RegExp(`now at version 2, package ${CORE_V2}`));
     assert.match(committed[0].text, new RegExp(`object ${WRAP} shows the contract's current version and package`));
 
@@ -604,7 +604,7 @@ test('the dashboard banner reads the signed-in owner\'s own in-app deliveries, a
     assert.equal(alice.length, 1);
     assert.equal(alice[0].kind, 'upgrade_proposed');
     assert.equal(alice[0].reviewPath, REVIEW_PATH);
-    assert.match(alice[0].summary, /^Splash has announced an update to its payment contract\./);
+    assert.match(alice[0].summary, /^Splashz has announced an update to its payment contract\./);
     assert.match(alice[0].detail, new RegExp(DIGEST_HEX));
     assert.deepEqual(await readGovernanceBannerForSession({ email: 'carol@acme.example' }, NOW), [], 'not an owner, no banner');
     assert.deepEqual(await readGovernanceBannerForSession({ email: 'nobody@else.example' }, NOW), []);

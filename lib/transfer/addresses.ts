@@ -70,7 +70,7 @@ export function checkSuiAddress(raw: string): AddressCheck {
     return fail('bank_account_for_wallet', 'That looks like a bank account number. Pay a bank account from "A business bank account"; a Sui address starts with 0x.');
   }
   if (/^0x[0-9a-fA-F]{40}$/.test(value)) {
-    return fail('evm_address', 'That is an Ethereum-style address. Splash pays USDC on Sui: ask for the Sui address, or pay it as USDC on another chain.');
+    return fail('evm_address', 'That is an Ethereum-style address. Splashz pays USDC on Sui: ask for the Sui address, or pay it as USDC on another chain.');
   }
   if (!/^0x[0-9a-fA-F]+$/.test(value)) {
     return fail('not_a_sui_address', 'A Sui address is 0x followed by 64 letters and digits (0 to 9, a to f). Copy it again from the wallet.');
@@ -99,7 +99,7 @@ export function crossChainLabel(chain: string): string {
 export function checkCrossChainAddress(chain: string, raw: string): AddressCheck {
   const facts = FUNDING_CHAINS[chain as CctpPeerChain];
   if (!facts || !(CROSS_CHAIN_PICKS as readonly string[]).includes(chain)) {
-    return fail('bad_chain_address', `Splash pays USDC to ${CROSS_CHAIN_PICKS.map(crossChainLabel).join(', ')}. Choose one of them.`);
+    return fail('bad_chain_address', `Splashz pays USDC to ${CROSS_CHAIN_PICKS.map(crossChainLabel).join(', ')}. Choose one of them.`);
   }
   const value = cleanPaste(raw);
   if (value === '') return fail('empty', 'Paste the address on that chain.');

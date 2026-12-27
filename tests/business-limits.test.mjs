@@ -96,7 +96,7 @@ test('an owner asks for a higher limit: it is recorded as pending, and nothing a
   assert.equal(made.replayed, false);
   assert.equal(made.request.phase, 'asked');
   assert.equal(made.request.requestedWords, '8,000 USDC');
-  assert.match(made.request.says, /Splash is reviewing it, and your limit stays 5,000 USDC until it answers/);
+  assert.match(made.request.says, /Splashz is reviewing it, and your limit stays 5,000 USDC until it answers/);
   assert.deepEqual({ ...(await currentLimits(db, 'acme', at(T0.getTime()))) }, { ...LEGACY_LIMITS }, 'a pending request changes nothing');
   const [event] = (await trail(db)).filter((e) => e.action === 'limit_raise_requested');
   assert.equal(event.actorUserId, 'u-owner', 'the trail names who asked');
@@ -150,7 +150,7 @@ test('only an owner may ask: the Finance lead sees but cannot ask, and nobody el
   assert.equal((await db.select().from(schema.businessLimitRequests)).length, 0, 'nothing was recorded');
   assert.equal(await actions(db).then((a) => a.includes('limit_raise_requested')), false);
   const lead = await ask(db, { actorUserId: 'u-lead' });
-  assert.match(lead.error, /Only an owner can ask Splash for a higher limit\. You can see the limits/);
+  assert.match(lead.error, /Only an owner can ask Splashz for a higher limit\. You can see the limits/);
 });
 
 test('a figure that is not higher, is past the sanity maximum, has no reason or no key is refused with the reason in plain words', async () => {
@@ -217,7 +217,7 @@ test('an approval starts a 24 hour notice: nothing changes one millisecond befor
   assert.equal(approved.ok, true, JSON.stringify(approved));
   assert.equal(approved.request.phase, 'waiting');
   assert.equal(approved.request.effectiveAt, new Date(effectiveAtMs(approvedAt)).toISOString(), 'it starts 24 hours after the decision');
-  assert.match(approved.request.says, /Splash approved 8,000 USDC\. It starts 10:00 UTC on 3 Nov, after a 24 hour notice/);
+  assert.match(approved.request.says, /Splashz approved 8,000 USDC\. It starts 10:00 UTC on 3 Nov, after a 24 hour notice/);
   const effective = effectiveAtMs(approvedAt);
   for (const when of [approvedAt, approvedAt + 12 * H, effective - 1]) {
     assert.equal((await currentLimits(db, 'acme', at(when))).daily, U(5_000), `still 5,000 at ${new Date(when).toISOString()}`);
@@ -267,7 +267,7 @@ test('a read by the owner shows the request waiting out its notice, and the limi
   const started = after.view.limits.find((l) => l.kind === 'daily');
   assert.equal(started.currentWords, '8,000 USDC');
   assert.equal(started.source, 'raised');
-  assert.match(started.why, /Splash approved a higher limit on 3 Nov 2026/);
+  assert.match(started.why, /Splashz approved a higher limit on 3 Nov 2026/);
   assert.equal(started.open, null);
   assert.equal(started.last.phase, 'in_force');
 });
@@ -315,7 +315,7 @@ test('staff decline with a reason in plain words: the limit stays, the owner rea
   const view = await readLimitsView(db, { orgId: 'acme', userId: 'u-owner', now: at(T0.getTime() + 2 * H) });
   const daily = view.view.limits.find((l) => l.kind === 'daily');
   assert.equal(daily.open, null);
-  assert.match(daily.last.says, /Splash declined the request for 8,000 USDC\. We need two more months of payment history first\./);
+  assert.match(daily.last.says, /Splashz declined the request for 8,000 USDC\. We need two more months of payment history first\./);
   const again = await ask(db, { requested: '6,000', now: at(T0.getTime() + 2 * H) });
   assert.equal(again.ok, true, 'a declined request does not block a new one');
   const [event] = (await trail(db)).filter((e) => e.action === 'limit_request_declined');
@@ -475,7 +475,7 @@ test('an owner lowers a limit at once and nothing is asked', async () => {
 test('lowering is refused for a figure that is not lower, for the Finance lead, for anyone who is not an owner and across businesses', async () => {
   const { db } = await seeded();
   assert.match((await lowerLimit(db, { orgId: 'acme', actorUserId: 'u-owner', kind: 'daily', value: '5,000' })).error, /not lower than your limit/);
-  assert.match((await lowerLimit(db, { orgId: 'acme', actorUserId: 'u-owner', kind: 'daily', value: '9,000' })).error, /ask Splash for one/);
+  assert.match((await lowerLimit(db, { orgId: 'acme', actorUserId: 'u-owner', kind: 'daily', value: '9,000' })).error, /ask Splashz for one/);
   assert.equal((await lowerLimit(db, { orgId: 'acme', actorUserId: 'u-owner', kind: 'daily', value: '0' })).code, 'bad_figure');
   assert.equal((await lowerLimit(db, { orgId: 'acme', actorUserId: 'u-owner', kind: 'nope', value: '1' })).code, 'bad_limit');
   for (const who of ['u-lead', 'u-appr', 'u-maker', 'u-viewer', 'u-n-owner', 'u-stranger']) {
@@ -612,7 +612,7 @@ test('the owners are told once when it is approved, once when it is declined and
   const n = notifier();
   const first = await sendLimitNotices(db, { notify: n.notify, now: at(approvedAt + 60_000) });
   assert.deepEqual(first, { sent: 2, failed: 0 });
-  assert.deepEqual(n.sent.map((s) => [s.orgId, s.subject]), [['acme', 'Splash approved a higher limit'], ['acme', 'Splash declined a higher limit']]);
+  assert.deepEqual(n.sent.map((s) => [s.orgId, s.subject]), [['acme', 'Splashz approved a higher limit'], ['acme', 'Splashz declined a higher limit']]);
   assert.match(n.sent[0].text, /8,000 USDC, up from 5,000 USDC/);
   assert.match(n.sent[0].text, /starts 10:00 UTC on 3 Nov, after a 24 hour notice/);
   assert.match(n.sent[0].text, /Any owner can cancel it before it starts/);
@@ -657,7 +657,7 @@ test('notices go to the business of the request, and only to it', async () => {
   await decide(db, b.request.id, { action: 'decline', reason: 'Please wait for your first month to finish.', now: at(T0.getTime() + H) });
   const n = notifier();
   await sendLimitNotices(db, { notify: n.notify, now: at(T0.getTime() + 2 * H) });
-  assert.deepEqual(n.sent.map((s) => [s.orgId, s.subject]).sort(), [['acme', 'Splash approved a higher limit'], ['northwind', 'Splash declined a higher limit']]);
+  assert.deepEqual(n.sent.map((s) => [s.orgId, s.subject]).sort(), [['acme', 'Splashz approved a higher limit'], ['northwind', 'Splashz declined a higher limit']]);
   assert.doesNotMatch(n.sent.find((s) => s.orgId === 'northwind').text, /8,000/);
   const scoped = notifier();
   const c = await ask(db, { kind: 'days', requested: '120', now: at(T0.getTime() + 3 * H) });

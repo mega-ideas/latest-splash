@@ -113,11 +113,11 @@ test('a pending schedule in the canonical FeeConfig is one alert: the kind, what
   assert.equal(a.feeKind, 4);
   assert.equal(a.etaMs, ETA);
   assert.match(a.key, new RegExp(`^fee_schedule_proposed\\|${FEE}\\|4\\|.+\\|${ETA}$`));
-  assert.equal(a.summary, `Splash has announced a change to its fee for payments to a bank. It can take effect from ${formatUtc(ETA)}.`);
+  assert.equal(a.summary, `Splashz has announced a change to its fee for payments to a bank. It can take effect from ${formatUtc(ETA)}.`);
   // Every rate in the words comes from lib/fees, never written here.
   assert.match(a.detail, new RegExp(`Proposed: under 1,000 USDC ${formatRate(31n).replace('.', '\\.')}`));
   assert.match(a.detail, new RegExp(`In force now: under 1,000 USDC ${formatRate(30n).replace('.', '\\.')}`));
-  assert.match(a.detail, /A payment never pays more than the Splash fee its approvers were shown: if the fee rises before it settles, the chain refuses it and it needs a new approval\./);
+  assert.match(a.detail, /A payment never pays more than the Splashz fee its approvers were shown: if the fee rises before it settles, the chain refuses it and it needs a new approval\./);
   assert.equal(a.activeUntilMs, ETA + 7 * DAY, 'shown until the chain would refuse it as lapsed');
   assert.deepEqual(snapshots.feeConfig.pendingKeys, [a.key]);
   assert.doesNotMatch(a.summary + a.detail, /[—–]/, 'plain punctuation');
@@ -135,21 +135,21 @@ test('a pending fee recipient is one alert naming the new account; the first one
   assert.equal(change[0].kind, 'fee_recipient_proposed');
   assert.equal(change[0].feeRecipient, NEW_FINANCE);
   assert.equal(change[0].key, `fee_recipient_proposed|${FEE}|${NEW_FINANCE}|${ETA}`);
-  assert.equal(change[0].summary, `Splash has announced a change to the account its fees are paid to. It can take effect from ${formatUtc(ETA)}.`);
+  assert.equal(change[0].summary, `Splashz has announced a change to the account its fees are paid to. It can take effect from ${formatUtc(ETA)}.`);
   assert.match(change[0].detail, new RegExp(`Fees would be paid to ${NEW_FINANCE} instead of ${FINANCE}\\.`));
   assert.match(change[0].detail, /a multisig account the contract checked when the change was proposed: no single key can sign for it alone\./);
   assert.match(change[0].detail, /No payment pays a fee to anyone but this account, and the fee itself does not change\./);
 
   const first = deriveGovernanceAlerts(stateOf(chainRead({ recipient: null, pendingRecipient: { recipient: FINANCE, eta: ETA } })), NO_HISTORY, NOW).alerts;
-  assert.equal(first[0].summary, `Splash has announced that its fees start. They can start from ${formatUtc(ETA)}.`);
-  assert.match(first[0].detail, /No Splash fee is charged yet\./);
+  assert.equal(first[0].summary, `Splashz has announced that its fees start. They can start from ${formatUtc(ETA)}.`);
+  assert.match(first[0].detail, /No Splashz fee is charged yet\./);
   assert.match(first[0].detail, new RegExp(`Fees would be paid to ${FINANCE}, a multisig account`));
 });
 
 test('a schedule proposed while the fees are off says it applies once they start', () => {
   const [a] = deriveGovernanceAlerts(stateOf(chainRead({ recipient: null, pendingSchedules: { 1: { schedule: LAUNCH_SCHEDULE[1], eta: ETA } } })), NO_HISTORY, NOW).alerts;
-  assert.equal(a.summary, `Splash has announced a change to its fee for payments to a Sui wallet. It can take effect from ${formatUtc(ETA)}.`);
-  assert.match(a.detail, /No Splash fee is charged yet: this schedule would apply once fees start\./);
+  assert.equal(a.summary, `Splashz has announced a change to its fee for payments to a Sui wallet. It can take effect from ${formatUtc(ETA)}.`);
+  assert.match(a.detail, /No Splashz fee is charged yet: this schedule would apply once fees start\./);
 });
 
 test('a lapsed proposal is not alerted; one past its eta but inside the window still is', () => {
@@ -171,16 +171,16 @@ test('what took effect is told only against an older stored state: an applied sc
   assert.deepEqual(Object.keys(by).sort(), ['fee_recipient_applied', 'fee_schedule_applied']);
   assert.equal(by.fee_schedule_applied.feeKind, 4);
   assert.match(by.fee_schedule_applied.key, new RegExp(`^fee_schedule_applied\\|${FEE}\\|4\\|.+\\|77$`));
-  assert.equal(by.fee_schedule_applied.summary, 'Splash has changed its fee for payments to a bank. The new schedule has taken effect.');
+  assert.equal(by.fee_schedule_applied.summary, 'Splashz has changed its fee for payments to a bank. The new schedule has taken effect.');
   assert.match(by.fee_schedule_applied.detail, new RegExp(`^Now: under 1,000 USDC ${formatRate(31n).replace('.', '\\.')}`));
   assert.equal(by.fee_recipient_applied.key, `fee_recipient_applied|${FEE}|${NEW_FINANCE}|77`);
-  assert.equal(by.fee_recipient_applied.summary, 'Splash has changed the account its fees are paid to. The change has taken effect.');
+  assert.equal(by.fee_recipient_applied.summary, 'Splashz has changed the account its fees are paid to. The change has taken effect.');
   assert.equal(by.fee_recipient_applied.activeUntilMs, NOW + 8 * DAY);
 
   // Fees turned on: the first recipient applied.
   const off = deriveGovernanceAlerts(stateOf(chainRead({ version: 70, recipient: null })), NO_HISTORY, NOW).snapshots;
   const on = deriveGovernanceAlerts(stateOf(chainRead({ version: 71 })), off, NOW).alerts;
-  assert.equal(on[0].summary, "Splash's fees have started. They are paid to the account announced 24 hours or more ago.");
+  assert.equal(on[0].summary, "Splashz's fees have started. They are paid to the account announced 24 hours or more ago.");
 
   // A lagging read can never make a change look new.
   const later = deriveGovernanceAlerts(after, before, NOW).snapshots;
@@ -300,10 +300,10 @@ test('a fee proposal reaches every owner of every business once, on every channe
     assert.ok(rows.every((r) => r.review_path === '/dashboard/settings'), 'the fees are reviewed under Settings, not the spending rules');
 
     assert.deepEqual(sink.emails.map((m) => m.to).sort(), ['alice@acme.example', 'alice@acme.example', 'dave@northwind.example', 'dave@northwind.example']);
-    const scheduleMail = sink.emails.find((m) => m.subject === 'A change to the Splash fee schedule has been announced');
+    const scheduleMail = sink.emails.find((m) => m.subject === 'A change to the Splashz fee schedule has been announced');
     assert.ok(scheduleMail);
     assert.match(scheduleMail.text, new RegExp(`any Sui explorer: object ${FEE} holds the proposed schedule in its pending schedules, with when it can take effect`));
-    assert.ok(sink.emails.some((m) => m.subject === 'A change to the account Splash fees are paid to has been announced'));
+    assert.ok(sink.emails.some((m) => m.subject === 'A change to the account Splashz fees are paid to has been announced'));
     assert.equal(sink.whatsapps.length, 2, 'only alice has a verified number');
     assert.equal(sink.emails.some((m) => m.to === 'carol@acme.example'), false, 'a checker is not an owner');
     assert.equal((await readGovernanceBannerForSession({ email: 'dave@northwind.example' }, NOW)).length, 2);
@@ -349,10 +349,10 @@ test('a withdrawn fee proposal is its own alert; a replaced, applied or lapsed o
   const by = Object.fromEntries(alerts.map((a) => [a.kind, a]));
   assert.deepEqual(Object.keys(by).sort(), ['fee_recipient_withdrawn', 'fee_schedule_withdrawn']);
   assert.equal(by.fee_schedule_withdrawn.feeKind, 4);
-  assert.equal(by.fee_schedule_withdrawn.summary, 'Splash has withdrawn the change it announced to its fee for payments to a bank. The fee in force is unchanged.');
+  assert.equal(by.fee_schedule_withdrawn.summary, 'Splashz has withdrawn the change it announced to its fee for payments to a bank. The fee in force is unchanged.');
   assert.match(by.fee_schedule_withdrawn.detail, new RegExp(`In force: under 1,000 USDC ${formatRate(30n).replace('.', '\\.')}`));
   assert.equal(by.fee_recipient_withdrawn.feeRecipient, NEW_FINANCE);
-  assert.equal(by.fee_recipient_withdrawn.summary, 'Splash has withdrawn the change it announced to the account its fees are paid to. Fees are still paid to the same account.');
+  assert.equal(by.fee_recipient_withdrawn.summary, 'Splashz has withdrawn the change it announced to the account its fees are paid to. Fees are still paid to the same account.');
   assert.match(by.fee_recipient_withdrawn.detail, new RegExp(`The withdrawn proposal named ${NEW_FINANCE}\\. Fees are paid to ${FINANCE}\\.`));
   assert.equal(by.fee_schedule_withdrawn.activeUntilMs, NOW + 60_000 + 8 * DAY);
   assert.doesNotMatch(alerts.map((a) => a.summary + a.detail).join(' '), /[—–]/);
@@ -368,7 +368,7 @@ test('a withdrawn fee proposal is its own alert; a replaced, applied or lapsed o
   // The first fee recipient withdrawn: fees still off.
   const offBefore = deriveGovernanceAlerts(stateOf(chainRead({ version: 60, recipient: null, pendingRecipient: { recipient: FINANCE, eta: ETA } })), NO_HISTORY, NOW).snapshots;
   const [off] = deriveGovernanceAlerts(stateOf(chainRead({ version: 61, recipient: null })), offBefore, NOW).alerts;
-  assert.equal(off.summary, 'Splash has withdrawn its announcement that its fees start. No Splash fee is charged.');
+  assert.equal(off.summary, 'Splashz has withdrawn its announcement that its fees start. No Splashz fee is charged.');
 });
 
 test('a withdrawn fee proposal reaches every owner once', async () => {
@@ -385,7 +385,7 @@ test('a withdrawn fee proposal reaches every owner once', async () => {
     assert.equal(r.recorded.length, 1);
     const mails = sink.emails.slice(2);
     assert.deepEqual(mails.map((m) => m.to).sort(), ['alice@acme.example', 'dave@northwind.example']);
-    assert.equal(mails[0].subject, 'A change to the Splash fee schedule has been withdrawn');
+    assert.equal(mails[0].subject, 'A change to the Splashz fee schedule has been withdrawn');
     assert.match(mails[0].text, new RegExp(`object ${FEE} shows no pending schedule for it, and the fee schedule in force`));
     const [row] = (await client.query(`SELECT kind, fee_kind, review_path FROM governance_alerts WHERE kind = 'fee_schedule_withdrawn'`)).rows;
     assert.deepEqual([row.fee_kind, row.review_path], [4, '/dashboard/settings']);

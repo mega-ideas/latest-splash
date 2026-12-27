@@ -73,8 +73,8 @@ export default function PasskeyEnrolment() {
 
   async function provider(rpId: string) {
     const { BrowserPasskeyProvider } = await import('@mysten/sui/keypairs/passkey');
-    return new BrowserPasskeyProvider('Splash approval signer', {
-      rp: { name: 'Splash', id: rpId },
+    return new BrowserPasskeyProvider('Splashz approval signer', {
+      rp: { name: 'Splashz', id: rpId },
       authenticatorSelection: {
         // The approver's own device, not a key on a lanyard.
         authenticatorAttachment: 'platform',
@@ -207,14 +207,14 @@ export default function PasskeyEnrolment() {
         <>
           <p className="iso-passkey-status">No approval signer on this account yet.</p>
           <p className="iso-passkey-note">
-            Your device holds the key and never releases it. Splash stores only the public half, so an approval can be
+            Your device holds the key and never releases it. Splashz stores only the public half, so an approval can be
             attributed to you without anyone — including us — being able to produce one on your behalf.
           </p>
           <button type="button" className="iso-passkey-enrol" onClick={() => void enrol()} disabled={busy !== null}>
             {busy === 'enrol' ? 'Waiting for your device…' : 'Set up an approval signer'}
           </button>
           <p className="iso-passkey-note">
-            Made a Splash passkey on this device before? Restore it instead of setting up a new one — a new passkey is a
+            Made a Splashz passkey on this device before? Restore it instead of setting up a new one — a new passkey is a
             new Sui address. Your device asks twice; pick the same passkey both times.
           </p>
           <button type="button" className="iso-passkey-revoke" onClick={() => void restore()} disabled={busy !== null}>

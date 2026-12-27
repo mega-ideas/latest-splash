@@ -32,7 +32,7 @@ test('the transaction is checked against the payment that was approved: payee, a
   assert.equal(differsFromApproved(same, { ...approved, recipient: null }), null, 'a bank payout names no address on the review');
   assert.match(differsFromApproved({ actions: same.actions.map((a) => (a.type === 'open_intent' ? { ...a, recipient: `0x${'ab'.repeat(32)}` } : a)) }, approved), /different address/);
   assert.match(differsFromApproved({ actions: same.actions.map((a) => (a.type === 'open_intent' ? { ...a, amountMinor: '5000000001' } : a)) }, approved), /different amount/);
-  assert.match(differsFromApproved({ actions: same.actions.map((a) => (a.type === 'pay_intent' ? { ...a, maxFeeMinor: '2000000' } : a)) }, approved), /different Splash fee/);
+  assert.match(differsFromApproved({ actions: same.actions.map((a) => (a.type === 'pay_intent' ? { ...a, maxFeeMinor: '2000000' } : a)) }, approved), /different Splashz fee/);
   assert.match(differsFromApproved({ actions: [] }, approved), /does not pay/);
 });
 

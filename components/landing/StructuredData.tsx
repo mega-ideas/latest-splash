@@ -25,7 +25,7 @@ export function organizationJsonLd() {
     url: BRAND.siteUrl,
     logo: `${BRAND.siteUrl}/splash-main-icon.png`,
     description:
-      "Stablecoin payments for businesses, built on Sui. Pay suppliers and get paid across borders in digital dollars; your owners approve every payment, and Splash never holds your money.",
+      "Stablecoin payments for businesses, built on Sui. Pay suppliers and get paid across borders in digital dollars; your owners approve every payment, and Splashz never holds your money.",
     founder: BRAND.founders.map((f) => ({
       "@type": "Person",
       name: f.name,

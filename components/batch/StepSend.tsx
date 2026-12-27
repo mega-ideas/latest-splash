@@ -45,7 +45,7 @@ export default function StepSend({ batch, onBatch, onSettled, onRestart }: { bat
           <p className="text-sm text-[#326273]">
             {dead
               ? 'Nothing was paid: every payment in a batch is made together or not at all. You can start the batch again.'
-              : `The owners have signed. Splash is sending all ${batch.rowCount} payments in one transaction and waiting for the network to confirm it.`}
+              : `The owners have signed. Splashz is sending all ${batch.rowCount} payments in one transaction and waiting for the network to confirm it.`}
           </p>
         </div>
       </div>

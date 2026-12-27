@@ -45,7 +45,7 @@ export type PegAttestation =
   | { push: false; reason: string };
 
 export const NO_DOLLAR_PRICE_REASON =
-  'no dollar price to attest: DeepBook prices USDT in USDC, not in dollars, and Splash has no dollar oracle';
+  'no dollar price to attest: DeepBook prices USDT in USDC, not in dollars, and Splashz has no dollar oracle';
 
 /**
  * Whether this settlement may attest the peg on chain, and what.

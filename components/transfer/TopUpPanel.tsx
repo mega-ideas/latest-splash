@@ -162,7 +162,7 @@ function TopUpForm({ shortByMinor, intentKey, existingIntentId, onStarted, onArr
         </div>
         {intent?.destination && waiting && (instr.kind === 'wallet' || intent.destination) ? (
           <div className="rounded-xl bg-[#F6F0ED] p-3 text-[13px] text-[#1F4452]">
-            <p className="font-semibold">Send USDC on Sui to your Splash Wallet</p>
+            <p className="font-semibold">Send USDC on Sui to your Splashz Wallet</p>
             <div className="mt-1.5 flex items-center gap-2">
               <code className="min-w-0 break-all font-mono text-[12px]">{intent.destination}</code>
               <button
@@ -189,7 +189,7 @@ function TopUpForm({ shortByMinor, intentKey, existingIntentId, onStarted, onArr
     <div className="space-y-4">
       <div>
         <h3 className="text-base font-extrabold text-[#0c3e48]">Top up {formatUsdc(need)} USDC to continue</h3>
-        <p className="mt-0.5 text-[13px] text-[#326273]">Funds arrive in your Splash Wallet first, then this payment goes on.</p>
+        <p className="mt-0.5 text-[13px] text-[#326273]">Funds arrive in your Splashz Wallet first, then this payment goes on.</p>
       </div>
       {verified.length === 0 ? (
         <p className="rounded-xl border border-[var(--warn)] bg-[var(--warn-bg)] p-4 text-sm leading-6 text-[#1F4452]">
@@ -235,7 +235,7 @@ function TopUpForm({ shortByMinor, intentKey, existingIntentId, onStarted, onArr
               <li key={`${l.label}-${i}`} className="flex justify-between gap-3"><span>{l.label}</span><span className="font-mono">{formatUsdc(BigInt(l.amountMinor))} USDC</span></li>
             ))}
           </ul>
-          <p className="mt-2 text-[13px] text-[#326273]">Any fee here is the funding partner&rsquo;s own. Splash adds none to a top-up.</p>
+          <p className="mt-2 text-[13px] text-[#326273]">Any fee here is the funding partner&rsquo;s own. Splashz adds none to a top-up.</p>
         </div>
       ) : null}
       {quote ? <DeclarationFields id="tu-decl" business={null} value={declaration} onChange={setDeclaration} /> : null}

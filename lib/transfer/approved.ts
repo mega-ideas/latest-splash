@@ -27,7 +27,7 @@ export function differsFromApproved(review: ReviewedActions, expected: ApprovedP
     }
   }
   if (open.amountMinor !== expected.amountMinor) return 'This transaction pays a different amount from the one you approved.';
-  if (pay.maxFeeMinor !== expected.maxFeeMinor) return 'This transaction allows a different Splash fee from the one you approved.';
+  if (pay.maxFeeMinor !== expected.maxFeeMinor) return 'This transaction allows a different Splashz fee from the one you approved.';
   return null;
 }
 
@@ -73,7 +73,7 @@ export function differsFromApprovedBatch(review: ReviewedActions, expected: Appr
       }
     }
     if (open.amountMinor !== e.amountMinor) return `Payment ${n} is a different amount from the one you approved.`;
-    if (pay.maxFeeMinor !== e.maxFeeMinor) return `Payment ${n} allows a different Splash fee from the one you approved.`;
+    if (pay.maxFeeMinor !== e.maxFeeMinor) return `Payment ${n} allows a different Splashz fee from the one you approved.`;
     try {
       const out = BigInt(withdraw.amountMinor ?? '');
       if (out !== BigInt(e.amountMinor) + BigInt(e.maxFeeMinor)) return `Payment ${n} withdraws more than its amount and its fee bound.`;

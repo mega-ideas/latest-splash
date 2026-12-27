@@ -278,7 +278,7 @@ export function startWords(p: Extract<StartProposal, { ok: true }>, opts: { appl
   const headline = opts.applied
     ? `We started you at ${figuresPhrase(p.limits)} because you told us ${toldUs}.`
     : `You told us ${toldUs}. For that, we would start a new business at ${figuresPhrase(p.limits)}. Your business keeps the limits it already runs on.`;
-  const capped = p.cappedKinds.length > 0 ? `You may need more than we start a business at: ${figuresPhrase(p.wanted, p.cappedKinds)}. Ask for higher limits and Splash will look at it.` : null;
+  const capped = p.cappedKinds.length > 0 ? `You may need more than we start a business at: ${figuresPhrase(p.wanted, p.cappedKinds)}. Ask for higher limits and Splashz will look at it.` : null;
   return { headline, toldUs, capped, proposal, wanted };
 }
 
@@ -302,9 +302,9 @@ const joinWords = (parts: string[]): string => (parts.length <= 1 ? (parts[0] ??
  */
 export function askedNoteWords(asked: AskedKind[], skipped: SkippedKind[]): string {
   const parts: string[] = [];
-  if (asked.length > 0) parts.push(`Sent. Splash is reviewing ${asked.length === 1 ? 'your request' : `your ${asked.length} requests`}. ${WHAT_HAPPENS_NEXT}`);
+  if (asked.length > 0) parts.push(`Sent. Splashz is reviewing ${asked.length === 1 ? 'your request' : `your ${asked.length} requests`}. ${WHAT_HAPPENS_NEXT}`);
   const closed = skipped.filter((s) => s.why === 'closed').map((s) => labelOf(s.kind));
-  if (closed.length > 0) parts.push(`Splash already answered your request for ${joinWords(closed)}, so nothing new was sent for it. Change your answers, or use Ask for more on that limit.`);
+  if (closed.length > 0) parts.push(`Splashz already answered your request for ${joinWords(closed)}, so nothing new was sent for it. Change your answers, or use Ask for more on that limit.`);
   for (const s of skipped.filter((x) => x.why === 'refused')) parts.push(`The request for ${labelOf(s.kind)} was not sent. ${s.error ?? 'Nothing was changed.'}`);
   if (parts.length === 0) return 'There is nothing more to ask for: your limits already cover what you told us, or a request is already open.';
   return parts.join(' ');
@@ -347,10 +347,10 @@ export function controlsAndLimitsWords(controls: ControlsFigures | null, limits:
         { label: 'In a day', value: formatLimit('daily', limits.daily) },
         { label: 'In a month', value: formatLimit('monthly', limits.monthly) },
       ],
-      says: 'These guard the payments Splash makes for you automatically, inside an allowance you gave.',
+      says: 'These guard the payments Splashz makes for you automatically, inside an allowance you gave.',
       dailyNote: `Until your owners choose a daily amount in the allowance they give for automatic payments, a day of automatic payments is held to ${formatLimit('daily', UNCHOSEN_DAILY_CAP)}, even where the daily limit above is higher.`,
     },
-    order: 'A payment is held to one set, never both: the payments your team sends to Controls, and the payments Splash makes for you automatically to Limits. So there is no order between them. To change one, change it where it is set.',
+    order: 'A payment is held to one set, never both: the payments your team sends to Controls, and the payments Splashz makes for you automatically to Limits. So there is no order between them. To change one, change it where it is set.',
     approvalLine: 'Whichever limit applies, an automatic payment above your second-approval line waits for an owner.',
   };
 }

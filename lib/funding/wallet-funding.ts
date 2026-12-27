@@ -87,13 +87,13 @@ export const HOLD_REASON_TEXT: Record<HoldReason, string> = {
   source_unverified: 'It came from a funding source your business has not verified yet.',
   first_use_failed: 'The first payment from this source did not match your business.',
   payer_mismatch: 'The payer the provider reported is not the source this top-up named.',
-  origin_unconfirmed: 'It came through a swap route, and which wallet sent it on the other chain is not confirmed yet. Splash keeps checking by itself.',
+  origin_unconfirmed: 'It came through a swap route, and which wallet sent it on the other chain is not confirmed yet. Splashz keeps checking by itself.',
   mint_unattributable: 'It arrived with a CCTP mint that could not be matched to one transfer to this wallet, so who sent it is not confirmed.',
   delivery_short: 'Under review: less arrived than the route promised for this top-up. A person checks it before it can be used.',
   funds_review: 'Under review: this top-up is above the size a person checks by hand, with your statement of where the money is from.',
-  not_screened: 'It has not been screened yet. Splash tries again by itself, or you can check now.',
+  not_screened: 'It has not been screened yet. Splashz tries again by itself, or you can check now.',
   screening_review: 'Under review: screening asked for a closer look. A person checks it before it can be used.',
-  review_refused: 'Splash checked this money and did not release it. Contact support if you have a question.',
+  review_refused: 'Splashz checked this money and did not release it. Contact support if you have a question.',
 };
 
 // ─── State machines: no status ever goes backwards ─────────────────────────
@@ -349,8 +349,8 @@ export const WALLET_PROOF_TTL_MS = 15 * 60 * 1000;
  */
 export function walletProofMessage(input: { business: string; chain: SourceChain; address: string; nonce: string; expiresAt: Date }): string {
   return [
-    'Splash funding source',
-    `I confirm that ${input.business} controls this wallet and will fund its Splash wallet from it.`,
+    'Splashz funding source',
+    `I confirm that ${input.business} controls this wallet and will fund its Splashz wallet from it.`,
     `Chain: ${input.chain}`,
     `Address: ${input.address}`,
     `Nonce: ${input.nonce}`,

@@ -155,7 +155,7 @@ const ORDER_STATUS: Record<Order['status'], { label: string; className: string }
 };
 
 const WALLET_NOTE: Record<Exclude<WalletSource, 'address' | 'loading'>, string> = {
-  none: 'Your business has no Splash Wallet yet. Set it up in Wallet, then hold USDY in it here.',
+  none: 'Your business has no Splashz Wallet yet. Set it up in Wallet, then hold USDY in it here.',
   pending: 'Your business wallet is being set up. Its balances appear here once its owners confirm it.',
   off: 'Business wallets are not available on this server, so no balance is shown. Quotes still work.',
   network: 'Treasury reads USDY on the Sui network it is issued on, and this server keeps business wallets on another one, so no balance is shown.',
@@ -348,7 +348,7 @@ export default function TreasuryPage() {
         ? { tone: 'quiet' as const, title: 'Preview', detail: `Eligibility with ${issuer} is not confirmed for your business yet, so quotes are a preview and nothing is sent to your owners.` }
         : route.kind === 'sandbox'
           ? { tone: 'quiet' as const, title: 'Sandbox', detail: 'Orders on this server are recorded in the sandbox. Nothing is sent to your owners and nothing is swapped.' }
-          : { tone: 'ok' as const, title: "Swaps go to your wallet's owners to sign", detail: 'Splash signs nothing and holds nothing. The wallet threshold your owners set applies to every swap.' };
+          : { tone: 'ok' as const, title: "Swaps go to your wallet's owners to sign", detail: 'Splashz signs nothing and holds nothing. The wallet threshold your owners set applies to every swap.' };
 
   const unit = { in: toTreasury ? 'USDC' : 'USDY', out: toTreasury ? 'USDY' : 'USDC' };
   const walletKnown = walletSource === 'address' && balances !== null;
@@ -381,7 +381,7 @@ export default function TreasuryPage() {
           <span className="dash-kicker">Working capital</span>
           <h1 className="dash-title mt-2">Treasury</h1>
           <p className="mt-1 max-w-2xl text-[13px] font-medium text-[#326273]">
-            Operating cash stays in USDC. Idle cash can be swapped for USDY in your own Splash Wallet, and redeemed from there.
+            Operating cash stays in USDC. Idle cash can be swapped for USDY in your own Splashz Wallet, and redeemed from there.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -420,7 +420,7 @@ export default function TreasuryPage() {
           moving between the two IS this page. */}
       <section className="dash-surface dash-reveal overflow-hidden" aria-labelledby="rail-title">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#326273]/8 px-5 py-3">
-          <h2 id="rail-title" className="dash-kicker">Treasury rail · your Splash Wallet</h2>
+          <h2 id="rail-title" className="dash-kicker">Treasury rail · your Splashz Wallet</h2>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] font-medium text-[#326273]">
             {totalMinor !== null ? (
               <>
@@ -571,7 +571,7 @@ export default function TreasuryPage() {
                       <div className="flex justify-between gap-3 border-t border-[#326273]/10 pt-1.5"><span className="font-medium text-[#326273]">At least</span><span className="dash-num font-mono font-semibold">{formatUsdc(BigInt(quote.minOutMinor))} {unit.out}</span></div>
                     )}
                     {quote.reasons.map((r) => <p key={r} className="text-[12px] leading-5 text-[var(--warn-ink)]">{r}</p>)}
-                    <p className="text-[12px] text-[#326273]">No Splash fee on a swap. The route&rsquo;s cost is in the market figure above.</p>
+                    <p className="text-[12px] text-[#326273]">No Splashz fee on a swap. The route&rsquo;s cost is in the market figure above.</p>
                   </>
                 )}
               </div>
@@ -749,7 +749,7 @@ export default function TreasuryPage() {
               <div className="border-b border-[#326273]/10 p-5 lg:border-b-0 lg:border-r">
                 <h2 id="sim-title" className="text-xl font-semibold text-[#0c3e48]">Sweep vs hold</h2>
                 <p className="mt-2 max-w-xl text-[13px] leading-5 text-[#326273]">
-                  On a $5,000 payment, internal netting removes repeated payout work. The remainder is relocated to the point where funds eventually leave the Splash loop.
+                  On a $5,000 payment, internal netting removes repeated payout work. The remainder is relocated to the point where funds eventually leave the Splashz loop.
                 </p>
                 <label className="mt-6 block">
                   <span className="flex items-center justify-between text-[13px] font-semibold text-[#326273]">
@@ -843,7 +843,7 @@ export default function TreasuryPage() {
             <ol className="relative grid gap-0 sm:grid-cols-4">
               <div className="pointer-events-none absolute left-5 right-5 top-[3.25rem] hidden h-px bg-gradient-to-r from-[#5C9EAD]/0 via-[#D9A441] to-[var(--gold-light)]/40 sm:block" aria-hidden="true" />
               {[
-                { step: '01', title: 'Quote', desc: 'Splash prices the swap at the redemption rate and on the Sui market, side by side.', icon: Zap, accent: '#145d6a', bg: 'bg-[#5C9EAD]/10' },
+                { step: '01', title: 'Quote', desc: 'Splashz prices the swap at the redemption rate and on the Sui market, side by side.', icon: Zap, accent: '#145d6a', bg: 'bg-[#5C9EAD]/10' },
                 { step: '02', title: 'Owners sign', desc: "The swap goes to your wallet's owners. It runs only at your wallet's threshold.", icon: KeyRound, accent: 'var(--gold-ink)', bg: 'bg-[#D9A441]/15' },
                 { step: '03', title: 'USDY in your wallet', desc: 'Backed by short-dated US Treasury bills. Its price moves; the rate is variable.', icon: Landmark, accent: 'var(--ok)', bg: 'bg-[#6FB4A0]/18' },
                 { step: '04', title: 'Redeem any time', desc: 'Swap USDY back to USDC on Sui, at the price the market pays then.', icon: ArrowLeft, accent: '#145d6a', bg: 'bg-[#5C9EAD]/10' },
@@ -861,8 +861,8 @@ export default function TreasuryPage() {
               ))}
             </ol>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-[#326273]/8 bg-gradient-to-r from-[#D9A441]/8 via-[#6FB4A0]/5 to-[#5C9EAD]/5 px-5 py-3 text-[13px]">
-              <span className="inline-flex items-center gap-1.5 font-medium text-[#1F4452]"><ShieldCheck size={12} className="text-[var(--ok)]" aria-hidden="true" /> Splash holds no key to your wallet</span>
-              <span className="text-[#326273]">No Splash fee on a swap</span>
+              <span className="inline-flex items-center gap-1.5 font-medium text-[#1F4452]"><ShieldCheck size={12} className="text-[var(--ok)]" aria-hidden="true" /> Splashz holds no key to your wallet</span>
+              <span className="text-[#326273]">No Splashz fee on a swap</span>
             </div>
           </section>
 
@@ -876,7 +876,7 @@ export default function TreasuryPage() {
             <section className="dash-surface p-5" aria-labelledby="stocks-title">
               <h2 id="stocks-title" className="text-sm font-semibold text-[#1F4452]">Tokenized stocks and ETFs</h2>
               <p className="mt-1 max-w-2xl text-[13px] leading-5 text-[#326273]">
-                Held in a multisig of your own on Solana, with the same signers as your Splash Wallet. USDC moves there by a cross-chain USDC transfer, and back the same way.
+                Held in a multisig of your own on Solana, with the same signers as your Splashz Wallet. USDC moves there by a cross-chain USDC transfer, and back the same way.
               </p>
               <Link href="/dashboard/customer-service" className="mt-3 inline-flex min-h-11 items-center gap-1 text-[13px] font-semibold text-[#145d6a] underline decoration-1 underline-offset-2">
                 Ask about access <ChevronRight size={13} aria-hidden="true" />
@@ -897,7 +897,7 @@ export default function TreasuryPage() {
             <dl className="mt-3 space-y-2">
               {[
                 { label: 'Instrument', value: `USDY, issued by ${issuer}, backed by US Treasury bills`, icon: Landmark },
-                { label: 'Where it sits', value: 'Your own Splash Wallet. Splash has no key to it.', icon: Wallet },
+                { label: 'Where it sits', value: 'Your own Splashz Wallet. Splashz has no key to it.', icon: Wallet },
                 { label: 'Shariah', value: 'Not Shariah-compliant: its return is interest from Treasury bills.', icon: AlertCircle },
                 { label: 'Liquidity', value: 'USDC ↔ USDY on Sui. Thin at size: every quote shows the market.', icon: Zap },
               ].map((r) => (

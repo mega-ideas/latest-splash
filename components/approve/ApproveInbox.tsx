@@ -54,7 +54,7 @@ export default function ApproveInbox() {
         <p className="dash-kicker">Your passkey</p>
         <h1 className="dash-title mt-2 text-3xl">Approve</h1>
         <p className="mt-2 text-sm font-medium leading-6 text-[#326273]">
-          Payments and changes your owners sign together. Each is checked on this device before you sign, and Splash has no key to your wallet.
+          Payments and changes your owners sign together. Each is checked on this device before you sign, and Splashz has no key to your wallet.
         </p>
       </header>
 

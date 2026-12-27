@@ -36,7 +36,7 @@ test("the fee recipient: not needed while transfers are free, the FeeConfig's on
 
   const unread = await checkFeeAddress(ON, wallet, reads({ on: true, recipient: null, reason: 'SPLASH_FEE_CONFIG_ID is not configured' }));
   assert.equal(unread.status, 'fail');
-  assert.match(unread.detail, /cannot be read: SPLASH_FEE_CONFIG_ID is not configured\. USDC transfers out of Splash are closed until it can/);
+  assert.match(unread.detail, /cannot be read: SPLASH_FEE_CONFIG_ID is not configured\. USDC transfers out of Splashz are closed until it can/);
 
   const feesOff = await checkFeeAddress(ON, wallet, reads({ on: false, recipient: null }));
   assert.equal(feesOff.status, 'ok');

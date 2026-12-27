@@ -150,8 +150,8 @@ export function receiptRows(r: PaymentReceipt): ReceiptRow[] {
   rows.push({ label: 'You paid', value: usdc(r.totalDebitMinor) });
   const s = r.fees.splash;
   rows.push({
-    label: 'Splash fee',
-    value: s.feesOn ? [usdc(s.minor), s.kindLabel, s.tierLabel].filter(Boolean).join(' · ') : 'No Splash fee was charged',
+    label: 'Splashz fee',
+    value: s.feesOn ? [usdc(s.minor), s.kindLabel, s.tierLabel].filter(Boolean).join(' · ') : 'No Splashz fee was charged',
   });
   for (const f of r.fees.partner) {
     const label = f.payee === 'circle' ? 'Circle fee' : 'Payout partner fee';
@@ -172,7 +172,7 @@ export function receiptShareText(r: PaymentReceipt, link: string | null): string
   const lines = [`Receipt ${r.receiptNo}`, `Paid to ${r.payee.name}${r.payee.masked ? ` (${r.payee.masked})` : ''}`];
   const rows = Object.fromEntries(receiptRows(r).map((x) => [x.label, x.value]));
   lines.push(`${r.payee.name} received ${rows[`${r.payee.name} received`]}`);
-  lines.push(`Paid ${rows['You paid']}${r.fees.splash.feesOn ? ` (Splash fee ${usdc(r.fees.splash.minor)} included)` : ''}`);
+  lines.push(`Paid ${rows['You paid']}${r.fees.splash.feesOn ? ` (Splashz fee ${usdc(r.fees.splash.minor)} included)` : ''}`);
   if (rows.Rate) lines.push(`Rate ${rows.Rate}`);
   lines.push(`Paid by ${r.paidFrom}${r.approvers.length ? `, approved by ${rows['Approved by']}` : ''}`);
   if (r.reference) lines.push(`Reference ${r.reference}`);

@@ -61,7 +61,7 @@ export function stablecoinTransferSubject(
       label: `${formatUsdc(principal)} USDC x402 to ${host}`,
       summary:
         `Pay ${formatUsdc(principal)} USDC over x402 to ${host} (${shortAddress(row.recipientAddress)}) on Sui mainnet ` +
-        `for ${row.resource}. No Splash fee; it leaves ${shortAddress(row.senderAddress)}.`,
+        `for ${row.resource}. No Splashz fee; it leaves ${shortAddress(row.senderAddress)}.`,
     };
   }
   return {

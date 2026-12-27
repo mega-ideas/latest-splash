@@ -49,7 +49,7 @@ test('the payee is the address in the bytes, in full and in groups of four, what
   const f = approveFacts(review(payment({ kind: 0, targetCurrency: 'USD', fxRateUsdLocal: '1000000' })), { names: ['Cahaya Logistics'] });
   const p = f.payments[0];
   assert.equal(p.recipient, `0x ${'2222 '.repeat(16).trim()}`);
-  assert.equal(p.kindLabel, 'Splash business');
+  assert.equal(p.kindLabel, 'Splashz business');
   assert.equal(p.rate, null, 'a payment in USDC has no rate to show');
   // No name given: the address alone is shown, nothing is invented.
   assert.equal(approveFacts(review(payment())).payments[0].payeeName, null);
@@ -106,7 +106,7 @@ const screen = read('components/approve/ApproveScreen.tsx');
 const panel = read('components/transfer/SignPanel.tsx');
 
 test('the sign screen shows the five facts and the transaction code, and signs only after them', () => {
-  for (const label of ['Pays', 'Amount', 'Asset', 'Splash fee at most', 'Rate', 'Transaction code']) assert.match(screen, new RegExp(label), label);
+  for (const label of ['Pays', 'Amount', 'Asset', 'Splashz fee at most', 'Rate', 'Transaction code']) assert.match(screen, new RegExp(label), label);
   assert.match(screen, /approveFacts\(/);
   assert.match(screen, /Sign with your passkey/);
   assert.match(screen, /If your WhatsApp message shows a different code, do not sign/);
@@ -259,7 +259,7 @@ test('a payment in a currency that is not USD with no rate in the bytes is block
 });
 
 test('every card says the same thing the screen would: a clean payment its amount, a blocked one to not sign, a change its first line and how many more', () => {
-  assert.deepEqual(cardSummary(approveFacts(review(payment({ ...usd })))), { text: '5,000.00 USDC · Splash business', warn: false });
+  assert.deepEqual(cardSummary(approveFacts(review(payment({ ...usd })))), { text: '5,000.00 USDC · Splashz business', warn: false });
   const batch = approveFacts(review([...payment({ ...usd, recipient: A(2) }, {}, '5001000000'), ...payment({ ...usd, recipient: A(3) }, {}, '5001000000')]));
   assert.deepEqual(cardSummary(batch), { text: '2 payments in one transaction', warn: false });
   const blocked = cardSummary(approveFacts(review([...payment({ ...usd }), withdraw('1'), send('1')])));

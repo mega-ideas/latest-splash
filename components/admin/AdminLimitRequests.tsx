@@ -162,7 +162,7 @@ function RequestCard({ request, onDecided, onError }: { request: StaffRequestWir
       else setSaved(choice);
       await onDecided();
     } catch {
-      setHere('Could not reach Splash. Nothing was changed.');
+      setHere('Could not reach Splashz. Nothing was changed.');
     } finally {
       setBusy(false);
     }

@@ -164,8 +164,8 @@ const violations = [];
 {
   const MONEY_PATH_FILE = 'content/money-path.ts';
   const REQUIRED_MONEY_PATH_LINES = [
-    'Labuan FSA license in process. Splash is not yet a licensed money-services business.',
-    'Splash orchestrates — we never hold your funds.',
+    'Labuan FSA license in process. Splashz is not yet a licensed money-services business.',
+    'Splashz orchestrates — we never hold your funds.',
   ];
   try {
     const moneyPath = await readFile(MONEY_PATH_FILE, 'utf8');

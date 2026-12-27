@@ -326,7 +326,7 @@ function inspectZip(bytes: Uint8Array): 'ok' | 'not_zip' | 'too_large' {
 async function tableFromXlsx(bytes: Uint8Array): Promise<Table | IngestResult> {
   if (bytes.length > INGEST_LIMITS.maxBytes) return fail('too_large', 'That file is too large to be a batch. A batch is at most 20 payments.');
   const zip = inspectZip(bytes);
-  if (zip === 'not_zip') return fail('unreadable', 'That is not a spreadsheet Splash can read. Upload a .csv or .xlsx file, or paste the rows.');
+  if (zip === 'not_zip') return fail('unreadable', 'That is not a spreadsheet Splashz can read. Upload a .csv or .xlsx file, or paste the rows.');
   if (zip === 'too_large') return fail('too_large', 'That spreadsheet expands to far more than a batch can be, so it was not opened. A batch is at most 20 payments.');
   try {
     const copy = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
@@ -477,7 +477,7 @@ export async function ingestSheet(input: IngestInput, opts: { mapColumns?: Colum
     }
   }
   if (!mapping) {
-    return fail('columns_not_understood', `Splash could not tell which columns are which${labels.length ? ` (${labels.slice(0, 8).join(', ')})` : ''}. Name the columns recipient, amount and reference, then attach the file again.`);
+    return fail('columns_not_understood', `Splashz could not tell which columns are which${labels.length ? ` (${labels.slice(0, 8).join(', ')})` : ''}. Name the columns recipient, amount and reference, then attach the file again.`);
   }
 
   body = body.filter((r) => r.some((c) => String(c ?? '').trim() !== ''));

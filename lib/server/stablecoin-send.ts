@@ -188,11 +188,11 @@ export async function quoteWalletTransfer(
   if (quote.feeMinor > 0n) {
     const configuredFee = await deps.feeAddress();
     if (!configuredFee) {
-      return fail(503, 'fee_address_missing', 'Transfers out of Splash are not open yet: Splash’s fee recipient cannot be read from the mainnet FeeConfig.');
+      return fail(503, 'fee_address_missing', 'Transfers out of Splashz are not open yet: Splashz’s fee recipient cannot be read from the mainnet FeeConfig.');
     }
     feeAddress = normaliseSuiAddress(configuredFee);
     if (feeAddress === recipientAddress || feeAddress === sender) {
-      return fail(400, 'fee_address_conflict', 'This recipient or sender is Splash’s own fee address. That is not a payment Splash will quote.');
+      return fail(400, 'fee_address_conflict', 'This recipient or sender is Splashz’s own fee address. That is not a payment Splashz will quote.');
     }
   }
 
@@ -431,7 +431,7 @@ async function settle(deps: SendDeps, row: Record<string, unknown> & OutflowRow,
     return fail(422, 'failed_on_chain', `${verdict.reason} Your USDC did not move${charged ? '; the network fee (gas) was still charged' : ', and no network fee was charged'}.`);
   }
   await closeOutflow(deps.db, { orgId: row.orgId, id: row.id, status: 'MISMATCH', reason: verdict.reason, txDigest: observed.digest });
-  return fail(409, 'executed_mismatch', `The transaction went through but did not match the quote, so Splash has not recorded it as this payment. ${verdict.reason}`);
+  return fail(409, 'executed_mismatch', `The transaction went through but did not match the quote, so Splashz has not recorded it as this payment. ${verdict.reason}`);
 }
 
 const SUI_COIN = normalizeStructTag('0x2::sui::SUI');

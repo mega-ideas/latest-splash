@@ -18,7 +18,7 @@ export default function AlertsCard({ alerts, owner }: { alerts: GovernanceBanner
       {alerts.length === 0 ? (
         <p className="flex items-start gap-2 text-[13px] leading-5 text-[#326273]">
           <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[var(--ok)]" aria-hidden="true" />
-          <span>{owner ? 'No change to the payment contract or its fees is waiting. Splash gives every owner 24 hours’ notice before one takes effect.' : 'Upgrade alerts go to the business’s owners.'}</span>
+          <span>{owner ? 'No change to the payment contract or its fees is waiting. Splashz gives every owner 24 hours’ notice before one takes effect.' : 'Upgrade alerts go to the business’s owners.'}</span>
         </p>
       ) : (
         <ul className="space-y-3">

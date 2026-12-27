@@ -249,7 +249,7 @@ export class FundingPlanError extends Error {}
 /** A Sui address as CCTP's 32-byte mintRecipient. Sui addresses already are 32 bytes. */
 export function suiMintRecipient(address: string): string {
   const hex = address.trim().toLowerCase();
-  if (!/^0x[0-9a-f]{64}$/.test(hex)) throw new FundingPlanError('The Splash wallet address is not a 32-byte Sui address.');
+  if (!/^0x[0-9a-f]{64}$/.test(hex)) throw new FundingPlanError('The Splashz wallet address is not a 32-byte Sui address.');
   if (/^0x0{64}$/.test(hex)) throw new FundingPlanError('The zero address cannot receive USDC.');
   return hex;
 }
@@ -369,7 +369,7 @@ export function planFunding(input: {
         available: false,
         source: 'SUI',
         asset: 'USDT',
-        reason: 'There is no native USDT on Sui — only bridge-wrapped versions, which Splash does not settle in.',
+        reason: 'There is no native USDT on Sui — only bridge-wrapped versions, which Splashz does not settle in.',
         alternatives: ['Send native USDC on Sui instead.', 'Swap to native USDC on Sui first, then send it.'],
       };
     }
@@ -384,7 +384,7 @@ export function planFunding(input: {
       minUsdcAfterSwapMinor: null,
       wait: 'seconds',
       steps: [{ where: 'Your Sui wallet or exchange', action: `Send ${formatUsdc(amountMinor)} native USDC on Sui to ${mintRecipient}.` }],
-      warnings: ['Send USDC on the Sui network only. USDC sent on another network to this address is not recoverable by Splash.'],
+      warnings: ['Send USDC on the Sui network only. USDC sent on another network to this address is not recoverable by Splashz.'],
       cctp: null,
     };
   }
@@ -396,9 +396,9 @@ export function planFunding(input: {
       available: false,
       source: input.source,
       asset: input.asset,
-      reason: `CCTP V2 on ${chain.label} enforces a minimum fee on standard transfers: the burn reverts unless its maxFee covers getMinFeeAmount for the amount, a minimum set on chain. Splash plans offline and cannot read it, so it does not plan this route.`,
+      reason: `CCTP V2 on ${chain.label} enforces a minimum fee on standard transfers: the burn reverts unless its maxFee covers getMinFeeAmount for the amount, a minimum set on chain. Splashz plans offline and cannot read it, so it does not plan this route.`,
       alternatives: [
-        'Send native USDC on Sui straight to the Splash wallet address.',
+        'Send native USDC on Sui straight to the Splashz wallet address.',
         'Fund from another chain Circle lists for CCTP V2.',
       ],
     };
@@ -432,7 +432,7 @@ export function planFunding(input: {
   const threshold = transfer === 'FAST' ? FAST_FINALITY_THRESHOLD : STANDARD_FINALITY_THRESHOLD;
   const mintRecipientBase58 = chain.addressFormat === 'SOLANA' ? toBase58(fromHex(mintRecipient)) : null;
   const recipientLabel = mintRecipientBase58
-    ? `mintRecipient ${mintRecipientBase58} (the Splash wallet address as a 32-byte Solana public key)`
+    ? `mintRecipient ${mintRecipientBase58} (the Splashz wallet address as a 32-byte Solana public key)`
     : `mintRecipient ${mintRecipient}`;
 
   steps.push(
@@ -441,7 +441,7 @@ export function planFunding(input: {
       action: `Burn ${input.asset === 'USDT' ? 'the' : formatUsdc(usdcMinor)} USDC with CCTP V2 (${burnCall(chain.addressFormat)}): destination domain ${SUI_CCTP_DOMAIN} (Sui), ${recipientLabel}, destinationCaller zero (anyone may submit the mint), maxFee ${formatUsdc(maxFeeMinor)} USDC, minFinalityThreshold ${threshold} (${transfer === 'FAST' ? 'fast' : 'standard'} transfer).`,
     },
     { where: 'Circle', action: `Wait for Circle’s attestation: ${wait} from ${chain.label}.` },
-    { where: 'Sui · Splash wallet', action: 'Submit Circle’s message and attestation to CCTP V2 on Sui, which mints the USDC to the Splash wallet. This needs a little SUI for gas.' },
+    { where: 'Sui · Splashz wallet', action: 'Submit Circle’s message and attestation to CCTP V2 on Sui, which mints the USDC to the Splashz wallet. This needs a little SUI for gas.' },
   );
 
   if (transfer === 'FAST' && chain.fast) {
@@ -470,7 +470,7 @@ export function planFunding(input: {
   warnings.push(
     'The burn and the claim each cost gas on their own chain, paid in that chain’s native token.',
     'Send a small amount first the first time you use a chain, and wait for it to arrive.',
-    'Sending USDC straight to the Splash wallet on Sui is faster and has no bridge step.',
+    'Sending USDC straight to the Splashz wallet on Sui is faster and has no bridge step.',
   );
 
   return {
@@ -533,7 +533,7 @@ export function planCrossChainPayout(input: {
     return {
       available: false,
       destinationChain: input.destinationChain,
-      reason: 'Circle requires its forwarder contract, with the real recipient in hook data, for every transfer to Stellar. A wrong value strands the USDC for good, so Splash does not plan this route.',
+      reason: 'Circle requires its forwarder contract, with the real recipient in hook data, for every transfer to Stellar. A wrong value strands the USDC for good, so Splashz does not plan this route.',
       alternatives: ['Ask the recipient for an address on another chain Circle supports.'],
     };
   }
@@ -541,7 +541,7 @@ export function planCrossChainPayout(input: {
     return {
       available: false,
       destinationChain: input.destinationChain,
-      reason: 'Circle does not state how a Starknet recipient is written as the mint recipient, so Splash does not plan this route.',
+      reason: 'Circle does not state how a Starknet recipient is written as the mint recipient, so Splashz does not plan this route.',
       alternatives: ['Ask the recipient for an address on another chain Circle supports.'],
     };
   }
@@ -567,13 +567,13 @@ export function planCrossChainPayout(input: {
         : { where: 'Aptos', action: 'Submit the message and attestation on Aptos: receive_message, prepare_mint and the stablecoin handler’s mint, in one transaction. Whoever submits pays the Aptos gas.' };
 
   const warnings = [
-    'A burn cannot be undone. Confirm the chain and the address with the recipient first: USDC minted to a wrong address is not recoverable by Splash.',
+    'A burn cannot be undone. Confirm the chain and the address with the recipient first: USDC minted to a wrong address is not recoverable by Splashz.',
   ];
   if (chain.addressFormat === 'EVM') {
     warnings.push(`An EVM address is the same on every EVM chain, but a smart-contract wallet exists only where it was deployed. Make sure the recipient controls this address on ${chain.label}.`);
   }
   if (chain.addressFormat === 'SOLANA') {
-    warnings.push('The mint recipient is the recipient’s USDC token account, never their wallet address. Splash cannot tell the two apart offline.');
+    warnings.push('The mint recipient is the recipient’s USDC token account, never their wallet address. Splashz cannot tell the two apart offline.');
   }
   warnings.push(
     `Circle lists the standard-transfer fee from Sui at 0 bps (${FEES_READ}). Fees can change; with maxFee 0, a fee above it makes the burn revert on Sui, and nothing is burned.`,
@@ -590,7 +590,7 @@ export function planCrossChainPayout(input: {
     wait: SUI_STANDARD_WAIT,
     steps: [
       {
-        where: 'Sui · Splash wallet',
+        where: 'Sui · Splashz wallet',
         action: `Burn ${formatUsdc(amountMinor)} USDC on Sui with CCTP V2, in one transaction: deposit_for_burn (destination domain ${chain.cctpDomain} (${chain.label}), mint_recipient ${mintRecipient}, destination_caller zero, max_fee 0, min_finality_threshold ${STANDARD_FINALITY_THRESHOLD}), then create_complete_burn_ticket and complete_burn. This needs a little SUI for gas.`,
       },
       { where: 'Circle', action: `Wait for Circle’s attestation: ${SUI_STANDARD_WAIT} from Sui. Circle does not offer fast transfer from Sui; standard is already fast.` },

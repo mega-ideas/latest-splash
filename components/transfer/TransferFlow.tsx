@@ -261,7 +261,7 @@ export default function TransferFlow() {
           ) : ctxState === 'denied' ? (
             <p role="alert" className="text-sm font-medium text-[var(--error)]">You do not have a place in a business here yet, so there is nothing to pay from.</p>
           ) : ctxState === 'failed' ? (
-            <p role="alert" className="text-sm font-medium text-[var(--error)]">Splash could not load your business just now. Nothing was sent. Try again in a moment.</p>
+            <p role="alert" className="text-sm font-medium text-[var(--error)]">Splashz could not load your business just now. Nothing was sent. Try again in a moment.</p>
           ) : (
             <>
               {step === 1 ? <StepWho {...shared} next={() => go(2)} back={() => undefined} /> : null}
@@ -276,7 +276,7 @@ export default function TransferFlow() {
         <aside className="space-y-3" aria-label="This payment">
           <div className="rounded-2xl bg-[#0c3e48] p-4 text-white">
             <div className="font-mono text-[12px] font-bold uppercase tracking-[0.14em] text-white/80">This payment</div>
-            <div className="mt-2 text-xl font-extrabold">{flow.payeeType === 'bank' ? 'To a bank account' : flow.payeeType === 'splash_business' ? 'To a business on Splash' : flow.payeeType === 'wallet' ? 'To a Sui wallet' : 'Not chosen yet'}</div>
+            <div className="mt-2 text-xl font-extrabold">{flow.payeeType === 'bank' ? 'To a bank account' : flow.payeeType === 'splash_business' ? 'To a business on Splashz' : flow.payeeType === 'wallet' ? 'To a Sui wallet' : 'Not chosen yet'}</div>
             {flow.chosen ? <div className="mt-1 truncate text-sm text-white/85">{flow.chosen.name}</div> : null}
             <dl className="mt-3 grid grid-cols-2 gap-3 border-t border-white/15 pt-3 text-sm">
               <div>
@@ -290,7 +290,7 @@ export default function TransferFlow() {
             </dl>
           </div>
           <div className="dash-block p-4">
-            <div className="flex items-center gap-2 font-mono text-[12px] font-bold uppercase tracking-[0.14em] text-[#145d6a]"><Wallet className="h-3.5 w-3.5" aria-hidden="true" />Splash Wallet</div>
+            <div className="flex items-center gap-2 font-mono text-[12px] font-bold uppercase tracking-[0.14em] text-[#145d6a]"><Wallet className="h-3.5 w-3.5" aria-hidden="true" />Splashz Wallet</div>
             <div className="mt-1.5 text-2xl font-extrabold tabular-nums text-[#0c3e48]">{balance.state === 'ok' ? `${formatUsdc(balance.usdcMinor)} USDC` : balance.state === 'loading' ? '…' : 'Not available'}</div>
             {canAddFunds ? <Link href="/dashboard/wallet#top-up" className="mt-1 inline-flex min-h-11 items-center text-sm font-semibold text-[#0d6370] underline underline-offset-2">Add funds</Link> : null}
           </div>

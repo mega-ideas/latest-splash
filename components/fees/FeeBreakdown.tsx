@@ -22,7 +22,7 @@ import type { FeeQuoteWire } from '@/lib/fees/quote';
 export default function FeeBreakdown({
   quote,
   className = '',
-  label = "Splash's fee and what is debited",
+  label = "Splashz's fee and what is debited",
 }: {
   quote: FeeQuoteWire;
   className?: string;

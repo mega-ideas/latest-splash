@@ -47,7 +47,7 @@ function sentence(text: string): string {
 function refusal(status: number, body: CodeAnswer | null): string {
   if (status === 401) return 'Your session has ended. Sign in again, then enter the code.';
   if (body?.error) return sentence(body.error);
-  return 'Splash could not record that answer. Nothing was approved.';
+  return 'Splashz could not record that answer. Nothing was approved.';
 }
 
 /** Every approver must agree, so the vote is drawn as one mark per ballot. */
@@ -126,7 +126,7 @@ export default function ApprovalCodeCard() {
     } catch {
       setResult({
         tone: 'refused',
-        message: 'The connection dropped before Splash answered. Check the queue before trying again.',
+        message: 'The connection dropped before Splashz answered. Check the queue before trying again.',
       });
     } finally {
       setBusy(null);

@@ -34,13 +34,13 @@ export default async function AdminTransactionsPage() {
   return (
     <div className="space-y-6">
       <AdminPageHead title="Transactions">
-        How USDC is holding its price, what customers are sending, the fees Splash charged, and the Sui transaction behind each settlement.
+        How USDC is holding its price, what customers are sending, the fees Splashz charged, and the Sui transaction behind each settlement.
       </AdminPageHead>
 
       <section className="grid gap-5 md:grid-cols-3">
         <MonitorCard icon={Circle} label="Peg status" value={<PegValue zone={zone} />} detail={pegDetail} />
         <MonitorCard icon={Activity} label="Transfer volume" value={`${volume.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} USDC`} detail={`${transfers.length} transfer intents`} />
-        <MonitorCard icon={ReceiptText} label="Splash fees" value={`${formatUsdc(splashFeesMinor)} USDC`} detail={`Charged on ${charged.length} of ${transfers.length} transfer intents, from their records`} />
+        <MonitorCard icon={ReceiptText} label="Splashz fees" value={`${formatUsdc(splashFeesMinor)} USDC`} detail={`Charged on ${charged.length} of ${transfers.length} transfer intents, from their records`} />
       </section>
 
       <ComplianceControlForm initial={complianceControls} />

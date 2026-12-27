@@ -44,7 +44,7 @@ export default function TreasuryModal({ onClose }: { onClose: () => void }) {
           <div>
             <h3>
               <small>
-                <Image src="/jade/splash-logo-white.png" alt="" width={24} height={24} /> On Splash
+                <Image src="/jade/splash-logo-white.png" alt="" width={24} height={24} /> On Splashz
               </small>
               Dollars you don&apos;t need this month
             </h3>
@@ -53,7 +53,7 @@ export default function TreasuryModal({ onClose }: { onClose: () => void }) {
               rows={[
                 [Coins, 'You move', 'USDC from your balance'],
                 [LineChart, 'Yield or rate', 'Shown before you approve'],
-                [Undo2, 'Take it back', 'To your Splash balance'],
+                [Undo2, 'Take it back', 'To your Splashz balance'],
               ]}
             />
             <span className="jl-modal-label">{INTEREST}</span>
@@ -73,7 +73,7 @@ export default function TreasuryModal({ onClose }: { onClose: () => void }) {
               rows={[
                 [UsersRound, 'Made for', 'Bigger amounts and a treasury team'],
                 [LockKeyhole, 'Your amounts', 'Orders can be sealed, so the size stays private'],
-                [KeyRound, 'Your keys', 'Your own wallet, as on Splash'],
+                [KeyRound, 'Your keys', 'Your own wallet, as on Splashz'],
               ]}
             />
             <AskButton kind="talk" about="Treasury and Bulan" className="jl-btn jl-btn-gold jl-btn-sm">

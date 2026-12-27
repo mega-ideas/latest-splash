@@ -146,7 +146,7 @@ test('with no link (production without an https address) the message is the old 
     link: null,
   });
   assert.doesNotMatch(text, /https?:\/\//);
-  assert.match(text, /Open Splash, check the details and the transaction code/);
+  assert.match(text, /Open Splashz, check the details and the transaction code/);
   assert.match(text, new RegExp(register.bytesHash.slice(0, 16).match(/.{4}/g).join(' ')));
   await w.client.close();
 });
@@ -185,7 +185,7 @@ test('the notifier sends the link to each signer who can be reached, keeps the c
   const plain = await make('http://app.splash.example', { NODE_ENV: 'production' }).notify(input);
   assert.deepEqual(plain.delivered, ['u-two'], 'the message still goes: the inbox and the code do not depend on the link');
   assert.doesNotMatch(sent[0].body, /https?:\/\//, 'never a plain-http link in production');
-  assert.match(sent[0].body, /Open Splash, check the details and the transaction code/);
+  assert.match(sent[0].body, /Open Splashz, check the details and the transaction code/);
   await w.client.close();
 });
 

@@ -18,7 +18,7 @@
 export const CUSTODIAL_TREASURY_LEDGER_ON = false as boolean;
 
 export const CUSTODIAL_TREASURY_RETIRED_REASON =
-  "Treasury is USDY held in your business's own Splash Wallet, so Splash holds nothing for you. Get a quote on the Treasury page.";
+  "Treasury is USDY held in your business's own Splashz Wallet, so Splashz holds nothing for you. Get a quote on the Treasury page.";
 
 /** What /api/treasury answers: gone, and where Treasury is now. */
 export function custodialTreasuryRetiredResponse(): Response {

@@ -80,10 +80,10 @@ function noticeBody(n: ScheduleNotice): { subject: string; text: string; actions
       const grace = n.graceMinutes ?? 0;
       const windowLine =
         grace > 0
-          ? `At ${when} Splash sends a second notice, and the first payment goes out ${grace} ${grace === 1 ? 'minute' : 'minutes'} after that. Nothing is paid before then.`
+          ? `At ${when} Splashz sends a second notice, and the first payment goes out ${grace} ${grace === 1 ? 'minute' : 'minutes'} after that. Nothing is paid before then.`
           : `Nothing is paid before ${when}.`;
       return {
-        subject: `Splash will pay ${n.scheduleName} automatically at ${when}`,
+        subject: `Splashz will pay ${n.scheduleName} automatically at ${when}`,
         text: `${n.businessName}: ${what} will be paid automatically from ${when}, inside the allowance your owners signed. The fee for each payment is shown on the run.\n\n${windowLine}\n\nIf you do not want it paid, open the Scheduled tab and choose ${SKIP_LABEL}, or ${STOP_LABEL}. ${BUTTONS}`,
         actions: buttons,
       };
@@ -92,13 +92,13 @@ function noticeBody(n: ScheduleNotice): { subject: string; text: string; actions
       if (n.startsAtMs) {
         const starts = windowWords(n.startsAtMs, n.startsAtMs - 1) as string;
         return {
-          subject: `Splash will start paying ${n.scheduleName} at ${clockWords(n.startsAtMs)}`,
+          subject: `Splashz will start paying ${n.scheduleName} at ${clockWords(n.startsAtMs)}`,
           text: `${n.businessName}: ${what} is about to be paid inside your allowance. ${starts}. Nothing has been paid yet.\n\nTo stop it, open the Scheduled tab and choose ${SKIP_LABEL}, or ${STOP_LABEL}. ${BUTTONS} A receipt follows once it is paid.${reasonLine}`,
           actions: buttons,
         };
       }
       return {
-        subject: `Splash is paying ${n.scheduleName} now`,
+        subject: `Splashz is paying ${n.scheduleName} now`,
         text: `${n.businessName}: ${what} is being paid now, inside your allowance. It goes out within moments, so there is rarely time to skip it now. To stop automatic payments at once, pause them in the Scheduled tab. A receipt follows.${reasonLine}`,
         actions: [],
       };
@@ -107,8 +107,8 @@ function noticeBody(n: ScheduleNotice): { subject: string; text: string; actions
       return {
         subject: `${n.scheduleName} is ready for your approval`,
         text: n.reason
-          ? `${n.businessName}: ${what} is ready for your approval.\n\n${n.reason}\n\n${FALLBACK_NOTICE_TAIL} Open Splash to review and sign it, or skip this run.`
-          : `${n.businessName}: ${what} is ready for your approval. Nothing is paid until the owners sign it with their passkeys. Open Splash to review it, or skip this run. If nobody approves it in time it lapses and nothing is paid.`,
+          ? `${n.businessName}: ${what} is ready for your approval.\n\n${n.reason}\n\n${FALLBACK_NOTICE_TAIL} Open Splashz to review and sign it, or skip this run.`
+          : `${n.businessName}: ${what} is ready for your approval. Nothing is paid until the owners sign it with their passkeys. Open Splashz to review it, or skip this run. If nobody approves it in time it lapses and nothing is paid.`,
       };
     case 'paid':
       return {

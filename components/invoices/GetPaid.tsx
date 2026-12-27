@@ -111,7 +111,7 @@ export default function GetPaid({ issuerName, onCounts }: { issuerName: string; 
       return body;
     },
     onSuccess: (body) => {
-      if (body.status === 'NO_WALLET') toast.info('USDC payments arrive in your Splash Wallet. Set up a passkey first, in Settings, Security.');
+      if (body.status === 'NO_WALLET') toast.info('USDC payments arrive in your Splashz Wallet. Set up a passkey first, in Settings, Security.');
       else if (body.status === 'UNAVAILABLE') toast.error(`Sui could not be read just now: ${body.reason ?? 'try again shortly'}`);
       else {
         const paid = body.paid?.length ?? 0;

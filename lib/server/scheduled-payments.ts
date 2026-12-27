@@ -296,7 +296,7 @@ async function makeItems(
     const input = list[i] ?? {};
     const businessId = typeof input.businessId === 'string' ? input.businessId.trim() : '';
     const recipientId = typeof input.recipientId === 'string' ? input.recipientId.trim() : '';
-    if ((businessId ? 1 : 0) + (recipientId ? 1 : 0) !== 1) return fail(400, 'bad_payee', `${at}choose one recipient you have saved, or one business on Splash.`);
+    if ((businessId ? 1 : 0) + (recipientId ? 1 : 0) !== 1) return fail(400, 'bad_payee', `${at}choose one recipient you have saved, or one business on Splashz.`);
     const amount = parseAmountMinor(String(input.amount ?? ''));
     if (amount === null) return fail(400, 'bad_amount', `${at}say how much USDC to pay: an amount above zero, with at most six decimals.`);
     const reference = typeof input.reference === 'string' ? input.reference.replace(/[\u0000-\u001f\u007f-\u009f​-‏‪-‮⁦-⁩]/g, '').trim().slice(0, 60) : '';
@@ -308,7 +308,7 @@ async function makeItems(
     }
     const address = normalizeSuiAddress(resolved.address);
     if (own && address === own) return fail(400, 'own_wallet', `${at}that is this business's own wallet.`);
-    if (splash.includes(address)) return fail(409, 'splash_controlled_address', `${at}that address belongs to Splash.`);
+    if (splash.includes(address)) return fail(409, 'splash_controlled_address', `${at}that address belongs to Splashz.`);
     const dup = `${address}|${amount}|${reference}`;
     if (seen.has(dup)) return fail(409, 'duplicate_row', `${at}the same recipient, amount and reference appears twice. Remove one.`);
     const screened = await recipientPayable(deps.ctx as WalletContext, deps.orgId, address, resolved.kind, actor.userId);
@@ -404,7 +404,7 @@ export async function createSchedule(
   const when = checkWhen(deps, mode, firstDueMs);
   if (when) return when;
   if (made.needsConfirmation) {
-    return fail(409, 'new_payee_needs_confirmation', 'A business on Splash is in this schedule that nobody on your team has saved. Check its name, address and country, and confirm it is the one you mean to pay.', {
+    return fail(409, 'new_payee_needs_confirmation', 'A business on Splashz is in this schedule that nobody on your team has saved. Check its name, address and country, and confirm it is the one you mean to pay.', {
       payees: made.items.filter((i) => i.payee.kind === 'splash_business').map((i) => ({ name: i.name, address: i.address, country: i.country })),
     });
   }
@@ -562,7 +562,7 @@ export async function editSchedule(deps: ScheduleDeps, actor: Actor, id: string,
     const made = await makeItems(deps, actor, patch.items, { confirmNewPayees: patch.confirmNewPayees === true });
     if (!made.ok) return made;
     if (made.needsConfirmation) {
-      return fail(409, 'new_payee_needs_confirmation', 'A business on Splash is in this schedule that nobody on your team has saved. Check its name, address and country, and confirm it is the one you mean to pay.', {
+      return fail(409, 'new_payee_needs_confirmation', 'A business on Splashz is in this schedule that nobody on your team has saved. Check its name, address and country, and confirm it is the one you mean to pay.', {
         payees: made.items.filter((i) => i.payee.kind === 'splash_business').map((i) => ({ name: i.name, address: i.address, country: i.country })),
       });
     }
@@ -864,7 +864,7 @@ export type { AllowanceInput };
  * their passkeys sign it.
  */
 export async function requestAllowance(deps: ScheduleDeps, actor: Actor, input: AllowanceInput): Promise<{ ok: true; request: RequestView; summary: AutomaticSummary } | Fail> {
-  if (!isOwner(actor)) return ownersOnly('give Splash an allowance to pay automatically');
+  if (!isOwner(actor)) return ownersOnly('give Splashz an allowance to pay automatically');
   // What was typed is read one way, here and on the page; the request and the summary are both built from `form`.
   const { form, problems } = parseAllowanceInput(input);
   if (problems.length > 0) return fail(400, 'bad_allowance', problems.join(' '), { problems });

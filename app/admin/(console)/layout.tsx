@@ -36,7 +36,7 @@ export default async function AdminConsoleLayout({ children }: { children: React
       <aside className="fintech-admin-sidebar jd-side fixed left-0 top-0 z-30 hidden h-screen w-[248px] flex-col overflow-y-auto px-4 pb-4 pt-5 lg:flex">
         <Link href={adminConsolePath('/', hostname)} className="jd-brand min-h-11 shrink-0 rounded-xl px-2">
           <Image src="/jade/splash-logo-white.png" alt="" width={30} height={30} className="h-[30px] w-[30px] shrink-0" loading="eager" />
-          <span>Splash <span className="ja-staff">Staff</span></span>
+          <span>Splashz <span className="ja-staff">Staff</span></span>
         </Link>
 
         <AdminRailNav hostname={hostname} />
@@ -59,7 +59,7 @@ export default async function AdminConsoleLayout({ children }: { children: React
         <div className="flex items-center justify-between gap-3 px-4 pt-2">
           <Link href={adminConsolePath('/', hostname)} className="jd-brand min-h-11">
             <Image src="/jade/splash-logo-white.png" alt="" width={28} height={28} className="h-7 w-7" loading="eager" />
-            <span>Splash <span className="ja-staff">Staff</span></span>
+            <span>Splashz <span className="ja-staff">Staff</span></span>
           </Link>
           <AdminLogoutButton />
         </div>

@@ -174,11 +174,11 @@ async function splashRefusal(source: SplashAddressSource | undefined, address: s
   try {
     listed = await (source ?? splashAddressSourceFromEnv())();
   } catch {
-    return { status: 503, code: 'splash_addresses_unreadable', error: "Splash's own addresses (its fee recipient among them) could not be read, so this recipient cannot be checked against them." };
+    return { status: 503, code: 'splash_addresses_unreadable', error: "Splashz's own addresses (its fee recipient among them) could not be read, so this recipient cannot be checked against them." };
   }
   const set = new Set(listed.map((a) => normalizeSuiAddress(a)));
   if (set.has(normalizeSuiAddress(address))) {
-    return { status: 409, code: 'splash_controlled_address', error: 'That address is one Splash controls. Splash never receives client money, so it cannot be a recipient.' };
+    return { status: 409, code: 'splash_controlled_address', error: 'That address is one Splashz controls. Splashz never receives client money, so it cannot be a recipient.' };
   }
   return null;
 }
@@ -193,12 +193,12 @@ export function crossChainSplashRefusal(source: WalletRecipientDeps['splashCross
   try {
     listed = typeof source === 'function' ? source() : (source ?? splashCrossChainAddresses(env, { requireConfigured: true }));
   } catch {
-    return { status: 503, code: 'splash_addresses_unreadable', error: "Splash's own addresses on other chains could not be read, so this recipient cannot be checked against them." };
+    return { status: 503, code: 'splash_addresses_unreadable', error: "Splashz's own addresses on other chains could not be read, so this recipient cannot be checked against them." };
   }
   const norm = (a: string) => (/^0x[0-9a-fA-F]{40}$/.test(a) ? a.toLowerCase() : a);
   const theirs = new Set(listed.map(norm));
   if (candidates.some((c) => typeof c === 'string' && c && theirs.has(norm(c)))) {
-    return { status: 409, code: 'splash_controlled_address', error: 'That address is one Splash controls. Splash never receives client money, so it cannot be a recipient.' };
+    return { status: 409, code: 'splash_controlled_address', error: 'That address is one Splashz controls. Splashz never receives client money, so it cannot be a recipient.' };
   }
   return null;
 }
@@ -296,7 +296,7 @@ export async function createWalletRecipient(
       .limit(1);
     if (dupe) return refuse(409, 'recipient_exists', 'A recipient with this address on this chain is already saved.');
     if (parsed.chain === 'SOLANA') {
-      if (!deps.solana) return refuse(503, 'solana_check_not_configured', 'Splash cannot check Solana token accounts here, so a Solana recipient cannot be saved.');
+      if (!deps.solana) return refuse(503, 'solana_check_not_configured', 'Splashz cannot check Solana token accounts here, so a Solana recipient cannot be saved.');
       const checked = await deps.solana.check(parsed.address);
       if (!checked.ok) {
         const status = checked.code === 'solana_not_usdc_token_account' ? 400 : 503;
@@ -332,8 +332,8 @@ export async function createWalletRecipient(
     if (!ownerScreening.ok) return refuse(409, 'recipient_not_screened', 'The wallet that owns this token account could not be screened, so the recipient is not saved.');
   }
   const owner = ownerScreening?.ok ? ownerScreening.screening : null;
-  if (screened.screening.verdict === 'BLOCK') return refuse(403, 'recipient_blocked', 'This address was refused by screening. Splash will not add it as a recipient.');
-  if (owner?.verdict === 'BLOCK') return refuse(403, 'recipient_blocked', 'The wallet that owns this token account was refused by screening. Splash will not add it as a recipient.');
+  if (screened.screening.verdict === 'BLOCK') return refuse(403, 'recipient_blocked', 'This address was refused by screening. Splashz will not add it as a recipient.');
+  if (owner?.verdict === 'BLOCK') return refuse(403, 'recipient_blocked', 'The wallet that owns this token account was refused by screening. Splashz will not add it as a recipient.');
   // The recipient shows the less favourable of the two answers: REVIEW, or
   // unscreened, over CLEAR.
   const rank = (v: string | null) => (v === 'CLEAR' ? 0 : v === 'REVIEW' ? 2 : 1);

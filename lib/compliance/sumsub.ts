@@ -298,7 +298,7 @@ const ALPHA3: Record<string, string> = {
 
 export function alpha3(country: string): string {
   const code = ALPHA3[country.trim().toUpperCase()];
-  if (!code) throw new ComplianceProviderUnavailable('provider_error', `Splash does not send Travel Rule data for country ${country.trim().toUpperCase() || '(none)'}.`, 422);
+  if (!code) throw new ComplianceProviderUnavailable('provider_error', `Splashz does not send Travel Rule data for country ${country.trim().toUpperCase() || '(none)'}.`, 422);
   return code;
 }
 

@@ -10,9 +10,9 @@ import DiscountTermSheet from '@/components/supply/DiscountTermSheet';
 import SupplyLoop from '@/components/supply/SupplyLoop';
 
 export const metadata: Metadata = {
-  title: 'Dynamic discounting for Southeast Asia — early invoice payment on Splash (roadmap)',
+  title: 'Dynamic discounting for Southeast Asia — early invoice payment on Splashz (roadmap)',
   description:
-    'Splash is building buyer-funded dynamic discounting for the Philippines and Southeast Asia: early payment on verified invoices over the same Sui settlement rail that moves payouts today. Coming capability, subject to licensing.',
+    'Splashz is building buyer-funded dynamic discounting for the Philippines and Southeast Asia: early payment on verified invoices over the same Sui settlement rail that moves payouts today. Coming capability, subject to licensing.',
   keywords: [
     'dynamic discounting Philippines',
     'early payment program Southeast Asia',
@@ -33,9 +33,9 @@ const receivableFacts = [
     number: '01',
     label: 'Verified',
     title: 'Issued between verified businesses.',
-    copy: 'A Receivable would only exist between two KYB-verified counterparties already transacting on Splash — the same verification that gates every payout today.',
+    copy: 'A Receivable would only exist between two KYB-verified counterparties already transacting on Splashz — the same verification that gates every payout today.',
     image: '/isometric/wc-receivable-1.png',
-    imageAlt: 'Isometric pair of KYB-verified business nodes linked on Splash',
+    imageAlt: 'Isometric pair of KYB-verified business nodes linked on Splashz',
     meta: 'KYB-gated on both sides',
   },
   {
@@ -81,7 +81,7 @@ const discountSteps = [
     number: '03',
     label: 'Settle',
     title: 'Settlement, no lender.',
-    copy: 'The buyer’s own funds would settle the early payment over Splash — no factoring house, no credit line, no lender between you.',
+    copy: 'The buyer’s own funds would settle the early payment over Splashz — no factoring house, no credit line, no lender between you.',
     image: '/isometric/wc-discount-3.png',
     imageAlt: 'Isometric buyer and supplier settling directly, no third-party lender',
     meta: 'No third-party lender',
@@ -137,13 +137,13 @@ export default function WorkingCapitalPage() {
     <main className="wc-page">
       <header className="wc-topbar">
         <div className="iso-shell wc-topbar-inner">
-          <Link href="/" className="iso-brand" aria-label="Splash Finance home">
+          <Link href="/" className="iso-brand" aria-label="Splashz Finance home">
             <Image src="/splash-main-icon.png" alt="" width={841} height={823} className="iso-header-brand-icon" priority />
-            <span className="iso-header-wordmark"><strong>Splash</strong></span>
+            <span className="iso-header-wordmark"><strong>Splashz</strong></span>
           </Link>
           <nav className="wc-topbar-nav" aria-label="Page navigation">
             <Link href="/" className="wc-back-link">
-              <ArrowLeft aria-hidden="true" /> Back to Splash
+              <ArrowLeft aria-hidden="true" /> Back to Splashz
             </Link>
             <Link href="/signup" className="iso-button iso-button-small">
               Start sending
@@ -165,7 +165,7 @@ export default function WorkingCapitalPage() {
               <span>working capital.</span>
             </h1>
             <p className="wc-hero-desc">
-              Splash is building buyer-funded early payment on the same settlement rail that moves your
+              Splashz is building buyer-funded early payment on the same settlement rail that moves your
               payouts today. No third-party lender — your buyer&apos;s approved USD, released early
               against an invoice you both already trust.
             </p>
@@ -221,7 +221,7 @@ export default function WorkingCapitalPage() {
             lede={
               <>
                 Dynamic discounting is a trade between two parties who already trust each other: the
-                buyer puts idle USD to work, the supplier turns a due date into cash flow. Splash would
+                buyer puts idle USD to work, the supplier turns a due date into cash flow. Splashz would
                 only referee the exchange.
               </>
             }

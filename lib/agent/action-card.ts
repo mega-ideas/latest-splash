@@ -161,7 +161,7 @@ export function buildActionCardModel(proposal: ActionCardProposal): ActionCardMo
     impactRows: [
       row('Amount in', money(impact.amountIn, impact.currencyIn)),
       row('Amount out', money(impact.amountOut, impact.currencyOut)),
-      row('Splash fee', splashFee(impact.splashFeeMinor)),
+      row('Splashz fee', splashFee(impact.splashFeeMinor)),
       row('FX', impact.fxRate ? `${impact.fxRate.value} (${fxSourceLabel(impact.fxRate)})` : '-'),
       row('Yield delta', bps(impact.yieldDeltaBps)),
       row('Netting saved', money(impact.nettingSaved, impact.currencyIn ?? impact.currencyOut ?? 'USD')),

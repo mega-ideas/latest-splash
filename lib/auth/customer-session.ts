@@ -64,7 +64,7 @@ export const CUSTOMER_SESSION_COOKIE = 'splash_customer_session';
 /* FALLBACK_CUSTOMER_EMAIL and FALLBACK_CUSTOMER_PASSWORD are gone. They were
    a working login for anyone with the source, guarded only by a NODE_ENV
    check; accounts live in the database now. */
-export const FALLBACK_CUSTOMER_ORGANIZATION = 'Splash Workspace';
+export const FALLBACK_CUSTOMER_ORGANIZATION = 'Splashz Workspace';
 
 export function timingSafeStrEqual(a: string, b: string): boolean {
   const aBuffer = Buffer.from(a);

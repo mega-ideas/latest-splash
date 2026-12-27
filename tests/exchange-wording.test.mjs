@@ -49,7 +49,7 @@ test('the sharing sentence says the exchange pays out over the network, not that
   assert.doesNotMatch(text.sharing, /receives this payment over/i, 'the payment is not made over that network');
   assert.match(text.sharing, /exchange that holds the account/);
   assert.match(text.sharing, /pays out in the Philippines over InstaPay or PESONet/);
-  assert.match(text.sharing, /Splash’s Travel Rule provider/);
+  assert.match(text.sharing, /Splashz’s Travel Rule provider/);
 });
 
 test('the sentence lists everything the message carries, including the reference, the date and the link to the business\'s verification', () => {
@@ -70,7 +70,7 @@ test('the last line of the screen agrees with the sentence: through Splash\'s Tr
   const text = disclosureText(disclosure());
   const last = text.lines.find((l) => /sends this once/i.test(l));
   assert.ok(last);
-  assert.match(last, /through Splash’s Travel Rule provider/);
+  assert.match(last, /through Splashz’s Travel Rule provider/);
   assert.doesNotMatch(last, /through its Travel Rule provider/);
 });
 

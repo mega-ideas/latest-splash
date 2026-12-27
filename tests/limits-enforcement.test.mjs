@@ -89,7 +89,7 @@ test('an allowance above the business’s limits is refused with the reason, and
     assert.equal(refused.status, 400, field);
     assert.equal(refused.code, 'above_limit', field);
     assert.match(refused.error, pattern, field);
-    assert.match(refused.error, /ask Splash for a higher limit in Settings, Limits/, field);
+    assert.match(refused.error, /ask Splashz for a higher limit in Settings, Limits/, field);
   }
   ok(await askAllowance(t, form({ perPaymentUsdc: '1500', dailyUsdc: '4000', monthlyUsdc: '16000', expiresInDays: 60 })));
 });

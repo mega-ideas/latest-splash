@@ -484,7 +484,7 @@ export function describeWalletTransaction(input: Uint8Array | string, expect: Wa
         if (normalizeStructTag(typeArgs[0]) !== usdcBalance()) refuse('a spending rule draws USDC only (D6)', 'wrong_asset');
         // The app must be Splash's own splash_spend, the only code that can
         // ever spend under it. A proposal for any other app is refused.
-        if (normalizeStructTag(typeArgs[1]) !== normalizeStructTag(`${spendPkg}::splash_spend::SPLASH_SPEND`)) refuse('the allowance is not bound to Splash’s spending rules', 'wrong_app');
+        if (normalizeStructTag(typeArgs[1]) !== normalizeStructTag(`${spendPkg}::splash_spend::SPLASH_SPEND`)) refuse('the allowance is not bound to Splashz’s spending rules', 'wrong_app');
         const name = pure(a[0], bcs.string(), 'the name');
         const spender = normalizeSuiAddress(pure(a[1], bcs.Address, 'the spender'));
         if (spender === ZERO) refuse('a rule for the zero address', 'bad_argument');
@@ -539,9 +539,9 @@ export function describeWalletTransaction(input: Uint8Array | string, expect: Wa
         needN(target, a, 6);
         if (typeArgs.length !== 1 || normalizeStructTag(typeArgs[0]) !== usdcBalance()) refuse('a subscription draws USDC only (D6)', 'wrong_asset');
         const name = pure(a[0], bcs.string(), 'the name');
-        if (!name.startsWith('splash-billing:') || new TextEncoder().encode(name).length > 128) refuse('a plain allowance here is a Splash subscription, named as one', 'bad_argument');
+        if (!name.startsWith('splash-billing:') || new TextEncoder().encode(name).length > 128) refuse('a plain allowance here is a Splashz subscription, named as one', 'bad_argument');
         const spender = normalizeSuiAddress(pure(a[1], bcs.Address, 'the spender'));
-        if (spender !== normalizeSuiAddress((billing as { financeAddress: string }).financeAddress)) refuse('a subscription allowance is only to the Splash finance multisig', 'wrong_spender');
+        if (spender !== normalizeSuiAddress((billing as { financeAddress: string }).financeAddress)) refuse('a subscription allowance is only to the Splashz finance multisig', 'wrong_spender');
         const lifetime = pure(a[2], bcs.option(bcs.u256()), 'the lifetime cap');
         const start = pure(a[3], bcs.option(bcs.u64()), 'the start');
         const expiry = pure(a[4], bcs.option(bcs.u64()), 'the expiry');
@@ -898,7 +898,7 @@ export function describeWalletTransaction(input: Uint8Array | string, expect: Wa
       return;
     }
 
-    if (pkg !== core) refuse(`command ${index + 1} calls a package that is not Splash's core`, 'package_not_allowed');
+    if (pkg !== core) refuse(`command ${index + 1} calls a package that is not Splashz's core`, 'package_not_allowed');
 
     switch (target) {
       case 'business_account::submit_application': {

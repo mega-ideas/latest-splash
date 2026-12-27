@@ -111,17 +111,17 @@ export const LIMIT_NOTICE_MS = 24 * 60 * 60 * 1000;
 export const effectiveAtMs = (decidedAtMs: number): number => decidedAtMs + LIMIT_NOTICE_MS;
 
 /** What the request form says happens next, word for word (Sky's sentence). */
-export const WHAT_HAPPENS_NEXT = 'Splash reviews this. If approved it starts after a 24 hour notice.';
+export const WHAT_HAPPENS_NEXT = 'Splashz reviews this. If approved it starts after a 24 hour notice.';
 
 export const REASON_MIN = 10;
 export const REASON_MAX = 500;
 export const DECLINE_REASON_MIN = 10;
 
 export const LIMIT_WORDS: Record<LimitKind, { label: string; says: string; unit: 'usdc' | 'days' }> = {
-  per_payment: { label: 'One automatic payment', says: 'The most Splash will pay in a single automatic payment.', unit: 'usdc' },
-  daily: { label: 'In a day', says: 'The most Splash will pay automatically in 24 hours, all payments together.', unit: 'usdc' },
-  monthly: { label: 'In a month', says: 'The most Splash will pay automatically in any 30 days, all payments together.', unit: 'usdc' },
-  days: { label: 'How long an allowance lasts', says: 'The longest an allowance you give Splash can run before you give it again.', unit: 'days' },
+  per_payment: { label: 'One automatic payment', says: 'The most Splashz will pay in a single automatic payment.', unit: 'usdc' },
+  daily: { label: 'In a day', says: 'The most Splashz will pay automatically in 24 hours, all payments together.', unit: 'usdc' },
+  monthly: { label: 'In a month', says: 'The most Splashz will pay automatically in any 30 days, all payments together.', unit: 'usdc' },
+  days: { label: 'How long an allowance lasts', says: 'The longest an allowance you give Splashz can run before you give it again.', unit: 'days' },
 };
 
 /** A value as a reader says it: "2,000 USDC", "90 days". */
@@ -163,7 +163,7 @@ function bounds(kind: LimitKind, units: bigint): string[] {
 export function ceilingWords(kind: LimitKind): string {
   const top = formatLimit(kind, LIMIT_SANITY_MAX[kind]);
   if (kind === 'days') return `An allowance lasts at most ${top}. Give it again then.`;
-  return `Splash does not offer more than ${top} for this limit. If that is the figure you meant, contact Splash; if not, check it for a typo.`;
+  return `Splashz does not offer more than ${top} for this limit. If that is the figure you meant, contact Splashz; if not, check it for a typo.`;
 }
 
 /**
@@ -173,9 +173,9 @@ export function ceilingWords(kind: LimitKind): string {
 export function askNote(kind: LimitKind): string {
   if (kind === 'days') return ceilingWords(kind);
   const lines = kind === 'daily' ? ` Above ${formatLimit(kind, LARGE_GRANT_LINES.daily)} a day` : kind === 'monthly' ? ` Above ${formatLimit(kind, LARGE_GRANT_LINES.monthly)} a month` : '';
-  const two = lines ? `${lines} two people at Splash have to agree, so it can take longer.` : '';
+  const two = lines ? `${lines} two people at Splashz have to agree, so it can take longer.` : '';
   const line = kind === 'per_payment' ? ' An automatic payment above your second-approval line still waits for an owner, whatever this limit says.' : '';
-  return `Splash reads every request and decides how much to grant.${two}${line}`;
+  return `Splashz reads every request and decides how much to grant.${two}${line}`;
 }
 
 /** Is `requested` a figure an owner may ask for, given what the limit is now? Words for each reason it is not; empty when it is. */
@@ -198,7 +198,7 @@ export function grantProblems(kind: LimitKind, granted: bigint, requested: bigin
 /** Is `lowered` a figure an owner may lower to? Below the limit now, and not below the floor. */
 export function lowerProblems(kind: LimitKind, lowered: bigint, current: bigint): string[] {
   if (lowered < LIMIT_FLOORS[kind]) return [kind === 'days' ? 'A limit is at least one day.' : 'A limit is above zero.'];
-  if (lowered >= current) return [`That is not lower than your limit of ${formatLimit(kind, current)}. To get a higher limit, ask Splash for one.`];
+  if (lowered >= current) return [`That is not lower than your limit of ${formatLimit(kind, current)}. To get a higher limit, ask Splashz for one.`];
   return [];
 }
 
@@ -208,7 +208,7 @@ export function lowerProblems(kind: LimitKind, lowered: bigint, current: bigint)
  */
 export function restoreProblems(kind: LimitKind, restored: bigint, current: bigint, held: bigint): string[] {
   if (restored <= current) return [`That is not higher than your limit of ${formatLimit(kind, current)}. To lower a limit, choose Lower.`];
-  if (restored > held) return [`Your business has held ${formatLimit(kind, held)} at most, so you can put it back to that and no higher. For more than that, ask Splash.`];
+  if (restored > held) return [`Your business has held ${formatLimit(kind, held)} at most, so you can put it back to that and no higher. For more than that, ask Splashz.`];
   return [];
 }
 
@@ -239,7 +239,7 @@ export const cleanReason = (raw: unknown): string => (typeof raw === 'string' ? 
  */
 export function allowanceLimitProblems(form: AllowanceForm, limits: LimitValues): string[] {
   const out: string[] = [];
-  const hint = ' You can ask Splash for a higher limit in Settings, Limits.';
+  const hint = ' You can ask Splashz for a higher limit in Settings, Limits.';
   if (form.perPaymentMinor > limits.per_payment) out.push(`The limit for one payment cannot be more than your business’s limit of ${formatLimit('per_payment', limits.per_payment)}.${hint}`);
   if (form.dailyMinor > limits.daily) out.push(`The daily limit cannot be more than your business’s limit of ${formatLimit('daily', limits.daily)}.${hint}`);
   if (form.monthlyMinor > limits.monthly) out.push(`The monthly limit cannot be more than your business’s limit of ${formatLimit('monthly', limits.monthly)}.${hint}`);
@@ -295,16 +295,16 @@ export function requestSentence(kind: LimitKind, r: RequestFacts, current: bigin
   const asked = formatLimit(kind, r.requestedValue);
   switch (requestPhase(r, nowMs)) {
     case 'asked':
-      return `You asked for ${asked}. Splash is reviewing it, and your limit stays ${formatLimit(kind, current)} until it answers. If approved it starts after a 24 hour notice.`;
+      return `You asked for ${asked}. Splashz is reviewing it, and your limit stays ${formatLimit(kind, current)} until it answers. If approved it starts after a 24 hour notice.`;
     case 'waiting': {
       const granted = r.grantedValue ?? r.requestedValue;
-      const smaller = granted < r.requestedValue ? ` Splash approved ${formatLimit(kind, granted)}, less than the ${asked} you asked for.` : ` Splash approved ${formatLimit(kind, granted)}.`;
+      const smaller = granted < r.requestedValue ? ` Splashz approved ${formatLimit(kind, granted)}, less than the ${asked} you asked for.` : ` Splashz approved ${formatLimit(kind, granted)}.`;
       return `${smaller.trim()} It starts ${stampWords(r.effectiveAtMs ?? nowMs)}, after a 24 hour notice. Until then your limit stays ${formatLimit(kind, current)}. You can cancel before it starts.`;
     }
     case 'in_force':
-      return `Splash approved ${formatLimit(kind, r.grantedValue ?? r.requestedValue)} and it is now your limit.`;
+      return `Splashz approved ${formatLimit(kind, r.grantedValue ?? r.requestedValue)} and it is now your limit.`;
     case 'declined':
-      return `Splash declined the request for ${asked}.${r.declineReason ? ` ${r.declineReason}` : ''}`;
+      return `Splashz declined the request for ${asked}.${r.declineReason ? ` ${r.declineReason}` : ''}`;
     default:
       return `You cancelled the request for ${asked}.`;
   }

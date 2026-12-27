@@ -159,7 +159,7 @@ test('a payment that is not the invoice, or pays one already paid, says so', asy
 test('no corridor rate means no proposal, rather than a USD figure labelled as that currency', async () => {
   await freshDesk();
   const { executeOxwalTool } = await agent();
-  const noCorridor = /Splash has no USD to KRW corridor, so there is no rate to state the amount out in KRW\. No proposal was drafted\./;
+  const noCorridor = /Splashz has no USD to KRW corridor, so there is no rate to state the amount out in KRW\. No proposal was drafted\./;
 
   // It used to draft "KRW 100.00" for a $100 payment: the figure an approver
   // signs, and the one the approval hash binds.

@@ -292,8 +292,8 @@ function whyWords(kind: LimitKind, source: LimitWire['source'], changedAt: Date 
   const date = changedAt ? ` on ${dayMonthYearWords(changedAt.getTime())}` : '';
   const start = formatLimit(kind, DEFAULT_LIMITS[kind]);
   if (source === 'starting' && answers && kind !== 'days') return startWhy(proposalOf(answers), kind as StartKind);
-  if (source === 'raised') return `Splash approved a higher limit${date}, because you asked for it.`;
-  if (source === 'kept') return `Your business already ran on this before the new starting figures, so it keeps it. A new business starts at ${start}${DEFAULT_LIMITS[kind] > current ? ', and you can ask Splash for the same' : ''}.`;
+  if (source === 'raised') return `Splashz approved a higher limit${date}, because you asked for it.`;
+  if (source === 'kept') return `Your business already ran on this before the new starting figures, so it keeps it. A new business starts at ${start}${DEFAULT_LIMITS[kind] > current ? ', and you can ask Splashz for the same' : ''}.`;
   if (source === 'lowered') return `An owner of your business lowered it${date}. You can put it back to ${formatLimit(kind, held)} at any time.`;
   if (source === 'restored') return `An owner of your business put it back${date}. The most your business has held is ${formatLimit(kind, held)}.`;
   return `This is where a new business starts, and you have told us nothing yet that would change it. It can go up or down on request.`;
@@ -389,8 +389,8 @@ export async function requestHigherLimit(db: DrizzleDb, input: AskInput): Promis
   const manager = await teamManager(db, input.orgId, input.actorUserId);
   if (manager !== 'owner') {
     return manager === 'finance_lead'
-      ? fail(403, 'owner_only', 'Only an owner can ask Splash for a higher limit. You can see the limits and any request.')
-      : fail(403, 'not_allowed', 'Only an owner can ask Splash for a higher limit.');
+      ? fail(403, 'owner_only', 'Only an owner can ask Splashz for a higher limit. You can see the limits and any request.')
+      : fail(403, 'not_allowed', 'Only an owner can ask Splashz for a higher limit.');
   }
   if (!isLimitKind(input.kind)) return fail(400, 'bad_limit', 'Say which limit you want raised.');
   const kind = input.kind;
@@ -417,7 +417,7 @@ export async function requestHigherLimit(db: DrizzleDb, input: AskInput): Promis
     if (problems.length > 0) return fail(400, 'bad_figure', problems.join(' '), { max: LIMIT_SANITY_MAX[kind].toString() });
     // A figure the business already held is not Splash's to grant again: the owner puts it back at once.
     if (requested <= held[kind]) {
-      return fail(409, 'restore_instead', `Your business has held ${formatLimit(kind, held[kind])} before, so you can put it back yourself: choose Restore on this limit. There is nothing to ask Splash.`, { held: held[kind].toString() });
+      return fail(409, 'restore_instead', `Your business has held ${formatLimit(kind, held[kind])} before, so you can put it back yourself: choose Restore on this limit. There is nothing to ask Splashz.`, { held: held[kind].toString() });
     }
     const id = `blr_${randomUUID()}`;
     const [row] = await tx
@@ -432,7 +432,7 @@ export async function requestHigherLimit(db: DrizzleDb, input: AskInput): Promis
         const wire = requestWire(again, values[kind], at.getTime());
         if (wire) return { ok: true as const, request: wire, replayed: true };
       }
-      return fail(409, 'already_open', `You already have a request open for this limit (${LIMIT_WORDS[kind].label}). Cancel it first, or wait for Splash to answer.`);
+      return fail(409, 'already_open', `You already have a request open for this limit (${LIMIT_WORDS[kind].label}). Cancel it first, or wait for Splashz to answer.`);
     }
     await recordAuthorityEvent(tx, { orgId: input.orgId, actorUserId: input.actorUserId, action: 'limit_raise_requested', ref: id, detail: { kind, current: values[kind].toString(), requested: requested.toString(), reason }, now: () => at });
     const wire = requestWire(row, values[kind], at.getTime());
@@ -530,7 +530,7 @@ export async function cancelLimitRequest(db: DrizzleDb, input: { orgId: string; 
     const [row] = await tx.select().from(businessLimitRequests).where(and(eq(businessLimitRequests.orgId, input.orgId), eq(businessLimitRequests.id, input.requestId))).limit(1);
     if (!row) return fail(404, 'not_found', 'That request was not found.');
     if (row.status === 'cancelled') return { ok: true as const, replayed: true };
-    if (row.status === 'declined') return fail(409, 'already_decided', 'Splash already declined this request, so there is nothing to cancel.');
+    if (row.status === 'declined') return fail(409, 'already_decided', 'Splashz already declined this request, so there is nothing to cancel.');
     if (row.status === 'applied') return fail(409, 'already_started', 'The higher limit has already started. To go back, lower the limit.');
     const [done] = await tx
       .update(businessLimitRequests)
@@ -607,8 +607,8 @@ export type StaffRequestWire = RequestWire & {
 export const KYB_WORDS: Record<string, string> = {
   REGISTERED: 'Not verified yet: registered, nothing submitted',
   KYB_SUBMITTED: 'Verification submitted, with the provider',
-  KYB_PROVIDER_APPROVED: 'The provider approved; waiting for Splash staff',
-  KYB_ADMIN_APPROVED: 'Approved by Splash staff; not yet active',
+  KYB_PROVIDER_APPROVED: 'The provider approved; waiting for Splashz staff',
+  KYB_ADMIN_APPROVED: 'Approved by Splashz staff; not yet active',
   ACTIVE: 'Verified (active)',
   REJECTED: 'Verification was declined',
   SUSPENDED: 'Suspended',

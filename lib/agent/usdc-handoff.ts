@@ -162,7 +162,7 @@ export async function prepareUsdcHandoff(
     schedule: deps.feeSchedule ? await deps.feeSchedule() : undefined,
   });
   if (quote.feeMinor > 0n && !(await deps.feeAddressConfigured())) {
-    return { text: 'Transfers out of Splash are not open yet: Splash’s fee recipient cannot be read from the mainnet FeeConfig, so nothing can be sent until it can.', handoff: null };
+    return { text: 'Transfers out of Splashz are not open yet: Splashz’s fee recipient cannot be read from the mainnet FeeConfig, so nothing can be sent until it can.', handoff: null };
   }
 
   const limits = stablecoinLimitsFor(state);
@@ -188,8 +188,8 @@ export async function prepareUsdcHandoff(
         `To ${match.name}${match.wallet ? ` · ${match.wallet}` : ''}`,
         `Amount ${formatUsdc(principal)} USDC`,
         quote.feeMinor === 0n
-          ? `Splash fee: free${quote.destination === 'SPLASH' ? ' (to another Splash user)' : ''}`
-          : `Splash fee ${formatUsdc(quote.feeMinor)} USDC, added on top`,
+          ? `Splashz fee: free${quote.destination === 'SPLASH' ? ' (to another Splashz user)' : ''}`
+          : `Splashz fee ${formatUsdc(quote.feeMinor)} USDC, added on top`,
         deps.gaslessOn()
           ? `Leaves your wallet ${formatUsdc(quote.totalDebitMinor)} USDC, with no network fee`
           : `Leaves your wallet ${formatUsdc(quote.totalDebitMinor)} USDC, plus a little SUI for gas`,

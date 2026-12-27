@@ -48,7 +48,7 @@ const NODES: readonly Node[] = [
     role: 'Between payments',
     icon: Sprout,
     status: null,
-    copy: 'Balances wait in your Splash Wallet until the next payment. Any treasury move needs your approval first.',
+    copy: 'Balances wait in your Splashz Wallet until the next payment. Any treasury move needs your approval first.',
     meta: 'Your approval on every move',
   },
 ];

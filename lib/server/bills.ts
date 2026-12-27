@@ -280,8 +280,8 @@ async function paysSplash(recipient: RecipientLite, deps: BillDeps): Promise<boo
   return wallet !== null && own.has(wallet);
 }
 
-const SPLASH_ADDRESS = 'That recipient’s wallet is one of Splash’s own addresses, and a supplier is never paid there. Check the recipient’s details.';
-const SPLASH_ADDRESSES_UNREAD = 'Splash could not check the recipient’s wallet against its own addresses just now, so nothing was changed. Try again shortly.';
+const SPLASH_ADDRESS = 'That recipient’s wallet is one of Splashz’s own addresses, and a supplier is never paid there. Check the recipient’s details.';
+const SPLASH_ADDRESSES_UNREAD = 'Splashz could not check the recipient’s wallet against its own addresses just now, so nothing was changed. Try again shortly.';
 const UNSCREENED = 'That recipient is not verified yet. Screening must come back clear first.';
 const OWNERSHIP_UNPROVEN = 'The supplier has not proved it owns that wallet yet. A self-custody wallet is paid once the supplier signs the ownership proof.';
 

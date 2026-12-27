@@ -127,8 +127,8 @@ export async function signMessageWithWallet(accepted: AcceptedWallet, account: S
 
 async function passkeyKeypair(passkey: { publicKey: string; rpId: string }) {
   const { BrowserPasskeyProvider, PasskeyKeypair } = await import('@mysten/sui/keypairs/passkey');
-  const provider = new BrowserPasskeyProvider('Splash', {
-    rp: { name: 'Splash', id: passkey.rpId },
+  const provider = new BrowserPasskeyProvider('Splashz', {
+    rp: { name: 'Splashz', id: passkey.rpId },
     authenticatorSelection: {
       authenticatorAttachment: 'platform',
       // A biometric or PIN for every signature: an unlocked laptop is not enough.

@@ -289,7 +289,7 @@ export function missingTravelRuleFields(input: {
     missing.push({
       field: 'beneficiary.bankCountry',
       label: 'A supported destination country',
-      because: `Splash holds routing rules for ${supportedCorridors().join(', ')}. Sending elsewhere would be guessing at the identifier the receiving bank needs.`,
+      because: `Splashz holds routing rules for ${supportedCorridors().join(', ')}. Sending elsewhere would be guessing at the identifier the receiving bank needs.`,
     });
     return missing;
   }

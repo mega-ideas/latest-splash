@@ -75,7 +75,7 @@ export async function assertPublicUrl(
   const addresses = isIP(host) ? [{ address: host, family: isIP(host) }] : await (opts.lookup ?? defaultLookup)(host);
   if (addresses.length === 0) throw new UnsafeUrlError('That host does not resolve.');
   for (const { address } of addresses) {
-    if (isPrivateAddress(address)) throw new UnsafeUrlError('That host points inside a private network; Splash will not fetch it.');
+    if (isPrivateAddress(address)) throw new UnsafeUrlError('That host points inside a private network; Splashz will not fetch it.');
   }
   return url;
 }
@@ -100,7 +100,7 @@ export async function safeGet(
     signal: AbortSignal.timeout(opts.timeoutMs ?? 15_000),
   });
   if (res.status >= 300 && res.status < 400) {
-    throw new UnsafeUrlError('The resource answered with a redirect; Splash does not follow redirects when paying.');
+    throw new UnsafeUrlError('The resource answered with a redirect; Splashz does not follow redirects when paying.');
   }
   const max = opts.maxBytes ?? 256 * 1024;
   const reader = res.body?.getReader();

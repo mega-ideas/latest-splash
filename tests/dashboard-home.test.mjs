@@ -464,7 +464,7 @@ test('Home is titled Home and the modeled panels are gone', async () => {
 
 test('Home shows the board’s figures from real sources, with loading, empty and retryable error states', async () => {
   const page = codeOnly(await homeSource());
-  for (const label of ['Splash Wallet', 'Needs approval', 'Sent this month', 'Recent payments']) {
+  for (const label of ['Splashz Wallet', 'Needs approval', 'Sent this month', 'Recent payments']) {
     assert.ok(page.includes(label), `Home is missing ${label}`);
   }
   assert.match(page, /fetch\('\/api\/home'/);

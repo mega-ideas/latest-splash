@@ -60,7 +60,7 @@ test('the sanity maximum catches a typo and is not a ceiling; only the length of
 test('the notice is 24 hours, and an approval starts it from the moment of the decision', () => {
   assert.equal(LIMIT_NOTICE_MS, 24 * 60 * 60 * 1000);
   assert.equal(effectiveAtMs(1_000), 1_000 + 86_400_000);
-  assert.equal(WHAT_HAPPENS_NEXT, 'Splash reviews this. If approved it starts after a 24 hour notice.');
+  assert.equal(WHAT_HAPPENS_NEXT, 'Splashz reviews this. If approved it starts after a 24 hour notice.');
 });
 
 test('figures are read as an owner types them', () => {
@@ -94,7 +94,7 @@ test('a per-payment limit can be asked for above the old 10,000 line, and the pa
   assert.deepEqual(raiseProblems('per_payment', U(10_000) + 1n, U(2_000)), [], 'no longer refused at 10,000');
   assert.deepEqual(raiseProblems('per_payment', U(50_000), U(2_000)), []);
   assert.match(askNote('per_payment'), /second-approval line still waits for an owner/);
-  assert.match(askNote('daily'), /two people at Splash have to agree/);
+  assert.match(askNote('daily'), /two people at Splashz have to agree/);
   assert.match(askNote('days'), /at most 366 days/);
 });
 
@@ -111,7 +111,7 @@ test('an owner may lower to a figure below the limit and above the floor', () =>
   assert.deepEqual(lowerProblems('daily', U(1_000), U(5_000)), []);
   assert.deepEqual(lowerProblems('days', 1n, 90n), []);
   assert.match(lowerProblems('daily', U(5_000), U(5_000))[0], /not lower than your limit/);
-  assert.match(lowerProblems('daily', U(6_000), U(5_000))[0], /ask Splash for one/);
+  assert.match(lowerProblems('daily', U(6_000), U(5_000))[0], /ask Splashz for one/);
   assert.match(lowerProblems('daily', 0n, U(5_000))[0], /above zero/);
   assert.match(lowerProblems('days', 0n, 90n)[0], /at least one day/);
 });
@@ -136,7 +136,7 @@ test('an allowance is held to the business’s limits, with the same sentences o
   assert.match(over[1], /daily limit cannot be more than your business’s limit of 5,000 USDC/);
   assert.match(over[2], /monthly limit cannot be more than your business’s limit of 20,000 USDC/);
   assert.match(over[3], /cannot last more than your business’s limit of 90 days/);
-  for (const p of over) assert.match(p, /ask Splash for a higher limit in Settings, Limits/);
+  for (const p of over) assert.match(p, /ask Splashz for a higher limit in Settings, Limits/);
   // A raised limit lets the same allowance through; a lowered one stops what used to fit.
   assert.deepEqual(allowanceLimitProblems({ perPaymentMinor: U(3_000), dailyMinor: U(6_000), monthlyMinor: U(21_000), expiresInDays: 91 }, { per_payment: U(3_000), daily: U(6_000), monthly: U(21_000), days: 91n }), []);
   assert.equal(allowanceLimitProblems(fits, { ...limits, daily: U(1_000) }).length, 1);
@@ -166,7 +166,7 @@ test('a request is asked, then waiting out its notice, then in force; or decline
   assert.equal(requestPhase(facts({ status: 'applied', grantedValue: U(8_000), effectiveAtMs: effective }), effective + 1), 'in_force');
   assert.equal(requestPhase(facts({ status: 'declined' }), T), 'declined');
   assert.equal(requestPhase(facts({ status: 'cancelled' }), T), 'cancelled');
-  assert.match(requestSentence('daily', facts(), U(5_000), T), /Splash is reviewing it, and your limit stays 5,000 USDC until it answers\. If approved it starts after a 24 hour notice/);
+  assert.match(requestSentence('daily', facts(), U(5_000), T), /Splashz is reviewing it, and your limit stays 5,000 USDC until it answers\. If approved it starts after a 24 hour notice/);
   assert.match(requestSentence('daily', approved, U(5_000), T), /starts 10:00 UTC on 3 Nov, after a 24 hour notice\. Until then your limit stays 5,000 USDC\. You can cancel before it starts/);
   assert.match(requestSentence('daily', facts({ status: 'approved', grantedValue: U(7_000), effectiveAtMs: effective }), U(5_000), T), /approved 7,000 USDC, less than the 8,000 USDC you asked for/);
   assert.match(requestSentence('daily', facts({ status: 'declined', declineReason: 'Your volume does not need it yet.' }), U(5_000), T), /declined the request for 8,000 USDC\. Your volume does not need it yet\./);
@@ -175,7 +175,7 @@ test('a request is asked, then waiting out its notice, then in force; or decline
 test('the notices tell the owners the figure, when it starts and that they can cancel; a decline says why', () => {
   const T = Date.parse('2026-11-02T10:00:00Z');
   const approved = limitNoticeText({ kind: 'approved', limit: 'daily', requested: U(8_000), granted: U(8_000), before: U(5_000), startsAtMs: effectiveAtMs(T), reason: null });
-  assert.equal(approved.subject, 'Splash approved a higher limit');
+  assert.equal(approved.subject, 'Splashz approved a higher limit');
   assert.match(approved.text, /8,000 USDC, up from 5,000 USDC/);
   assert.match(approved.text, /starts 10:00 UTC on 3 Nov, after a 24 hour notice/);
   assert.match(approved.text, /Any owner can cancel it before it starts/);

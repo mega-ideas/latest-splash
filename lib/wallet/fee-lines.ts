@@ -68,7 +68,7 @@ export function topUpFeeLines(quote: TopUpQuoteLike, origin: { token: string; de
   );
   // A move out of the receiving account sends nothing on the payer's chain, so it has no such line.
   if (opts.originGas !== false) lines.push({ key: 'gas', label: `Network fee on ${origin.chainLabel}`, value: 'Paid from your wallet, set by the network' });
-  lines.push({ key: 'splash', label: 'Splash fee', value: 'None on top-ups' });
+  lines.push({ key: 'splash', label: 'Splashz fee', value: 'None on top-ups' });
   return lines;
 }
 
@@ -86,7 +86,7 @@ export function conversionFeeLines(q: ConversionQuoteLike): FeeLine[] {
     { key: 'impact', label: 'Price impact', value: `${(q.valueLossBps / 100).toFixed(2)}%`, note: 'Below face value at the current book, the fee included.' },
   ];
   if (q.unsoldMinor && BigInt(q.unsoldMinor) > 0n) lines.push({ key: 'unsold', label: 'Too small to sell', value: `${feeCents(q.unsoldMinor)} ${q.symbol}`, note: 'Stays in your wallet.' });
-  lines.push({ key: 'gas', label: 'Sui network fee', value: 'Paid by Splash' });
-  lines.push({ key: 'splash', label: 'Splash fee', value: 'None' });
+  lines.push({ key: 'gas', label: 'Sui network fee', value: 'Paid by Splashz' });
+  lines.push({ key: 'splash', label: 'Splashz fee', value: 'None' });
   return lines;
 }

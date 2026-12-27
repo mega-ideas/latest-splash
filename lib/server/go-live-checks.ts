@@ -127,12 +127,12 @@ export async function checkFeeAddress(
   readFee: (env: NodeJS.ProcessEnv) => Promise<LaneWalletFee> = laneWalletFee,
 ): Promise<Check> {
   if (!anchorFeeEnabled(env)) {
-    return skipped("Splash's wallet fee on the Send USDC desk is off (STABLECOIN_ANCHOR_FEE), so stablecoin transfers are free; when on, it is paid to the mainnet FeeConfig's fee recipient");
+    return skipped("Splashz's wallet fee on the Send USDC desk is off (STABLECOIN_ANCHOR_FEE), so stablecoin transfers are free; when on, it is paid to the mainnet FeeConfig's fee recipient");
   }
   const fee = await readFee(env);
   if (!fee.recipient) {
     return fee.on
-      ? failed(`STABLECOIN_ANCHOR_FEE is on but Splash's fee recipient cannot be read: ${fee.reason ?? 'unknown'}. USDC transfers out of Splash are closed until it can (${GUIDE}, Configuration).`)
+      ? failed(`STABLECOIN_ANCHOR_FEE is on but Splashz's fee recipient cannot be read: ${fee.reason ?? 'unknown'}. USDC transfers out of Splashz are closed until it can (${GUIDE}, Configuration).`)
       : ok('the wallet fee is switched on, but the FeeConfig has no fee recipient yet: fees are off until one is applied through the 24-hour path, so stablecoin transfers are free');
   }
   const address = fee.recipient;

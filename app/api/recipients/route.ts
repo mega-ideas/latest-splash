@@ -97,7 +97,7 @@ export async function POST(request: Request) {
   // weaker save and no attestation in place of a screening.
   if (body.payoutMethod === 'WALLET') {
     if (tier !== 'PAYOUT_ONLY') {
-      return NextResponse.json({ error: 'A wallet recipient is paid directly. It has no sweep account or Splash balance.' }, { status: 400 });
+      return NextResponse.json({ error: 'A wallet recipient is paid directly. It has no sweep account or Splashz balance.' }, { status: 400 });
     }
     const route = await recipientRoute(request);
     if (!route.ok) return route.response;

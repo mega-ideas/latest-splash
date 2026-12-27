@@ -59,7 +59,7 @@ test('asking for the allowance answers with the summary, built from the rule tha
   assert.ok(s.endsAtMs > Number(t0) + 60 * 86_400_000 && s.endsAtMs <= Number(t0) + 61 * 86_400_000, 'the days asked for, to the end of that UTC day');
   assert.equal(s.startsAtMs, FIRST.getTime(), 'it starts with the first run');
   assert.equal(s.graceMinutes, 10);
-  assert.match(s.headline, /^Splash will pay these 2 payments each time they fall due, up to 1,500 USDC each, from \d+ \w{3} until \d+ \w{3} \(UTC\)\. Nothing is paid without your limits\. You can stop this anytime\.$/);
+  assert.match(s.headline, /^Splashz will pay these 2 payments each time they fall due, up to 1,500 USDC each, from \d+ \w{3} until \d+ \w{3} \(UTC\)\. Nothing is paid without your limits\. You can stop this anytime\.$/);
 });
 
 test('what the owners sign is what the summary said: after they sign, the network holds the same figures', async () => {
@@ -95,7 +95,7 @@ test('the payments in the summary are the ones the owner resent when switching t
   ok(await S.editSchedule(t.sdeps(), OWNER_ACTOR, asking.schedule.id, { mode: 'auto', items: [{ recipientId: t.ids.a, amount: '123.45', reference: 'RESENT' }] }));
   const s = ok(await S.requestAllowance(t.sdeps(), OWNER_ACTOR, await t.confirmed(typed))).summary;
   assert.deepEqual(s.payments.map((p) => [p.amountMinor, p.reference]), [[U(123.45).toString(), 'RESENT']]);
-  assert.match(s.headline, /^Splash will pay this payment each time it falls due, up to 1,500 USDC/);
+  assert.match(s.headline, /^Splashz will pay this payment each time it falls due, up to 1,500 USDC/);
 });
 
 test('a schedule that asks first is not in the summary, nor is another business’s', async () => {

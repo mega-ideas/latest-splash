@@ -53,7 +53,7 @@ export async function GET(request: Request) {
     network: network as SuiNetwork,
     kybState: state,
     verified: state === 'ACTIVE',
-    lane: { open: lane.allowed && feeConfigured, reason: !lane.allowed ? lane.reason : feeConfigured ? '' : 'Wallet transfers are not open yet: Splash’s fee recipient cannot be read from the mainnet FeeConfig.' },
+    lane: { open: lane.allowed && feeConfigured, reason: !lane.allowed ? lane.reason : feeConfigured ? '' : 'Wallet transfers are not open yet: Splashz’s fee recipient cannot be read from the mainnet FeeConfig.' },
     // x402 carries no Splash fee, so it does not wait on the fee recipient.
     x402: { open: laneAccess(state, 'X402').allowed, reason: laneAccess(state, 'X402').reason },
     allowance: {

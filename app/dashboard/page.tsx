@@ -47,14 +47,14 @@ import { cn } from '@/lib/utils';
 const KYB_COPY: Record<string, { value: string; status: Status }> = {
   REGISTERED: { value: 'Not started. Finish business verification to send money.', status: 'pending' },
   KYB_SUBMITTED: { value: 'Submitted. We are reviewing your business.', status: 'pending' },
-  KYB_PROVIDER_APPROVED: { value: 'Checks passed. Waiting for Splash sign-off.', status: 'pending' },
+  KYB_PROVIDER_APPROVED: { value: 'Checks passed. Waiting for Splashz sign-off.', status: 'pending' },
   ACTIVE: { value: 'Approved. Your business is verified.', status: 'verified' },
   REJECTED: { value: 'Not approved. Contact compliance.', status: 'failed' },
   SUSPENDED: { value: 'Suspended. Contact compliance.', status: 'failed' },
 };
 
 const QUICK_ACTIONS = [
-  { href: '/dashboard/transfer', label: 'Pay someone', help: 'A bank account, a business on Splash or a wallet', icon: Send },
+  { href: '/dashboard/transfer', label: 'Pay someone', help: 'A bank account, a business on Splashz or a wallet', icon: Send },
   { href: '/dashboard/batch', label: 'Batch payout', help: 'Pay many suppliers from one sheet', icon: Layers },
   { href: '/dashboard/wallet', label: 'Open Wallet', help: 'Balances and your wallet address', icon: Wallet },
   { href: '/dashboard/zeke', label: 'Ask Zeke', help: 'Draft a payment or find a receipt', icon: Bot },
@@ -209,7 +209,7 @@ export default function DashboardHome() {
         {/* Splash Wallet */}
         <article className="dash-block dash-block-accent p-4 sm:col-span-2 lg:col-span-1" aria-labelledby="home-wallet" aria-busy={wallet.kind === 'loading'}>
           <div className="flex items-center justify-between gap-2">
-            <h2 id="home-wallet" className="dash-kicker">Splash Wallet</h2>
+            <h2 id="home-wallet" className="dash-kicker">Splashz Wallet</h2>
             <Wallet size={16} className="text-[#145d6a]" aria-hidden="true" />
           </div>
           <WalletBody wallet={wallet} onRetry={() => void loadWallet()} />

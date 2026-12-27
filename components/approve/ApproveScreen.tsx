@@ -98,7 +98,7 @@ export default function ApproveScreen({
             {/* The fee bound and the rate are in the first screenful, not below it: they are what the amount is not. */}
             {facts.kind === 'payment' && first?.maxFee ? (
               <p>
-                Splash fee at most <span className="font-mono font-bold text-white">{first.maxFee} USDC</span>.
+                Splashz fee at most <span className="font-mono font-bold text-white">{first.maxFee} USDC</span>.
               </p>
             ) : null}
             {facts.kind === 'payment' && first?.rate ? (
@@ -125,7 +125,7 @@ export default function ApproveScreen({
           </Row>
           <Row label="Amount"><Num>{first.amount} USDC</Num></Row>
           <Row label="Asset"><span className="block font-bold text-[#0c3e48]">USDC</span><span className="block text-[13px] text-[#326273]">A US dollar stablecoin on Sui</span></Row>
-          <Row label="Splash fee at most">{first.maxFee ? <Num>{first.maxFee} USDC</Num> : <span className="text-[#326273]">Not shown</span>}</Row>
+          <Row label="Splashz fee at most">{first.maxFee ? <Num>{first.maxFee} USDC</Num> : <span className="text-[#326273]">Not shown</span>}</Row>
           {first.rate ? (
             <Row label="Rate">
               <Num>{first.rate.text}</Num>
@@ -231,7 +231,7 @@ function PaymentCard({ n, p }: { n: number; p: ApprovePayment }) {
         <span className="font-mono text-sm font-bold tabular-nums text-[#0c3e48]">{p.amount} USDC</span>
       </p>
       {p.recipient ? <p className="mt-1 break-words font-mono text-[13px] leading-5 text-[#0c3e48]">{p.recipient}</p> : null}
-      <p className="mt-1 text-[13px] text-[#326273]">{p.maxFee ? `Splash fee at most ${p.maxFee} USDC` : 'Fee not shown'}{p.rate ? `. ${p.rate.text}` : ''}</p>
+      <p className="mt-1 text-[13px] text-[#326273]">{p.maxFee ? `Splashz fee at most ${p.maxFee} USDC` : 'Fee not shown'}{p.rate ? `. ${p.rate.text}` : ''}</p>
     </>
   );
 }

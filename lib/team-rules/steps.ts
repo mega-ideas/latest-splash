@@ -21,7 +21,7 @@ export type Step = {
 };
 
 const STEPS: Record<StepId, Step> = {
-  who: { id: 'who', question: 'Who is this rule for?', hint: 'A staff member or an approver with a passkey on Splash. Each person has one rule.' },
+  who: { id: 'who', question: 'Who is this rule for?', hint: 'A staff member or an approver with a passkey on Splashz. Each person has one rule.' },
   per_payment: { id: 'per_payment', question: 'What is the most one payment may be?', hint: 'A bigger payment goes to the owners to pay. It cannot be more than the business’s own limit.' },
   cap: { id: 'cap', question: 'How much can they pay in a day or a month?', hint: 'The cap renews on its own. It counts each payment plus the most its fee could be.' },
   lifetime: { id: 'lifetime', question: 'Do you want a total limit for the whole rule?', hint: 'Optional. When it is used up, the rule stops paying until you change it.', optional: true },

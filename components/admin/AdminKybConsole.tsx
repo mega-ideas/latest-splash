@@ -175,7 +175,7 @@ export default function AdminKybConsole({ initialCases }: Props) {
                   <ActionButton state="REJECTED" label="Reject KYB" loadingAction={loadingAction} onClick={updateCase} />
                 </div>
                 <div className="mt-4 rounded-xl border border-[var(--warn)] bg-[var(--warn-bg)] p-3 text-[13px] leading-5 text-[var(--jd-sub)]">
-                  <AlertTriangle className="mr-2 inline h-4 w-4 text-[var(--warn)]" /> Approval opens this customer’s access in Splash. The contracts still check every transfer on their own.
+                  <AlertTriangle className="mr-2 inline h-4 w-4 text-[var(--warn)]" /> Approval opens this customer’s access in Splashz. The contracts still check every transfer on their own.
                 </div>
               </div>
             </section>

@@ -72,7 +72,7 @@ function Amount({ row }: { row: SheetCardRow }) {
 
 function Payee({ row }: { row: SheetCardRow }) {
   if (!row.payee) return null;
-  const kind = row.payee.kind === 'splash_business' ? 'Business on Splash' : 'Saved recipient';
+  const kind = row.payee.kind === 'splash_business' ? 'Business on Splashz' : 'Saved recipient';
   const same = row.payee.name.trim().toLowerCase() === row.recipient.trim().toLowerCase();
   return (
     <span className="block text-[13px] leading-5 text-[var(--ink-muted)]">
@@ -134,7 +134,7 @@ export default function SheetCard({
   const summary = [
     `${card.rows.length} ${card.rows.length === 1 ? 'row' : 'rows'}`,
     card.blockedCount > 0 ? `${usdc(card.totalMinor)} USDC in the ${payable} that can be paid` : `${usdc(card.totalMinor)} USDC`,
-    BigInt(card.feeMinor) > 0n ? `Splash fee ${usdc(card.feeMinor)} USDC` : null,
+    BigInt(card.feeMinor) > 0n ? `Splashz fee ${usdc(card.feeMinor)} USDC` : null,
   ].filter(Boolean);
 
   return (

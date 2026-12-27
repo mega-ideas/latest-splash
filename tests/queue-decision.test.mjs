@@ -42,10 +42,10 @@ test('"sent" only when the server executed it', () => {
   assert.deepEqual(sent, { kind: 'executed', message: 'Approved. Payment sent.', ref: 'ti_42' });
 
   const failed = interpretSubmitResponse(200, {
-    execution: { state: 'FAILED', detail: 'Splash balance is insufficient for this payment source' },
+    execution: { state: 'FAILED', detail: 'Splashz balance is insufficient for this payment source' },
   }, 'APPROVE');
   assert.equal(failed.kind, 'approved-not-sent');
-  assert.match(failed.message, /did not go: Splash balance is insufficient/);
+  assert.match(failed.message, /did not go: Splashz balance is insufficient/);
 
   const skipped = interpretSubmitResponse(200, {
     execution: { state: 'SKIPPED', detail: 'Approved and recorded — not paid. x402 settlement is not available.' },

@@ -228,7 +228,7 @@ test('purpose of payment is required exactly where the regulator asks for it', (
 test('an unsupported destination is refused rather than guessed at', () => {
   const missing = missingTravelRuleFields({ ...complete, destinationCountry: 'ZZ' });
   assert.ok(fieldsOf(missing).includes('beneficiary.bankCountry'));
-  assert.match(missing.at(-1).because, /Splash holds routing rules for/);
+  assert.match(missing.at(-1).because, /Splashz holds routing rules for/);
 });
 
 test('every requirement explains itself in words a payer would understand', () => {

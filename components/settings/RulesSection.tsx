@@ -87,7 +87,7 @@ export default function RulesSection({ owner, spend, loading, error, onRetry, st
       <Card id="rules" title="Spending rules">
         <div className="space-y-3">
           {kept ? <Note>{kept}</Note> : null}
-          <Note>Each owner is asked in Splash and by their approval channel. They check the exact change on their own device and sign it there; it takes effect at once when enough of them have signed.</Note>
+          <Note>Each owner is asked in Splashz and by their approval channel. They check the exact change on their own device and sign it there; it takes effect at once when enough of them have signed.</Note>
           <SignFlow request={request} onDone={done} onCancel={() => setRequest(null)} />
         </div>
       </Card>

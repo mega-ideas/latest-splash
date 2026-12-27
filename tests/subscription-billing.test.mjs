@@ -67,8 +67,8 @@ test('periods and terms are calendar months in UTC; only "true" turns billing on
   assert.equal(termEndUtc(T0.getTime(), 12), Date.UTC(2027, 9, 1), 'October 2026 counts as the first of twelve months');
   assert.equal(termEndUtc(Date.UTC(2026, 11, 31), 1), Date.UTC(2027, 0, 1));
   assert.throws(() => termEndUtc(T0.getTime(), 0), RangeError);
-  assert.equal(allowanceCopy(49n * USDC_1), 'Splash can draw up to 49 USDC per calendar month (UTC) for your plan. Revoke any time.');
-  assert.equal(allowanceCopy(9_990_000n), 'Splash can draw up to 9.99 USDC per calendar month (UTC) for your plan. Revoke any time.');
+  assert.equal(allowanceCopy(49n * USDC_1), 'Splashz can draw up to 49 USDC per calendar month (UTC) for your plan. Revoke any time.');
+  assert.equal(allowanceCopy(9_990_000n), 'Splashz can draw up to 9.99 USDC per calendar month (UTC) for your plan. Revoke any time.');
   assert.equal(subscriptionBillingEnabled({}), false, 'off by default');
   assert.equal(subscriptionBillingEnabled({ FEATURE_SUBSCRIPTION_BILLING: '1' }), false);
   assert.equal(subscriptionBillingEnabled({ FEATURE_SUBSCRIPTION_BILLING: 'TRUE' }), false);
@@ -373,11 +373,11 @@ test('subscribing: the wallet quorum signs allowance::new to the finance multisi
   assert.equal(n.monthlyLimitMinor, String(49n * USDC_1));
   assert.equal(n.expiresAtMs, String(Date.UTC(2027, 9, 1)));
   const { walletRequestHeadline } = await import('../lib/server/approval-requests.ts');
-  assert.equal(walletRequestHeadline('subscription', opened.request.description), 'let Splash draw up to 49.00 USDC per calendar month (UTC) for the plan, until 2027-10-01; revoke any time');
+  assert.equal(walletRequestHeadline('subscription', opened.request.description), 'let Splashz draw up to 49.00 USDC per calendar month (UTC) for the plan, until 2027-10-01; revoke any time');
 
   const view = await readSubscription(w.deps, 'acme');
   assert.equal(view.subscription.status, 'active');
-  assert.equal(view.subscription.copy, 'Splash can draw up to 49 USDC per calendar month (UTC) for your plan. Revoke any time.');
+  assert.equal(view.subscription.copy, 'Splashz can draw up to 49 USDC per calendar month (UTC) for your plan. Revoke any time.');
   assert.equal(view.subscription.financeAddress, FINANCE);
   const [cap] = [...w.model.state.caps.values()];
   assert.equal(cap.owner, normalizeSuiAddress(address), 'the AllowanceCap is the business wallet’s');
@@ -491,8 +491,8 @@ test('a failed pull: grace and one notice to that business’s owners; tried aga
   assert.equal(sub.status, 'grace');
   assert.equal(new Date(sub.grace_until).getTime(), T0.getTime() + 7 * 86_400_000);
   assert.deepEqual(w.emails.map((m) => m.to).sort(), ['founder@acme.test', 'three@acme.test', 'two@acme.test'], 'the owners of this business only');
-  assert.equal(w.emails[0].subject, 'Your Splash plan payment did not go through');
-  assert.match(w.emails[0].text, /Splash could not draw 49 USDC for your Growth plan for 2026-10\./);
+  assert.equal(w.emails[0].subject, 'Your Splashz plan payment did not go through');
+  assert.match(w.emails[0].text, /Splashz could not draw 49 USDC for your Growth plan for 2026-10\./);
   assert.match(w.emails[0].text, /Your payments are not affected: billing never holds a payment back\./);
 
   // The cycle tries again on the same row, at most MAX_PULL_ATTEMPTS in all.
@@ -539,7 +539,7 @@ test('cancelling is the wallet revoking the allowance; with the flag off a live 
   assert.equal(opened.ok, true, JSON.stringify(opened));
   assert.deepEqual(opened.request.description.actions.map((a) => a.type), ['revoke_billing_allowance']);
   const { walletRequestHeadline } = await import('../lib/server/approval-requests.ts');
-  assert.match(walletRequestHeadline('subscription', opened.request.description), /^cancel the Splash subscription/);
+  assert.match(walletRequestHeadline('subscription', opened.request.description), /^cancel the Splashz subscription/);
   assert.equal((await signBy(w, opened.request, 'two', 'three')).status, 'executed');
   assert.equal(w.model.state.allowances.size, 0, 'the allowance is gone');
   const rows = (await w.client.query(`SELECT status FROM subscriptions`)).rows.map((x) => x.status);
@@ -574,7 +574,7 @@ test('a plan change revokes the old allowance and grants the new one in one tran
   const rows = (await w.client.query(`SELECT plan_id, status FROM subscriptions ORDER BY created_at`)).rows.map((x) => [x.plan_id, x.status]);
   assert.deepEqual(rows, [['growth', 'replaced'], ['scale', 'active']]);
   const view = await readSubscription(w.deps, 'acme');
-  assert.equal(view.subscription.copy, 'Splash can draw up to 199 USDC per calendar month (UTC) for your plan. Revoke any time.');
+  assert.equal(view.subscription.copy, 'Splashz can draw up to 199 USDC per calendar month (UTC) for your plan. Revoke any time.');
   await w.client.close();
 });
 

@@ -83,7 +83,7 @@ export function attestation(userId: string, now = new Date()): WalletScreening {
  */
 export function walletSendable(verdict: string | null | undefined): { ok: boolean; reason: string } {
   if (verdict === 'BLOCK') {
-    return { ok: false, reason: 'This wallet is on a sanctions list. Splash will not send to it.' };
+    return { ok: false, reason: 'This wallet is on a sanctions list. Splashz will not send to it.' };
   }
   if (verdict === 'CLEAR' || verdict === 'ATTESTED') return { ok: true, reason: '' };
   if (verdict === 'ERROR') {

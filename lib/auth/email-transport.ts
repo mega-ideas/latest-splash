@@ -74,12 +74,12 @@ const escapeHtml = (value: string) =>
 export function messageFor(input: SendVerificationInput): { subject: string; text: string; html: string } {
   if (input.kind === 'staff_login') {
     const text =
-      'This link sets the password for your own Splash staff login.\n\n' +
+      'This link sets the password for your own Splashz staff login.\n\n' +
       `Open it within ${STAFF_LINK_HOURS} hours. It works once:\n\n` +
       `${input.url}\n\n` +
       'Do not forward it. Whoever opens it can sign in as you. ' +
-      'If you were not expecting this, tell another member of the Splash team.';
-    return { subject: 'Set your Splash staff password', text, html: htmlFor(text, input.url) };
+      'If you were not expecting this, tell another member of the Splashz team.';
+    return { subject: 'Set your Splashz staff password', text, html: htmlFor(text, input.url) };
   }
   if (input.kind === 'reset_password') {
     const text =
@@ -91,7 +91,7 @@ export function messageFor(input: SendVerificationInput): { subject: string; tex
     return { subject: 'Reset your password', text, html: htmlFor(text, input.url) };
   }
   const text =
-    'Someone — hopefully you — entered this address to create a Splash account.\n\n' +
+    'Someone — hopefully you — entered this address to create a Splashz account.\n\n' +
     'Open this link within 30 minutes to confirm the address and choose your password:\n\n' +
     `${input.url}\n\n` +
     'If that was not you, ignore this email. The account cannot be used, and cannot be ' +

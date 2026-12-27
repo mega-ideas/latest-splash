@@ -144,7 +144,7 @@ const content = (over = {}) => invitationEmail({ inviterName: 'Aisha Rahman', bu
 
 test('the email says who invited them, to which business, that it ends, and carries one link', () => {
   const { subject, text, html } = content();
-  assert.equal(subject, 'Aisha Rahman invited you to join Acme Trading on Splash');
+  assert.equal(subject, 'Aisha Rahman invited you to join Acme Trading on Splashz');
   for (const part of [text, html]) {
     assert.match(part, /Aisha Rahman/);
     assert.match(part, /Acme Trading/);
@@ -234,7 +234,7 @@ test('an invitation is emailed once, to the invited address, and the send is rec
   assert.equal(result.sent, true);
   assert.equal(calls.length, 1);
   assert.equal(calls[0].to, 'free@example.test');
-  assert.equal(calls[0].subject, 'Aisha Rahman invited you to join Acme Trading on Splash');
+  assert.equal(calls[0].subject, 'Aisha Rahman invited you to join Acme Trading on Splashz');
   assert.ok(calls[0].text.includes(`https://app.splash.test/dashboard/invitation/${id}`));
   assert.ok(calls[0].html.includes(`href="https://app.splash.test/dashboard/invitation/${id}"`));
   assert.ok(calls[0].idempotencyKey && calls[0].idempotencyKey.includes(id), 'the provider can drop a repeat of the same send');
@@ -376,7 +376,7 @@ test('an invitation sent by the Finance lead is emailed too, in the lead\'s name
   const { transport, calls } = sender();
   const r = await deliver(db, invitation.id, transport, { actorUserId: 'u-lead' });
   assert.equal(r.state, 'sent');
-  assert.equal(calls[0].subject, 'Lena Lead invited you to join Acme Trading on Splash');
+  assert.equal(calls[0].subject, 'Lena Lead invited you to join Acme Trading on Splashz');
   await client.close();
 });
 
@@ -677,7 +677,7 @@ test('a name that holds a link, a domain or an address cannot put a stranger\'s 
   assert.equal((html.match(/href="/g) ?? []).length, 1);
   assert.doesNotMatch(`${subject}\n${withoutOwnLink(text)}`, LINKISH);
   assert.doesNotMatch(withoutOwnLink(html).replace(/<[^>]+>/g, ' '), LINKISH);
-  assert.equal(subject, 'Aisha ... see invited you to join Pay now on Splash', 'the words around the link stay');
+  assert.equal(subject, 'Aisha ... see invited you to join Pay now on Splashz', 'the words around the link stay');
 });
 
 test('bare domains, www names, addresses, other schemes, numeric hosts and look-alike full-width characters are all taken out of a name', () => {
@@ -706,10 +706,10 @@ test('bare domains, www names, addresses, other schemes, numeric hosts and look-
   }
   // A name that is nothing but a link has no name left: the plain fallback is used, never an empty gap.
   const bare = content({ inviterName: 'https://evil.example', businessName: 'evil.example' });
-  assert.equal(bare.subject, 'Someone invited you to join a business on Splash');
+  assert.equal(bare.subject, 'Someone invited you to join a business on Splashz');
   // Ordinary names are untouched: abbreviations with a space after the full stop, versions, and a hyphen.
   const fine = content({ inviterName: 'Dr. Aisha O\'Neil-Rahman', businessName: 'Acme Trading Sdn. Bhd. v2.5' });
-  assert.equal(fine.subject, 'Dr. Aisha O\'Neil-Rahman invited you to join Acme Trading Sdn. Bhd. v2.5 on Splash');
+  assert.equal(fine.subject, 'Dr. Aisha O\'Neil-Rahman invited you to join Acme Trading Sdn. Bhd. v2.5 on Splashz');
 });
 
 test('invisible and direction-changing characters are taken out of a name, including the ones the first list missed', () => {
@@ -717,7 +717,7 @@ test('invisible and direction-changing characters are taken out of a name, inclu
   const { subject, text, html } = content({ inviterName: sneaky, businessName: 'Ac⁡me‮ Trading' });
   const INVISIBLE = /[\p{Cf}͏ᅟᅠㅤﾠ︀-️\u{e0100}-\u{e01ef}]/u;
   for (const part of [subject, text, html]) assert.doesNotMatch(part, INVISIBLE);
-  assert.equal(subject, 'Aisha Rahman x invited you to join Acme Trading on Splash');
+  assert.equal(subject, 'Aisha Rahman x invited you to join Acme Trading on Splashz');
 });
 
 test('the email ends on a date and says how long is left now, so a resend on day five does not claim seven days', () => {
@@ -936,7 +936,7 @@ test('the owner screen and the invitation page render: sent, failed, not set up,
   assert.match(failed, /role="alert"[^>]*>We could not send the email\./);
   assert.match(failed, /Send the email again/);
 
-  const notSetUp = render(delivery('not_configured', true, 'No email was sent. Email is not set up for Splash, so this invitation is waiting in the app only. They will see it when they sign in with this email address.'));
+  const notSetUp = render(delivery('not_configured', true, 'No email was sent. Email is not set up for Splashz, so this invitation is waiting in the app only. They will see it when they sign in with this email address.'));
   assert.match(notSetUp, /role="alert"[^>]*>No email was sent\./);
 
   const unsure = render(delivery('sending', false, 'The email may already be on its way. If it has not arrived in a few minutes, you will be able to send it again.'));

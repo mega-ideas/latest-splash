@@ -42,7 +42,7 @@ export async function GET(request: Request) {
       throw error;
     }
   } else {
-    if (!process.env.DATABASE_URL) return NextResponse.json({ error: 'The Splash wallet needs the database.' }, { status: 503 });
+    if (!process.env.DATABASE_URL) return NextResponse.json({ error: 'The Splashz wallet needs the database.' }, { status: 503 });
     let userId: string;
     try {
       userId = (await resolveAuthorityForSession(auth.session)).userId;
@@ -60,7 +60,7 @@ export async function GET(request: Request) {
       return NextResponse.json({
         address: null,
         source: 'SPLASH_PASSKEY',
-        reason: 'Create a passkey in Settings → Security to open your Splash wallet. Its Sui address comes from the passkey, and only your device can sign for it.',
+        reason: 'Create a passkey in Settings → Security to open your Splashz wallet. Its Sui address comes from the passkey, and only your device can sign for it.',
       });
     }
     address = normaliseSuiAddress(credential.suiAddress);

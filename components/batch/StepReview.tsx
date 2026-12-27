@@ -14,7 +14,7 @@ const usdc = (minor: string) => `${formatUsdc(BigInt(minor))} USDC`;
 function verification(row: RowReview): string {
   if (!row.payee) return '';
   return row.payee.kind === 'splash_business'
-    ? 'A business on Splash, screened clear'
+    ? 'A business on Splashz, screened clear'
     : 'A wallet you saved and approved, screened clear';
 }
 
@@ -74,13 +74,13 @@ export default function StepReview({
           <Stat label="Rows cleared" value={`${review.okCount} of ${rows.length}`} tone={review.errorCount === 0 ? 'ok' : 'plain'} />
           <Stat label="Need attention" value={String(review.errorCount)} tone={review.errorCount > 0 ? 'warn' : 'plain'} />
           <Stat label="Sent to recipients" value={usdc(review.totalMinor)} tone="plain" />
-          <Stat label="Splash fees" value={review.feesOn ? usdc(review.feeMinor) : 'None yet'} tone="plain" />
+          <Stat label="Splashz fees" value={review.feesOn ? usdc(review.feeMinor) : 'None yet'} tone="plain" />
         </dl>
       ) : null}
       {review && !review.feesOn ? <p className="text-[13px] text-[#326273]">{FEES_OFF_NOTICE}</p> : null}
       {review?.balance.state === 'ok' && shortBy > 0n ? (
         <p role="alert" className="rounded-xl border border-[var(--warn)] bg-[var(--warn-bg)] px-3 py-2.5 text-sm font-semibold text-[var(--warn-ink)]">
-          Your Splash Wallet holds {usdc(review.balance.usdcMinor)}, which is {usdc(shortBy.toString())} short of the batch and its fees{review.balance.heldMinor !== '0' ? `, with ${usdc(review.balance.heldMinor)} already held for batches out for signatures` : ''}. Add funds, or remove rows.
+          Your Splashz Wallet holds {usdc(review.balance.usdcMinor)}, which is {usdc(shortBy.toString())} short of the batch and its fees{review.balance.heldMinor !== '0' ? `, with ${usdc(review.balance.heldMinor)} already held for batches out for signatures` : ''}. Add funds, or remove rows.
         </p>
       ) : null}
       {review?.balance.state === 'unknown' ? <p className="text-[13px] text-[#326273]">Your wallet balance could not be read just now, so a shortfall is not shown here.</p> : null}
@@ -123,7 +123,7 @@ export default function StepReview({
                       <span className="font-semibold">{result.payee.name}</span>
                       <span className="font-mono">{result.payee.masked}</span>
                       <span className="inline-flex items-center gap-1"><ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />{verification(result)}</span>
-                      <span className="font-mono">{result.feeMinor && review?.feesOn ? `Splash fee ${usdc(result.feeMinor)}` : ''}</span>
+                      <span className="font-mono">{result.feeMinor && review?.feesOn ? `Splashz fee ${usdc(result.feeMinor)}` : ''}</span>
                     </div>
                     {result.newPayee ? (
                       <p className="mt-2 rounded-lg border border-[var(--warn)] bg-[var(--warn-bg)] px-3 py-2 text-[13px] leading-5 text-[var(--warn-ink)]">

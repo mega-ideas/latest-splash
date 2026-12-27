@@ -50,7 +50,7 @@ test("stablecoin transfers are free: out of Splash while Splash's wallet fee is 
   // A Splash user's wallet is free even with the wallet fee switched on.
   const internal = quoteStablecoinTransfer(usdc('1000'), { destination: 'SPLASH', anchorFeeOn: true });
   assert.equal(internal.feeMinor, 0n);
-  assert.equal(describeStablecoinFee(internal), 'Free: to another Splash user');
+  assert.equal(describeStablecoinFee(internal), 'Free: to another Splashz user');
 });
 
 test("Splash's wallet fee, when on: the WALLET schedule on top, its minimum and maximum, and the 1% ceiling that beats the minimum", () => {
@@ -70,7 +70,7 @@ test("Splash's wallet fee, when on: the WALLET schedule on top, its minimum and 
   const q = quoteStablecoinTransfer(usdc('1000'), { destination: 'EXTERNAL', anchorFeeOn: true });
   assert.equal(q.totalDebitMinor, usdc('1000.25'), 'on top: the business pays principal + fee');
   assert.equal(q.feeKind, 'WALLET_FEE');
-  assert.equal(describeStablecoinFee(q), 'Splash fee 0.25 USDC, at 0.02% (min 0.25 USDC)');
+  assert.equal(describeStablecoinFee(q), 'Splashz fee 0.25 USDC, at 0.02% (min 0.25 USDC)');
 });
 
 test("Splash's wallet fee is off unless switched on by name", () => {

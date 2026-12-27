@@ -195,7 +195,7 @@ test('a payment above the most for one payment is marked, and the headline says 
   assert.match(santos.notes[0], /600 USDC/);
   assert.match(santos.notes[0], /approval/i);
   assert.deepEqual(summary.payments.find((p) => p.name === 'Dela Cruz Trading Corp').reasons, []);
-  assert.match(summary.headline, /^Splash will pay up to 2 payments /);
+  assert.match(summary.headline, /^Splashz will pay up to 2 payments /);
   assert.match(summary.headline, /1 schedule would come to you for approval/);
   assert.equal(summary.unpaidSchedules, 1, 'a run is paid whole or handed back whole: its schedule is the unit');
   assert.equal(summary.schedules[0].pays, false);
@@ -211,7 +211,7 @@ test('a payee never paid before is marked: a first payment is never automatic', 
   assert.deepEqual(summary.payments.find((p) => p.name === 'Reyes Logistics Corp').reasons, ['new_payee']);
   assert.match(summary.payments.find((p) => p.name === 'Reyes Logistics Corp').notes[0], /not been paid before/i);
   assert.deepEqual(summary.payments.find((p) => p.name === 'Dela Cruz Trading Corp').reasons, []);
-  assert.match(summary.headline, /^Splash will pay up to 2 payments /);
+  assert.match(summary.headline, /^Splashz will pay up to 2 payments /);
 });
 
 test('a run bigger than the daily or the monthly limit is marked on its schedule', async () => {
@@ -222,7 +222,7 @@ test('a run bigger than the daily or the monthly limit is marked on its schedule
   assert.equal(s.pays, false);
   assert.match(s.notes.join(' '), /daily limit/);
   assert.match(s.notes.join(' '), /monthly limit/);
-  assert.match(summary.headline, /^Splash will pay up to /);
+  assert.match(summary.headline, /^Splashz will pay up to /);
 });
 
 test('how often it runs: the cadence and how many runs fall before the end, with the payments in all', async () => {
@@ -254,7 +254,7 @@ test('a clean summary promises exactly what it will do and nothing it would refu
   const t = await withAutoSchedule();
   const { summary } = await onThePage(t);
   assert.equal(summary.unpaidSchedules, 0);
-  assert.match(summary.headline, /^Splash will pay these 2 payments each time they fall due, up to 1,500 USDC each, from /);
+  assert.match(summary.headline, /^Splashz will pay these 2 payments each time they fall due, up to 1,500 USDC each, from /);
   assert.ok(summary.payments.every((p) => p.reasons.length === 0 && p.notes.length === 0));
   assert.ok(summary.schedules.every((s) => s.pays && s.notes.length === 0));
 });

@@ -52,7 +52,7 @@ export default function WalletPage({ alerts }: { alerts: GovernanceBannerAlert[]
     <DashPageHeader
       kicker="USDC on Sui · mainnet"
       title="Wallet"
-      description="Your business’s USDC, held in a wallet your owners sign for. Splash has no key to it. To pay someone, use Transfer."
+      description="Your business’s USDC, held in a wallet your owners sign for. Splashz has no key to it. To pay someone, use Transfer."
     />
   );
 
@@ -75,7 +75,7 @@ export default function WalletPage({ alerts }: { alerts: GovernanceBannerAlert[]
         {header}
         <div role="status" className="flex items-start gap-3 rounded-xl border border-[var(--warn)] bg-[var(--warn-bg)] p-4 text-sm text-[#1F4452]">
           <Lock className="mt-0.5 h-4 w-4 shrink-0 text-[var(--warn-ink)]" aria-hidden="true" />
-          <span>Business wallets are not open for your workspace yet. Nothing has been changed, and your Splash contact will tell you when they are.</span>
+          <span>Business wallets are not open for your workspace yet. Nothing has been changed, and your Splashz contact will tell you when they are.</span>
         </div>
       </Frame>
     );
@@ -84,7 +84,7 @@ export default function WalletPage({ alerts }: { alerts: GovernanceBannerAlert[]
     return (
       <Frame>
         {header}
-        <Note tone="error">Splash could not reach the chain to read your wallet. Nothing was changed.</Note>
+        <Note tone="error">Splashz could not reach the chain to read your wallet. Nothing was changed.</Note>
         <div><QuietButton type="button" onClick={overview.reload}><RefreshCw className="h-4 w-4" aria-hidden="true" />Try again</QuietButton></div>
       </Frame>
     );

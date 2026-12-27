@@ -104,7 +104,7 @@ export default function AddPersonForm({ manager, onChanged }: { manager: Manager
       </fieldset>
 
       <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_11rem]">
-        <Field label="Email" htmlFor="team-add-email" hint={mode === 'direct' ? 'Needs a verified Splash account' : undefined}>
+        <Field label="Email" htmlFor="team-add-email" hint={mode === 'direct' ? 'Needs a verified Splashz account' : undefined}>
           <TextInput id="team-add-email" type="email" autoComplete="off" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} />
         </Field>
         <Field label="Role" htmlFor="team-add-role">
@@ -122,7 +122,7 @@ export default function AddPersonForm({ manager, onChanged }: { manager: Manager
         </label>
       ) : (
         <p className="text-[13px] leading-5 text-[#326273]">
-          This works for any email, even one that has no Splash account yet. The invitation waits until that email has signed up and verified, and you see the same answer either way.
+          This works for any email, even one that has no Splashz account yet. The invitation waits until that email has signed up and verified, and you see the same answer either way.
         </p>
       )}
 

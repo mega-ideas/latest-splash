@@ -113,16 +113,16 @@ test('a signature names the wallet that made it, on EVM and on Tron', () => {
   const published = Buffer.from('e0ed34fbbe927a58267ce2e8067a611c69869e20e731bc99187a8bc97058664c16de07f7660f06ce0985d1d8e063726783033fda59b307897f26a21392d62b3a1c', 'hex');
   assert.equal(recoverSignerHex20('EVM', new TextEncoder().encode('Hello World'), published), '14791697260e4c9a71f18484c9f997b308e59325');
   const w = wallet();
-  const text = new TextEncoder().encode('Splash funding source\nNonce: 1');
+  const text = new TextEncoder().encode('Splashz funding source\nNonce: 1');
   const bytes = (sig) => Buffer.from(sig.slice(2), 'hex');
-  assert.equal(signedByWallet('TRON', w.tron, text, bytes(w.sign('TRON', 'Splash funding source\nNonce: 1'))), true);
-  assert.equal(signedByWallet('EVM', w.evm, text, bytes(w.sign('EVM', 'Splash funding source\nNonce: 1'))), true);
+  assert.equal(signedByWallet('TRON', w.tron, text, bytes(w.sign('TRON', 'Splashz funding source\nNonce: 1'))), true);
+  assert.equal(signedByWallet('EVM', w.evm, text, bytes(w.sign('EVM', 'Splashz funding source\nNonce: 1'))), true);
   // An EVM signature is not a Tron one, another wallet is not this one, another message is not this one.
-  assert.equal(signedByWallet('TRON', w.tron, text, bytes(w.sign('EVM', 'Splash funding source\nNonce: 1'))), false);
-  assert.equal(signedByWallet('TRON', wallet().tron, text, bytes(w.sign('TRON', 'Splash funding source\nNonce: 1'))), false);
-  assert.equal(signedByWallet('TRON', w.tron, text, bytes(w.sign('TRON', 'Splash funding source\nNonce: 2'))), false);
+  assert.equal(signedByWallet('TRON', w.tron, text, bytes(w.sign('EVM', 'Splashz funding source\nNonce: 1'))), false);
+  assert.equal(signedByWallet('TRON', wallet().tron, text, bytes(w.sign('TRON', 'Splashz funding source\nNonce: 1'))), false);
+  assert.equal(signedByWallet('TRON', w.tron, text, bytes(w.sign('TRON', 'Splashz funding source\nNonce: 2'))), false);
   // The same signature written with the other s is refused, and so is a short one.
-  const sig = bytes(w.sign('TRON', 'Splash funding source\nNonce: 1'));
+  const sig = bytes(w.sign('TRON', 'Splashz funding source\nNonce: 1'));
   const n = 0xfffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd0364141n;
   const flipped = Buffer.concat([sig.subarray(0, 32), Buffer.from((n - BigInt(`0x${hex(sig.subarray(32, 64))}`)).toString(16).padStart(64, '0'), 'hex'), Buffer.from([sig[64] === 27 ? 28 : 27])]);
   assert.equal(signedByWallet('TRON', w.tron, text, flipped), false);

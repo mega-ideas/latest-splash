@@ -244,7 +244,7 @@ test('restore goes up to the highest figure the business has held, and no higher
   assert.equal(high.status, 400);
   assert.equal(high.code, 'above_held');
   assert.match(high.error, /5,000 USDC/);
-  assert.match(high.error, /ask Splash/i);
+  assert.match(high.error, /ask Splashz/i);
   const same = await restore(db, 'daily', '100');
   assert.equal(same.ok, false);
   assert.equal(same.status, 400);

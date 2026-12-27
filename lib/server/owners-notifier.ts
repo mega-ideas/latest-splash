@@ -28,7 +28,7 @@ import type { DrizzleDb } from '@/lib/server/wallet-signing-store';
 export function ownersNotifier(db: DrizzleDb, orgId: string, env: NodeJS.ProcessEnv = process.env): (notice: ScheduleNotice) => Promise<number> {
   return async (notice: ScheduleNotice) => {
     const { subject, text } = noticeText(notice);
-    return tellOwners(db, orgId, { subject, text, path: notice.path, emailLead: 'Open the Scheduled tab:', whatsappTail: 'Open Splash, Transfer, Scheduled.' }, env);
+    return tellOwners(db, orgId, { subject, text, path: notice.path, emailLead: 'Open the Scheduled tab:', whatsappTail: 'Open Splashz, Transfer, Scheduled.' }, env);
   };
 }
 

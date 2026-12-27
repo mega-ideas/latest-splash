@@ -301,7 +301,7 @@ export function transakAdapter(env: NodeJS.ProcessEnv, options: TransakOptions =
       const status = str('status').toUpperCase();
       const intentId = str('partnerOrderId');
       if (!/^[A-Za-z0-9_.:-]{4,100}$/.test(orderId) || !/^[A-Z_]{3,60}$/.test(status)) throw new WebhookRejected('The webhook is missing its order id or status.', 'bad_body');
-      if (!INTENT_ID.test(intentId)) throw new WebhookRejected('The webhook is not for a Splash top-up.', 'bad_body');
+      if (!INTENT_ID.test(intentId)) throw new WebhookRejected('The webhook is not for a Splashz top-up.', 'bad_body');
       if (str('network').toLowerCase() !== 'sui' || str('cryptoCurrency').toUpperCase() !== 'USDC') {
         throw new WebhookRejected('The order is not USDC on Sui.', 'wrong_asset');
       }

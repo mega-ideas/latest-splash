@@ -97,7 +97,7 @@ export default function ScheduledPayments() {
           <div className="min-w-0">
             <span className="inline-flex rounded-md border border-white/25 px-2.5 py-1 font-mono text-[12px] font-bold uppercase tracking-[0.14em] text-white">Scheduled</span>
             <h1 className="mt-3 text-3xl font-black tracking-tight md:text-4xl">Scheduled payments</h1>
-            <p className="mt-2 max-w-xl text-sm leading-6 text-white/85">Set a batch to be paid once, every week or every month. Your owners approve each run, or you let Splash pay it inside limits they signed.</p>
+            <p className="mt-2 max-w-xl text-sm leading-6 text-white/85">Set a batch to be paid once, every week or every month. Your owners approve each run, or you let Splashz pay it inside limits they signed.</p>
           </div>
           {canSchedule ? (
             <button
@@ -120,7 +120,7 @@ export default function ScheduledPayments() {
         <Note tone="error">You do not have a place in a business here yet, so there is nothing scheduled.</Note>
       ) : state === 'failed' || !data ? (
         <div className="space-y-3">
-          <Note tone="error">Splash could not load your schedules just now. Nothing was paid or changed. Try again in a moment.</Note>
+          <Note tone="error">Splashz could not load your schedules just now. Nothing was paid or changed. Try again in a moment.</Note>
           <QuietButton type="button" onClick={() => void load()}>Try again</QuietButton>
         </div>
       ) : (
@@ -131,7 +131,7 @@ export default function ScheduledPayments() {
             <section className="dash-surface p-8 text-center" aria-label="No schedules yet">
               <span className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-[#5C9EAD]/10 text-[var(--info)]"><CalendarClock className="h-5 w-5" aria-hidden="true" /></span>
               <p className="text-base font-bold text-[#0c3e48]">Nothing is scheduled</p>
-              <p className="mx-auto mt-1 max-w-md text-sm leading-6 text-[#326273]">Rent, a supplier, a payroll file: set it once. At the due time Splash prepares it and asks your owners to approve, unless you chose to let it pay inside your limits.</p>
+              <p className="mx-auto mt-1 max-w-md text-sm leading-6 text-[#326273]">Rent, a supplier, a payroll file: set it once. At the due time Splashz prepares it and asks your owners to approve, unless you chose to let it pay inside your limits.</p>
               {canSchedule ? (
                 <PrimaryButton type="button" onClick={() => setFormFor({ open: true, editing: null })} className="mt-4">
                   <Plus className="h-4 w-4" aria-hidden="true" />
@@ -231,7 +231,7 @@ function ScheduleCard({
         <div>
           <dt className="font-mono text-[12px] font-bold uppercase tracking-[0.12em] text-[#145d6a]">Pays</dt>
           <dd className="mt-0.5 text-sm font-bold tabular-nums text-[#0c3e48]">{s.itemCount} {s.itemCount === 1 ? 'payment' : 'payments'}, {usdc(s.totalMinor)}</dd>
-          <dd className="text-[13px] text-[#326273]">{BigInt(s.feeMinor) > 0n ? `Up to ${usdc(s.feeMinor)} in Splash fees` : 'No Splash fee'}</dd>
+          <dd className="text-[13px] text-[#326273]">{BigInt(s.feeMinor) > 0n ? `Up to ${usdc(s.feeMinor)} in Splashz fees` : 'No Splashz fee'}</dd>
         </div>
         <div>
           <dt className="font-mono text-[12px] font-bold uppercase tracking-[0.12em] text-[#145d6a]">Next run</dt>

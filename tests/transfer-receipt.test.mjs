@@ -67,9 +67,9 @@ test('a bank receipt shows what the board shows: amounts, fee with its kind and 
   const rows = Object.fromEntries(receiptRows(r).map((x) => [x.label, x.value]));
   assert.match(rows['Luzon Components Inc. received'], /₱287,000\.00/);
   assert.equal(rows['You paid'], '5,035.00 USDC');
-  assert.match(rows['Splash fee'], /^35\.00 USDC/);
-  assert.match(rows['Splash fee'], /Bank payout/);
-  assert.match(rows['Splash fee'], new RegExp(tierLabel(LAUNCH_SCHEDULE[FEE_KIND.BANK_PAYOUT], 1).replace(/[()]/g, '\\$&')));
+  assert.match(rows['Splashz fee'], /^35\.00 USDC/);
+  assert.match(rows['Splashz fee'], /Bank payout/);
+  assert.match(rows['Splashz fee'], new RegExp(tierLabel(LAUNCH_SCHEDULE[FEE_KIND.BANK_PAYOUT], 1).replace(/[()]/g, '\\$&')));
   assert.match(rows.Rate, /^1 USDC = 57\.40 PHP$/);
   assert.equal(rows['Approved by'], 'Priya S., Nadia R.');
   assert.equal(rows['Receipt no.'], r.receiptNo);
@@ -85,7 +85,7 @@ test('the partner’s fee is its own line in its own currency, never folded into
   assert.equal(r.fees.partner[0].amountMinor, '2500');
   assert.equal(r.fees.partner[0].currency, 'PHP');
   const lines = receiptRows(r).filter((x) => /fee/i.test(x.label));
-  assert.deepEqual(lines.map((x) => x.label), ['Splash fee', 'Payout partner fee']);
+  assert.deepEqual(lines.map((x) => x.label), ['Splashz fee', 'Payout partner fee']);
   assert.match(lines[1].value, /₱25\.00/);
   // Circle's own fee on a cross-chain payment is Circle's line.
   const cross = buildReceipt({
@@ -138,15 +138,15 @@ test('a payment to a Splash business or a wallet has no rate and no partner, and
   const rows = Object.fromEntries(receiptRows(r).map((x) => [x.label, x.value]));
   assert.equal(rows['Orion Supplies Sdn Bhd received'], '5,000.00 USDC');
   assert.equal(rows.Rate, undefined);
-  assert.match(rows['Splash fee'], /^0\.00 USDC|Free/);
+  assert.match(rows['Splashz fee'], /^0\.00 USDC|Free/);
   assert.equal(rows['You paid'], '5,000.00 USDC');
 });
 
 test('while fees are off the receipt says no Splash fee was charged, and does not invent one', () => {
   const r = buildReceipt({ ...BANK, splashFee: { minor: '0', kind: FEE_KIND.BANK_PAYOUT, feesOn: false } });
   assert.equal(r.totalDebitMinor, USDC(5_000).toString());
-  const fee = receiptRows(r).find((x) => x.label === 'Splash fee');
-  assert.match(fee.value, /No Splash fee/);
+  const fee = receiptRows(r).find((x) => x.label === 'Splashz fee');
+  assert.match(fee.value, /No Splashz fee/);
 });
 
 // ─── Sharing ────────────────────────────────────────────────────────────────

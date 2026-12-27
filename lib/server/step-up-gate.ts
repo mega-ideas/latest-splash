@@ -82,7 +82,7 @@ export async function whatsappApprovalsReady(
       ok: false,
       reason: when === 'enable'
         ? 'WhatsApp delivery is not set up on this server, so WhatsApp approvals cannot be switched on. Payments are approved by click until it is.'
-        : 'WhatsApp delivery is not set up on this server, so no approval code can be sent. Ask Splash support to switch this workspace to click approvals.',
+        : 'WhatsApp delivery is not set up on this server, so no approval code can be sent. Ask Splashz support to switch this workspace to click approvals.',
     };
   }
   const tail = when === 'enable'

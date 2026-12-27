@@ -64,7 +64,7 @@ export default function StartQuestions({ onSaved, submitLabel = 'Save my answers
         const field = ANSWER_FIELDS.find((f) => refused[f]);
         if (field) document.getElementById(`start-${field}`)?.focus();
       }
-      setError(answer.status === 0 ? 'Could not reach Splash. Nothing was saved.' : refused ? 'Check the answers marked above. Nothing was saved.' : (answer.body?.error ?? 'Your answers were not saved. Nothing was changed.'));
+      setError(answer.status === 0 ? 'Could not reach Splashz. Nothing was saved.' : refused ? 'Check the answers marked above. Nothing was saved.' : (answer.body?.error ?? 'Your answers were not saved. Nothing was changed.'));
       return;
     }
     onSaved(answer.body.start);

@@ -44,7 +44,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ ref:
   } catch (error) {
     if (error instanceof EvidenceLeak) {
       console.error('[evidence] a document was refused: it held a field it must not');
-      return NextResponse.json({ error: 'The evidence for this payment could not be produced: it holds a field that is never exported. Ask Splash support.', code: 'evidence_refused' }, { status: 422, headers: NO_STORE });
+      return NextResponse.json({ error: 'The evidence for this payment could not be produced: it holds a field that is never exported. Ask Splashz support.', code: 'evidence_refused' }, { status: 422, headers: NO_STORE });
     }
     throw error;
   }

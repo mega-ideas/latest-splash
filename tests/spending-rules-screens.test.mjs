@@ -237,7 +237,7 @@ test('a failure is said in the customerâ€™s words: not open yet, the chain could
   assert.match(notOpen, /not open for your business yet/);
   assert.doesNotMatch(notOpen, /SPLASH_SPEND|0x/);
   assert.match(explainSpendFailure(502, 'x'), /could not reach the chain/);
-  assert.match(explainSpendFailure(0, ''), /Could not reach Splash/);
+  assert.match(explainSpendFailure(0, ''), /Could not reach Splashz/);
   assert.equal(explainSpendFailure(403, 'Only an owner can do that.'), 'Only an owner can do that.');
   assert.match(explainSpendFailure(500, ''), /could not be read/);
 
@@ -280,7 +280,7 @@ test('the sign-off screen after a rule request says who is asked, in the ownersâ
   assert.match(sign, /CHANGE_LABELS/);
   assert.match(sign, /on their own device/);
   const section = read('components/settings/RulesSection.tsx');
-  assert.match(section, /Each owner is asked in Splash and by their approval channel/);
+  assert.match(section, /Each owner is asked in Splashz and by their approval channel/);
 });
 
 test('only the Settings screens an owner reaches call the rule routes, and the Finance lead is never offered them', () => {

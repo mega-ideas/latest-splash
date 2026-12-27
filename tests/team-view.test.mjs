@@ -104,7 +104,7 @@ test('the words say what the role can do, what it cannot, and what it means on c
   assert.match(cannot, /spending rule/, 'a rule on the chain stays until the owners take it back');
   assert.match(w.chain, /owners'? quorum|owners sign/i, 'adding a signer stays the owners\' to sign');
   assert.match(w.chain, /start/i);
-  assert.match(w.chain, /Splash holds no key|no key/i);
+  assert.match(w.chain, /Splashz holds no key|no key/i);
   const all = JSON.stringify(w);
   assert.doesNotMatch(all, /non-custodial|licen[cs]e|coming soon|demo|testnet/i);
   assert.doesNotMatch(all, /—/, 'no long dashes in what a customer reads');
@@ -132,7 +132,7 @@ test('the activity line says who did what to whom in plain words, for every acti
   assert.equal(s('member_access_granted', { access: 'add_funds' }), 'Asha let Ben add funds.');
   assert.equal(s('member_access_granted', { access: 'withdraw' }), 'Asha let Ben withdraw.');
   assert.equal(s('member_access_revoked', { access: 'withdraw' }), 'Asha stopped Ben withdrawing.');
-  assert.equal(activitySummary({ action: 'member_added', detail: { role: 'maker' }, actorName: 'Splash support', subjectName: 'Ben' }), 'Splash support added Ben as staff.');
+  assert.equal(activitySummary({ action: 'member_added', detail: { role: 'maker' }, actorName: 'Splashz support', subjectName: 'Ben' }), 'Splashz support added Ben as staff.');
 });
 
 /* ── The pages use them ───────────────────────────────────────────────── */

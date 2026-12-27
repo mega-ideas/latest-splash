@@ -20,7 +20,7 @@ export default function StaffAuthShell({ title, description, children }: { title
           <span className="staff-auth-brand">
             <Image src="/jade/splash-logo.png" alt="" width={36} height={36} priority />
             <span>
-              <strong>Splash</strong>
+              <strong>Splashz</strong>
               <small>Staff console</small>
             </span>
           </span>
@@ -31,9 +31,9 @@ export default function StaffAuthShell({ title, description, children }: { title
       <div className="staff-auth-frame">
         <section className="staff-auth-shell">
           <aside className="staff-auth-visual">
-            <p className="staff-auth-kicker"><Globe2 aria-hidden="true" /> Splash staff</p>
+            <p className="staff-auth-kicker"><Globe2 aria-hidden="true" /> Splashz staff</p>
             <h2 className="staff-auth-headline">Your name on every decision.</h2>
-            <p className="staff-auth-lede">Business checks, held money, limits and customer messages, for the people who run Splash.</p>
+            <p className="staff-auth-lede">Business checks, held money, limits and customer messages, for the people who run Splashz.</p>
             <div className="staff-auth-art">
               <Image src="/jade/auth-keys.webp" alt="" width={306} height={300} priority />
             </div>
@@ -57,7 +57,7 @@ export default function StaffAuthShell({ title, description, children }: { title
         </section>
 
         <p className="staff-auth-legal">
-          © 2026 Move Labs Tech Sdn Bhd. Splash is software, operating as a SaaS. It never holds your money. Not available to US persons.
+          © 2026 Move Labs Tech Sdn Bhd. Splashz is software, operating as a SaaS. It never holds your money. Not available to US persons.
         </p>
       </div>
     </main>

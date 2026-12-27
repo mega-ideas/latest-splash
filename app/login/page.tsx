@@ -129,7 +129,7 @@ export default function LoginPage() {
       <ZkLoginButton onError={setError} />
 
       <p className="iso-auth-switch">
-        New to Splash? <Link href="/signup">Create a business account</Link>
+        New to Splashz? <Link href="/signup">Create a business account</Link>
       </p>
     </IsometricAuthShell>
   );

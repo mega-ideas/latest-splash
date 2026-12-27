@@ -47,7 +47,7 @@ export default function DetailsBusiness({ flow, patch }: Pick<StepProps, 'flow' 
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#0d6370] text-white"><Check className="h-4 w-4" aria-hidden="true" /></span>
           <span className="min-w-0">
             <span className="block truncate text-sm font-bold text-[#0c3e48]">{chosen.name}</span>
-            <span className="block text-[13px] text-[#326273]">On Splash · USDC lands in their Splash Wallet</span>
+            <span className="block text-[13px] text-[#326273]">On Splashz · USDC lands in their Splashz Wallet</span>
           </span>
           <button type="button" onClick={() => patch({ chosen: null })} className="ml-auto h-11 shrink-0 px-2 text-sm font-semibold text-[#0d6370] underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0d6370]">Change</button>
         </div>
@@ -56,10 +56,10 @@ export default function DetailsBusiness({ flow, patch }: Pick<StepProps, 'flow' 
           <Field label="Their registered business name" hint="At least three letters" htmlFor="sb-q">
             <TextInput id="sb-q" icon={Search} value={query} onChange={(e) => setQuery(e.target.value)} autoComplete="off" aria-describedby="sb-help" />
           </Field>
-          <p id="sb-help" className="text-[13px] text-[#326273]">Only businesses that have finished verification and have a Splash Wallet are found.</p>
+          <p id="sb-help" className="text-[13px] text-[#326273]">Only businesses that have finished verification and have a Splashz Wallet are found.</p>
           {busy ? <p className="flex items-center gap-2 text-sm text-[#326273]" role="status"><Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />Searching…</p> : null}
           {error ? <p role="alert" className="text-sm font-medium text-[var(--error)]">{error}</p> : null}
-          {found && found.length === 0 && !busy ? <p role="status" className="rounded-xl border border-dashed border-[#326273]/25 bg-white p-4 text-sm text-[#1F4452]">No business on Splash has that registered name. Check the spelling, or pay a bank account or a Sui wallet instead.</p> : null}
+          {found && found.length === 0 && !busy ? <p role="status" className="rounded-xl border border-dashed border-[#326273]/25 bg-white p-4 text-sm text-[#1F4452]">No business on Splashz has that registered name. Check the spelling, or pay a bank account or a Sui wallet instead.</p> : null}
           {found && found.length > 0 ? (
             <ul className="grid gap-2 sm:grid-cols-2">
               {found.map((b) => (

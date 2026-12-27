@@ -71,7 +71,7 @@ async function world() {
     verifyPasskey: async ({ userId, message }) => {
       const text = new TextDecoder().decode(message);
       if (!passkeyOk) return { ok: false, reason: 'bad signature' };
-      return userId === 'u_ceo' && text.startsWith('Splash approval') ? { ok: true, credentialId: 'pk_ceo' } : { ok: false, reason: 'no passkey' };
+      return userId === 'u_ceo' && text.startsWith('Splashz approval') ? { ok: true, credentialId: 'pk_ceo' } : { ok: false, reason: 'no passkey' };
     },
   };
   return {
@@ -139,7 +139,7 @@ test('WhatsApp: code, then passkey — both are required before the approval can
 
   const step = await code(w.deps, id, typed);
   assert.equal(step.next, 'PASSKEY');
-  assert.match(step.message, /^Splash approval\nPurpose: STABLECOIN_TRANSFER\nSubject: sco_1\nDigest: [0-9a-f]{64}\nApproval: stp_/);
+  assert.match(step.message, /^Splashz approval\nPurpose: STABLECOIN_TRANSFER\nSubject: sco_1\nDigest: [0-9a-f]{64}\nApproval: stp_/);
   assert.equal(await consume(w.db), false, 'a code alone is not an approval');
   assert.equal((await stepUpStatus(w.db, { orgId: 'org_a', purpose: 'STABLECOIN_TRANSFER', subjectId: 'sco_1', subject: SUBJECT, nowMs: T0 })).state, 'AWAITING_PASSKEY');
 
@@ -263,6 +263,6 @@ test('the table refuses a WhatsApp approval without its passkey, and a click wit
   await assert.rejects(() => w.client.exec(`
     INSERT INTO step_up_codes (id, org_id, method, approver_user_id, requested_by, purpose, subject_id, subject_digest, summary, code_hash, expires_at)
     VALUES ('x2', 'org_a', 'CLICK', 'u_ceo', 'u_maker', 'STABLECOIN_TRANSFER', 's', '${digest}', 's', '${'a'.repeat(64)}', now())`), /check/i);
-  assert.equal(passkeyApprovalMessage({ id: 'stp_1', purpose: 'P', subjectId: 'S', subjectDigest: 'D' }), 'Splash approval\nPurpose: P\nSubject: S\nDigest: D\nApproval: stp_1');
+  assert.equal(passkeyApprovalMessage({ id: 'stp_1', purpose: 'P', subjectId: 'S', subjectDigest: 'D' }), 'Splashz approval\nPurpose: P\nSubject: S\nDigest: D\nApproval: stp_1');
   await w.client.close();
 });

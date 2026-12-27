@@ -140,7 +140,7 @@ export function selectSuiRequirement(pr: X402PaymentRequired):
   }
   return {
     ok: false,
-    reason: `This seller does not accept USDC on Sui mainnet (it offers: ${offered}). Splash pays x402 only in native USDC on Sui mainnet; EVM-only sellers are not payable from a Sui wallet.`,
+    reason: `This seller does not accept USDC on Sui mainnet (it offers: ${offered}). Splashz pays x402 only in native USDC on Sui mainnet; EVM-only sellers are not payable from a Sui wallet.`,
   };
 }
 

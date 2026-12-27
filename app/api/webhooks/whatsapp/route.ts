@@ -114,7 +114,7 @@ export async function POST(request: Request) {
     // Asked for a code, so approving takes the code typed into Splash. A reply
     // can still stop the payment, which is what the message offers.
     if (intent === 'APPROVE' && lookup.token.channel !== 'reply') {
-      return twiml('To approve, enter the code from your message in Splash. Reply REJECT to stop this payment.');
+      return twiml('To approve, enter the code from your message in Splashz. Reply REJECT to stop this payment.');
     }
 
     const result = await applyDecision({

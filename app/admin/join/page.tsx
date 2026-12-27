@@ -42,7 +42,7 @@ export default function StaffJoinPage() {
       setAgain('');
       setEmail(body.email);
     } catch {
-      setError('Could not reach Splash. Check your connection and try again.');
+      setError('Could not reach Splashz. Check your connection and try again.');
     } finally {
       setBusy(false);
     }
@@ -61,7 +61,7 @@ export default function StaffJoinPage() {
   return (
     <StaffAuthShell
       title="Choose your password"
-      description={<span id="staff-password-rule">At least 12 characters, with a letter and a number. Nobody else at Splash can see it.</span>}
+      description={<span id="staff-password-rule">At least 12 characters, with a letter and a number. Nobody else at Splashz can see it.</span>}
     >
       <form onSubmit={save} className="staff-auth-form">
         <label className="staff-auth-field" htmlFor="staff-new-password">

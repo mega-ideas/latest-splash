@@ -226,7 +226,7 @@ export async function reconcileStuckPayment(deps: ReconcileDeps, input: Reconcil
     evidence = classifySpend(spends.get(proposal.id) ?? null);
   } catch (error) {
     console.error('[reconcile] could not read the approval spend', error instanceof Error ? error.message : error);
-    return refuse(503, 'RECORDS_UNREADABLE', 'Splash could not read whether the payment route used this approval, so nothing was recorded. Try again.');
+    return refuse(503, 'RECORDS_UNREADABLE', 'Splashz could not read whether the payment route used this approval, so nothing was recorded. Try again.');
   }
   // A route that took it up in the last ten minutes may still be paying,
   // whenever the proposal says it was submitted.
@@ -261,7 +261,7 @@ export async function reconcileStuckPayment(deps: ReconcileDeps, input: Reconcil
     saved = (await deps.readSaved(input.actor.orgId, [proposal.id])).get(proposal.id);
   } catch (error) {
     console.error('[reconcile] could not read the saved payment', error instanceof Error ? error.message : error);
-    return refuse(503, 'RECORDS_UNREADABLE', 'Splash could not read the saved payment, so nothing was recorded. Try again.');
+    return refuse(503, 'RECORDS_UNREADABLE', 'Splashz could not read the saved payment, so nothing was recorded. Try again.');
   }
   const already = savedOutcome(saved);
   if (already !== null) {

@@ -73,7 +73,7 @@ export async function handleDemoSeller(request: Request): Promise<Response> {
     payTo = normaliseSuiAddress(process.env.X402_DEMO_PAY_TO ?? '');
   } catch {
     return Response.json(
-      { error: 'The Splash demo x402 seller is off: X402_DEMO_PAY_TO is not a configured Sui address.' },
+      { error: 'The Splashz demo x402 seller is off: X402_DEMO_PAY_TO is not a configured Sui address.' },
       { status: 503 },
     );
   }

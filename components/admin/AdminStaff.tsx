@@ -40,7 +40,7 @@ export default function AdminStaff({ initial }: { initial: StaffPageWire | null 
       if (fresh.ok) setPage((await fresh.json()) as StaffPageWire);
       return response.ok;
     } catch {
-      setError('Could not reach Splash. Reload the page to see where this stands.');
+      setError('Could not reach Splashz. Reload the page to see where this stands.');
       return false;
     } finally {
       setBusy(false);

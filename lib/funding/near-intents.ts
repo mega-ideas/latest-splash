@@ -336,7 +336,7 @@ function optionalAmount(value: unknown): bigint | null {
 export function parseOneClickExecution(body: unknown): OneClickExecution {
   if (!body || typeof body !== 'object') throw new OneClickError('The route gave no status that can be read.', 'bad_answer');
   const b = body as { status?: unknown; updatedAt?: unknown; swapDetails?: Record<string, unknown> };
-  if (typeof b.status !== 'string' || !(ONE_CLICK_STATUSES as readonly string[]).includes(b.status)) throw new OneClickError('The route gave a status Splash does not know.', 'bad_answer');
+  if (typeof b.status !== 'string' || !(ONE_CLICK_STATUSES as readonly string[]).includes(b.status)) throw new OneClickError('The route gave a status Splashz does not know.', 'bad_answer');
   const d = b.swapDetails && typeof b.swapDetails === 'object' ? b.swapDetails : {};
   return {
     status: b.status as OneClickStatus,

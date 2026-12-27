@@ -175,7 +175,7 @@ test('even in Phase 2 an approved custodial move is recorded and not carried out
   // Smart Treasury ledger is retired even with a custody package configured,
   // so an approval for it moves nothing into a Splash-held position.
   assert.equal(outcome.state, 'SKIPPED', outcome.detail);
-  assert.match(outcome.detail, /own Splash Wallet/);
+  assert.match(outcome.detail, /own Splashz Wallet/);
   assert.doesNotMatch(outcome.detail, /transfers[\/]authorize|Invalid transfer authorization/);
   // One approval, one attempt, all the same.
   assert.equal((await resolveFor(proposal.id, orgId, submitted.executionPayload)).reason, 'already used');

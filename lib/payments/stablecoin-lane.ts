@@ -239,9 +239,9 @@ export function describeStablecoinFee(
   schedule: FeeSchedule = LAUNCH_SCHEDULE,
 ): string {
   if (quote.feeMinor === 0n) {
-    return quote.destination === 'SPLASH' ? 'Free: to another Splash user' : 'Free';
+    return quote.destination === 'SPLASH' ? 'Free: to another Splashz user' : 'Free';
   }
-  return `Splash fee ${formatUsdc(quote.feeMinor)} USDC, at ${walletFeeTerms(schedule)}`;
+  return `Splashz fee ${formatUsdc(quote.feeMinor)} USDC, at ${walletFeeTerms(schedule)}`;
 }
 
 // ─── Limits ─────────────────────────────────────────────────────────────────
@@ -449,7 +449,7 @@ export function normaliseSuiAddress(input: string): string {
   const raw = cleanPaste(input);
   if (EVM_ADDRESS.test(raw)) {
     throw new StablecoinLaneError(
-      'That is an Ethereum address. Splash settles in USDC on Sui — ask your recipient for their Sui address (from Slush, or MetaMask with the Sui Snap).',
+      'That is an Ethereum address. Splashz settles in USDC on Sui — ask your recipient for their Sui address (from Slush, or MetaMask with the Sui Snap).',
     );
   }
   if (!SUI_ADDRESS.test(raw)) {

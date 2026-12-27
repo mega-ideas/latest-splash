@@ -417,7 +417,7 @@ async function authorize(request: Request, spent: SpentApproval) {
   } catch (error) {
     if (error instanceof FeeConfigUnavailableError) {
       return NextResponse.json(
-        { error: "Splash's fee cannot be read from the network right now. Nothing was sent; try again shortly.", code: 'fee_unavailable' },
+        { error: "Splashz's fee cannot be read from the network right now. Nothing was sent; try again shortly.", code: 'fee_unavailable' },
         { status: 503 },
       );
     }
@@ -428,7 +428,7 @@ async function authorize(request: Request, spent: SpentApproval) {
   if (shownMaxFee !== null && quotedFees.maxFeeMinor > shownMaxFee) {
     return NextResponse.json(
       {
-        error: "Splash's fee for this payment is now higher than the fee you were shown. Nothing was sent; review the new quote and send again.",
+        error: "Splashz's fee for this payment is now higher than the fee you were shown. Nothing was sent; review the new quote and send again.",
         code: 'fee_above_shown',
         quote: serverQuote,
       },
@@ -478,7 +478,7 @@ async function authorize(request: Request, spent: SpentApproval) {
     fundingSelection.type === 'held'
     && (await accountBalance(orgId)) < quotedFees.totalDebitMinor
   ) {
-    return NextResponse.json({ error: 'Splash balance is insufficient for this payment source' }, { status: 409 });
+    return NextResponse.json({ error: 'Splashz balance is insufficient for this payment source' }, { status: 409 });
   }
   if (fundingSelection.type === 'fiat' && fundingSession) {
     try {
@@ -612,7 +612,7 @@ async function authorize(request: Request, spent: SpentApproval) {
       failedAtState: 'QUEUED',
     });
     return NextResponse.json(
-      { error: 'Splash balance is insufficient for this payment source', code: 'insufficient_ledger_balance' },
+      { error: 'Splashz balance is insufficient for this payment source', code: 'insufficient_ledger_balance' },
       { status: 409 },
     );
   }

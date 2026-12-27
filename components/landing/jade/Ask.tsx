@@ -240,7 +240,7 @@ export default function AskModal({ supportEmail }: { supportEmail: string }) {
               )}
             </button>
             <p>
-              It goes straight to our team, and we use it only to answer you (<Link href="/privacy-policy">privacy</Link>). Splash is not available to US persons.
+              It goes straight to our team, and we use it only to answer you (<Link href="/privacy-policy">privacy</Link>). Splashz is not available to US persons.
             </p>
           </div>
         </form>

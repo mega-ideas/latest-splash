@@ -575,7 +575,7 @@ test('a WhatsApp reply records the vote and stops at approved; a signed-in appro
     assert.deepEqual(last.settle, {
       settled: false,
       stage: 'AWAITING_RELEASE',
-      message: 'Approved by everyone. A signed-in approver sends it from Splash; a WhatsApp reply cannot send a payment.',
+      message: 'Approved by everyone. A signed-in approver sends it from Splashz; a WhatsApp reply cannot send a payment.',
     });
     assert.equal(executor.calls.length, 0, 'no session, no money');
 
@@ -862,14 +862,14 @@ test('a release whose approval did not reach Postgres sends nothing and spends t
 test('a payment route that refuses the release is reported, not claimed as sent', async () => {
   await withChannelWorld(async ({ client, db, store }) => {
     const { proposal, codes } = await moneyRoutePayment(client);
-    const executor = recordingExecutor({ state: 'FAILED', detail: 'Splash balance is insufficient for this payment source' });
+    const executor = recordingExecutor({ state: 'FAILED', detail: 'Splashz balance is insufficient for this payment source' });
     const deps = settleDeps(db, store, { execute: executor.execute });
     await answerByCode(deps, { userId: 'usr_priya', code: codes.usr_priya });
     const { settle } = await answerByCode(deps, { userId: 'usr_nadia', code: codes.usr_nadia });
     assert.deepEqual(settle, {
       settled: false,
       stage: 'NOT_SENT',
-      message: 'Approved, but the payment did not go: Splash balance is insufficient for this payment source',
+      message: 'Approved, but the payment did not go: Splashz balance is insufficient for this payment source',
     });
     assert.equal(store.get(proposal.id).execution.state, 'FAILED');
   });

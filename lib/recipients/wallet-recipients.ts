@@ -192,7 +192,7 @@ export function parseWalletRecipient(body: Record<string, unknown>): WalletRecip
     if (!isTravelRuleExchange(exchange)) throw new RecipientInputError('bad_exchange', `Choose the exchange the supplier's account is at (${TRAVEL_RULE_EXCHANGES.length} are offered).`);
     const network = String(body.network ?? 'SUI').trim().toUpperCase();
     if (!(EXCHANGE_NETWORKS as readonly string[]).includes(network)) {
-      throw new RecipientInputError('network_unsupported', 'Splash pays exchange accounts in USDC on Sui. Ask the supplier for their Sui deposit address at the exchange.');
+      throw new RecipientInputError('network_unsupported', 'Splashz pays exchange accounts in USDC on Sui. Ask the supplier for their Sui deposit address at the exchange.');
     }
     return { kind, supplier, exchange, network: 'SUI', depositAddress: suiRecipientAddress(body.depositAddress) };
   }
@@ -204,7 +204,7 @@ export function parseWalletRecipient(body: Record<string, unknown>): WalletRecip
   const chain = String(body.chain ?? '').trim().toUpperCase();
   if (chain === 'SUI') throw new RecipientInputError('wrong_chain', 'That recipient is on Sui. Add it as an exchange account or a wallet the supplier holds.');
   if (!isCrossChainChain(chain)) {
-    throw new RecipientInputError('chain_unsupported', `Splash pays USDC over CCTP to ${Object.keys(CROSS_CHAIN_CHAINS).map((c) => FUNDING_CHAINS[c as CrossChainChain].label).join(', ')}.`);
+    throw new RecipientInputError('chain_unsupported', `Splashz pays USDC over CCTP to ${Object.keys(CROSS_CHAIN_CHAINS).map((c) => FUNDING_CHAINS[c as CrossChainChain].label).join(', ')}.`);
   }
   const facts = FUNDING_CHAINS[chain];
   const raw = typeof body.address === 'string' ? body.address.trim() : '';
@@ -293,7 +293,7 @@ export function ownershipProofMessage(input: { address: string; supplierName: st
   const clean = (v: string) => v.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 140);
   if (!/^[0-9a-f]{64}$/.test(input.nonce)) throw new RecipientInputError('bad_nonce', 'An ownership proof needs a 32-byte nonce.');
   return [
-    'Splash wallet ownership proof',
+    'Splashz wallet ownership proof',
     '',
     'I control this wallet. I ask that payments to me be sent to it.',
     '',

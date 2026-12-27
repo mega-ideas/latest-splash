@@ -58,7 +58,7 @@ export default function SignUpPage() {
       title="Build your payment desk."
       description="Create your workspace, then complete KYB to activate global settlement."
       art="/isometric/splash-finance.svg"
-      artAlt="Splash Finance isometric typography"
+      artAlt="Splashz Finance isometric typography"
       visualTitle="One operating layer"
       visualCopy="Move USD, settle globally, and retain every proof."
     >
@@ -155,7 +155,7 @@ export default function SignUpPage() {
 
         <label className="iso-auth-consent">
           <input type="checkbox" checked={accepted} onChange={(event) => setAccepted(event.target.checked)} />
-          <span>I agree to the Splash terms and confirm I am authorized to register this business.</span>
+          <span>I agree to the Splashz terms and confirm I am authorized to register this business.</span>
         </label>
 
         {error ? <p className="iso-auth-error" role="alert">{error}</p> : null}

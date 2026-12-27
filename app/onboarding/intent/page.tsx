@@ -28,9 +28,9 @@ export default async function IntentPage() {
   return (
     <main className="splash-page-bg min-h-dvh px-4 py-14">
       <div className="mx-auto w-full max-w-4xl">
-        <p className="dash-kicker">Welcome to Splash</p>
+        <p className="dash-kicker">Welcome to Splashz</p>
         <h1 className="mt-2 text-3xl font-bold tracking-tight text-[#1F4452]">
-          How will you use Splash?
+          How will you use Splashz?
         </h1>
         <p className="mt-3 max-w-2xl text-[15px] leading-relaxed text-[#326273]">
           Pick the flow that matches what you&rsquo;re doing. It shapes your setup, and you can

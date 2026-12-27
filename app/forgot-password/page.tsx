@@ -65,7 +65,7 @@ export default function ForgotPasswordPage() {
           <h2>Check your inbox</h2>
           <p>{recovery.message}</p>
           {recovery.recoveryEmail ? (
-            <Link href={`mailto:${recovery.recoveryEmail}?subject=Splash workspace recovery&body=Business email: ${encodeURIComponent(email)}`}>
+            <Link href={`mailto:${recovery.recoveryEmail}?subject=Splashz workspace recovery&body=Business email: ${encodeURIComponent(email)}`}>
               Lost the mailbox too? Contact {recovery.recoveryEmail}
             </Link>
           ) : null}

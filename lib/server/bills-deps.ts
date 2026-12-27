@@ -162,11 +162,11 @@ export async function splashOwnedAddressesFrom(input: SplashAddressInputs): Prom
   const add = (what: string, value: string | null | undefined, required: boolean) => {
     const raw = (value ?? '').trim();
     if (!raw) {
-      if (required) throw new Error(`Splash's ${what} address is not configured`);
+      if (required) throw new Error(`Splashz's ${what} address is not configured`);
       return;
     }
     const address = normalizeAddress(raw);
-    if (!address) throw new Error(`Splash's ${what} address is not a Sui address`);
+    if (!address) throw new Error(`Splashz's ${what} address is not a Sui address`);
     out.add(address);
   };
   add('operator', input.config.operatorAddress, true);

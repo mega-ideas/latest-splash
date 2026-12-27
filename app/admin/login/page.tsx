@@ -33,7 +33,7 @@ export default function AdminLoginPage() {
 
       window.location.assign(adminConsolePath('/', window.location.hostname));
     } catch {
-      setError('Could not reach Splash. Check your connection and try again.');
+      setError('Could not reach Splashz. Check your connection and try again.');
     } finally {
       setLoading(false);
     }

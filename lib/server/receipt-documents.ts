@@ -109,7 +109,7 @@ export async function makeEInvoice(
       not_settled: ['status', 'The e-invoice is made once the payment has settled.'],
       not_malaysian: ['not_malaysian', 'A MyInvois e-invoice is for a business in Malaysia.'],
       supplier_in_malaysia: ['not_foreign', 'The supplier is in Malaysia, so it issues the e-invoice. A self-billed one is only for a foreign supplier.'],
-      supplier_country_unknown: ['supplier_country_unknown', "The supplier's country is not on file, so Splash cannot tell whether a self-billed e-invoice applies."],
+      supplier_country_unknown: ['supplier_country_unknown', "The supplier's country is not on file, so Splashz cannot tell whether a self-billed e-invoice applies."],
     }[offer.why];
     return { ok: false, status: 409, code: why[0], error: why[1] };
   }

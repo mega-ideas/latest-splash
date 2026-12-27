@@ -26,7 +26,7 @@ export async function call<T = Record<string, unknown>>(url: string, init?: { me
 }
 
 export function errorText(answer: Answer<unknown>, fallback: string): string {
-  if (answer.status === 0) return 'Could not reach Splash. Check your connection; nothing was sent.';
+  if (answer.status === 0) return 'Could not reach Splashz. Check your connection; nothing was sent.';
   const body = answer.body as { error?: unknown } | null;
   return typeof body?.error === 'string' && body.error ? body.error : fallback;
 }

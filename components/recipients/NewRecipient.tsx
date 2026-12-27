@@ -58,7 +58,7 @@ export default function NewRecipient({ bankOpen, onSaved, onClose }: { bankOpen:
         )
       ) : (
         <div className="space-y-3 rounded-xl border border-[#326273]/15 bg-white p-4 text-[13px] leading-5 text-[#1F4452]">
-          <p>A business on Splash is not saved. Search for it by registered name in Transfer; paying it costs nothing, and it appears in this list once you have.</p>
+          <p>A business on Splashz is not saved. Search for it by registered name in Transfer; paying it costs nothing, and it appears in this list once you have.</p>
           <Link href="/dashboard/transfer" className="inline-flex min-h-11 items-center gap-1 font-semibold text-[#0d6370] hover:underline">Open Transfer <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" /></Link>
         </div>
       )}

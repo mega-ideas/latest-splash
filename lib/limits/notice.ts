@@ -39,17 +39,17 @@ export function limitNoticeText(n: LimitNotice): { subject: string; text: string
       const granted = n.granted ?? n.requested;
       const smaller = granted < n.requested ? ` It is less than the ${asked} you asked for.` : '';
       return {
-        subject: 'Splash approved a higher limit',
+        subject: 'Splashz approved a higher limit',
         text:
-          `Splash approved a higher limit for ${what}: ${formatLimit(n.limit, granted)}, up from ${formatLimit(n.limit, n.before)}.${smaller} ` +
+          `Splashz approved a higher limit for ${what}: ${formatLimit(n.limit, granted)}, up from ${formatLimit(n.limit, n.before)}.${smaller} ` +
           `It starts ${stampWords(n.startsAtMs ?? 0)}, after a 24 hour notice. Until then your limit stays ${formatLimit(n.limit, n.before)}. ` +
           'Any owner can cancel it before it starts.',
       };
     }
     case 'declined':
       return {
-        subject: 'Splash declined a higher limit',
-        text: `Splash declined the request for ${asked} for ${what}.${n.reason ? ` ${n.reason}` : ''} Your limit stays ${formatLimit(n.limit, n.before)}. You can ask again with a new reason.`,
+        subject: 'Splashz declined a higher limit',
+        text: `Splashz declined the request for ${asked} for ${what}.${n.reason ? ` ${n.reason}` : ''} Your limit stays ${formatLimit(n.limit, n.before)}. You can ask again with a new reason.`,
       };
     default:
       return {

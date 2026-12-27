@@ -126,7 +126,7 @@ export default function StepUpload({ onRows }: { onRows: (rows: SheetRow[], note
       <div className="rounded-xl bg-[#F6F0ED] p-4 text-sm leading-6 text-[#1F4452]">
         <p className="font-bold text-[#0c3e48]">Who can be in a batch</p>
         <ul className="mt-1 list-disc space-y-1 pl-5">
-          <li>A recipient you saved and Splash has screened: a wallet your supplier holds, or a business on Splash by its registered name.</li>
+          <li>A recipient you saved and Splashz has screened: a wallet your supplier holds, or a business on Splashz by its registered name.</li>
           <li>Not a bank account, an exchange account, or USDC on another chain. Those are paid one at a time from <Link href="/dashboard/transfer" className="font-semibold text-[#0d6370] underline underline-offset-2">Transfer</Link>.</li>
           <li>Someone new? Save them first in <Link href="/dashboard/recipients" className="font-semibold text-[#0d6370] underline underline-offset-2">Recipients</Link>.</li>
         </ul>

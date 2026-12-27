@@ -70,7 +70,7 @@ export default function WalletBody({ wallet, onRetry, large = false }: { wallet:
         <p className="mt-1 text-[13px] font-medium text-[#326273]">
           {wallet.kind === 'off' ? (
             <>
-              Splash hasn&rsquo;t switched business wallets on for this workspace. <PasskeyLine minor={wallet.passkeyUsdcMinor} />
+              Splashz hasn&rsquo;t switched business wallets on for this workspace. <PasskeyLine minor={wallet.passkeyUsdcMinor} />
             </>
           ) : (
             <>Your membership doesn&rsquo;t cover this business&rsquo;s wallet. Ask an owner. </>

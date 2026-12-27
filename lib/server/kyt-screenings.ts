@@ -249,7 +249,7 @@ export async function crossChainDestinationGate(
     return { status: 409, code: 'recipient_not_screened', error: 'The wallet that owns this Solana token account is not on file, so it cannot be screened and is not paid.' };
   }
   const owner = await crossChainRecipientGate(deps, 'SOLANA', destination.tokenOwner);
-  if (owner?.status === 403) return { status: 403, code: 'recipient_blocked', error: 'The wallet that owns this token account was refused by screening. Splash will not pay it.' };
+  if (owner?.status === 403) return { status: 403, code: 'recipient_blocked', error: 'The wallet that owns this token account was refused by screening. Splashz will not pay it.' };
   return account ?? owner;
 }
 
@@ -261,7 +261,7 @@ async function screeningGate(
   const env = deps.env ?? process.env;
   const maxAgeMs = deps.maxAgeMs ?? screeningMaxAgeMs(env);
   // A listing stays, whatever came after it.
-  if (await stickyBlock(deps.db, deps.orgId, chain, address)) return { status: 403, code: 'recipient_blocked', error: 'This address was refused by screening. Splash will not pay it.' };
+  if (await stickyBlock(deps.db, deps.orgId, chain, address)) return { status: 403, code: 'recipient_blocked', error: 'This address was refused by screening. Splashz will not pay it.' };
   let row = await latestScreening(deps.db, deps.orgId, chain, address);
   if (row && row.verdict !== 'BLOCK' && !freshAnswer(row, deps.now, maxAgeMs, env) && deps.kyt) {
     const kind = isScreeningKind(row.subjectKind) && row.subjectKind !== 'deposit' ? row.subjectKind : subject.defaultKind;
@@ -273,7 +273,7 @@ async function screeningGate(
   if (!row || (row.verdict !== 'BLOCK' && !rowIsProviderAnswer(row, env))) {
     return { status: 409, code: 'recipient_not_screened', error: 'Screen this recipient address first. An address with no screening answer is not paid.' };
   }
-  if (row.verdict === 'BLOCK') return { status: 403, code: 'recipient_blocked', error: 'This address was refused by screening. Splash will not pay it.' };
+  if (row.verdict === 'BLOCK') return { status: 403, code: 'recipient_blocked', error: 'This address was refused by screening. Splashz will not pay it.' };
   if (row.verdict !== 'CLEAR') return { status: 409, code: 'recipient_in_review', error: 'A person reviews this address before it is paid.' };
   if (!freshAnswer(row, deps.now, maxAgeMs, env)) {
     return { status: 409, code: 'recipient_screening_stale', error: 'This address was last screened too long ago. Screen it again before paying it.' };

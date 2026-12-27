@@ -61,7 +61,7 @@ export default function AdminHeldDeposits({ initial, allowed, problem }: { initi
           </button>
         ) : null}
       >
-        Money that arrived in a business’s own wallet and waits for a person to check it. Release it and the business can spend it. Refuse it and it stays held. Splash moves nothing either way.
+        Money that arrived in a business’s own wallet and waits for a person to check it. Release it and the business can spend it. Refuse it and it stays held. Splashz moves nothing either way.
       </AdminPageHead>
 
       {error ? (
@@ -171,7 +171,7 @@ function DepositCard({ deposit, onDecided }: { deposit: HeldDepositWire; onDecid
       if (!response.ok) setHere(body.error ?? 'The decision was not saved. Nothing was changed.');
       await onDecided(!response.ok ? null : choice === 'release' ? `Released ${deposit.amount}. ${deposit.org.name} can spend it now.` : `Refused ${deposit.amount}. It stays held, and ${deposit.org.name} sees that it was not released.`);
     } catch {
-      setHere('Could not reach Splash. Refresh the list to see where this stands.');
+      setHere('Could not reach Splashz. Refresh the list to see where this stands.');
     } finally {
       setBusy(false);
     }

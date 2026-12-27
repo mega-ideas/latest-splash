@@ -288,7 +288,7 @@ const ABORT_CODES: Record<number, string> = {
   // ── payment_intent ───────────────────────────────────────────────────────
   400: 'E_NOT_PENDING — payment_intent confirm/cancel called on an intent that is not in STATUS_PENDING.',
   401: 'E_EXPIRED — the intent reached its expires_at (the time its creator chose, at most 30 days out) before this settlement. Every settle path refuses it from that moment on; open a new intent.',
-  402: 'E_INSUFFICIENT_PAYMENT — the payment is below the intent amount plus Splash’s fee for this payment. The fee is computed on chain from the kind and the amount; pay at least both.',
+  402: 'E_INSUFFICIENT_PAYMENT — the payment is below the intent amount plus Splashz’s fee for this payment. The fee is computed on chain from the kind and the amount; pay at least both.',
   403: 'E_NOT_YET_EXPIRED — payment_intent::cancel_payment_intent called before intent.expires_at.',
   404: 'E_UNAUTHORIZED — payment_intent action attempted by an address other than intent.sender.',
   405: 'E_INVALID_AMOUNT — a payment_intent::create* call was given an amount of 0.',
@@ -330,7 +330,7 @@ const ABORT_CODES: Record<number, string> = {
   // ── business_account (Phase 6 authority) ─────────────────────────────────
   4: 'E_INVALID_HOLDER — business_account::rotate_anchor_cap called with holder = 0x0.',
   5: 'E_NOT_VERIFIED_YET — revoke_verification called on an account that was never verified.',
-  20: 'E_NOT_AN_OWNER — the signer is not an owner of this business account. Membership is read from the account’s own `owners` set on every call; being a Splash admin does not substitute.',
+  20: 'E_NOT_AN_OWNER — the signer is not an owner of this business account. Membership is read from the account’s own `owners` set on every call; being a Splashz admin does not substitute.',
   21: 'E_NOT_AN_APPROVER (earlier testnet packages only) — the signer is not in the account’s legacy approver set. v2 core has no approver set: an owner’s second approval is splash_spend::approve_payout, which refuses a non-member with 1009.',
   22: 'E_FROZEN — the account is stopped. Two independent flags: an owner freeze, which any owner can pull and (once a business wallet is registered) only the wallet can lift, and a compliance freeze, which only the AdminCap can. Before a wallet registers, membership cannot change while either is set; after, the wallet can change the owners under an owner freeze but not under a compliance freeze.',
   23: 'E_NOT_FROZEN — unfreeze called on an account that is not frozen by that authority. An owner cannot clear a compliance freeze by lifting their own.',
@@ -418,12 +418,12 @@ const ABORT_CODES: Record<number, string> = {
 
   // ── payment_intent: v2 ───────────────────────────────────────────────────
   421: 'E_BAD_EXPIRY — expires_at must be in the future and no more than 30 days away.',
-  422: 'E_INVALID_KIND — kind must be 0 (Splash business), 1 (wallet), 2 (exchange), 3 (cross-chain) or 4 (bank payout), and a path that pays an address on Sui does not take kind 3.',
+  422: 'E_INVALID_KIND — kind must be 0 (Splashz business), 1 (wallet), 2 (exchange), 3 (cross-chain) or 4 (bank payout), and a path that pays an address on Sui does not take kind 3.',
   423: 'E_BAD_DOMAIN — the destination domain does not fit the kind: a payment on Sui lands on CCTP domain 8, a cross-chain one on any other domain.',
   424: 'E_BAD_RAIL_COMMITMENT — the rail commitment is not 32 bytes. It is blake2b256(splash:rail:v1 || bcs(payload) || salt); see docs/commitments.md.',
   425: 'E_CROSS_CHAIN_ONLY — this is a cross-chain intent. It settles only through a _cross_chain path, which hands the coin to a bridge adapter.',
   426: 'E_NOT_CROSS_CHAIN — a _cross_chain path was given an intent that lands on Sui. Use the matching path that pays the recipient address.',
-  427: 'E_EXACT_AMOUNT_REQUIRED — funds drawn under a spending rule must be exactly the intent amount plus max_fee, the most Splash’s fee may be. Core returns the part of max_fee the fee did not use to the business wallet.',
+  427: 'E_EXACT_AMOUNT_REQUIRED — funds drawn under a spending rule must be exactly the intent amount plus max_fee, the most Splashz’s fee may be. Core returns the part of max_fee the fee did not use to the business wallet.',
   428: 'E_BENEFICIARY_REQUIRED — a bank payout names its beneficiary by a 32-byte commitment (splash:beneficiary:v1); other kinds name none.',
   429: 'E_BAD_PAYMENT_REF — the payment reference must be a 32-byte commitment over the business own invoice or payment id.',
   430: 'E_SETTLE_BY_PASSED — the quote this transaction was signed against has lapsed. Get a fresh quote and sign again.',
@@ -431,7 +431,7 @@ const ABORT_CODES: Record<number, string> = {
   432: 'E_WRONG_BRIDGE_COIN — the coin handed to the bridge adapter is not the coin the settlement released, or not its type or amount.',
   433: 'E_BAD_BRIDGE_FEE — the cross-chain fee ceiling would take the whole payment.',
   434: 'E_BELOW_SETTLEMENT_FLOOR — this bank payout is below its floor: the larger of the 99 USDC platform minimum and ComplianceConfig.min_settlement_amount. It is checked when the intent opens and again when it settles, so an intent opened before compliance raised the floor no longer settles. Wallet, Splash-business and cross-chain payments have no floor.',
-  435: 'E_FEE_ABOVE_MAX — Splash’s fee on this payment is above max_fee, the fee you were shown and signed for. The fee schedule may have changed since the quote: get a fresh quote and approve again.',
+  435: 'E_FEE_ABOVE_MAX — Splashz’s fee on this payment is above max_fee, the fee you were shown and signed for. The fee schedule may have changed since the quote: get a fresh quote and approve again.',
 
   // ── splash_spend (spending rules) ────────────────────────────────────────
   1000: 'E_WRONG_FUNDER — the allowance is not funded by this spending rule wallet.',
@@ -458,19 +458,19 @@ const ABORT_CODES: Record<number, string> = {
   1022: 'E_WRONG_PAY_PATH — a cross-chain payment is not paid, approved or delegated under a spending rule. The owners pay it from the business wallet.',
   1023: 'E_ALLOWANCE_NOT_FOR_POLICY — this allowance was not issued for this spending rule. Its name must be the rule allowance_name (splash-policy: and the rule id); an allowance from an earlier wallet never pays under a later rule.',
   1024: 'E_ONLY_THE_WALLET_DELEGATES — only the business wallet can hand a payment to the scheduled-payment operator. A staff member cannot; an owner approves the payment with the operator as payer instead.',
-  1025: 'E_WRONG_DELIVERY_KIND — this recipient is tagged another kind on the spending rule. The owners chose when they verified it: a wallet or an exchange, and Splash’s fee follows that tag. Open the payment with that kind.',
+  1025: 'E_WRONG_DELIVERY_KIND — this recipient is tagged another kind on the spending rule. The owners chose when they verified it: a wallet or an exchange, and Splashz’s fee follows that tag. Open the payment with that kind.',
   1026: 'E_BAD_SETTLE_BY — an approval or delegation must name a settle-by time in the future and no later than the intent expiry: the quote deadline the approver is agreeing to.',
   1027: 'E_SETTLE_BY_AFTER_APPROVAL — this payment asks to settle later than its approval allows. Pass a settle-by no later than the approval, or approve again against a fresh quote.',
   1028: 'E_WRONG_CONFIG — the compliance config passed is not the one this spending rule was created against. Pass the rule config (spend_policy::config).',
-  1029: 'E_PARTNER_DEPOSIT_NOT_BANK_PAYOUT — this address is a payout partner deposit address, on the spending rule or in Splash’s partner registry, so it is paid only as a bank payout for a beneficiary bound to it. Open a bank payout for that beneficiary instead.',
-  1030: 'E_BANK_PAYOUT_NOT_TO_PARTNER — the beneficiary of this bank payout is bound to a registered Splash business wallet, not to a payout partner deposit address, so no partner would pay it out. Bind the beneficiary to the partner’s deposit address.',
-  1031: 'E_FEE_ABOVE_MAX — Splash’s fee on this payment is above max_fee, the fee the spender was shown and signed for. The fee schedule may have changed since the quote: get a fresh quote and pay again.',
-  1032: 'E_FEE_ABOVE_CEILING — Splash’s fee on this payment would be above 1% of the amount, the most a spending rule ever pays Splash. Nothing was paid; tell Splash support.',
-  1033: 'E_FEE_ABOVE_APPROVED — the amount and Splash’s fee together are above the total the owner approved. The fee schedule may have risen since the approval: an owner approves again against a fresh quote.',
-  1034: 'E_BAD_MAX_TOTAL — an approval names the most the payment may cost in all, the amount and Splash’s fee, so it cannot be less than the amount.',
-  1035: 'E_WRONG_FEE_CONFIG — the fee config passed is not Splash’s, the one this spending rule recorded when it was created. Pass the rule fee config (spend_policy::fee_config).',
-  1036: 'E_WRONG_ADDRESS_REGISTRY — the address registry passed is not Splash’s, the one this spending rule recorded when it was created. Pass the rule registry (spend_policy::address_registry).',
-  1037: 'E_MAX_FEE_ABOVE_CEILING — max_fee, the most this payment may pay Splash, is above 1% of the amount, more than Splash’s fee can ever be. The allowance would count that headroom against the rule’s limits. Send the fee the quote showed, at most 1% of the amount.',
+  1029: 'E_PARTNER_DEPOSIT_NOT_BANK_PAYOUT — this address is a payout partner deposit address, on the spending rule or in Splashz’s partner registry, so it is paid only as a bank payout for a beneficiary bound to it. Open a bank payout for that beneficiary instead.',
+  1030: 'E_BANK_PAYOUT_NOT_TO_PARTNER — the beneficiary of this bank payout is bound to a registered Splashz business wallet, not to a payout partner deposit address, so no partner would pay it out. Bind the beneficiary to the partner’s deposit address.',
+  1031: 'E_FEE_ABOVE_MAX — Splashz’s fee on this payment is above max_fee, the fee the spender was shown and signed for. The fee schedule may have changed since the quote: get a fresh quote and pay again.',
+  1032: 'E_FEE_ABOVE_CEILING — Splashz’s fee on this payment would be above 1% of the amount, the most a spending rule ever pays Splashz. Nothing was paid; tell Splashz support.',
+  1033: 'E_FEE_ABOVE_APPROVED — the amount and Splashz’s fee together are above the total the owner approved. The fee schedule may have risen since the approval: an owner approves again against a fresh quote.',
+  1034: 'E_BAD_MAX_TOTAL — an approval names the most the payment may cost in all, the amount and Splashz’s fee, so it cannot be less than the amount.',
+  1035: 'E_WRONG_FEE_CONFIG — the fee config passed is not Splashz’s, the one this spending rule recorded when it was created. Pass the rule fee config (spend_policy::fee_config).',
+  1036: 'E_WRONG_ADDRESS_REGISTRY — the address registry passed is not Splashz’s, the one this spending rule recorded when it was created. Pass the rule registry (spend_policy::address_registry).',
+  1037: 'E_MAX_FEE_ABOVE_CEILING — max_fee, the most this payment may pay Splashz, is above 1% of the amount, more than Splashz’s fee can ever be. The allowance would count that headroom against the rule’s limits. Send the fee the quote showed, at most 1% of the amount.',
   1050: 'E_NOT_THE_WALLET — only the business wallet that made this spending rule can change it.',
   1051: 'E_WALLET_MISMATCH — the members do not derive the sender, or the sender is not the account registered business wallet.',
   1052: 'E_TOO_MANY_SPENDERS — this spending rule is at its limit of 64 spenders.',
@@ -483,7 +483,7 @@ const ABORT_CODES: Record<number, string> = {
   1059: 'E_BAD_LIMIT — a per-payment maximum of zero would refuse every payment.',
   1060: 'E_UNKNOWN_ROLE — a spender role is 1 (staff) or 2 (scheduled-payment operator).',
   1061: 'E_NOT_ON_SUI — a spending rule pays only on Sui (CCTP domain 8). A recipient on another chain is paid from the business wallet, not verified on the rule.',
-  1062: 'E_BAD_KIND — a recipient on a spending rule is tagged 1 (a wallet) or 2 (an exchange). A business on Splash is recognised from its registered wallet, whatever its tag, and a bank payout partner is bound to its beneficiary with verify_beneficiary.',
+  1062: 'E_BAD_KIND — a recipient on a spending rule is tagged 1 (a wallet) or 2 (an exchange). A business on Splashz is recognised from its registered wallet, whatever its tag, and a bank payout partner is bound to its beneficiary with verify_beneficiary.',
   1063: 'E_ASSET_NOT_ACCEPTED — a spending rule can be made only in an asset the compliance config accepts (USDC). Nothing was created, so the wallet can make its rule in USDC.',
   1064: 'E_POLICY_NOT_CURRENT — this spending rule is not the account current one: the business wallet has rotated, or another account was passed. An old rule can only be cut back; the new wallet sets up its own.',
   1065: 'E_ACCOUNT_FROZEN — the account is frozen, so its spending rule can be cut back but not widened, and no new allowance is issued, until it thaws.',
@@ -519,12 +519,12 @@ const ABORT_CODES: Record<number, string> = {
   1301: 'E_FEE_ABOVE_CEILING — a proposed fee rate or a discount is above 100 bps (1%), the ceiling written into the package. Propose 100 or less.',
   1302: 'E_FEE_PROPOSAL_NOT_READY — this fee change was proposed less than 24 hours ago. It can be applied once its notice has run; read its eta.',
   1303: 'E_NO_FEE_PROPOSAL — there is no pending fee schedule or fee recipient proposal to apply. Propose it first; it applies 24 hours later.',
-  1304: 'E_INVALID_FEE_RECIPIENT — the proposed fee recipient is a multisig one member can sign for alone (a single key, a 1-of-N, or a member whose weight meets the threshold). Propose the Splash finance multisig: its members, weights and threshold, with no member able to sign alone.',
-  1305: 'E_UNKNOWN_KIND — a fee was asked for a kind outside 0 to 4 (Splash business, wallet, exchange, cross-chain, bank payout).',
+  1304: 'E_INVALID_FEE_RECIPIENT — the proposed fee recipient is a multisig one member can sign for alone (a single key, a 1-of-N, or a member whose weight meets the threshold). Propose the Splashz finance multisig: its members, weights and threshold, with no member able to sign alone.',
+  1305: 'E_UNKNOWN_KIND — a fee was asked for a kind outside 0 to 4 (Splashz business, wallet, exchange, cross-chain, bank payout).',
   1306: 'E_FEE_PROPOSAL_LAPSED — this fee change was not applied within seven days of its 24-hour notice running, so it has lapsed. Propose it again, so owners are alerted again.',
 
   // ── address_registry (splash_core, how a payment is classified, A1 §2.3) ─
-  1400: 'E_KIND_MISMATCH — the kind this payment declares does not fit where it goes: a bank payout must go to a payout partner deposit address and a payment to one must be opened as a bank payout, a Splash business payment to a registered business wallet, a cross-chain payment through CCTP, and anything else is declared a wallet or an exchange. Open it as the kind its recipient is.',
+  1400: 'E_KIND_MISMATCH — the kind this payment declares does not fit where it goes: a bank payout must go to a payout partner deposit address and a payment to one must be opened as a bank payout, a Splashz business payment to a registered business wallet, a cross-chain payment through CCTP, and anything else is declared a wallet or an exchange. Open it as the kind its recipient is.',
   1401: 'E_ALREADY_A_PARTNER_ADDRESS — that address is already registered as a payout partner deposit address.',
   1402: 'E_NOT_A_PARTNER_ADDRESS — that address is not a registered payout partner deposit address, so there is nothing to remove.',
   1403: 'E_INVALID_ADDRESS — the zero address cannot be a payout partner deposit address.',
@@ -1178,7 +1178,7 @@ export async function verifyBusinessOnSui(input: {
   const adminCapId = configIdOrThrow('adminCapId', 'SPLASH_ADMIN_CAP_ID');
   const addressRegistryId = (process.env.SPLASH_ADDRESS_REGISTRY_ID ?? '').trim();
   if (!addressRegistryId) {
-    throw new Error("SPLASH_ADDRESS_REGISTRY_ID is not configured: verify_business enters the business wallet in Splash's address Registry, so it needs that Registry's id.");
+    throw new Error("SPLASH_ADDRESS_REGISTRY_ID is not configured: verify_business enters the business wallet in Splashz's address Registry, so it needs that Registry's id.");
   }
   const registryId = requireSuiObjectId(addressRegistryId, 'SPLASH_ADDRESS_REGISTRY_ID');
   const businessAccountId = requireSuiObjectId(input.businessAccountId, 'businessAccountId');

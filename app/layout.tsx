@@ -27,16 +27,16 @@ const fontMono = Geist_Mono({
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000"),
-  title: "Splash - Stablecoin payments for businesses, built on Sui",
-  description: "Pay suppliers and get paid across borders in seconds, in digital dollars. Your team approves every payment, and Splash never holds your money.",
+  title: "Splashz - Stablecoin payments for businesses, built on Sui",
+  description: "Pay suppliers and get paid across borders in seconds, in digital dollars. Your team approves every payment, and Splashz never holds your money.",
   openGraph: {
-    title: "Splash - Stablecoin payments for businesses, built on Sui",
-    description: "Pay and get paid across borders in digital dollars. Splash never holds your money.",
+    title: "Splashz - Stablecoin payments for businesses, built on Sui",
+    description: "Pay and get paid across borders in digital dollars. Splashz never holds your money.",
   },
   twitter: {
     card: "summary_large_image",
-    title: "Splash - Stablecoin payments for businesses, built on Sui",
-    description: "Pay and get paid across borders in digital dollars. Splash never holds your money.",
+    title: "Splashz - Stablecoin payments for businesses, built on Sui",
+    description: "Pay and get paid across borders in digital dollars. Splashz never holds your money.",
   },
 };
 

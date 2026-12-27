@@ -76,7 +76,7 @@ async function handBuilt(change = {}) {
   return tx.build();
 }
 
-test('the swap Splash builds is read back exactly: pinned pool, coins, amount, minimum, and back to the wallet', async () => {
+test('the swap Splashz builds is read back exactly: pinned pool, coins, amount, minimum, and back to the wallet', async () => {
   const bytes = await built();
   const d = describeWalletTransaction(bytes, expect());
   assert.deepEqual(d.actions.map((a) => a.type), ['convert_withdraw', 'deepbook_swap', 'convert_return', 'convert_return', 'discard_empty_coin']);
@@ -192,13 +192,13 @@ test('screen amounts are to the cent: minimums round down, estimates to the near
   assert.equal(feeCents(9_999_999_999n, 18), '<0.01', 'an 18-decimal coin');
 });
 
-test('fee lines: a conversion shows the DeepBook fee in the coin sold, the price impact, and Splash paying the network', () => {
+test('fee lines: a conversion shows the DeepBook fee in the coin sold, the price impact, and Splashz paying the network', () => {
   const lines = conversionFeeLines({ symbol: 'suiUSDe', feeMinor: '124975', feeRateE9: '125000', valueLossBps: 14, unsoldMinor: '75025' });
   assert.deepEqual(lines.map((l) => [l.key, l.value]), [
     ['deepbook', '0.12 suiUSDe'],
     ['impact', '0.14%'],
     ['unsold', '0.08 suiUSDe'],
-    ['gas', 'Paid by Splash'],
+    ['gas', 'Paid by Splashz'],
     ['splash', 'None'],
   ]);
   assert.match(lines[0].note, /^0\.0125% of what is sold, taken in suiUSDe\.$/);

@@ -268,10 +268,10 @@ test('the message is built from explicit lines: no carriage return, the same ten
   }
   const lines = withLink.split('\n');
   assert.equal(lines.length, 10);
-  assert.equal(lines[0], 'Splash: your signature is needed');
+  assert.equal(lines[0], 'Splashz: your signature is needed');
   assert.equal(lines[1], '');
   assert.match(lines[2], /^Acme Trading asks you to withdraw /);
-  assert.match(lines[3], /^2 of 3 owners must sign\. Splash pays the network fee\.$/);
+  assert.match(lines[3], /^2 of 3 owners must sign\. Splashz pays the network fee\.$/);
   assert.equal(lines[4], '');
   assert.equal(lines[5], `Review it here: ${LINK}`);
   assert.match(lines[6], /^The link only opens the review\. It signs nothing/);
@@ -280,7 +280,7 @@ test('the message is built from explicit lines: no carriage return, the same ten
   assert.equal(lines[9], 'If you did not expect this, do not sign it.');
   const plain = without.split('\n');
   assert.equal(plain.length, 8);
-  assert.match(plain[5], /^Open Splash, check the details and the transaction code a1b2 c3d4 e5f6 0718, and sign with your passkey\. This request expires in 24 hours\.$/);
+  assert.match(plain[5], /^Open Splashz, check the details and the transaction code a1b2 c3d4 e5f6 0718, and sign with your passkey\. This request expires in 24 hours\.$/);
 });
 
 test('the message file writes its line breaks out: no template string in the message builder spans lines', async () => {

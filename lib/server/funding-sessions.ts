@@ -119,8 +119,8 @@ export const DEPOSIT_ADDRESS_REFUSED_CODE = 'no_deposit_address_on_mainnet';
 
 /** What the customer is told when a deposit session is refused. */
 export const DEPOSIT_ADDRESS_REFUSED_REASON =
-  'Splash gives out no USDC deposit address on Sui mainnet. Each address it could give is one Splash holds the key to or chose, ' +
-  'and client money never goes to an account Splash controls. Nothing was created. Choose another way to pay.';
+  'Splashz gives out no USDC deposit address on Sui mainnet. Each address it could give is one Splashz holds the key to or chose, ' +
+  'and client money never goes to an account Splashz controls. Nothing was created. Choose another way to pay.';
 
 /** The short form, beside a payment source that is not offered. */
 export const DEPOSIT_ADDRESS_UNAVAILABLE = 'No deposit address on Sui mainnet';
@@ -235,7 +235,7 @@ export async function createFundingSession(input: {
 }, env: NodeJS.ProcessEnv = process.env) {
   resolveFundingSelection(input.selection, env);
   if (input.selection.type === 'held') {
-    throw new Error('Splash balance funding settles without a funding session');
+    throw new Error('Splashz balance funding settles without a funding session');
   }
   if (!Number.isSafeInteger(input.amountExpectedMicro) || input.amountExpectedMicro <= 0) {
     throw new Error('Funding amount must be a positive integer in micro units');

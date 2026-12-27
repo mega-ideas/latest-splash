@@ -67,5 +67,5 @@ export function billingAllowanceName(planId: string): string {
 /** Settings → Billing: what the allowance lets Splash do, from the plan's price. */
 export function allowanceCopy(priceMinor: bigint): string {
   if (priceMinor <= 0n) throw new RangeError('a plan price is above zero');
-  return `Splash can draw up to ${formatUsdcBound(priceMinor)} USDC per calendar month (UTC) for your plan. Revoke any time.`;
+  return `Splashz can draw up to ${formatUsdcBound(priceMinor)} USDC per calendar month (UTC) for your plan. Revoke any time.`;
 }

@@ -48,7 +48,7 @@ test('the upload step takes a file, pasted rows or a blank row, and says who may
   assert.match(upload, /Start with one blank row/);
   assert.match(upload, /Download a sample sheet/);
   assert.match(upload, /Up to \{BATCH_MAX_PAYMENTS\} payments/);
-  assert.match(upload, /A recipient you saved and Splash has screened/);
+  assert.match(upload, /A recipient you saved and Splashz has screened/);
   assert.match(upload, /one at a time from/);
   assert.doesNotMatch(upload, /name,address,country/, 'the old sheet with a country and a bank reference is gone');
   // The sheet is read by the server (lib/batch/ingest.ts), not in the browser: the page only sends it.
@@ -82,7 +82,7 @@ test('the approve step: owners sign once on their own devices, a team member pre
   assert.match(approve, /Start the signatures/);
   assert.match(approve, /Prepare for the owners/);
   assert.match(approve, /not switched on for your business yet/);
-  assert.match(approve, /Splash holds no key to your wallet/);
+  assert.match(approve, /Splashz holds no key to your wallet/);
   const sign = read('components/transfer/SignPanel.tsx');
   assert.match(sign, /differsFromApprovedBatch/);
   assert.match(sign, /payments in one transaction/);
@@ -171,7 +171,7 @@ test('a device checks a batch against what was approved: each payment, in order,
   assert.match(differsFromApprovedBatch(tx([A, '100', '1'], [B, '200', '2'], [A, '1', '0']), expected), /3 payments/);
   assert.match(differsFromApprovedBatch(tx([B, '100', '1'], [A, '200', '2']), expected), /Payment 1 goes to a different address/);
   assert.match(differsFromApprovedBatch(tx([A, '100', '1'], [B, '201', '2']), expected), /Payment 2 is a different amount/);
-  assert.match(differsFromApprovedBatch(tx([A, '100', '1'], [B, '200', '9']), expected), /Payment 2 allows a different Splash fee/);
+  assert.match(differsFromApprovedBatch(tx([A, '100', '1'], [B, '200', '9']), expected), /Payment 2 allows a different Splashz fee/);
   assert.match(differsFromApprovedBatch(tx(['not an address', '100', '1'], [B, '200', '2']), expected), /different address/);
   assert.match(differsFromApprovedBatch({ actions: [] }, expected), /0 payments/);
 });

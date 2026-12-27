@@ -39,7 +39,7 @@ const SECTIONS: Array<{ id: string; label: string }> = [
   { id: 'approvals', label: 'Approvals' },
   { id: 'alerts', label: 'Upgrade alerts' },
   { id: 'controls', label: 'Controls' },
-  { id: 'about', label: 'How Splash operates' },
+  { id: 'about', label: 'How Splashz operates' },
 ];
 
 /** The sections that need a business wallet: with none, they are one card and not in the list of links. */
@@ -110,9 +110,9 @@ export default function SettingsPage({ alerts, billingOn }: { alerts: Governance
           </div>
         ) : <Loading label="Reading your wallet…" />;
       case 'off':
-        return <p role="status" className="flex items-start gap-2 text-[13px] leading-5 text-[#1F4452]"><Lock className="mt-0.5 h-4 w-4 shrink-0 text-[var(--warn-ink)]" aria-hidden="true" />Business wallets are not open for your workspace yet, so there is no team to give spending rules to, no signers and no funding sources to manage. Your Splash contact will tell you when they are.</p>;
+        return <p role="status" className="flex items-start gap-2 text-[13px] leading-5 text-[#1F4452]"><Lock className="mt-0.5 h-4 w-4 shrink-0 text-[var(--warn-ink)]" aria-hidden="true" />Business wallets are not open for your workspace yet, so there is no team to give spending rules to, no signers and no funding sources to manage. Your Splashz contact will tell you when they are.</p>;
       case 'unavailable':
-        return <Note tone="error">Splash could not reach the chain to read your wallet. Nothing was changed.</Note>;
+        return <Note tone="error">Splashz could not reach the chain to read your wallet. Nothing was changed.</Note>;
       case 'pending':
         return <Note>Your business wallet is being set up. Each owner signs the next step on their own device, under Needs your signature above or on the Wallet page. Rules, signers and funding sources are managed here after that.</Note>;
       default:

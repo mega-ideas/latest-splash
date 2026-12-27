@@ -30,7 +30,7 @@ const navGroups = [
     ],
   },
   {
-    title: 'Splash',
+    title: 'Splashz',
     items: [
       { label: 'Contract config', href: '/admin/contracts', icon: Settings2 },
       { label: 'Go-live', href: '/admin/go-live', icon: ListChecks },

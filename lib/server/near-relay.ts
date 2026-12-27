@@ -68,7 +68,7 @@ export function intentsRelayFromEnv(env: NodeJS.ProcessEnv = process.env, fetche
       // An answer that names the transaction as invalid means it never ran.
       throw new NearTxError(`NEAR refused the transaction: ${detail}`, /InvalidTransaction|InvalidNonce|Expired|NotEnough|InvalidAccessKey/.test(detail) ? 'tx_failed' : 'relay_unavailable');
     }
-    if (!response.ok || !body?.result) throw new NearTxError('The NEAR node gave no answer Splash can read.', 'relay_unavailable');
+    if (!response.ok || !body?.result) throw new NearTxError('The NEAR node gave no answer Splashz can read.', 'relay_unavailable');
     return body.result;
   }
 
@@ -81,7 +81,7 @@ export function intentsRelayFromEnv(env: NodeJS.ProcessEnv = process.env, fetche
       const fc = (access.permission as { FunctionCall?: { receiver_id?: unknown; method_names?: unknown } } | undefined)?.FunctionCall;
       const methods = Array.isArray(fc?.method_names) ? fc.method_names : null;
       if (!fc || fc.receiver_id !== INTENTS_CONTRACT || !methods || (methods.length > 0 && !methods.includes('execute_intents'))) {
-        throw new NearTxError('Splash\'s NEAR gas key is not limited to intents.near / execute_intents, so it was not used. Nothing was sent.', 'tx_failed');
+        throw new NearTxError('Splashz\'s NEAR gas key is not limited to intents.near / execute_intents, so it was not used. Nothing was sent.', 'tx_failed');
       }
       const nonce = BigInt(String(access.nonce ?? ''));
       const blockHash = fromBase58(String(access.block_hash ?? ''));

@@ -129,7 +129,7 @@ test("each kind's fields are checked for that kind", () => {
 test('the ownership message names the address, both businesses, the nonce and the expiry', () => {
   const nonce = 'ab'.repeat(32);
   const m = ownershipProofMessage({ address: '0x77', supplierName: 'Dela Cruz\nTrading', payingBusiness: 'Acme', nonce, expiresAt: new Date(T0.getTime() + HOUR) });
-  assert.match(m, /^Splash wallet ownership proof\n/);
+  assert.match(m, /^Splashz wallet ownership proof\n/);
   for (const part of [`Address: 0x${'0'.repeat(62)}77`, 'Business that holds this wallet: Dela Cruz Trading', 'Business that will pay it: Acme', `Nonce: ${nonce}`, `Expires: ${new Date(T0.getTime() + HOUR).toISOString()}`]) {
     assert.ok(m.includes(part), part);
   }

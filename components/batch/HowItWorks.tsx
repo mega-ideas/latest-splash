@@ -5,14 +5,14 @@ import { BadgeCheck } from 'lucide-react';
 import { Modal } from '../transfer/ui';
 
 const STEPS = [
-  { title: 'Upload your sheet', body: 'A CSV or Excel file with a recipient, an amount in USDC and a reference on each row: up to 20 payments. A recipient is someone you have already saved in Recipients, or a business on Splash by its registered name.' },
-  { title: 'Splash checks every row', body: 'Each recipient is matched to your saved recipients and screened against sanctions lists, and each row gets its own answer, with the fee from Splash’s published schedule. A sheet can never add a new payee: it only names people you have saved.' },
+  { title: 'Upload your sheet', body: 'A CSV or Excel file with a recipient, an amount in USDC and a reference on each row: up to 20 payments. A recipient is someone you have already saved in Recipients, or a business on Splashz by its registered name.' },
+  { title: 'Splashz checks every row', body: 'Each recipient is matched to your saved recipients and screened against sanctions lists, and each row gets its own answer, with the fee from Splashz’s published schedule. A sheet can never add a new payee: it only names people you have saved.' },
   { title: 'Your owners approve once', body: 'The whole batch is one Sui transaction, so your owners sign it once on their own devices, each seeing every payment first. A team member can prepare a batch; an owner then starts the signatures.' },
-  { title: 'The batch is sent', body: 'Once enough owners have signed, Splash sends the transaction. Every payment in it is paid, or none is: a batch is never half paid.' },
+  { title: 'The batch is sent', body: 'Once enough owners have signed, Splashz sends the transaction. Every payment in it is paid, or none is: a batch is never half paid.' },
   { title: 'You get a receipt for each payment', body: 'One receipt per recipient, plus the batch total and a CSV for your accountant.' },
 ];
 
-const RECEIPT = ['A receipt number for each payment', 'What each recipient received', 'Splash’s fee on each payment, as charged', 'Who approved the batch', 'The Sui transaction, with a link to check it', 'One file for your accountant'];
+const RECEIPT = ['A receipt number for each payment', 'What each recipient received', 'Splashz’s fee on each payment, as charged', 'Who approved the batch', 'The Sui transaction, with a link to check it', 'One file for your accountant'];
 
 /** "How it works" for batch payouts: the same pop-up as Transfer, over a blurred backdrop. Nothing in it is a number Splash has not charged. */
 export default function HowItWorks({ open, onClose }: { open: boolean; onClose: () => void }) {

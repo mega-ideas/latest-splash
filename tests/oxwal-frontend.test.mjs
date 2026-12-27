@@ -56,7 +56,7 @@ test('ActionCard model exposes full proposal anatomy and trust treatment', () =>
   assert.deepEqual(model.impactRows.map((row) => row.label), [
     'Amount in',
     'Amount out',
-    'Splash fee',
+    'Splashz fee',
     'FX',
     'Yield delta',
     'Netting saved',

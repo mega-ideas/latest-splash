@@ -229,7 +229,7 @@ test('a payment carried out gives its key back; one still being carried out keep
   const second = clockedStore().store;
   second.create(proposal('refused', { idempotencyKey: 'k' }));
   submit(second, 'refused');
-  second.recordExecution('refused', { state: 'FAILED', detail: 'Splash balance is insufficient.', at: iso(NOW) });
+  second.recordExecution('refused', { state: 'FAILED', detail: 'Splashz balance is insufficient.', at: iso(NOW) });
   assert.equal(second.create(proposal('retry', { idempotencyKey: 'k' })).id, 'retry');
 
   // And settling does.

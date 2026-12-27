@@ -46,7 +46,7 @@ test('the message says, in plain words, what is shared with the exchange, and wh
   assert.doesNotMatch(all, /PDAX/, 'the network is named, never the company behind it (Sky’s decision of 2 Nov)');
   assert.match(text.headline, /share/i);
   assert.match(all, /exchange/i);
-  assert.match(all, /Splash/);
+  assert.match(all, /Splashz/);
   assert.doesNotMatch(all, /—|–|coming soon|demo|testnet|non-custodial|licen[cs]ed/i);
   // Nothing is promised that the exchange does: no guarantee of approval or timing.
   assert.doesNotMatch(all, /guarantee|instant|immediately/i);

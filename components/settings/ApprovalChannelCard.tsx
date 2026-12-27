@@ -135,7 +135,7 @@ export default function ApprovalChannelCard({
           <span className="block text-sm font-bold text-[#1F4452]">Approve with a WhatsApp code and passkey</span>
           <span className="mt-0.5 block text-[13px] font-medium text-[#326273]/90">
             On: payments and settings saves need a code sent to the approver&apos;s confirmed WhatsApp number, then their passkey. The main admin needs both before this can be switched on.
-            Off: approvers click Approve in Splash (a second person above the approval threshold when dual approval is on) — the simple setup for a one-person business.
+            Off: approvers click Approve in Splashz (a second person above the approval threshold when dual approval is on) — the simple setup for a one-person business.
           </span>
         </span>
         <span
@@ -160,14 +160,14 @@ export default function ApprovalChannelCard({
             onSelect={() => onChange({ approvalChannel: 'code' })}
             title="One-time code"
             recommended
-            body="A code is sent to WhatsApp and typed back into Splash. Releasing a payment needs the phone and a signed-in approver account, so a stolen handset on its own releases nothing."
+            body="A code is sent to WhatsApp and typed back into Splashz. Releasing a payment needs the phone and a signed-in approver account, so a stolen handset on its own releases nothing."
           />
           <ChannelOption
             selected={approvalChannel === 'reply'}
             disabled={!whatsappEnabled}
             onSelect={() => onChange({ approvalChannel: 'reply' })}
             title="Reply APPROVE or REJECT"
-            body="Faster, and it proves possession of the handset rather than the identity of a person: whoever is holding the phone can approve for its owner. Sending the payment still needs an approver signed in to Splash."
+            body="Faster, and it proves possession of the handset rather than the identity of a person: whoever is holding the phone can approve for its owner. Sending the payment still needs an approver signed in to Splashz."
             caution
           />
         </div>

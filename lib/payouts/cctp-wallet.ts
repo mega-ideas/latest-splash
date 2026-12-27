@@ -74,7 +74,7 @@ function destinationChain(chain: string | undefined): CctpPeerChain {
   const facts = FUNDING_CHAINS[c];
   if (!facts) throw new PayoutPartnerUnavailable('Circle does not list that chain for CCTP V2 with USDC.', 'currency_not_offered');
   if (facts.addressFormat === 'STELLAR' || facts.addressFormat === 'STARKNET') {
-    throw new PayoutPartnerUnavailable(`Splash does not pay ${facts.label} over CCTP: Circle does not say how its mint recipient is written safely.`, 'currency_not_offered');
+    throw new PayoutPartnerUnavailable(`Splashz does not pay ${facts.label} over CCTP: Circle does not say how its mint recipient is written safely.`, 'currency_not_offered');
   }
   return c;
 }

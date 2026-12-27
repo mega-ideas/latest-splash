@@ -162,7 +162,7 @@ async function exchangeAloneHold(db: DrizzleDb, request: StoredRequest): Promise
 export async function paymentBeforeSign(deps: PaymentGateDeps, request: StoredRequest): Promise<GateRefusal | null> {
   if (request.purpose !== 'wallet_payment' && request.purpose !== 'spend_approval' && request.purpose !== 'staff_rule_payment') return null;
   const payment = paymentOfRequest(request);
-  if (!payment) return { code: 'not_a_payment', error: 'The request does not describe a payment Splash can check, so it is not signed.' };
+  if (!payment) return { code: 'not_a_payment', error: 'The request does not describe a payment Splashz can check, so it is not signed.' };
   // The owner's switch is the first question for a staff member's exchange payment: it is the reason the person is told, whatever else is also missing.
   if (request.purpose === 'staff_rule_payment' && payment.kind === EXCHANGE_KIND) {
     const off = await exchangeAloneHold(deps.db, request);
@@ -200,13 +200,13 @@ export async function batchBeforeSign(deps: PaymentGateDeps, request: StoredRequ
   if (request.purpose !== 'wallet_batch') return null;
   const summary = (request.summary ?? null) as { description?: WalletTxDescription } | null;
   const opens = (summary?.description?.actions ?? []).filter((a) => a.type === 'open_intent') as Array<Extract<WalletTxDescription['actions'][number], { type: 'open_intent' }>>;
-  if (opens.length === 0) return { code: 'not_a_batch', error: 'The request does not describe a batch Splash can check, so it is not signed.' };
+  if (opens.length === 0) return { code: 'not_a_batch', error: 'The request does not describe a batch Splashz can check, so it is not signed.' };
   const splash = deps.splashAddresses ? (await deps.splashAddresses()).map((a) => normalizeSuiAddress(a)) : [];
   const wallet = request.senderAddress ? normalizeSuiAddress(request.senderAddress) : null;
   for (const [i, open] of opens.entries()) {
     const recipient = normalizeSuiAddress(open.recipient);
     if (wallet && recipient === wallet) return { code: 'own_wallet', error: `Payment ${i + 1} of ${opens.length} pays this business's own wallet, so the batch is not signed.` };
-    if (splash.includes(recipient)) return { code: 'splash_controlled_address', error: `Payment ${i + 1} of ${opens.length} pays an address that belongs to Splash, so the batch is not signed.` };
+    if (splash.includes(recipient)) return { code: 'splash_controlled_address', error: `Payment ${i + 1} of ${opens.length} pays an address that belongs to Splashz, so the batch is not signed.` };
     if (open.kind === EXCHANGE_KIND || open.kind === 3 || open.kind === 4) {
       return { code: 'not_payable_in_a_batch', error: `Payment ${i + 1} of this batch is not one a batch may pay, so the batch is not signed.` };
     }
