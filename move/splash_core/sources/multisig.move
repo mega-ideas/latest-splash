@@ -1,7 +1,8 @@
 /// Multisig — recompute a Sui multisig address from its members, in Move.
 ///
 /// A business's Splash Wallet (D1) is a Sui native multisig address whose
-/// members are the owners' passkeys, with zkLogin as the fallback. Splash has
+/// members are the owners' passkeys, with zkLogin as the fallback, and any
+/// backup keys the owners added. Splash has
 /// no key to it. When the wallet registers itself against a `BusinessAccount`,
 /// the account must be able to say WHICH multisig it is — its members, their
 /// weights and its threshold — not just "some address that signed". So the
@@ -53,6 +54,13 @@
 /// wallet, a governance quorum or the fee recipient can never count one
 /// person twice (the A1 review).
 ///
+/// A post-quantum member (ML-DSA-65, flag 0x07) is accepted like any other,
+/// so a business can add one when its device can make one, with no change to
+/// this package. This module only derives the address. The validators check
+/// the signature, and a chain whose protocol does not take the scheme yet
+/// refuses the transaction itself. One transaction argument holds at most
+/// 16 KiB, so eight such keys fit in one wallet.
+///
 /// zkLogin members are accepted in the padded form only (a 32-byte address
 /// seed). That is the form the SDK puts into a multisig, and the derivation
 /// `lib/auth/zklogin.ts` uses (`legacyAddress: false`). A legacy, unpadded
@@ -95,11 +103,15 @@ const FLAG_SECP256R1: u8 = 0x02;
 const FLAG_MULTISIG: u8 = 0x03;
 const FLAG_ZKLOGIN: u8 = 0x05;
 const FLAG_PASSKEY: u8 = 0x06;
+const FLAG_MLDSA65: u8 = 0x07;
 
 /// Flag byte plus a 32-byte Ed25519 key.
 const ED25519_KEY_BYTES: u64 = 33;
 /// Flag byte plus a 33-byte compressed Secp256k1, Secp256r1 or passkey key.
 const COMPRESSED_KEY_BYTES: u64 = 34;
+/// Flag byte plus a 1,952-byte ML-DSA-65 key (FIPS 204), the post-quantum
+/// scheme Sui accepts in a multisig from protocol version 145.
+const MLDSA65_KEY_BYTES: u64 = 1953;
 /// A zkLogin identifier: flag, issuer length, issuer, 32-byte address seed.
 const ZKLOGIN_SEED_BYTES: u64 = 32;
 
@@ -216,6 +228,8 @@ fun assert_key(key: &vector<u8>) {
         assert!(len == ED25519_KEY_BYTES, E_BAD_KEY_LENGTH);
     } else if (flag == FLAG_SECP256K1 || flag == FLAG_SECP256R1 || flag == FLAG_PASSKEY) {
         assert!(len == COMPRESSED_KEY_BYTES, E_BAD_KEY_LENGTH);
+    } else if (flag == FLAG_MLDSA65) {
+        assert!(len == MLDSA65_KEY_BYTES, E_BAD_KEY_LENGTH);
     } else if (flag == FLAG_ZKLOGIN) {
         // flag (1) || iss_len (1) || iss (iss_len) || address seed (32)
         assert!(len > 2, E_BAD_KEY_LENGTH);
