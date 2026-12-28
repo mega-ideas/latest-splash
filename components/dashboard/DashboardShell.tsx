@@ -378,7 +378,7 @@ export default function DashboardShell({ children, session, kyb, locks, setup, s
           {!collapsed && (
             <span className="grid text-left">
               <strong className="text-xl font-semibold tracking-tight text-white">
-                Splash<span className="text-[#bfe6ee]">.</span>
+                Splashz<span className="text-[#bfe6ee]">.</span>
               </strong>
               {/* 12px is the floor; in capitals with wide tracking it took three lines. */}
               <small className="text-[12px] font-medium text-white/80">Global settlement engine</small>
@@ -430,7 +430,7 @@ export default function DashboardShell({ children, session, kyb, locks, setup, s
             unoptimized
           />
           <span className="text-lg font-semibold text-white">
-            Splash<span className="text-[#bfe6ee]">.</span>
+            Splashz<span className="text-[#bfe6ee]">.</span>
             <span className="sr-only">, Home</span>
           </span>
         </Link>
@@ -469,7 +469,7 @@ export default function DashboardShell({ children, session, kyb, locks, setup, s
           >
             <div className="flex h-[60px] shrink-0 items-center justify-between px-4">
               <span className="text-lg font-semibold text-white">
-                Splash<span className="text-[#bfe6ee]">.</span>
+                Splashz<span className="text-[#bfe6ee]">.</span>
               </span>
               <button
                 ref={closeRef}

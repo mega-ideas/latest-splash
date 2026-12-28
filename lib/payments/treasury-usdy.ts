@@ -121,7 +121,7 @@ export function treasuryQuote(input: {
   if ((input.country ?? '').toUpperCase() === 'US') reasons.push('USDY is not offered to US persons, so it is not available to this business.');
   if (input.usdcInMinor <= 0n) reasons.push('Enter an amount above zero.');
   if (input.nav.status === 'UNAVAILABLE' || input.nav.priceMicros === null) {
-    reasons.push('The USDY price is unavailable, so no swap can be priced. Splash will not guess it.');
+    reasons.push('The USDY price is unavailable, so no swap can be priced. Splashz will not guess it.');
   } else if (!input.nav.asOf) {
     // A price with no observation time may be a placeholder (a flat $1.00
     // misprices USDY, which accrues above $1) and cannot be aged at all.
@@ -162,7 +162,7 @@ export function treasuryQuote(input: {
         reasons.push(
           `On Sui right now, ${formatUsdc(input.usdcInMinor)} USDC buys ${formatUsdc(input.market.usdyOutMinor)} USDY on the best route, ` +
           `worth ${formatUsdc(valueMinor)} USDC at the redemption rate, ${formatBps(shortfallBps)} less than you would pay. ` +
-          'There is not enough USDY liquidity on Sui for this size, so Splash would not route it.',
+          'There is not enough USDY liquidity on Sui for this size, so Splashz would not route it.',
         );
       }
     }
@@ -238,7 +238,7 @@ export function treasuryRedeemQuote(input: {
   const reasons: string[] = [];
   if (input.usdyInMinor <= 0n) reasons.push('Enter an amount above zero.');
   if (input.nav.status === 'UNAVAILABLE' || input.nav.priceMicros === null) {
-    reasons.push('The USDY price is unavailable, so no redemption can be priced. Splash will not guess it.');
+    reasons.push('The USDY price is unavailable, so no redemption can be priced. Splashz will not guess it.');
   } else if (!input.nav.asOf) {
     reasons.push('The USDY price has no observation time, so it cannot be told apart from a placeholder.');
   }
@@ -267,7 +267,7 @@ export function treasuryRedeemQuote(input: {
         reasons.push(
           `On Sui right now, ${formatUsdc(input.usdyInMinor)} USDY sells for ${formatUsdc(input.market.usdcOutMinor)} USDC on the best route, ` +
           `${formatBps(shortfallBps)} below its redemption value of ${formatUsdc(atRedemption)} USDC. ` +
-          'There is not enough liquidity on Sui for this size, so Splash would not route it.',
+          'There is not enough liquidity on Sui for this size, so Splashz would not route it.',
         );
       }
     }

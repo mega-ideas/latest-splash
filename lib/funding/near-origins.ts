@@ -14,13 +14,19 @@
  * confirms them against the live list before the lane is offered
  * (lib/funding/route-tokens.ts checkLaneTokenList). Native BNB ('bnb.omdep.near')
  * and ETH on Ethereum ('eth', chain id 1) are from the same list on 2026-12-22.
+ * USDC, ETH and WETH on Base ('base', chain id 8453) are from the list of 2026-12-26.
  *
  * BNB Chain is a lane of its own: offered only when FUNDING_NEAR_INTENTS_ENABLED
  * and FUNDING_NEAR_BSC_ENABLED are both on and that check has passed
  * (LANE_FLAG, CHECKED_LANES below). USDT, USDC and the chain's own BNB are
  * taken there, all with 18 decimals. Ethereum is a lane of its own in the same
  * way (FUNDING_NEAR_ETHEREUM_ENABLED), for ETH only: USDC on Ethereum comes in
- * by Circle.
+ * by Circle. Base is a lane of its own in the same way
+ * (FUNDING_NEAR_BASE_ENABLED), for USDC, ETH and WETH: USDC on Base may also
+ * come in by Circle, as USDC on Arbitrum does. IDRX is not on the route's list
+ * on any chain: a business changes it to USDC in its own wallet first
+ * (idrx-swap.ts), and that USDC comes in here. MYRC is the same, on Arbitrum
+ * (myrc-swap.ts).
  *
  * Dollar stablecoins, and (Sky, 20 Dec 2026) coins whose price moves: ETH,
  * WETH, ARB, GMX, SWEAT, BNB, and native TRX on Tron and SOL on Solana
@@ -36,18 +42,18 @@
  * (sui-stablecoins.ts), not through this route.
  */
 
-export type OriginChain = 'TRON' | 'SOLANA' | 'ARBITRUM' | 'ROBINHOOD' | 'BSC' | 'ETHEREUM';
-export type EvmOriginChain = 'ARBITRUM' | 'ROBINHOOD' | 'BSC' | 'ETHEREUM';
-export const EVM_ORIGIN_CHAINS: readonly EvmOriginChain[] = ['ARBITRUM', 'ROBINHOOD', 'BSC', 'ETHEREUM'];
+export type OriginChain = 'TRON' | 'SOLANA' | 'ARBITRUM' | 'ROBINHOOD' | 'BSC' | 'ETHEREUM' | 'BASE';
+export type EvmOriginChain = 'ARBITRUM' | 'ROBINHOOD' | 'BSC' | 'ETHEREUM' | 'BASE';
+export const EVM_ORIGIN_CHAINS: readonly EvmOriginChain[] = ['ARBITRUM', 'ROBINHOOD', 'BSC', 'ETHEREUM', 'BASE'];
 
 export function isEvmOriginChain(chain: unknown): chain is EvmOriginChain {
   return typeof chain === 'string' && (EVM_ORIGIN_CHAINS as readonly string[]).includes(chain);
 }
 
 /** The route's own name for each chain (its token list's `blockchain`, and its deposit address list). */
-export const ROUTE_CHAIN: Readonly<Record<OriginChain, string>> = { TRON: 'tron', SOLANA: 'sol', ARBITRUM: 'arb', ROBINHOOD: 'hood', BSC: 'bsc', ETHEREUM: 'eth' };
+export const ROUTE_CHAIN: Readonly<Record<OriginChain, string>> = { TRON: 'tron', SOLANA: 'sol', ARBITRUM: 'arb', ROBINHOOD: 'hood', BSC: 'bsc', ETHEREUM: 'eth', BASE: 'base' };
 
-export const CHAIN_LABEL: Readonly<Record<OriginChain, string>> = { TRON: 'Tron', SOLANA: 'Solana', ARBITRUM: 'Arbitrum', ROBINHOOD: 'Robinhood Chain', BSC: 'BNB Chain', ETHEREUM: 'Ethereum' };
+export const CHAIN_LABEL: Readonly<Record<OriginChain, string>> = { TRON: 'Tron', SOLANA: 'Solana', ARBITRUM: 'Arbitrum', ROBINHOOD: 'Robinhood Chain', BSC: 'BNB Chain', ETHEREUM: 'Ethereum', BASE: 'Base' };
 
 /**
  * The route's asset ids. `contract` is the token contract on an EVM chain,
@@ -77,6 +83,10 @@ export const ONE_CLICK_ASSETS = {
   // The chains' own coins, from the same list on 2026-12-22. No contract: the reader takes the transaction's own value.
   BSC_BNB: { assetId: 'nep141:bnb.omdep.near', chain: 'BSC', symbol: 'BNB', decimals: 18 },
   ETH_ETH: { assetId: 'nep141:eth.omft.near', chain: 'ETHEREUM', symbol: 'ETH', decimals: 18 },
+  // Base, from the same list on 2026-12-26. USDC is Circle's own there. Native ETH has no contract: the reader takes the transaction's own value.
+  BASE_USDC: { assetId: 'nep141:base-0x833589fcd6edb6e08f4c7c32d4f71b54bda02913.omft.near', chain: 'BASE', symbol: 'USDC', decimals: 6, contract: '0x833589fcd6edb6e08f4c7c32d4f71b54bda02913' },
+  BASE_ETH: { assetId: 'nep141:base.omft.near', chain: 'BASE', symbol: 'ETH', decimals: 18 },
+  BASE_WETH: { assetId: 'nep141:base-0x4200000000000000000000000000000000000006.omft.near', chain: 'BASE', symbol: 'WETH', decimals: 18, contract: '0x4200000000000000000000000000000000000006' },
   SUI_USDC: { assetId: 'nep141:sui-c1b81ecaf27933252d31a963bc5e9458f13c18ce.omft.near', chain: 'SUI', symbol: 'USDC', decimals: 6 },
 } as const;
 
@@ -86,7 +96,8 @@ export type OneClickOrigin =
   | 'ARB_ETH' | 'ARB_WETH' | 'ARB_ARB' | 'ARB_GMX' | 'ARB_SWEAT'
   | 'HOOD_ETH' | 'HOOD_WETH'
   | 'BSC_USDT' | 'BSC_USDC' | 'BSC_BNB'
-  | 'ETH_ETH';
+  | 'ETH_ETH'
+  | 'BASE_USDC' | 'BASE_ETH' | 'BASE_WETH';
 
 /**
  * A dollar stablecoin, a coin whose price moves, or a small coin or memecoin
@@ -127,6 +138,9 @@ export const ONE_CLICK_ORIGINS: ReadonlyArray<OneClickOriginDef> = [
   { id: 'BSC_USDC', chain: 'BSC', token: 'USDC', label: 'USDC on BNB Chain', chainLabel: 'BNB Chain', decimals: 18, kind: 'stable' },
   { id: 'BSC_BNB', chain: 'BSC', token: 'BNB', label: 'BNB on BNB Chain', chainLabel: 'BNB Chain', decimals: 18, kind: 'volatile' },
   { id: 'ETH_ETH', chain: 'ETHEREUM', token: 'ETH', label: 'ETH on Ethereum', chainLabel: 'Ethereum', decimals: 18, kind: 'volatile', note: 'ETH. Its price moves, so the USDC you get is an estimate until it lands. Ethereum takes about 15 minutes to make a payment final, and the money is held until then.' },
+  { id: 'BASE_USDC', chain: 'BASE', token: 'USDC', label: 'USDC on Base', chainLabel: 'Base', decimals: 6, kind: 'stable', note: 'USDC. Base takes about 20 minutes to make a payment final, and the money is held until then.' },
+  { id: 'BASE_ETH', chain: 'BASE', token: 'ETH', label: 'ETH on Base', chainLabel: 'Base', decimals: 18, kind: 'volatile', note: 'ETH. Its price moves, so the USDC you get is an estimate until it lands. Base takes about 20 minutes to make a payment final, and the money is held until then.' },
+  { id: 'BASE_WETH', chain: 'BASE', token: 'WETH', label: 'WETH on Base', chainLabel: 'Base', decimals: 18, kind: 'volatile', note: 'WETH. Its price moves, so the USDC you get is an estimate until it lands. Base takes about 20 minutes to make a payment final, and the money is held until then.' },
 ];
 
 /**
@@ -165,7 +179,7 @@ export function originContract(id: OneClickOrigin): string | null {
 }
 
 /** Where the node for an EVM chain is set, and its public default when there is a well-known one. */
-export const EVM_RPC_SETTING: Readonly<Record<EvmOriginChain, string>> = { ARBITRUM: 'ARBITRUM_RPC_URL', ROBINHOOD: 'ROBINHOOD_CHAIN_RPC_URL', BSC: 'BSC_RPC_URL', ETHEREUM: 'ETHEREUM_RPC_URL' };
+export const EVM_RPC_SETTING: Readonly<Record<EvmOriginChain, string>> = { ARBITRUM: 'ARBITRUM_RPC_URL', ROBINHOOD: 'ROBINHOOD_CHAIN_RPC_URL', BSC: 'BSC_RPC_URL', ETHEREUM: 'ETHEREUM_RPC_URL', BASE: 'BASE_RPC_URL' };
 /**
  * Each chain's own public node. Robinhood Chain's is the one its docs list
  * (docs.robinhood.com/chain/connecting, chain id 4663). Both are rate-limited
@@ -174,12 +188,14 @@ export const EVM_RPC_SETTING: Readonly<Record<EvmOriginChain, string>> = { ARBIT
  * (id 42161) and does not hold Robinhood Chain's transactions. BNB Chain's is
  * the BNB Chain dataseed node its docs list (chain id 56), also rate-limited.
  * Ethereum has no node of its own to list: PublicNode's is used, also rate-limited.
+ * Base's is the public node its docs list (docs.base.org, chain id 8453), also rate-limited.
  */
 export const EVM_RPC_DEFAULT: Readonly<Partial<Record<EvmOriginChain, string>>> = {
   ARBITRUM: 'https://arb1.arbitrum.io/rpc',
   ROBINHOOD: 'https://rpc.mainnet.chain.robinhood.com',
   BSC: 'https://bsc-dataseed.bnbchain.org',
   ETHEREUM: 'https://ethereum-rpc.publicnode.com',
+  BASE: 'https://mainnet.base.org',
 };
 
 /**
@@ -187,20 +203,23 @@ export const EVM_RPC_DEFAULT: Readonly<Partial<Record<EvmOriginChain, string>>> 
  * are read. A node set to another chain is refused and the deposit stays
  * held, so a wrong setting cannot read a payer from the wrong chain.
  * Arbitrum One is 42161, Robinhood Chain 4663 (docs.robinhood.com/chain/connecting),
- * BNB Chain 56, Ethereum 1.
+ * BNB Chain 56, Ethereum 1, Base 8453.
  */
-export const EVM_CHAIN_ID: Readonly<Record<EvmOriginChain, number>> = { ARBITRUM: 42161, ROBINHOOD: 4663, BSC: 56, ETHEREUM: 1 };
+export const EVM_CHAIN_ID: Readonly<Record<EvmOriginChain, number>> = { ARBITRUM: 42161, ROBINHOOD: 4663, BSC: 56, ETHEREUM: 1, BASE: 8453 };
 
 /**
  * How many blocks deep a payment must be before it is read as final, on top
  * of the node's own `finalized` block (which is still required). BNB Chain:
- * 15 blocks by default (BSC_CONFIRMATIONS). Arbitrum and Robinhood Chain: 20
- * by default (ARBITRUM_CONFIRMATIONS, ROBINHOOD_CHAIN_CONFIRMATIONS).
- * Ethereum: 32 (ETHEREUM_CONFIRMATIONS); its finalized block is about 64 or
- * more behind the newest, so that block is what a payment there waits for.
+ * 15 blocks by default (BSC_CONFIRMATIONS). Arbitrum, Robinhood Chain and
+ * Base: 20 by default (ARBITRUM_CONFIRMATIONS, ROBINHOOD_CHAIN_CONFIRMATIONS,
+ * BASE_CONFIRMATIONS). Ethereum: 32 (ETHEREUM_CONFIRMATIONS); its finalized
+ * block is about 64 or more behind the newest, so that block is what a payment
+ * there waits for. The same holds on Base, whose finalized block follows
+ * Ethereum's: read on 2026-12-26 it was 16 to 22 minutes behind the newest,
+ * and 20 of its blocks are about 4 seconds.
  */
-export const EVM_CONFIRMATIONS_SETTING: Readonly<Record<EvmOriginChain, string>> = { ARBITRUM: 'ARBITRUM_CONFIRMATIONS', ROBINHOOD: 'ROBINHOOD_CHAIN_CONFIRMATIONS', BSC: 'BSC_CONFIRMATIONS', ETHEREUM: 'ETHEREUM_CONFIRMATIONS' };
-export const EVM_CONFIRMATIONS_DEFAULT: Readonly<Record<EvmOriginChain, number>> = { ARBITRUM: 20, ROBINHOOD: 20, BSC: 15, ETHEREUM: 32 };
+export const EVM_CONFIRMATIONS_SETTING: Readonly<Record<EvmOriginChain, string>> = { ARBITRUM: 'ARBITRUM_CONFIRMATIONS', ROBINHOOD: 'ROBINHOOD_CHAIN_CONFIRMATIONS', BSC: 'BSC_CONFIRMATIONS', ETHEREUM: 'ETHEREUM_CONFIRMATIONS', BASE: 'BASE_CONFIRMATIONS' };
+export const EVM_CONFIRMATIONS_DEFAULT: Readonly<Record<EvmOriginChain, number>> = { ARBITRUM: 20, ROBINHOOD: 20, BSC: 15, ETHEREUM: 32, BASE: 20 };
 
 /** The block count a payment on `chain` must reach, beside `finalized`. A setting that is not a whole number from 1 to 1000 keeps the default. */
 export function evmConfirmations(chain: EvmOriginChain, env: Record<string, string | undefined>): number {
@@ -216,14 +235,14 @@ export function evmConfirmations(chain: EvmOriginChain, env: Record<string, stri
  * A chain that is a lane of its own: offered only when its own switch is on,
  * as well as FUNDING_NEAR_INTENTS_ENABLED. Off unless the value is true.
  */
-export const LANE_FLAG: Readonly<Partial<Record<OriginChain, string>>> = { BSC: 'FUNDING_NEAR_BSC_ENABLED', ETHEREUM: 'FUNDING_NEAR_ETHEREUM_ENABLED' };
+export const LANE_FLAG: Readonly<Partial<Record<OriginChain, string>>> = { BSC: 'FUNDING_NEAR_BSC_ENABLED', ETHEREUM: 'FUNDING_NEAR_ETHEREUM_ENABLED', BASE: 'FUNDING_NEAR_BASE_ENABLED' };
 
 /**
  * A chain whose route asset ids the server confirms against the route's live
  * token list before it is offered (lib/server/funding-near.ts confirmedLanes).
  * Until that check has passed on this server, the chain is not offered.
  */
-export const CHECKED_LANES: readonly OriginChain[] = ['BSC', 'ETHEREUM'];
+export const CHECKED_LANES: readonly OriginChain[] = ['BSC', 'ETHEREUM', 'BASE'];
 
 const isOn = (raw: string | undefined) => (raw ?? '').trim().toLowerCase() === 'true';
 

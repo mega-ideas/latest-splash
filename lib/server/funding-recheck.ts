@@ -8,7 +8,7 @@
  *      so until now only an open page asked it. Once it says it delivered,
  *      both chains are read and the deposit is recorded, as the page does;
  *   2. a held deposit whose hold can end without a person: the payer is not
- *      final on its chain yet (Ethereum takes about 15 minutes), screening
+ *      final on its chain yet (Ethereum takes about 15 minutes, Base about 20), screening
  *      gave no answer, or the wallet it came from was proven later.
  *
  * It decides nothing itself. The same code as the page and the button decides,

@@ -88,7 +88,7 @@ export async function resolveTreasuryWallet(orgId: string): Promise<WalletRead> 
     .limit(1);
   const accountId = (org?.accountId ?? '').trim();
   if (!ACCOUNT_ID.test(accountId)) {
-    return { ok: false, status: 409, code: 'no_wallet', error: 'Your business has no Splash Wallet yet. Set it up in Wallet first.' };
+    return { ok: false, status: 409, code: 'no_wallet', error: 'Your business has no Splashz Wallet yet. Set it up in Wallet first.' };
   }
   try {
     const { suiClient } = await import('@/lib/sui');
@@ -98,7 +98,7 @@ export async function resolveTreasuryWallet(orgId: string): Promise<WalletRead> 
     const cfg = getContractConfig();
     const wallet = businessAccountWallet(object.type, object.json, [cfg.corePackageId, cfg.packageId].map((id) => (id ?? '').trim()).filter(Boolean));
     if (!wallet) {
-      return { ok: false, status: 409, code: 'no_wallet', error: 'Your business has no Splash Wallet yet. Set it up in Wallet first.' };
+      return { ok: false, status: 409, code: 'no_wallet', error: 'Your business has no Splashz Wallet yet. Set it up in Wallet first.' };
     }
     return { ok: true, address: wallet };
   } catch (error) {

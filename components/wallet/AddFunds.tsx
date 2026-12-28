@@ -158,6 +158,8 @@ export default function AddFunds({ funding, canAdd, onChanged }: { funding: Fund
     onChanged();
   }
 
+  // IDRX is changed in the business's own wallet on Base, and MYRC on Arbitrum: one it has proven is its own (one EVM proof covers every EVM chain).
+  const provenWallets = funding.sources.flatMap((s) => (s.kind === 'wallet' && s.chain === 'EVM' && s.status === 'verified' && s.address ? [{ id: s.id, label: s.label, address: s.address }] : []));
   const noSource = channel === 'provider' && sourcesOfKind.length === 0;
   return (
     <Card id="top-up" title="Add funds">
@@ -178,7 +180,7 @@ export default function AddFunds({ funding, canAdd, onChanged }: { funding: Fund
               ) : null}
               {nearWay === 'keep' && funding.channels.receiving?.enabled
                 ? <ReceivingAccount origins={funding.channels.near?.origins ?? []} onChanged={onChanged} />
-                : <NearTopUp origins={funding.channels.near?.origins ?? []} onChanged={onChanged} />}
+                : <NearTopUp origins={funding.channels.near?.origins ?? []} idrx={funding.channels.idrx?.enabled === true} myrc={funding.channels.myrc?.enabled === true} wallets={provenWallets} onChanged={onChanged} />}
             </div>
           ) : (
             <div className="space-y-3">
@@ -232,7 +234,7 @@ export default function AddFunds({ funding, canAdd, onChanged }: { funding: Fund
                           {quote.lines.map((l, i) => <li key={`${l.label}-${i}`} className="flex justify-between gap-3"><span>{l.label}</span><span className="font-mono">{formatUsdc(BigInt(l.amountMinor))} USDC</span></li>)}
                         </ul>
                       ) : null}
-                      <p className="mt-2 text-[13px] text-[#326273]">Any fee here is the {channel === 'cctp' ? 'network’s' : 'funding partner’s'} own. Splash adds none to a top-up.{quote.sandbox ? ' This quote is from a sandbox.' : ''}</p>
+                      <p className="mt-2 text-[13px] text-[#326273]">Any fee here is the {channel === 'cctp' ? 'network’s' : 'funding partner’s'} own. Splashz adds none to a top-up.{quote.sandbox ? ' This quote is from a sandbox.' : ''}</p>
                     </div>
                   ) : null}
                   {quote ? <DeclarationFields id="af-decl" business={null} value={declaration} onChange={setDeclaration} /> : null}
@@ -267,17 +269,17 @@ export default function AddFunds({ funding, canAdd, onChanged }: { funding: Fund
           )}
         </div>
       )}
-      <SuccessToast open={landed !== null} title="Top-up successful" line="In your Splash Wallet, ready to pay with." amount={landed ?? ''} onClose={closeLanded} />
+      <SuccessToast open={landed !== null} title="Top-up successful" line="In your Splashz Wallet, ready to pay with." amount={landed ?? ''} onClose={closeLanded} />
       <FailToast open={failed} line="This top-up did not complete. Nothing was taken from your wallet here." onRetry={reset} onSee={seeFailure} />
       <FailDetail
         open={why}
-        lead={intent?.status === 'expired' ? 'This top-up ran out of time before any money arrived for it. Nothing was taken.' : 'This top-up was stopped before it completed. Nothing arrived in your Splash Wallet for it.'}
+        lead={intent?.status === 'expired' ? 'This top-up ran out of time before any money arrived for it. Nothing was taken.' : 'This top-up was stopped before it completed. Nothing arrived in your Splashz Wallet for it.'}
         rows={[
           { label: 'Top-up', value: intent?.amountMinor ? `${formatUsdc(BigInt(intent.amountMinor))} USDC` : 'Not set', mono: true },
           { label: 'Sent from', value: intent?.channel === 'cctp' ? (funding.channels.cctp.chains.find((c) => c.chain === intent.sourceChain)?.label ?? 'Another chain') : 'Bank or card' },
           { label: 'Ended as', value: intent?.status === 'expired' ? 'Ran out of time' : 'Did not complete' },
           { label: 'Arrived so far', value: `${formatUsdc(BigInt(intent?.progress?.clearedMinor ?? '0'))} USDC`, mono: true },
-          { label: 'Charged by Splash', value: 'Nothing' },
+          { label: 'Charged by Splashz', value: 'Nothing' },
         ]}
         onClose={closeWhy}
         onRetry={reset}
@@ -295,7 +297,7 @@ type Way = { value: Channel; title: string; line: string; logos: string[]; off: 
  * from what the server offers, never written in twice.
  */
 function WaysIn({ funding, cctpLabels, value, onChange }: { funding: FundingOptions; cctpLabels: string[]; value: Channel; onChange: (c: Channel) => void }) {
-  const nearLabels = Array.from(new Set((funding.channels.near?.origins ?? []).map((o) => o.label)));
+  const nearLabels = Array.from(new Set([...(funding.channels.near?.origins ?? []).map((o) => o.label), ...(funding.channels.idrx?.enabled ? ['IDRX on Base'] : []), ...(funding.channels.myrc?.enabled ? ['MYRC on Arbitrum'] : [])]));
   const providerOpen = funding.channels.provider.some((p) => p.available);
   const ways: Way[] = [
     { value: 'wallet', title: 'Sui wallet', line: 'USDC on Sui, from any Sui wallet or exchange.', logos: ['/jade/logo-sui.png'], off: false },
@@ -361,7 +363,7 @@ function IntentProgress({ intent, onAnother }: { intent: Intent; onAnother: () =
           </span>
         )}
         <p className="text-sm font-bold text-[#0c3e48]">
-          {done ? 'It is in your Splash Wallet' : dead ? 'This top-up did not complete' : intent.status === 'arriving' ? 'Funds are arriving and being checked' : 'Waiting for your funds'}
+          {done ? 'It is in your Splashz Wallet' : dead ? 'This top-up did not complete' : intent.status === 'arriving' ? 'Funds are arriving and being checked' : 'Waiting for your funds'}
         </p>
       </div>
       {!done && !dead ? (

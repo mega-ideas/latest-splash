@@ -197,7 +197,7 @@ test('the pay page and its API show the same USDC terms', async () => {
   assert.match(api, /publicUsdcForSlug\(slug\)/);
   const ui = await readFile(new URL('../components/pay/PayWithUsdc.tsx', import.meta.url), 'utf8');
   assert.match(ui, /Send exactly/);
-  assert.match(ui, /Splash never holds it/);
+  assert.match(ui, /Splashz never holds it/);
 });
 
 // ─── The issuer's side: every open invoice, one read ───────────────────────
@@ -333,7 +333,7 @@ test('your own sends from another workspace are not flagged as missing a record'
     new Map(), new Map(), { splashWallet: true, elsewhereDigests: own.elsewhereDigests },
   );
   assert.equal(m.origin, 'SPLASH');
-  assert.equal(m.label, 'Sent with Splash from another workspace');
+  assert.equal(m.label, 'Sent with Splashz from another workspace');
   await client.close();
 });
 

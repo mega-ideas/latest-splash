@@ -66,7 +66,7 @@ export default function ExchangeNames({ userId, owner }: { userId: string; owner
     <section aria-labelledby="exchange-names" className="space-y-2 rounded-xl bg-[#f4f8fa] p-3">
       <h3 id="exchange-names" className="text-[13px] font-extrabold text-[#0c3e48]">Names sent to exchanges</h3>
       <p className="text-[13px] leading-5 text-[#326273]">
-        When a staff member pays an exchange account alone, the exchange is told who sent the payment: their name and job title. If you or your business turn this off, the exchange is told your business sent it, and no person’s name or title. Splash’s own record of who started and approved a payment is not changed.
+        When a staff member pays an exchange account alone, the exchange is told who sent the payment: their name and job title. If you or your business turn this off, the exchange is told your business sent it, and no person’s name or title. Splashz’s own record of who started and approved a payment is not changed.
       </p>
       {state ? (
         <div className="space-y-1">

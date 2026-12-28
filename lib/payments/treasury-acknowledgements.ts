@@ -14,7 +14,7 @@ export const TREASURY_ACKS = [
   { id: 'variable_rate', text: 'The rate is variable and not promised. USDY’s price moves with US Treasury yields.' },
   { id: 'market_depth', text: 'A swap runs through the Sui market, which can be thin at size. Every quote shows the market before anything moves.' },
   { id: 'not_shariah', text: 'Not Shariah-compliant: its return is interest from Treasury bills.' },
-  { id: 'own_wallet', text: 'Splash never holds the money. USDY sits in your own Splash Wallet, and your owners sign every swap.' },
+  { id: 'own_wallet', text: 'Splashz never holds the money. USDY sits in your own Splashz Wallet, and your owners sign every swap.' },
 ] as const;
 
 export type TreasuryAckId = (typeof TREASURY_ACKS)[number]['id'];

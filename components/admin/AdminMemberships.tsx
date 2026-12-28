@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 
 // From the pure roles module, never from `lib/server/memberships` — that one
 // reaches `lib/db/client` and would pull `pg` into the browser bundle.
+import AdminPageHead from '@/components/admin/AdminPageHead';
 import { MEMBERSHIP_ROLES, ROLE_MEANING, canApprove, type AccountRow, type MembershipRole } from '@/lib/membership-roles';
 
 /**
@@ -25,8 +26,8 @@ type Props = {
 function roleClass(role: MembershipRole) {
   // Only two of the four can release a payment. They look different.
   if (canApprove(role)) return 'border-[var(--gold-light)] bg-[var(--gold-tint)] text-[var(--gold-ink)]';
-  if (role === 'maker') return 'border-[#5C9EAD]/30 bg-[#5C9EAD]/10 text-[#326273]';
-  return 'border-[#326273]/15 bg-white text-[#326273]/90';
+  if (role === 'maker') return 'border-[var(--jd-line)] bg-[var(--jd-mint-bg)] text-[var(--jd-sub)]';
+  return 'border-[var(--jd-line)] bg-white text-[var(--jd-sub)]';
 }
 
 export default function AdminMemberships({ initialAccounts, organizations }: Props) {
@@ -96,41 +97,38 @@ export default function AdminMemberships({ initialAccounts, organizations }: Pro
   }
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6">
-      <header>
-        <h1 className="text-2xl font-black tracking-[-0.02em] text-[#1f4350]">Workspace access</h1>
-        <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#326273]/90">
-          An account that signs up has no access. It can log in, see an empty workspace, and do nothing else until a
-          membership is granted here. Authority is read from these rows on every request, so a change takes effect on
-          the member&apos;s next action — there is no session to wait out.
-        </p>
-      </header>
+    <div className="space-y-6">
+      <AdminPageHead title="Workspace access">
+        An account that signs up has no access. It can log in, see an empty workspace, and do nothing else until a
+        membership is granted here. These rows are read on every request, so a change takes effect on
+        the member&apos;s next action.
+      </AdminPageHead>
 
       {/* Grant */}
-      <section className="rounded-2xl border border-[#326273]/12 bg-white p-6">
-        <h2 className="flex items-center gap-2 text-sm font-black uppercase tracking-[0.14em] text-[#326273]/90">
+      <section className="dash-surface p-6">
+        <h2 className="flex items-center gap-2 text-[19px] font-black tracking-tight text-[var(--jd-ink)]">
           <UserRoundPlus className="h-4 w-4" />
           Grant access
         </h2>
 
         <div className="mt-5 grid gap-4 md:grid-cols-3">
           <label className="block">
-            <span className="text-xs font-bold uppercase tracking-[0.12em] text-[#326273]/90">Account email</span>
+            <span className="text-[13px] font-bold text-[var(--jd-sub)]">Account email</span>
             <input
               type="email"
               value={email}
               onChange={(event) => setEmail(event.target.value)}
               placeholder="person@company.com"
-              className="mt-2 w-full rounded-lg border border-[#326273]/70 px-3 py-2.5 text-sm text-[#1f4350] outline-none focus:border-[#5C9EAD]"
+              className="mt-2 w-full rounded-lg border border-[var(--jd-sub)] px-3 py-2.5 text-sm text-[var(--jd-ink)] outline-none focus:border-[var(--jd-teal)]"
             />
           </label>
 
           <label className="block">
-            <span className="text-xs font-bold uppercase tracking-[0.12em] text-[#326273]/90">Organisation</span>
+            <span className="text-[13px] font-bold text-[var(--jd-sub)]">Organisation</span>
             <select
               value={orgId}
               onChange={(event) => setOrgId(event.target.value)}
-              className="mt-2 w-full rounded-lg border border-[#326273]/70 px-3 py-2.5 text-sm text-[#1f4350] outline-none focus:border-[#5C9EAD]"
+              className="mt-2 w-full rounded-lg border border-[var(--jd-sub)] px-3 py-2.5 text-sm text-[var(--jd-ink)] outline-none focus:border-[var(--jd-teal)]"
             >
               {organizations.length === 0 ? <option value="">No organisations yet</option> : null}
               {organizations.map((org) => (
@@ -142,11 +140,11 @@ export default function AdminMemberships({ initialAccounts, organizations }: Pro
           </label>
 
           <label className="block">
-            <span className="text-xs font-bold uppercase tracking-[0.12em] text-[#326273]/90">Role</span>
+            <span className="text-[13px] font-bold text-[var(--jd-sub)]">Role</span>
             <select
               value={role}
               onChange={(event) => setRole(event.target.value as MembershipRole | '')}
-              className="mt-2 w-full rounded-lg border border-[#326273]/70 px-3 py-2.5 text-sm text-[#1f4350] outline-none focus:border-[#5C9EAD]"
+              className="mt-2 w-full rounded-lg border border-[var(--jd-sub)] px-3 py-2.5 text-sm text-[var(--jd-ink)] outline-none focus:border-[var(--jd-teal)]"
             >
               <option value="">Choose a role…</option>
               {MEMBERSHIP_ROLES.map((value) => (
@@ -165,7 +163,7 @@ export default function AdminMemberships({ initialAccounts, organizations }: Pro
             className={`mt-4 flex items-start gap-2 rounded-lg border px-3.5 py-3 text-sm ${
               canApprove(role)
                 ? 'border-[var(--gold-light)] bg-[var(--gold-tint)] text-[var(--gold-ink)]'
-                : 'border-[#326273]/15 bg-[#326273]/[0.03] text-[#326273]/90'
+                : 'border-[var(--jd-line)] bg-[var(--jd-mint-bg)] text-[var(--jd-sub)]'
             }`}
           >
             {canApprove(role) ? (
@@ -181,7 +179,7 @@ export default function AdminMemberships({ initialAccounts, organizations }: Pro
           type="button"
           onClick={() => void grant()}
           disabled={busy || !email.trim() || !orgId || !role}
-          className="mt-5 inline-flex items-center gap-2 rounded-lg bg-[#1f4350] px-5 py-2.5 text-sm font-bold text-white disabled:opacity-45"
+          className="mt-5 dash-btn"
         >
           {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
           {busy ? 'Granting…' : 'Grant membership'}
@@ -190,26 +188,26 @@ export default function AdminMemberships({ initialAccounts, organizations }: Pro
 
       {/* Awaiting access — the reason an operator is on this page */}
       {withoutMembership.length > 0 ? (
-        <section className="rounded-2xl border border-[#326273]/12 bg-white p-6">
-          <h2 className="text-sm font-black uppercase tracking-[0.14em] text-[#326273]/90">
+        <section className="dash-surface p-6">
+          <h2 className="text-[19px] font-black tracking-tight text-[var(--jd-ink)]">
             Awaiting access · {withoutMembership.length}
           </h2>
-          <p className="mt-2 text-sm text-[#326273]/90">
+          <p className="mt-2 text-sm text-[var(--jd-sub)]">
             Signed up, cannot act. Granting is a deliberate step, so these stay here until someone takes it.
           </p>
-          <ul className="mt-4 divide-y divide-[#326273]/10">
+          <ul className="mt-4 divide-y divide-[var(--jd-line)]">
             {withoutMembership.map((account) => (
               <li key={account.userId} className="flex flex-wrap items-center gap-3 py-3">
-                <span className="font-semibold text-[#1f4350]">{account.email}</span>
+                <span className="font-semibold text-[var(--jd-ink)]">{account.email}</span>
                 {!account.hasPassword ? (
-                  <span className="inline-flex items-center gap-1 rounded-full border border-[#326273]/15 px-2 py-0.5 text-[12px] font-bold text-[#326273]/90">
+                  <span className="inline-flex items-center gap-1 rounded-full border border-[var(--jd-line)] px-2 py-0.5 text-[13px] font-bold text-[var(--jd-sub)]">
                     <KeyRound className="h-3 w-3" /> no password
                   </span>
                 ) : null}
                 <button
                   type="button"
                   onClick={() => setEmail(account.email)}
-                  className="ml-auto rounded-lg border border-[#326273]/20 px-3 py-1.5 text-xs font-bold text-[#326273]"
+                  className="ml-auto rounded-lg border border-[var(--jd-line)] px-3 py-1.5 text-[13px] font-bold text-[var(--jd-sub)]"
                 >
                   Use this address
                 </button>
@@ -220,12 +218,12 @@ export default function AdminMemberships({ initialAccounts, organizations }: Pro
       ) : null}
 
       {/* Everyone, with the approvers called out */}
-      <section className="rounded-2xl border border-[#326273]/12 bg-white p-6">
+      <section className="dash-surface p-6">
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <h2 className="text-sm font-black uppercase tracking-[0.14em] text-[#326273]/90">
+          <h2 className="text-[19px] font-black tracking-tight text-[var(--jd-ink)]">
             All accounts · {accounts.length}
           </h2>
-          <p className="text-sm text-[#326273]/90">
+          <p className="text-sm text-[var(--jd-sub)]">
             {approvers.length} can release a payment.
           </p>
         </div>
@@ -233,7 +231,7 @@ export default function AdminMemberships({ initialAccounts, organizations }: Pro
         <div className="mt-4 overflow-x-auto">
           <table className="w-full min-w-[720px] border-collapse text-sm">
             <thead>
-              <tr className="border-b border-[#326273]/12 text-left text-[12px] uppercase tracking-[0.12em] text-[#326273]/90">
+              <tr className="border-b border-[var(--jd-line)] text-left text-[13px] text-[var(--jd-sub)]">
                 <th scope="col" className="py-2.5 pr-4 font-bold">Account</th>
                 <th scope="col" className="py-2.5 pr-4 font-bold">Organisation</th>
                 <th scope="col" className="py-2.5 pr-4 font-bold">Role</th>
@@ -243,22 +241,22 @@ export default function AdminMemberships({ initialAccounts, organizations }: Pro
             </thead>
             <tbody>
               {accounts.map((account) => (
-                <tr key={account.userId} className="border-b border-[#326273]/8">
+                <tr key={account.userId} className="border-b border-[var(--jd-line)]">
                   <td className="py-3 pr-4">
-                    <span className="font-semibold text-[#1f4350]">{account.email}</span>
+                    <span className="font-semibold text-[var(--jd-ink)]">{account.email}</span>
                   </td>
-                  <td className="py-3 pr-4 text-[#326273]/90">{account.membership?.orgId ?? '—'}</td>
+                  <td className="py-3 pr-4 text-[var(--jd-sub)]">{account.membership?.orgId ?? '-'}</td>
                   <td className="py-3 pr-4">
                     {account.membership ? (
-                      <span className={`inline-flex rounded-full border px-2.5 py-0.5 text-[12px] font-bold ${roleClass(account.membership.role)}`}>
+                      <span className={`inline-flex rounded-full border px-2.5 py-0.5 text-[13px] font-bold ${roleClass(account.membership.role)}`}>
                         {account.membership.role}
                       </span>
                     ) : (
-                      <span className="text-[#326273]/90">no access</span>
+                      <span className="text-[var(--jd-sub)]">no access</span>
                     )}
                   </td>
-                  <td className="py-3 pr-4 text-[13px] text-[#326273]/90">
-                    {account.membership?.grantedBy ?? (account.membership ? 'not recorded' : '—')}
+                  <td className="py-3 pr-4 text-[13px] text-[var(--jd-sub)]">
+                    {account.membership?.grantedBy ?? (account.membership ? 'not recorded' : '-')}
                   </td>
                   <td className="py-3 text-right">
                     {account.membership ? (
@@ -266,7 +264,7 @@ export default function AdminMemberships({ initialAccounts, organizations }: Pro
                         type="button"
                         onClick={() => void revoke(account.email)}
                         disabled={revoking === account.email}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-[#326273]/20 px-3 py-1.5 text-xs font-bold text-[#326273] disabled:opacity-45"
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--jd-line)] px-3 py-1.5 text-[13px] font-bold text-[var(--jd-sub)] disabled:opacity-45"
                       >
                         {revoking === account.email ? (
                           <Loader2 className="h-3 w-3 animate-spin" />

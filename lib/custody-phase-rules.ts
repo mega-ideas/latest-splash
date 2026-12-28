@@ -16,7 +16,7 @@ export const PHASE0_DELIVERY_TIERS = ['PAYOUT_ONLY'] as const;
 export const CUSTODY_DELIVERY_TIERS = ['STORED_BALANCE', 'SWEEP_ACCOUNT'] as const;
 
 /** The licence every fund-holding refusal names, in one place. It claims nothing. */
-export const CUSTODY_LICENCE = 'a money-broking licence Splash does not hold yet';
+export const CUSTODY_LICENCE = 'a money-broking licence Splashz does not hold yet';
 
 /** Why the fund-holding tiers are closed. Plain, and licence-named; it claims nothing. */
 export const CUSTODY_PHASE_WHY =

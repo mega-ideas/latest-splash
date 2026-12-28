@@ -40,7 +40,7 @@ export default function StepAmount({ flow, patch, balance, next, back, reload, t
             <span className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 font-mono text-sm font-bold text-[#326273]">USDC</span>
           </div>
           <p id="amt-help" className="mt-1.5 text-[13px] text-[#326273]">
-            {kind !== null && fees ? `${kindLabel(kind)} payments${estimateUp !== null && amount !== null ? `: Splash fee about ${formatUsdc(estimateUp)} USDC` : ''}. The exact fee is shown before you approve.` : 'The exact fee is shown before you approve.'}
+            {kind !== null && fees ? `${kindLabel(kind)} payments${estimateUp !== null && amount !== null ? `: Splashz fee about ${formatUsdc(estimateUp)} USDC` : ''}. The exact fee is shown before you approve.` : 'The exact fee is shown before you approve.'}
           </p>
         </Field>
         <Field label="Invoice or reference" hint="Optional" htmlFor="ref">
@@ -73,8 +73,8 @@ export default function StepAmount({ flow, patch, balance, next, back, reload, t
         <div className="flex items-center gap-3 rounded-xl border border-[#326273]/15 bg-white p-4">
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#eef4f5] text-[#145d6a]"><Wallet className="h-5 w-5" aria-hidden="true" /></span>
           <div className="min-w-0 flex-1">
-            <p className="text-sm font-bold text-[#0c3e48]">Splash Wallet · USDC</p>
-            <p className="text-[13px] text-[#326273]">Held by your business. Splash has no key to it.</p>
+            <p className="text-sm font-bold text-[#0c3e48]">Splashz Wallet · USDC</p>
+            <p className="text-[13px] text-[#326273]">Held by your business. Splashz has no key to it.</p>
           </div>
           <p className="font-mono text-lg font-bold tabular-nums text-[#0c3e48]">
             {balance.state === 'ok' ? formatUsdc(balance.usdcMinor) : balance.state === 'loading' ? '…' : 'Not available'}
@@ -83,14 +83,14 @@ export default function StepAmount({ flow, patch, balance, next, back, reload, t
         {balance.state === 'off' || balance.state === 'none' || balance.state === 'unavailable' ? (
           <p role="status" className="flex items-start gap-2 rounded-xl border border-[var(--warn)] bg-[var(--warn-bg)] p-4 text-sm leading-6 text-[#1F4452]">
             <CircleAlert className="mt-1 h-4 w-4 shrink-0" aria-hidden="true" />
-            {balance.state === 'none' ? 'Your business has no Splash Wallet yet. Set it up in Wallet, then come back; this draft is kept.' : balance.state === 'off' ? 'Business wallets are not switched on for this business here, so there is nothing to pay from.' : 'The wallet balance could not be read just now. Try again in a moment.'}
+            {balance.state === 'none' ? 'Your business has no Splashz Wallet yet. Set it up in Wallet, then come back; this draft is kept.' : balance.state === 'off' ? 'Business wallets are not switched on for this business here, so there is nothing to pay from.' : 'The wallet balance could not be read just now. Try again in a moment.'}
           </p>
         ) : null}
         {funds && !funds.unknown && !funds.enough ? (
           <div className="space-y-3">
             <p role="status" className="flex items-start gap-2 text-sm font-bold text-[var(--warn-ink)]">
               <CircleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-              Short by {formatUsdc(funds.shortByMinor)} USDC, counting the Splash fee.
+              Short by {formatUsdc(funds.shortByMinor)} USDC, counting the Splashz fee.
             </p>
             <TopUpPanel shortByMinor={funds.shortByMinor} intentKey={flow.intentKey} existingIntentId={topUpId} onStarted={onTopUp} onArrived={reload} />
           </div>

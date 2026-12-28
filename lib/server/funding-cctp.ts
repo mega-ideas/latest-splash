@@ -86,7 +86,7 @@ async function cctpIntent(deps: CctpDeps, id: string): Promise<{ ok: true; row: 
   if (!row) return refuse(404, 'not_found', 'No such top-up.');
   if (row.channel !== 'cctp') return refuse(409, 'not_cctp', 'This top-up does not come by CCTP.');
   if (row.asset !== 'USDC' || !isEvmBurnChain(row.sourceChain)) {
-    return refuse(409, 'burn_not_built', 'Splash cannot follow a burn from that chain yet. Complete it with the steps shown, then report the arrival on Sui.');
+    return refuse(409, 'burn_not_built', 'Splashz cannot follow a burn from that chain yet. Complete it with the steps shown, then report the arrival on Sui.');
   }
   return { ok: true, row, chain: row.sourceChain };
 }

@@ -180,7 +180,7 @@ export function disclosureText(d: ExchangeDisclosure, table: NetworkTable = PAYM
   const notes = namesAPerson(d)
     ? [`Your name${personal(d.sender.title, 40) ? ' and job title are' : ' is'} sent to the exchange, because your business and you both allow it. You can stop sharing your own in Settings.`]
     : ['No person’s name or job title is sent. The exchange is told your business sent this payment. Your business’s owners and you each decide this in Settings.'];
-  const sharing = `These details are shared with the exchange that holds the account, which pays out in ${where.country} over ${where.text}, through Splash’s Travel Rule provider: the business’s registered name, registration number, address and wallet, and the link to its verification with that provider; the recipient’s registered name, registration number, address and account; the amount; the payment reference and date; and the payment details above.`;
+  const sharing = `These details are shared with the exchange that holds the account, which pays out in ${where.country} over ${where.text}, through Splashz’s Travel Rule provider: the business’s registered name, registration number, address and wallet, and the link to its verification with that provider; the recipient’s registered name, registration number, address and account; the amount; the payment reference and date; and the payment details above.`;
   return {
     headline: 'What will be shared with the exchange',
     rows,
@@ -190,7 +190,7 @@ export function disclosureText(d: ExchangeDisclosure, table: NetworkTable = PAYM
       ...rows.map((r) => `${r.label}: ${r.value}.`),
       ...notes,
       sharing,
-      'Splash sends this once, for this payment only, to the exchange that holds the account, through Splash’s Travel Rule provider. The exchange uses it to check the payment against the account.',
+      'Splashz sends this once, for this payment only, to the exchange that holds the account, through Splashz’s Travel Rule provider. The exchange uses it to check the payment against the account.',
       'Nothing is sent until you confirm. If any of it is wrong, do not confirm; go back and check the recipient.',
     ],
   };

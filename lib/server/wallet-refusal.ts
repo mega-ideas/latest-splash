@@ -12,7 +12,7 @@
 export type WalletRefusal = { ok: false; status: number; error: string };
 
 const UNAVAILABLE = 'Business wallets are not available for your workspace right now. Nothing was changed.';
-const UPSTREAM = 'Splash could not reach the chain just now. Nothing was changed. Try again shortly.';
+const UPSTREAM = 'Splashz could not reach the chain just now. Nothing was changed. Try again shortly.';
 
 export function customerRefusal(refusal: WalletRefusal): { status: number; error: string } {
   if (refusal.status === 503) return { status: 503, error: UNAVAILABLE };

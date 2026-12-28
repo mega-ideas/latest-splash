@@ -70,7 +70,7 @@ test('a saved wallet recipient: free, total and allowance, and a link that carri
   assert.deepEqual(answer.handoff.lines, [
     'To Manila Parts Supply · 0xcccccc…cccccc',
     'Amount 500.00 USDC',
-    'Splash fee: free',
+    'Splashz fee: free',
     'Leaves your wallet 500.00 USDC, with no network fee',
     '4,500.00 USDC of your 30-day allowance left after',
   ]);
@@ -143,10 +143,10 @@ test("a closed lane prepares nothing; a missing fee recipient matters only when 
 
 test("Splash's wallet fee, when on, shows on the card; to a Splash user it stays free", async () => {
   const out = await usdcHandoffFor('org_1', 'send 500 USDC to Manila Parts', deps({ anchorFee: true }));
-  assert.ok(out.handoff.lines.includes('Splash fee 0.25 USDC, added on top'));
+  assert.ok(out.handoff.lines.includes('Splashz fee 0.25 USDC, added on top'));
   assert.ok(out.handoff.lines.includes('Leaves your wallet 500.25 USDC, with no network fee'));
   const internal = await usdcHandoffFor('org_1', 'send 500 USDC to Manila Parts', deps({ anchorFee: true, destination: 'SPLASH' }));
-  assert.ok(internal.handoff.lines.includes('Splash fee: free (to another Splash user)'));
+  assert.ok(internal.handoff.lines.includes('Splashz fee: free (to another Splashz user)'));
 });
 
 test('text around a name never reaches the link', async () => {

@@ -668,7 +668,7 @@ export async function openSecondApproval(
     return refuse(409, 'self_approval', 'a second approval comes from an owner who neither opened nor pays this payment');
   }
   if (!policy.spenders.some((x) => x.spender === payer)) return refuse(409, 'payer_not_a_spender', 'the person paying has no spending rule');
-  if (input.maxFeeMinor < 0n || input.maxFeeMinor > feeCeiling(intent.amountMinor)) return refuse(400, 'bad_fee', "the fee shown is above Splash's 1% ceiling");
+  if (input.maxFeeMinor < 0n || input.maxFeeMinor > feeCeiling(intent.amountMinor)) return refuse(400, 'bad_fee', "the fee shown is above Splashz's 1% ceiling");
   if (input.settleByMs <= l.now || input.settleByMs > intent.expiresAtMs) return refuse(400, 'bad_deadline', "the quote's deadline must be in the future and no later than the payment's expiry");
   // The approval lets the staff member's rule pay this from the wallet: not over funds on hold (v2 §4.3).
   const onHold = await fundsOnHold(sc.wallet, l.wallet, intent.amountMinor + input.maxFeeMinor);
@@ -900,7 +900,7 @@ export async function reissueAfterRotation(
   for (const sp of source.spenders) {
     if (spenders.has(sp.spender)) continue;
     if (sp.role !== SPEND_ROLE.STAFF) {
-      skipped.push(`spender ${sp.spender}: the operator's rule is set up again by Splash`);
+      skipped.push(`spender ${sp.spender}: the operator's rule is set up again by Splashz`);
       continue;
     }
     const who = standing(sp.spender);
@@ -956,7 +956,7 @@ export async function revokeStaleAllowances(
   const old = normalizeSuiAddress(input.oldWallet);
   if (old === l.wallet) return refuse(400, 'not_stale', 'that is the current wallet; take rules back one by one');
   const members = await recordedWalletMembers(sc.db, input.orgId, old);
-  if (!members) return refuse(404, 'wallet_unknown', 'Splash has no record of setting up that wallet for this business');
+  if (!members) return refuse(404, 'wallet_unknown', 'Splashz has no record of setting up that wallet for this business');
   const source = l.earlier.find((p) => p.wallet === old);
   const theirs = l.held.filter((a) => a.funder === old && a.app === l.appName);
   if (theirs.length === 0 || !source) return refuse(404, 'nothing_to_revoke', 'that wallet holds no spending rules');

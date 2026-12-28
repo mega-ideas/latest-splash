@@ -49,7 +49,7 @@ export function splashAddressSourceFromEnv(env: NodeJS.ProcessEnv = process.env,
     if ((env.SPLASH_FEE_CONFIG_ID ?? '').trim()) {
       feeConfig = await readFeeConfig();
     } else if (production) {
-      throw new SplashAddressesUnavailable("SPLASH_FEE_CONFIG_ID is not set, so Splash's fee recipient cannot be named");
+      throw new SplashAddressesUnavailable("SPLASH_FEE_CONFIG_ID is not set, so Splashz's fee recipient cannot be named");
     }
     return splashControlledAddresses({ env, feeConfig });
   };
@@ -66,7 +66,7 @@ export function splashCrossChainAddresses(env: NodeJS.ProcessEnv = process.env, 
   const raw = (env.FUNDING_CCTP_DEPOSIT_ADDRESSES_JSON ?? '').trim();
   if (!raw) {
     if (opts.requireConfigured && isProductionRuntime(env)) {
-      throw new SplashAddressesUnavailable("FUNDING_CCTP_DEPOSIT_ADDRESSES_JSON is not set, so Splash's addresses on other chains cannot be named");
+      throw new SplashAddressesUnavailable("FUNDING_CCTP_DEPOSIT_ADDRESSES_JSON is not set, so Splashz's addresses on other chains cannot be named");
     }
     return [];
   }
@@ -74,7 +74,7 @@ export function splashCrossChainAddresses(env: NodeJS.ProcessEnv = process.env, 
   try {
     parsed = JSON.parse(raw);
   } catch {
-    throw new SplashAddressesUnavailable("FUNDING_CCTP_DEPOSIT_ADDRESSES_JSON could not be read, so Splash's addresses on other chains cannot be named");
+    throw new SplashAddressesUnavailable("FUNDING_CCTP_DEPOSIT_ADDRESSES_JSON could not be read, so Splashz's addresses on other chains cannot be named");
   }
   const out = new Set<string>();
   const visit = (v: unknown) => {

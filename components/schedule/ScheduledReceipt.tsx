@@ -55,7 +55,7 @@ export default function ScheduledReceipt({ runId }: { runId: string }) {
                 <dd className="mt-0.5 text-sm font-bold tabular-nums text-[#0c3e48]">{usdc(run.totalMinor)}</dd>
               </div>
               <div>
-                <dt className="font-mono text-[12px] font-bold uppercase tracking-[0.12em] text-[#145d6a]">Splash fee, at most</dt>
+                <dt className="font-mono text-[12px] font-bold uppercase tracking-[0.12em] text-[#145d6a]">Splashz fee, at most</dt>
                 <dd className="mt-0.5 text-sm font-bold tabular-nums text-[#0c3e48]">{usdc(run.feeMinor)}</dd>
               </div>
             </dl>

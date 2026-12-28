@@ -133,7 +133,7 @@ export function treasuryRefusalText(env: NodeJS.ProcessEnv = process.env): strin
     ? "You can get a USDY quote on the Treasury page and send the swap to your wallet's owners; the owners sign it there."
     : 'You can get a USDY quote on the Treasury page; swaps from the wallet are not switched on yet.';
   return (
-    "I can't prepare, approve or send a Treasury swap. Treasury is USDY held in your business's own Splash Wallet, so Splash holds nothing for you. " +
+    "I can't prepare, approve or send a Treasury swap. Treasury is USDY held in your business's own Splashz Wallet, so Splashz holds nothing for you. " +
     `${where} ` +
     TREASURY_RISK_LINE
   );
@@ -152,7 +152,7 @@ export const TREASURY_RISK_LINE =
  */
 export function treasuryRedemptionText(env: NodeJS.ProcessEnv = process.env): string {
   const how = resolveTreasurySwapRoute(env).ok
-    ? "Redeeming USDY is a swap back to USDC on Sui at the market price. The Treasury page quotes it first, there is no Splash fee on a swap, and your wallet's owners sign it there."
+    ? "Redeeming USDY is a swap back to USDC on Sui at the market price. The Treasury page quotes it first, there is no Splashz fee on a swap, and your wallet's owners sign it there."
     : 'Swaps between USDY and USDC are not switched on yet; the Treasury page shows a quote.';
   return `Treasury has no notice period. ${how} ${TREASURY_RISK_LINE}`;
 }

@@ -59,7 +59,7 @@ export type ReceivingAddress = { chain: OriginChain; chainLabel: string; address
 /**
  * The permanent addresses Splash will show, out of the route's list. Only
  * chains whose sender Splash can read (Tron, Solana, Arbitrum, Robinhood
- * Chain), only an address that is a real address on that chain (on an EVM
+ * Chain, and BNB Chain, Ethereum and Base while their lanes are on), only an address that is a real address on that chain (on an EVM
  * chain: 0x and 40 hex digits, its checksum good if it carries one), and never
  * one that needs a memo: a wallet transfer cannot be relied on to carry one.
  * `chains` limits it to the chains this server can read now.

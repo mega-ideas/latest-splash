@@ -311,7 +311,7 @@ export async function staffRulePaymentTx(chain: SpendChain, p: StaffPayment): Pr
   const kind = p.kind ?? WALLET_KIND;
   if (kind !== WALLET_KIND && kind !== EXCHANGE_KIND) throw new V2BuildError('a rule pays a wallet or an exchange account, never a bank or another chain', 'bad_kind');
   if (p.maxFeeMinor < 0n || p.maxFeeMinor > (p.amountMinor * SPEND_FEE_CEILING_BPS) / SPEND_BPS_DENOM) {
-    throw new V2BuildError("the fee bound is below zero or above Splash's 1% ceiling", 'bad_fee');
+    throw new V2BuildError("the fee bound is below zero or above Splashz's 1% ceiling", 'bad_fee');
   }
   if (p.amountMinor + p.maxFeeMinor > U64_MAX) throw new V2BuildError('the amount is out of range', 'bad_amount');
   if (p.settleByMs > p.expiresAtMs) throw new V2BuildError('the quote cannot outlive the intent', 'bad_deadline');

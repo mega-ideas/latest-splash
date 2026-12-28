@@ -45,7 +45,7 @@ const signupSchema = z.object({
 export async function POST(request: Request) {
   if (process.env.NODE_ENV === 'production' && process.env.CUSTOMER_SELF_SIGNUP_ENABLED !== 'true') {
     return NextResponse.json(
-      { error: 'Business workspaces are provisioned by Splash in production' },
+      { error: 'Business workspaces are provisioned by Splashz in production' },
       { status: 403 },
     );
   }

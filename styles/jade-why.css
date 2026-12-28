@@ -1,0 +1,194 @@
+/*
+ * Why Splash, the close of the talk (Sky, 26 Dec 2026):
+ * components/landing/jade/WhyStreet.tsx, and useStreet.ts for how it moves.
+ * The section lies over the end of Routes: its first screen is the hand-over,
+ * and then every [data-stop] is one push of the wheel. Its last screen stays
+ * where it is while the notes come up over it (StreetSeed.ts).
+ */
+.jln .jlw { --screen: calc(100svh / var(--fit, 1)); --side: max(62px, 62px + (100vw - 1440px) * .22); --word: var(--jl-ink); --soft: #1F474D; position: relative; z-index: 1; height: calc((var(--stops) + 2) * var(--screen)); margin-top: calc(-2 * var(--screen)); padding: 0; pointer-events: none; }
+.jln .jlw > [data-stop] { position: absolute; left: 0; top: calc(var(--k) * var(--screen)); width: 1px; height: var(--screen); }
+@media (min-width: 1200px) and (min-height: 600px) { .jln .jlw > [data-stop] { scroll-snap-align: start; scroll-snap-stop: always; } }
+.jln .jlw-pin { position: sticky; top: 0; height: calc(100dvh / var(--fit, 1)); overflow: hidden; visibility: hidden; pointer-events: auto; }
+
+/* The jade closes: a sheet with a hole in it, and a gold edge under the sheet. */
+.jln .jlw-sheet, .jln .jlw-rim { position: absolute; inset: 0; background: var(--iso-pale-2); }
+.jln .jlw-rim { background: var(--jl-gold); }
+/* The air changes with the house: peach for the app, and home to jade for Splash. */
+.jln .jlw-pin::before, .jln .jlw-pin::after { content: ""; position: absolute; z-index: 1; inset: 0; opacity: 0; transition: opacity .8s ease; }
+.jln .jlw-pin::before { background: var(--jl-grain-peach) 0 0 / 240px 240px repeat, var(--jl-peach); }
+.jln .jlw-pin::after { background: var(--jl-grain) 0 0 / 240px 240px repeat, radial-gradient(900px 620px at 62% 40%, var(--jl-teal-glow), transparent), var(--jl-teal); }
+.jln .jlw:is([data-air=app], [data-air=us]) .jlw-pin::before, .jln .jlw[data-air=us] .jlw-pin::after { opacity: 1; }
+.jln .jlw[data-air=app] { --soft: #3B2C25; }
+.jln .jlw[data-air=us] { --word: #fff; --soft: var(--jl-on-teal); }
+
+/* ── The street ───────────────────────────────────────────────────── */
+/* The house stands left of the middle, so the words have the open sky on the right. */
+.jln .jlw-view { --u: calc(var(--screen) / 880); --left: 29%; --top: 62%; position: absolute; z-index: 2; inset: 0; }
+.jln .jlw-road { position: absolute; left: var(--left); top: var(--top); width: calc(3500 * var(--u)); height: calc(2300 * var(--u)); margin: calc(-420 * var(--u)) 0 0 calc(-760 * var(--u)); will-change: transform; }
+.jln .jlw-road div { position: absolute; inset: 0; }
+.jln .jlw-view svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.jln .jlw-ride { position: absolute; left: var(--left); top: var(--top); width: calc(300 * var(--u)); height: calc(270 * var(--u)); margin: calc(-106 * var(--u)) 0 0 calc(-271 * var(--u)); will-change: transform; }
+
+/*
+ * At the last house (Sky, 26 Dec 2026): the coins hop off the tuk-tuk into the
+ * wallet, two at a time; the door shuts behind them; the light goes from red to
+ * green, a tick says it is done and goes, and then the screen in the door comes
+ * on (Sky, 27 Dec 2026). --at is when a pair leaves, --ok when the light turns
+ * green: useStreet.ts waits for it too.
+ */
+.jln .jlw { --hop: .74s; --shut: 2.3s; --ok: 3.35s; }
+.jln :is(.jlw-load, .jlw-fly, .jlw-safe) { --at: calc(.3s + var(--i) * .15s); }
+.jln :is(.jlw-fly, .jlw-safe, .jlw-done, .jlw-screen, .jlw-green), .jln .jlw[data-paid] :is(.jlw-load, .jlw-red) { opacity: 0; }
+.jln .jlw[data-paid] :is(.jlw-safe, .jlw-screen, .jlw-green) { opacity: 1; }
+.jln .jlw .jln-door { --o: 108deg; }
+.jln .jlw[data-paid] .jln-door { --o: 0deg; }
+@media (prefers-reduced-motion: no-preference) {
+  .jln .jlw[data-paid] .jlw-load { animation: jlw-off .01s linear var(--at) both; }
+  .jln .jlw[data-paid] .jlw-fly { animation: jlw-fly var(--hop) linear var(--at) both; }
+  .jln .jlw[data-paid] .jlw-safe { animation: jlw-show .01s linear calc(var(--at) + var(--hop)) both; }
+  .jln .jlw[data-paid] .jln-door { animation: jlw-shut .8s cubic-bezier(.5, 0, .3, 1) var(--shut) both; }
+  .jln .jlw[data-paid] .jlw-red { animation: jlw-off .12s linear var(--ok) both; }
+  .jln .jlw[data-paid] .jlw-green { animation: jlw-show .12s linear var(--ok) both; }
+  .jln .jlw[data-paid] .jlw-done { animation: jlw-done 1.7s linear calc(var(--ok) + .2s) both; }
+  .jln .jlw[data-paid] .jlw-screen { animation: jlw-screen .42s cubic-bezier(.2, 1, .3, 1) calc(var(--ok) + 1.95s) both; }
+}
+@keyframes jlw-off { from { opacity: 1; } to { opacity: 0; } }
+@keyframes jlw-show { from { opacity: 0; } to { opacity: 1; } }
+@keyframes jlw-fly {
+  0% { opacity: 0; transform: var(--p0); }
+  1% { opacity: 1; transform: var(--p0); }
+  12.5% { transform: var(--p1); }
+  25% { transform: var(--p2); }
+  37.5% { transform: var(--p3); }
+  50% { transform: var(--p4); }
+  62.5% { transform: var(--p5); }
+  75% { transform: var(--p6); }
+  87.5% { transform: var(--p7); }
+  99.5% { opacity: 1; transform: var(--p8); }
+  100% { opacity: 0; transform: var(--p8); }
+}
+@keyframes jlw-shut { from { --o: 108deg; } to { --o: 0deg; } }
+@keyframes jlw-done {
+  0% { opacity: 0; transform: scale(.3); animation-timing-function: cubic-bezier(.2, 1.4, .4, 1); }
+  20% { opacity: 1; transform: none; }
+  84% { opacity: 1; transform: none; animation-timing-function: cubic-bezier(.5, 0, 1, .6); }
+  100% { opacity: 0; transform: scale(.55); }
+}
+@keyframes jlw-screen { 0% { opacity: 0; transform: scaleY(.04); } 12% { opacity: 1; transform: scaleY(.04); } 100% { opacity: 1; transform: none; } }
+
+/* ── The talk ─────────────────────────────────────────────────────── */
+.jln .jlw ol { position: absolute; z-index: 3; inset: 0; margin: 0; padding: 0; list-style: none; pointer-events: none; }
+.jln .jlw li { position: absolute; inset: 0; }
+.jln .jlw li[data-now] :is(.jlw-talk, .jlw-board) { pointer-events: auto; }
+.jln .jlw-talk { position: absolute; left: 58.5%; right: 44px; top: 122px; }
+.jln .jlw :is(h2, h3) { font-size: 92px; letter-spacing: -.055em; line-height: 1.02; color: var(--word); }
+.jln .jlw[data-air=app] h3 em { --pop: #fff; }
+.jln .jlw-talk p { max-width: 21em; margin: 20px 0 0; font-size: 24px; font-weight: 500; letter-spacing: -.015em; line-height: 1.36; text-wrap: pretty; color: var(--soft); }
+/* The last thing a salesperson says, on its own card, with the button under it (Sky, 26 Dec 2026). */
+.jln .jlw-close { max-width: 530px; margin-top: 20px; padding: 15px 20px 17px; border: 2px solid var(--jl-ink); border-radius: 18px; color: var(--jl-ink); background: var(--jl-peach); box-shadow: -1px 1px 0 var(--iso-peach-3), -2px 2px 0 var(--iso-peach-3), -3px 3px 0 var(--iso-peach-3), -4px 4px 0 var(--iso-peach-3), -5px 5px 0 var(--jl-ink); }
+.jln .jlw-close b { display: block; font-size: 25px; font-weight: 900; letter-spacing: -.035em; line-height: 1.15; }
+.jln .jlw-close i { font-style: normal; }
+.jln .jlw-close span { display: block; margin-top: 6px; font-size: 17px; font-weight: 500; line-height: 1.42; text-wrap: pretty; }
+.jln .jlw .jlw-go { min-height: 66px; margin-top: 20px; padding: 0 30px; border-radius: 18px; font-size: 24px; font-weight: 800; letter-spacing: -.025em; }
+
+/* It leaves at once, and comes in one after the other: the question, what it means, the button. */
+.jln .jlw-talk > * { opacity: 0; transform: translateX(90px); transition: opacity .16s, transform .26s cubic-bezier(.4, 0, 1, 1), background .12s, box-shadow .12s; }
+.jln .jlw li[data-past] .jlw-talk > * { transform: translateX(-90px); }
+.jln .jlw li[data-now] .jlw-talk > * { opacity: 1; transform: none; transition: opacity .35s var(--late, 0s), transform .6s var(--late, 0s) var(--jl-ease), background .12s, box-shadow .12s; }
+.jln .jlw-talk > :nth-child(2) { --late: .12s; }
+.jln .jlw-talk > :nth-child(3) { --late: .24s; }
+.jln .jlw-talk > :nth-child(4) { --late: .36s; }
+.jln .jlw li[data-now] .jlw-go:active { transform: translateY(3px); transition-duration: .08s; transition-delay: 0s; }
+
+/* On its way to the notes the button stays while everything else goes: only its own words go. */
+.jln .jlw[data-go] .jlw-talk > .jlw-go { opacity: 1; transform: none; color: transparent; transition: color .14s; }
+.jln :is(.jlw-seed, .jlw-seed-edge) { position: absolute; z-index: 4; inset: 0; visibility: hidden; pointer-events: none; }
+.jln .jlw-seed-edge { background: var(--jl-ink); }
+.jln .jlw-seed-gold { position: absolute; inset: 0; background: var(--jl-gold); }
+
+/* The same three answers under every house, on a card that goes down before the street moves. */
+.jln .jlw-board { position: absolute; left: var(--side); right: 116px; bottom: 26px; max-width: 1180px; padding: 15px 28px 13px; border: 2px solid var(--jl-ink); border-radius: 20px; background: #fff; box-shadow: -1px 1px 0 var(--edge), -2px 2px 0 var(--edge), -3px 3px 0 var(--edge), -4px 4px 0 var(--edge), -5px 5px 0 var(--edge), -6px 6px 0 var(--jl-ink); --edge: var(--iso-pale-3); transform: translateY(calc(100% + 50px)); transition: transform .38s .07s cubic-bezier(.5, 0, .9, .6); }
+.jln .jlw li[data-now] .jlw-board { transform: none; transition: transform .62s .1s cubic-bezier(.2, .9, .25, 1.08); }
+.jln .jlw dl { display: grid; grid-template-columns: 1fr 1.34fr 1fr; margin: 0; }
+.jln .jlw dl > div { padding-right: 22px; }
+.jln .jlw dl > div + div { padding-left: 28px; border-left: 2px solid rgba(11, 42, 48, .16); }
+.jln .jlw dt { font-size: 15.5px; font-weight: 600; color: var(--jl-sub); }
+.jln .jlw dd { display: flex; align-items: center; gap: 13px; min-height: 46px; margin: 0; }
+.jln .jlw dd b { font-size: 41px; font-weight: 900; letter-spacing: -.055em; line-height: 1.1; white-space: nowrap; color: var(--jl-ink); }
+.jln .jlw li:last-child dd b { color: var(--jl-mint-ink); }
+.jln .jlw dd span { font-size: 16px; line-height: 1.22; text-wrap: balance; color: var(--jl-text); }
+.jln .jlw-fine { margin: 7px 0 0; font-size: 13.5px; line-height: 1.4; color: var(--jl-sub); }
+.jln .jlw-fine a { color: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+
+/* On the road: what the customer thinks, said by the driver. */
+.jln .jlw .jlw-thought { position: absolute; left: 29%; top: 128px; width: max-content; max-width: min(690px, 64%); margin: 0; padding: 26px 36px 30px; border: 2.4px solid var(--jl-ink); border-radius: 30px; font-size: 45px; font-weight: 800; letter-spacing: -.045em; line-height: 1.1; text-wrap: balance; color: var(--jl-ink); background: #fff; box-shadow: -6px 6px 0 var(--jl-ink); opacity: 0; transform: translateY(26px) scale(.72) rotate(-3deg); transform-origin: 84px calc(100% + 60px); transition: opacity .14s, transform .22s cubic-bezier(.4, 0, 1, 1); }
+.jln .jlw li[data-now] .jlw-thought { opacity: 1; transform: none; transition: opacity .16s, transform .5s cubic-bezier(.2, 1.1, .3, 1.16); }
+/* The second half comes with the second push. */
+.jln .jlw-thought span { opacity: 0; transition: opacity .3s; }
+.jln .jlw-thought span[data-said] { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .jln .jlw-thought span { opacity: 1; } }
+.jln .jlw-thought::before, .jln .jlw-thought::after { content: ""; position: absolute; left: 58px; top: 100%; width: 54px; height: 62px; background: var(--jl-ink); clip-path: polygon(0 0, 100% 0, 26% 100%); }
+.jln .jlw-thought::after { left: 62px; top: calc(100% - 3px); width: 46px; height: 54px; background: #fff; }
+
+@media (prefers-reduced-motion: reduce) { .jln .jlw *, .jln .jlw-pin::before, .jln .jlw-pin::after { transition: none !important; } .jln .jlw-talk > *, .jln .jlw .jlw-thought { transform: none !important; } }
+
+/* A short laptop window: the same, a little smaller. */
+@media (min-width: 1100px) and (max-height: 819.98px) {
+  .jln .jlw-talk { top: 108px; }
+  .jln .jlw :is(h2, h3) { font-size: 78px; }
+  .jln .jlw-talk p { margin-top: 14px; font-size: 21px; }
+  .jln .jlw .jlw-go { min-height: 60px; margin-top: 20px; font-size: 21px; }
+  .jln .jlw-board { bottom: 20px; padding: 12px 24px 10px; }
+  .jln .jlw .jlw-thought { top: 112px; font-size: 38px; }
+}
+/* Tablets and phones: the words on top, the house under them, the answers in rows. */
+@media (max-width: 1099.98px) {
+  .jln .jlw-view { --u: calc(var(--screen) / 1240); --left: 38%; --top: 62%; }
+  .jln .jlw-talk { left: 32px; right: 32px; top: 100px; }
+  .jln .jlw :is(h2, h3) { font-size: 62px; }
+  .jln .jlw-talk p { max-width: 26em; margin-top: 14px; font-size: 22px; }
+  .jln .jlw .jlw-go { min-height: 60px; margin-top: 18px; font-size: 21px; }
+  .jln .jlw-board { left: 26px; right: 100px; bottom: 20px; padding: 13px 20px 11px; }
+  .jln .jlw dl { grid-template-columns: 1fr 1.25fr 1.1fr; }
+  .jln .jlw dl > div + div { padding-left: 18px; }
+  .jln .jlw dl > div { padding-right: 10px; }
+  .jln .jlw dt { font-size: 15px; letter-spacing: -.015em; }
+  .jln .jlw dd { flex-wrap: wrap; align-content: flex-start; align-items: baseline; gap: 0 9px; }
+  .jln .jlw dd b { font-size: 34px; }
+  .jln .jlw .jlw-thought { left: 32px; top: 112px; max-width: min(620px, 100% - 64px); font-size: 38px; }
+}
+@media (max-width: 699.98px) {
+  .jln .jlw-view { --u: calc(var(--screen) / 1430); --left: 37%; --top: 61.5%; }
+  .jln .jlw-talk { left: 20px; right: 20px; top: 86px; }
+  .jln .jlw :is(h2, h3) { font-size: 44px; line-height: 1.04; }
+  .jln .jlw :is(h2, h3) em { margin-left: .12em; -webkit-text-stroke-width: 4px; }
+  .jln .jlw-talk p { margin-top: 10px; font-size: 17px; line-height: 1.34; }
+  .jln .jlw .jlw-go { min-height: 52px; margin-top: 12px; padding: 0 20px; border-radius: 14px; font-size: 18px; }
+  .jln .jlw-board { left: 18px; right: 12px; bottom: 14px; padding: 6px 16px 9px; border-radius: 16px; }
+  .jln .jlw dl { grid-template-columns: 1fr; }
+  .jln .jlw dl > div, .jln .jlw dl > div + div { display: grid; grid-template-columns: 98px minmax(0, 1fr); align-items: center; column-gap: 12px; padding: 3px 0; border: 0; }
+  .jln .jlw dl > div + div { border-top: 1.5px solid rgba(11, 42, 48, .14); }
+  .jln .jlw dt { font-size: 14px; line-height: 1.2; }
+  .jln .jlw dd { flex-wrap: nowrap; align-items: center; gap: 9px; min-height: 36px; }
+  .jln .jlw dd b { font-size: 25px; }
+  .jln .jlw dd span { font-size: 14px; line-height: 1.2; }
+  /* Our price has the most to say: it says it under the figure. */
+  .jln .jlw li:last-child dl > div:nth-child(2) dd { flex-wrap: wrap; row-gap: 0; padding-bottom: 3px; }
+  .jln .jlw li:last-child dl > div:nth-child(2) dd span { flex-basis: 100%; text-wrap: pretty; }
+  .jln .jlw-fine { margin-top: 4px; padding-right: 52px; font-size: 12.5px; line-height: 1.35; }
+  .jln .jlw .jlw-thought { left: 20px; top: 94px; max-width: calc(100% - 40px); padding: 18px 22px 20px; border-radius: 22px; font-size: 28px; transform-origin: 70px calc(100% + 40px); }
+  .jln .jlw-thought::before { left: 48px; width: 42px; height: 48px; }
+  .jln .jlw-thought::after { left: 51px; width: 36px; height: 41px; }
+}
+/* A short phone: a smaller street, and the words come first. */
+@media (max-width: 699.98px) and (max-height: 719.98px) {
+  .jln .jlw-view { --u: calc(var(--screen) / 1660); --top: 63%; }
+  .jln .jlw-talk { top: 78px; }
+  .jln .jlw :is(h2, h3) { font-size: 36px; }
+  .jln .jlw-talk p { margin-top: 6px; font-size: 15.5px; }
+  .jln .jlw .jlw-go { min-height: 46px; margin-top: 8px; }
+  .jln .jlw .jlw-thought { top: 84px; font-size: 25px; }
+  /* The board keeps the answers and lets go of the rest. */
+  .jln .jlw dl > div:not(:last-child) dd span, .jln .jlw-more { display: none; }
+}
+@media (max-width: 379.98px) { .jln .jlw dl > div, .jln .jlw dl > div + div { grid-template-columns: 94px minmax(0, 1fr); column-gap: 8px; } }

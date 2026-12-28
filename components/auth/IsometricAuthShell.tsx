@@ -37,10 +37,10 @@ export default function IsometricAuthShell({
           <ArrowLeft aria-hidden="true" />
           Back to landing page
         </Link>
-        <Link href="/" className="iso-brand" aria-label="Splash Finance home">
+        <Link href="/" className="iso-brand" aria-label="Splashz Finance home">
           <Image src="/splash-main-icon.png" alt="" width={48} height={47} className="h-auto w-[38px]" priority />
           <span>
-            <strong>Splash Finance</strong>
+            <strong>Splashz Finance</strong>
             <small>USD settlement infrastructure</small>
           </span>
         </Link>

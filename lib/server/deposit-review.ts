@@ -56,9 +56,9 @@ const MISSING_WORDS: Partial<Record<HoldReason, string>> = {
   source_unverified: 'The business added the source but has not proven it yet.',
   first_use_failed: 'The first payment from this source did not match the business, so it cannot be released here.',
   payer_mismatch: 'The payer is not the source this top-up named, so it cannot be released here.',
-  origin_unconfirmed: 'Who paid on the other chain is not confirmed yet. Splash keeps checking.',
+  origin_unconfirmed: 'Who paid on the other chain is not confirmed yet. Splashz keeps checking.',
   mint_unattributable: 'Who sent it cannot be told from the chain, so it cannot be released here.',
-  not_screened: 'Screening gave no answer yet. Splash keeps asking.',
+  not_screened: 'Screening gave no answer yet. Splashz keeps asking.',
 };
 
 const forPerson = (reasons: HoldReason[]) => reasons.filter((r) => PERSON_HOLDS.includes(r));

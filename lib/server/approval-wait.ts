@@ -331,8 +331,8 @@ export async function deliverNoticeEmails(db: DrizzleDb, deps: WaitDeps, filter?
     if (claimed.length === 0) continue;
     const link = n.subjectKind === 'signing' ? approveLink(deps.appUrl ?? process.env.NEXT_PUBLIC_APP_URL, n.subjectId, env) : approveInboxLink(deps.appUrl ?? process.env.NEXT_PUBLIC_APP_URL, env);
     const text = link
-      ? `${n.body}\n\nOpen it in Splash. You will be asked to sign in first, and nothing happens from the link alone:\n\n${link}`
-      : `${n.body}\n\nOpen Splash, sign in and go to Approve. Nothing happens from this message alone.`;
+      ? `${n.body}\n\nOpen it in Splashz. You will be asked to sign in first, and nothing happens from the link alone:\n\n${link}`
+      : `${n.body}\n\nOpen Splashz, sign in and go to Approve. Nothing happens from this message alone.`;
     try {
       await mail.sendMessage({ to: email, subject: n.title, text, ...(link ? { link } : {}), idempotencyKey: `splash-approval-${n.id}` });
       await db.update(approvalNotices).set({ emailState: 'sent', emailSentAt: now }).where(eq(approvalNotices.id, n.id));

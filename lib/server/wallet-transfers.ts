@@ -315,9 +315,9 @@ export async function resolvePayee(deps: TransferDeps, payee: PayeeInput): Promi
     if (!businessId) return fail(400, 'bad_payee', 'Choose the business you are paying.');
     if (businessId === deps.orgId) return fail(400, 'own_wallet', 'That is your own business. Pay another business.');
     const found = await deps.businessWallet(businessId);
-    if (!found) return fail(404, 'business_not_found', 'That business is not on Splash, or has no Splash Wallet yet.');
+    if (!found) return fail(404, 'business_not_found', 'That business is not on Splashz, or has no Splashz Wallet yet.');
     const wallet = normalizeSuiAddress(found.wallet);
-    if (!(await deps.isBusinessWallet(wallet))) return fail(409, 'not_a_splash_wallet', 'Splash does not list that wallet as a business wallet, so it cannot be paid as a Splash business.');
+    if (!(await deps.isBusinessWallet(wallet))) return fail(409, 'not_a_splash_wallet', 'Splashz does not list that wallet as a business wallet, so it cannot be paid as a Splashz business.');
     return { payeeKind: 'splash_business', recipientId: null, businessId, name: found.name, country: found.country, address: wallet, kind: MOVE_KIND.SPLASH_BUSINESS, addedAt: null };
   }
   const recipientId = String(payee.recipientId ?? '');
@@ -492,10 +492,10 @@ export async function createTransfer(deps: TransferDeps, actor: { userId: string
   const address = normalizeSuiAddress(resolved.address);
   if (address === normalizeSuiAddress(members.address)) return fail(400, 'own_wallet', "That is this business's own wallet. Pay another recipient.");
   const splash = (await deps.splashAddresses()).map((a) => normalizeSuiAddress(a));
-  if (splash.includes(address)) return fail(409, 'splash_controlled_address', 'That address belongs to Splash, so it cannot be paid as a recipient.');
+  if (splash.includes(address)) return fail(409, 'splash_controlled_address', 'That address belongs to Splashz, so it cannot be paid as a recipient.');
 
   const fee = await deps.splashFee({ kind: resolved.kind, principalMinor: amount });
-  if (maxFee * BPS_DENOM > amount * FEE_CEILING_BPS) return fail(400, 'fee_above_ceiling', 'The fee bound is above what Splash may ever charge on this payment.');
+  if (maxFee * BPS_DENOM > amount * FEE_CEILING_BPS) return fail(400, 'fee_above_ceiling', 'The fee bound is above what Splashz may ever charge on this payment.');
   if (maxFee < fee.feeMinor) return fail(409, 'fee_changed', 'The fee changed since it was shown. Check the new fee and approve again.', { feeMinor: fee.feeMinor.toString() });
 
   // Staff: does the payment fit their rule? Read from the chain now, judged by the rule the page showed (plan.ts), before anything is stored.
@@ -823,7 +823,7 @@ async function decideStaff(
     return ask(['rule_needs_passkey']);
   }
   if (!sc.wallet.signing.sponsor) {
-    if (c.via === 'rule') return fail(503, 'no_sponsor', 'Paying under a rule needs Splash to cover the network fee, and that is not set up here, so nothing was sent. Ask the owners to approve this payment instead.');
+    if (c.via === 'rule') return fail(503, 'no_sponsor', 'Paying under a rule needs Splashz to cover the network fee, and that is not set up here, so nothing was sent. Ask the owners to approve this payment instead.');
     return ask(['staff_rule_not_wired']);
   }
   // The recipient is a fresh CLEAR here and a proven wallet (or a confirmed exchange account) the supplier holds, as it must be for the owners' own payment.

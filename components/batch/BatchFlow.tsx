@@ -257,9 +257,9 @@ export default function BatchFlow() {
           ) : ctxState === 'denied' ? (
             <p role="alert" className="text-sm font-medium text-[var(--error)]">You do not have a place in a business here yet, so there is nothing to pay from.</p>
           ) : ctxState === 'failed' ? (
-            <p role="alert" className="text-sm font-medium text-[var(--error)]">Splash could not load your business just now. Nothing was sent. Try again in a moment.</p>
+            <p role="alert" className="text-sm font-medium text-[var(--error)]">Splashz could not load your business just now. Nothing was sent. Try again in a moment.</p>
           ) : ctx && ctx.walletState !== 'ready' ? (
-            <p role="status" className="text-sm leading-6 text-[#1F4452]">A batch is paid from your Splash Wallet, and your business does not have one set up yet. Set it up in <Link href="/dashboard/wallet" className="font-semibold text-[#0d6370] underline underline-offset-2">Wallet</Link>, then come back.</p>
+            <p role="status" className="text-sm leading-6 text-[#1F4452]">A batch is paid from your Splashz Wallet, and your business does not have one set up yet. Set it up in <Link href="/dashboard/wallet" className="font-semibold text-[#0d6370] underline underline-offset-2">Wallet</Link>, then come back.</p>
           ) : (
             <>
               {step === 1 ? (
@@ -270,7 +270,7 @@ export default function BatchFlow() {
               ) : null}
               {step === 2 && readNotes.length > 0 ? (
                 <div role="status" className="mb-4 rounded-xl bg-[#F6F0ED] p-3 text-sm leading-6 text-[#1F4452]">
-                  <p className="font-bold text-[#0c3e48]">What Splash did when it read your file</p>
+                  <p className="font-bold text-[#0c3e48]">What Splashz did when it read your file</p>
                   <ul className="mt-1 space-y-0.5">
                     {readNotes.slice(0, 8).map((note) => (
                       <li key={note}>{note}</li>
@@ -305,7 +305,7 @@ export default function BatchFlow() {
             </dl>
           </div>
           <div className="dash-block p-4">
-            <div className="flex items-center gap-2 font-mono text-[12px] font-bold uppercase tracking-[0.14em] text-[#145d6a]"><Wallet className="h-3.5 w-3.5" aria-hidden="true" />Splash Wallet</div>
+            <div className="flex items-center gap-2 font-mono text-[12px] font-bold uppercase tracking-[0.14em] text-[#145d6a]"><Wallet className="h-3.5 w-3.5" aria-hidden="true" />Splashz Wallet</div>
             <div className="mt-1.5 text-2xl font-extrabold tabular-nums text-[#0c3e48]">{balance ?? 'Shown when you review'}</div>
             {canAddFunds ? <Link href="/dashboard/wallet#top-up" className="mt-1 inline-flex min-h-11 items-center text-sm font-semibold text-[#0d6370] underline underline-offset-2">Add funds</Link> : null}
           </div>

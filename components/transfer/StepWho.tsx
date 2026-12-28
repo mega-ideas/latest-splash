@@ -4,7 +4,7 @@ import { ArrowRight, Landmark, Wallet } from 'lucide-react';
 import Image from 'next/image';
 
 import { PAYEE_CARDS, type PayeeKind } from '@/lib/transfer/payee';
-import { kindPrice } from '@/lib/fees/copy';
+import { kindPrice, walletChoicePrice } from '@/lib/fees/copy';
 import { FEE_KIND } from '@/lib/fees/schedule';
 import { usePublishedFees } from '@/lib/fees/use-published-pricing';
 import { PrimaryButton } from './ui';
@@ -17,7 +17,7 @@ export default function StepWho({ flow, patch, next }: StepProps) {
     if (!fees) return null;
     if (kind === 'bank') return kindPrice(fees.schedule, FEE_KIND.BANK_PAYOUT);
     if (kind === 'splash_business') return kindPrice(fees.schedule, FEE_KIND.SPLASH_BUSINESS);
-    return kindPrice(fees.schedule, FEE_KIND.WALLET);
+    return walletChoicePrice(fees.schedule);
   };
   return (
     <div className="space-y-5">

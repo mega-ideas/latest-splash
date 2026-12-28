@@ -25,7 +25,7 @@ type Settings = {
 
 // No allocation happens automatically: every Treasury swap is made from the
 // business's own Splash Wallet by its owners (v2 D9).
-const AUTO_ALLOCATE_NOTE = 'Not offered: every Treasury swap is made from your Splash Wallet by its owners, never automatically.';
+const AUTO_ALLOCATE_NOTE = 'Not offered: every Treasury swap is made from your Splashz Wallet by its owners, never automatically.';
 
 /** The settings the business's operating policy persists, and what the owners' approvals channel is. The settings object is shared with the approvals card, which changes its own two fields. */
 export function useOperatingSettings() {
@@ -41,7 +41,7 @@ export function useOperatingSettings() {
         else setSettings(body);
       })
       .catch(() => {
-        if (live) setProblem('Could not reach Splash. Your operating controls were not loaded.');
+        if (live) setProblem('Could not reach Splashz. Your operating controls were not loaded.');
       });
     return () => {
       live = false;
@@ -124,7 +124,7 @@ export default function OperatingControls({ settings, setSettings, editable }: {
           <div>
             <h3 className="flex items-center gap-2 text-sm font-extrabold text-[#0c3e48]"><SlidersHorizontal className="h-4 w-4 text-[var(--info)]" aria-hidden="true" />Payment controls</h3>
             <p className="mt-1.5 max-w-[62ch] text-[13px] leading-5 text-[#326273]">
-              These limits apply to payments your team sends. The limits for payments Splash makes for you automatically are separate: see <a href="#limits" className="font-semibold text-[#0d6370] underline underline-offset-2">Limits on automatic payments</a>.
+              These limits apply to payments your team sends. The limits for payments Splashz makes for you automatically are separate: see <a href="#limits" className="font-semibold text-[#0d6370] underline underline-offset-2">Limits on automatic payments</a>.
             </p>
             <div className="mt-3 grid gap-3 sm:grid-cols-2">
               <NumberControl readOnly={!editable} label="Per-transfer limit" value={settings.perTransferLimitUsd} suffix="USD" onChange={(value) => update('perTransferLimitUsd', value)} />

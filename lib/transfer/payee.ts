@@ -41,8 +41,8 @@ export const PAYEE_CARDS: Array<{ kind: PayeeKind; title: string; body: string; 
   },
   {
     kind: 'splash_business',
-    title: 'A business on Splash',
-    body: 'Find them by name. USDC lands in their Splash Wallet in seconds.',
+    title: 'A business on Splashz',
+    body: 'Find them by name. USDC lands in their Splashz Wallet in seconds.',
     tags: ['USDC'],
   },
   {

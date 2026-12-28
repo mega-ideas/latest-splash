@@ -219,7 +219,7 @@ test('a leading condition word or a negation word in front of a claim does not e
 
 test('a condition or a negation that really governs the claim still excuses it', () => {
   for (const text of [
-    'Once approved, it will be sent from your Splash Wallet.',
+    'Once approved, it will be sent from your Splashz Wallet.',
     'Once it has been approved it will be sent.',
     'After you approve it, the payment is sent from your Wallet.',
     'If it had been sent, you would see a receipt.',

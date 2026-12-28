@@ -10,7 +10,7 @@ import type { StepProps } from './flow';
 
 const TITLES = {
   bank: ['Who receives the money?', "A supplier's business bank account. They are paid in local currency."],
-  splash_business: ['Which business on Splash?', 'Search by registered name. There is no account number to type.'],
+  splash_business: ['Which business on Splashz?', 'Search by registered name. There is no account number to type.'],
   wallet: ['Where does the USDC go?', 'An address you save once and check once. Payments on Sui are final.'],
 } as const;
 

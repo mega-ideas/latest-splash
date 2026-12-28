@@ -192,7 +192,7 @@ export default function CustomerServicePage() {
                     {ticket.replies.map((reply) => (
                       <div key={reply.id} className={`rounded-xl p-3 text-sm ${reply.actorType === 'staff' ? 'bg-[#5C9EAD]/10' : 'bg-[#F6F0ED]'}`}>
                         <div className="flex flex-col gap-1 md:flex-row md:items-center md:justify-between">
-                          <span className="font-semibold text-[#326273]">{reply.actorType === 'staff' ? 'Splash staff' : 'You'} · {reply.actor}</span>
+                          <span className="font-semibold text-[#326273]">{reply.actorType === 'staff' ? 'Splashz staff' : 'You'} · {reply.actor}</span>
                           <span className="text-[13px] text-[#326273]/90"><LocalTime value={reply.createdAt} /></span>
                         </div>
                         <p className="mt-2 leading-6 text-[#326273]/90">{reply.message}</p>
@@ -282,7 +282,7 @@ export default function CustomerServicePage() {
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h2 className="text-sm font-semibold text-[#326273]">Get in touch</h2>
-                <p className="mt-0.5 text-[13px] text-[#326273]/90">Direct channels to reach Splash support.</p>
+                <p className="mt-0.5 text-[13px] text-[#326273]/90">Direct channels to reach Splashz support.</p>
               </div>
               <Headphones className="text-[var(--info)]" size={16} />
             </div>
@@ -324,7 +324,7 @@ export default function CustomerServicePage() {
           <div className="rounded-2xl border border-[var(--gold-light)] bg-[var(--gold-tint)] p-4 text-[13px] text-[#1F4452]">
             <div className="font-semibold uppercase tracking-[0.16em] text-[#1F4452]">Priority support</div>
             <p className="mt-2 leading-5">
-              Tier 1 KYB-approved customers get priority response. Mention your Splash organization ID in the message for fastest routing.
+              Tier 1 KYB-approved customers get priority response. Mention your Splashz organization ID in the message for fastest routing.
             </p>
           </div>
         </aside>

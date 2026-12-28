@@ -137,6 +137,6 @@ test('the Limits section is in Settings for owners and the Finance lead, and the
   assert.match(settings, /id: 'limits', label: 'Limits'/);
   assert.match(settings, /people\.data\?\.you\.manager/);
   assert.match(settings, /<LimitsCard controls=\{/);
-  const nav = code(read('app/admin/(console)/layout.tsx'));
+  const nav = code(read('components/admin/AdminNav.tsx'));
   assert.match(nav, /href: '\/admin\/limits'/);
 });

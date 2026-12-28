@@ -456,6 +456,19 @@ export const envSchema = z.object({
   FUNDING_NEAR_ETHEREUM_ENABLED: flag('false'),
   /** Blocks deep, beside the node's finalized block, which on Ethereum comes later (about 15 minutes). */
   ETHEREUM_CONFIRMATIONS: int(32, 1),
+  /** Base (chain id 8453) as a NEAR Intents origin: USDC, ETH and WETH. Off unless true, and only with FUNDING_NEAR_INTENTS_ENABLED;
+   *  offered once the route's token list confirms its asset ids. USDC on Base by Circle is another switch (FUNDING_CCTP_BASE_ENABLED). */
+  FUNDING_NEAR_BASE_ENABLED: flag('false'),
+  /** Base's node; its own public node when unset (lib/funding/near-origins.ts). Set a paid provider at volume. */
+  BASE_RPC_URL: httpsUrl,
+  /** Blocks deep, beside the node's finalized block, which on Base follows Ethereum's (about 20 minutes). */
+  BASE_CONFIRMATIONS: int(20, 1),
+  /** IDRX on Base, changed to USDC by the business in its own wallet through Li.Fi, then sent in as USDC on Base
+   *  (lib/server/funding-idrx.ts). Off unless true, and only while the Base lane above is open. LIFI_API_KEY, below, is optional. */
+  FUNDING_IDRX_ENABLED: flag('false'),
+  /** MYRC on Arbitrum, changed the same way, then sent in as USDC on Arbitrum (lib/server/funding-myrc.ts). Off unless true,
+   *  and only with FUNDING_NEAR_INTENTS_ENABLED: USDC on Arbitrum has no switch of its own there. */
+  FUNDING_MYRC_ENABLED: flag('false'),
   /** The same for Arbitrum One (chain id 42161) and Robinhood Chain (4663): blocks deep, beside the node's finalized block. */
   ARBITRUM_CONFIRMATIONS: int(20, 1),
   ROBINHOOD_CHAIN_CONFIRMATIONS: int(20, 1),
@@ -514,6 +527,7 @@ export const envSchema = z.object({
   FUNDING_SOURCE_FINGERPRINT_KEY_PREVIOUS: optional,
   FUNDING_SWAP_LIFI_ENABLED: flag('true'),
   FUNDING_SWAP_DEBRIDGE_ENABLED: flag('true'),
+  /** Li.Fi's key: a higher request limit for its quotes (the IDRX and MYRC step). Read on the server only, never sent to a browser. */
   LIFI_API_KEY: optional,
   DEBRIDGE_API_KEY: optional,
   /** Elliptic (D8): deposit and recipient screening (lib/compliance/kyt.ts),
@@ -756,7 +770,7 @@ function productionIssues(env: Env): Issue[] {
     if (env.FUNDING_DEPOSIT_DERIVATION_SECRET !== undefined) {
       issues.push({
         key: 'FUNDING_DEPOSIT_DERIVATION_SECRET',
-        message: 'derives the private key of every Sui deposit address from a Splash secret, so Splash would hold a key to client funds (D1, D3); funding sessions give out no deposit address on mainnet — remove it from the host',
+        message: 'derives the private key of every Sui deposit address from a Splashz secret, so Splashz would hold a key to client funds (D1, D3); funding sessions give out no deposit address on mainnet — remove it from the host',
       });
     }
     if (env.FUNDING_CCTP_DEPOSIT_ADDRESSES_JSON !== undefined) {

@@ -120,7 +120,7 @@ test('a business with no wallet, or a wallet that cannot be read, places no orde
   const { client, db } = await migratedDb();
   const { handleTreasuryOrder } = await import('../lib/server/treasury-wallet.ts');
   const body = { intentId: INTENT, direction: 'swap', acknowledgements: ACK, amount: '10', minOutMinor: '1' };
-  const none = await deps({ resolveWallet: async () => ({ ok: false, status: 409, code: 'no_wallet', error: 'Your business has no Splash Wallet yet.' }) });
+  const none = await deps({ resolveWallet: async () => ({ ok: false, status: 409, code: 'no_wallet', error: 'Your business has no Splashz Wallet yet.' }) });
   const refused = await handleTreasuryOrder(db, OWNER, body, none.deps);
   assert.equal(refused.status, 409);
   assert.equal(refused.body.code, 'no_wallet');
@@ -380,7 +380,7 @@ test('Zeke\'s Treasury answer is the limitation statement, and mentions signing 
   const prod = treasuryRefusalText({ NODE_ENV: 'production', TREASURY_WALLET_SWAPS: 'true' });
   for (const text of [off, on, prod]) {
     assert.match(text, /^I can't prepare, approve or send a Treasury swap\./, text);
-    assert.match(text, /own Splash Wallet/);
+    assert.match(text, /own Splashz Wallet/);
     assert.match(text, /not Shariah-compliant/);
     assert.doesNotMatch(text, /licen[cs]/i);
   }
@@ -465,7 +465,7 @@ test('Settings and the stocks card name no licence and no unsigned partner', asy
   const settings = await source('lib/settings-page/about.ts');
   assert.doesNotMatch(settings, /Ondo/);
   assert.doesNotMatch(settings, /Smart Treasury holds customer funds/);
-  assert.match(settings, /USDY in your own Splash Wallet/);
+  assert.match(settings, /USDY in your own Splashz Wallet/);
   const page = await source('app/dashboard/treasury/page.tsx');
   assert.doesNotMatch(page, /\bCircle\b/, 'Circle is named by role (the icons AlertCircle and CheckCircle2 are not names)');
 });

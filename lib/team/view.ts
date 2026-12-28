@@ -298,7 +298,7 @@ export function financeLeadWords(): { can: string[]; cannot: string[]; chain: st
       'Take back a spending rule. A person moved to viewer, removed or allowed to leave keeps the rule they hold until the owners revoke it.',
     ],
     chain:
-      'Nothing about the business wallet changes on the chain. Its owners’ signers control it: when a signer is added, the owners sign that request on their own devices and read exactly what it does first. The Finance lead can start the request. Splash holds no key.',
+      'Nothing about the business wallet changes on the chain. Its owners’ signers control it: when a signer is added, the owners sign that request on their own devices and read exactly what it does first. The Finance lead can start the request. Splashz holds no key.',
   };
 }
 

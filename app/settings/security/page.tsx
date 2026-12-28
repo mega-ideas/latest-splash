@@ -30,7 +30,7 @@ export default async function SecuritySettingsPage() {
         <p className="iso-kicker">Security</p>
         <h1>Your approval signer</h1>
         <p>
-          A payment leaves Splash when a named person releases it. This is the device that proves it was you: the key
+          A payment leaves Splashz when a named person releases it. This is the device that proves it was you: the key
           lives in your phone or laptop, never leaves it, and cannot be exported — so an approval is something only
           your device could have produced, rather than a record saying your name was on it.
         </p>

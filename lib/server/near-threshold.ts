@@ -79,7 +79,7 @@ const usdc = (minor: bigint) => `${formatUsdcBound(minor)} USDC`;
 export type NameOf = (address: string) => string | null;
 
 function who(address: string, role: 'staff' | 'executor' | undefined, nameOf?: NameOf): string {
-  if (role === 'executor') return "Splash's scheduled-payment operator";
+  if (role === 'executor') return "Splashz's scheduled-payment operator";
   return nameOf?.(address) ?? short(address);
 }
 
@@ -88,7 +88,7 @@ function list(names: string[]): string {
   return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
 }
 
-const ACT = 'Check these payments in your spending rules. Splash blocks nothing on this alert; to stop further payments, change or revoke a rule.';
+const ACT = 'Check these payments in your spending rules. Splashz blocks nothing on this alert; to stop further payments, change or revoke a rule.';
 
 export function deriveNearThresholdAlerts(view: SpendView, opts: { nameOf?: NameOf } = {}): NearThresholdAlert[] {
   const policy = view.policy;

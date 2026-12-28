@@ -523,7 +523,7 @@ test('every Treasury route goes through the session front door: membership, org 
 test('Zeke names no licence for Treasury: it points to the wallet and the Treasury page', async () => {
   const { TREASURY_CUSTODY_REFUSAL } = await import('../lib/agent/zeke-lane-guard.ts');
   assert.doesNotMatch(TREASURY_CUSTODY_REFUSAL, /licen[cs]|Phase 2/i);
-  assert.match(TREASURY_CUSTODY_REFUSAL, /own Splash Wallet/);
+  assert.match(TREASURY_CUSTODY_REFUSAL, /own Splashz Wallet/);
   assert.match(TREASURY_CUSTODY_REFUSAL, /Treasury page/);
   assert.match(TREASURY_CUSTODY_REFUSAL, /not Shariah-compliant/);
 });

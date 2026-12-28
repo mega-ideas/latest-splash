@@ -322,7 +322,7 @@ export default async function QueuePage() {
       <div className="mx-auto flex max-w-7xl flex-col gap-6">
         <header className="flex flex-col gap-4 border-b border-[#326273]/15 pb-5 md:flex-row md:items-center md:justify-between">
           <div className="flex items-center gap-3">
-            <Image src="/splash-main-icon.png" alt="Splash" width={40} height={39} className="h-10 w-10 object-contain" />
+            <Image src="/splash-main-icon.png" alt="Splashz" width={40} height={39} className="h-10 w-10 object-contain" />
             <div>
               <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[var(--info)]">{assistantName} control room</p>
               <h1 className="text-3xl font-bold tracking-normal text-[#1F4452]">Approval queue</h1>

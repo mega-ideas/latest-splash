@@ -56,7 +56,7 @@ export async function GET(request: Request) {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const credential = await findCredential(db as any, { userId, rpId: relyingPartyId() });
     if (!credential) {
-      return NextResponse.json({ address: null, available: true, movements: [], olderCursor: null, reason: 'No Splash wallet yet: create or restore a passkey in Settings → Security.' });
+      return NextResponse.json({ address: null, available: true, movements: [], olderCursor: null, reason: 'No Splashz wallet yet: create or restore a passkey in Settings → Security.' });
     }
     address = normaliseSuiAddress(credential.suiAddress);
   }

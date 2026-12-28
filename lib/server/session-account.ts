@@ -81,7 +81,7 @@ export async function requireSessionAccount(
           {
             error:
               'This account has no workspace membership yet, so it cannot read or move money. ' +
-              'An administrator grants access from the Splash staff console.',
+              'An administrator grants access from the Splashz staff console.',
             code: 'no_membership',
           },
           { status: 403 },

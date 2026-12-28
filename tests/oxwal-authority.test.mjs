@@ -364,8 +364,8 @@ test('14.15 envelope — the agent chat answer about balances says the figures a
   // v2 D9: Splash holds no balance, so there is no figure to call sample data;
   // the answer says so and points to the business's own wallet. And no "demo"
   // (v2 D14).
-  assert.match(text, /Splash holds no balance/);
-  assert.match(text, /own Splash Wallet/);
+  assert.match(text, /Splashz holds no balance/);
+  assert.match(text, /own Splashz Wallet/);
   assert.doesNotMatch(text, /\bdemo\b/i);
 });
 

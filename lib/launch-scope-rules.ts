@@ -20,7 +20,7 @@ export const LAUNCH_SCOPE_CODE = 'not_in_launch_scope';
 
 /** What is open and what is not, with no claim about what just happened. */
 export const LAUNCH_SCOPE_WHY =
-  'Splash is open for USDC on Sui only for now. USD collection, local-currency payouts, payout runs and the treasury ' +
+  'Splashz is open for USDC on Sui only for now. USD collection, local-currency payouts, payout runs and the treasury ' +
   'are not open yet.';
 
 /** Shown when a request is refused before anything happened. */

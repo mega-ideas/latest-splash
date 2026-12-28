@@ -44,7 +44,7 @@ const beneficiary = { id: 'wd_b1', route: 'pdax', country: 'PH', currency: 'PHP'
 
 test('there are five types, in the order the brief names them', () => {
   assert.deepEqual(RECIPIENT_KINDS.map((k) => k.id), ['bank', 'splash_business', 'exchange', 'self_custody', 'cross_chain']);
-  assert.deepEqual(RECIPIENT_KINDS.map((k) => k.label), ['Bank account', 'Splash business', 'Exchange account', 'Self-custody wallet', 'Another chain']);
+  assert.deepEqual(RECIPIENT_KINDS.map((k) => k.label), ['Bank account', 'Splashz business', 'Exchange account', 'Self-custody wallet', 'Another chain']);
   assert.equal(kindOfRecipient(wallet()), 'self_custody');
   assert.equal(kindOfRecipient(exchange()), 'exchange');
   assert.equal(kindOfRecipient(chain()), 'cross_chain');
@@ -109,7 +109,7 @@ test('businesses on Splash come from payments already made to them, once each, n
   const biz = entries.filter((e) => e.kind === 'splash_business');
   assert.deepEqual(biz.map((e) => e.name), ['Northwind Sdn Bhd', 'Kopi Works']);
   assert.match(biz[0].subtitle, /2 payments/);
-  assert.deepEqual([biz[0].state.step, biz[0].state.label], ['ready', 'On Splash']);
+  assert.deepEqual([biz[0].state.step, biz[0].state.label], ['ready', 'On Splashz']);
   assert.equal(entries.some((e) => e.name === 'A wallet payee'), false, 'only a business on Splash is listed here');
 });
 

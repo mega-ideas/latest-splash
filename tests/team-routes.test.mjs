@@ -142,6 +142,8 @@ const FUNDING_WRITES = [
   'app/api/wallet/funding/intents/route.ts',
   'app/api/wallet/funding/intents/[id]/route.ts',
   'app/api/wallet/funding/quotes/route.ts',
+  'app/api/wallet/funding/idrx/route.ts',
+  'app/api/wallet/funding/myrc/route.ts',
   'app/api/wallet/funding/deposits/route.ts',
   'app/api/wallet/funding/deposits/[id]/route.ts',
 ];
@@ -171,10 +173,10 @@ test('a top-up\'s details are read only by someone with Add funds; the options a
 
 test('only the gated routes call the Add funds and bank-withdrawal services, so no new caller skips the access check', () => {
   const services = [
-    'createFundingIntent', 'getFundingIntent', 'listFundingIntents', 'cancelFundingIntent', 'recordDeposit', 'recheckDeposit', 'quoteFunding',
+    'createFundingIntent', 'getFundingIntent', 'listFundingIntents', 'cancelFundingIntent', 'recordDeposit', 'recheckDeposit', 'quoteFunding', 'quoteIdrxSwap', 'quoteMyrcSwap', 'quoteCoinSwap',
     'quoteWithdrawal', 'createWithdrawal', 'listWithdrawalDestinations', 'requestPartnerDepositAddress', 'requestTestDeposit', 'getWithdrawal',
   ];
-  const own = new Set(['lib/server/wallet-funding.ts', 'lib/server/withdrawals.ts']);
+  const own = new Set(['lib/server/wallet-funding.ts', 'lib/server/withdrawals.ts', 'lib/server/funding-idrx.ts', 'lib/server/funding-myrc.ts', 'lib/server/funding-coin-swap.ts']);
   // The scheduled re-check acts for nobody signed in: this one call, from this one file. The test below holds who may reach it.
   const scheduled = 'lib/server/funding-recheck.ts: recheckDeposit';
   const offenders = [];

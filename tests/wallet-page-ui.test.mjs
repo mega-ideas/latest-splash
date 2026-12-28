@@ -74,7 +74,7 @@ test('a top-up is made only at a quote the person was shown, with one key per at
   assert.match(a, /if \(!quote \|\| !key\.current\) return;/);
   assert.match(a, /if \(!key\.current\) key\.current = newKey\('top'\)/);
   assert.match(a, /id="af-amount"[^>]*onChange=\{[^}]*key\.current = null/, 'changing the amount ends the attempt, so a stale key is never reused for another amount');
-  assert.match(a, /Splash adds none to a top-up/, 'a partner’s or network’s fee is theirs and is never marked up');
+  assert.match(a, /Splashz adds none to a top-up/, 'a partner’s or network’s fee is theirs and is never marked up');
   // A link a partner gives is followed only if it is https or a path on this site.
   assert.match(a, /protocol === 'https:'/);
   assert.match(a, /startsWith\('\/'\) && !url\.startsWith\('\/\/'\)/);
@@ -140,7 +140,7 @@ test('an unavailable chain and a switched-off wallet each say so, and nothing is
   const page = read('components/wallet/WalletPage.tsx');
   assert.match(page, /walletState === 'off'/);
   assert.match(page, /walletState === 'unavailable'/);
-  assert.match(page, /Splash could not reach the chain to read your wallet\. Nothing was changed\./);
+  assert.match(page, /Splashz could not reach the chain to read your wallet\. Nothing was changed\./);
   const balance = read('components/wallet/BalanceCard.tsx');
   assert.match(balance, /overview\.balanceError/);
   assert.match(balance, /\{b \? <>\{whole\}[\s\S]{0,260}: 'Not available'\}/, 'an unreadable balance is "Not available", never zero');
@@ -156,6 +156,6 @@ test('the old link for upgrade alerts lands on Team & rules in Settings, where a
 test('the rules card shows the rules and sends an owner to Settings, which now gives, changes and takes back a rule', () => {
   const r = code(read('components/wallet/RulesCard.tsx'));
   assert.match(r, /href="\/dashboard\/settings#rules"/);
-  assert.doesNotMatch(r, /Ask Splash support to (reissue|take)/, 'an owner reissues and takes back rules in Settings');
+  assert.doesNotMatch(r, /Ask Splashz support to (reissue|take)/, 'an owner reissues and takes back rules in Settings');
   assert.ok(existsSync(new URL('../components/settings/RulesSection.tsx', import.meta.url)), 'Settings has the screen the card points to');
 });

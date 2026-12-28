@@ -215,8 +215,8 @@ test('"Remind them now" with nobody else to remind says so and leaves the cooldo
 test('a lapse and a reminder by hand are lines the team can read, with no amount and no payee', async () => {
   assert.ok(TEAM_ACTIONS.includes('approval_lapsed'));
   assert.ok(TEAM_ACTIONS.includes('approval_reminded'));
-  assert.equal(activitySummary({ action: 'approval_lapsed', detail: { kind: 'signing' }, actorName: 'Splash', subjectName: null }), 'Nobody approved a request for the business wallet in time. Nothing was paid.');
-  assert.equal(activitySummary({ action: 'approval_lapsed', detail: { kind: 'ask' }, actorName: 'Splash', subjectName: null }), 'Nobody approved a payment a team member asked the owners to approve in time. Nothing was paid.');
+  assert.equal(activitySummary({ action: 'approval_lapsed', detail: { kind: 'signing' }, actorName: 'Splashz', subjectName: null }), 'Nobody approved a request for the business wallet in time. Nothing was paid.');
+  assert.equal(activitySummary({ action: 'approval_lapsed', detail: { kind: 'ask' }, actorName: 'Splashz', subjectName: null }), 'Nobody approved a payment a team member asked the owners to approve in time. Nothing was paid.');
   assert.equal(activitySummary({ action: 'approval_reminded', detail: { kind: 'signing', reminded: 2 }, actorName: 'Asha', subjectName: null }), 'Asha reminded 2 people to approve a request for the business wallet.');
   assert.equal(activitySummary({ action: 'approval_reminded', detail: { kind: 'ask', reminded: 1 }, actorName: 'Asha', subjectName: null }), 'Asha reminded 1 person to approve a payment a team member asked the owners to approve.');
 

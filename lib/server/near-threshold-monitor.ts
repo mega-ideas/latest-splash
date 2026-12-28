@@ -49,7 +49,7 @@ export function nearThresholdEmail(alert: { summary: string; detail: string }, t
   const link = `${appUrl.replace(/\/+$/, '')}${SPEND_RULES_PATH}`;
   return {
     to,
-    subject: 'A spending pattern to check in your Splash spending rules',
+    subject: 'A spending pattern to check in your Splashz spending rules',
     text: [alert.summary, alert.detail, 'Your spending rules:', link].join('\n\n'),
     link,
   };

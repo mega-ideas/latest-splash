@@ -84,7 +84,7 @@ test('one spender paying one recipient several times, at 80% or more of the thre
   assert.equal(a.key, `near_threshold_repeat|${POLICY}|${STAFF_A}|${SUPPLIER}|${W0}`);
   assert.equal(a.summary, 'Aisha has paid 0x5a5a…5a5a 2 times, 8,500 USDC in all, close to the 10,000 USDC that needs a second approval.');
   assert.match(a.detail, new RegExp(`Recipient: ${SUPPLIER}\\.`));
-  assert.match(a.detail, /Splash blocks nothing on this alert/);
+  assert.match(a.detail, /Splashz blocks nothing on this alert/);
   assert.equal(a.activeUntilMs, String(W0 + DAY + 3_600_000n));
   assert.doesNotMatch(a.summary + a.detail, /[—–]/);
 });
@@ -133,7 +133,7 @@ test('the operator executing scheduled payments counts as a spender, and is name
     rule(STAFF_A, { totals: [total({ counted: 5_000n * USDC })] }),
     rule(OPERATOR, { role: 'executor', totals: [total({ counted: 5_000n * USDC })] }),
   ]), { nameOf: (x) => (x === STAFF_A ? 'Aisha' : null) });
-  assert.match(a.summary, /^Splash's scheduled-payment operator and Aisha have together paid/);
+  assert.match(a.summary, /^Splashz's scheduled-payment operator and Aisha have together paid/);
 });
 
 test('a bank beneficiary is grouped by its commitment, and its RuleSpend payments by the partner deposit address', () => {
@@ -207,7 +207,7 @@ test('an alert is recorded once for its own business and emailed to that busines
     assert.equal(first.recorded, 1);
     assert.deepEqual(first.errors, []);
     assert.deepEqual(sent.map((m) => m.to), ['alice@acme.example'], 'owners of acme only: not a maker, not another business');
-    assert.equal(sent[0].subject, 'A spending pattern to check in your Splash spending rules');
+    assert.equal(sent[0].subject, 'A spending pattern to check in your Splashz spending rules');
     assert.match(sent[0].text, /has paid 0x5a5a…5a5a 2 times/);
     assert.equal(sent[0].link, 'https://v1.splashz.xyz/dashboard/settings/spending-rules');
 

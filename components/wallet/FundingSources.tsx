@@ -211,7 +211,7 @@ function ProveWallet({ source, onClose, onProven }: { source: FundingSource; onC
       <h3 className="text-sm font-extrabold text-[#0c3e48]">Prove you control {source.label}</h3>
       {!challenge ? (
         <>
-          <Note>Splash gives you a short message. You sign it with this wallet; nothing is sent from the wallet and no money moves. The message works once and lapses after 15 minutes.</Note>
+          <Note>Splashz gives you a short message. You sign it with this wallet; nothing is sent from the wallet and no money moves. The message works once and lapses after 15 minutes.</Note>
           {error ? <Note tone="error">{error}</Note> : null}
           <div className="flex flex-wrap gap-2">
             <PrimaryButton type="button" disabled={busy} onClick={() => void start()}>{busy ? 'Preparing…' : 'Get the message'}</PrimaryButton>

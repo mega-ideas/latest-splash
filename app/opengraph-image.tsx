@@ -1,6 +1,6 @@
 import { ImageResponse } from 'next/og';
 
-export const alt = 'Splash working-capital network for Southeast Asia payouts';
+export const alt = 'Splashz working-capital network for Southeast Asia payouts';
 export const size = {
   width: 1200,
   height: 630,
@@ -175,7 +175,7 @@ export default function OpenGraphImage() {
             >
               S
             </div>
-            <div style={{ fontSize: 28, fontWeight: 900, letterSpacing: 4, textTransform: 'uppercase' }}>Splash</div>
+            <div style={{ fontSize: 28, fontWeight: 900, letterSpacing: 4, textTransform: 'uppercase' }}>Splashz</div>
           </div>
           <div style={{ fontSize: 23, color: colors.teal, fontWeight: 900, letterSpacing: 4, textTransform: 'uppercase' }}>
             Working-capital network

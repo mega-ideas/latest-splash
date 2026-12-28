@@ -79,7 +79,7 @@ export const NO_ACCOUNT_ID = '0x000000000000000000000000000000000000000000000000
 export const OPEN_ACCOUNT_DEDUPE_KEY = 'account:open';
 
 /** What the owners are told while the account is open and not yet verified. */
-export const VERIFY_PENDING = 'Your account is open on Sui. Splash still has to mark it verified; try again shortly.';
+export const VERIFY_PENDING = 'Your account is open on Sui. Splashz still has to mark it verified; try again shortly.';
 
 export type OpeningDeps = {
   db: DrizzleDb;
@@ -285,7 +285,7 @@ export async function openBusinessAccount(deps: OpeningDeps, input: { orgId: str
   const founder = await firstOwner(deps.db, input.orgId, deps.rpId);
   if (!founder) return refuse(409, 'no_owner', 'This business has no owner to open its account.');
   if (founder.userId !== input.userId) {
-    return refuse(403, 'not_the_founder', `Only ${founder.name}, who started this business on Splash, opens its account on Sui. Their passkey becomes its owner.`);
+    return refuse(403, 'not_the_founder', `Only ${founder.name}, who started this business on Splashz, opens its account on Sui. Their passkey becomes its owner.`);
   }
   const now = (deps.signing.now ?? (() => new Date()))();
   for (const waiting of requests.filter((r) => r.status === 'collecting')) {
@@ -301,10 +301,10 @@ export async function openBusinessAccount(deps: OpeningDeps, input: { orgId: str
 
   const caseRow = await approvedCase(deps.db, input.orgId);
   const registrationNumber = facts.registrationNumber ?? caseRow?.registrationNumber?.trim() ?? '';
-  if (!registrationNumber) return refuse(409, 'no_registration_number', 'Splash has no registration number for your business yet. Add it to your business details, then open the account.');
+  if (!registrationNumber) return refuse(409, 'no_registration_number', 'Splashz has no registration number for your business yet. Add it to your business details, then open the account.');
   const kybRecord = caseRow ? `kyb-case:${caseRow.id}` : `org:${input.orgId}`;
 
-  if (!deps.signing.sponsor) return refuse(503, 'no_sponsor', 'Opening the business account needs Splash to pay the network fee, and that is not switched on here yet. Nothing was changed.');
+  if (!deps.signing.sponsor) return refuse(503, 'no_sponsor', 'Opening the business account needs Splashz to pay the network fee, and that is not switched on here yet. Nothing was changed.');
   const key = passkeySuiKey(founder.passkey.publicKey);
   const application = await accountReferences(deps.db, { orgId: input.orgId, registrationNumber, kybRecord });
   let bytes: Uint8Array;
@@ -392,7 +392,7 @@ export async function finishAccountOpening(
   const accountId = openedAccountId(events, deps.corePackageOriginalId, executed.senderAddress);
   if (!accountId) {
     deps.log?.(`[account-opening] org ${executed.orgId}: transaction ${digest} names no one account opened by its founder`);
-    return refuse(502, 'no_account_event', 'Splash could not find the account this transaction opened. Nothing else was changed; Splash support has the details.', 'unavailable');
+    return refuse(502, 'no_account_event', 'Splashz could not find the account this transaction opened. Nothing else was changed; Splashz support has the details.', 'unavailable');
   }
   const claimed = await claimOrgBusinessAccountId(deps.db, executed.orgId, accountId);
   if (claimed === 'other') {
@@ -426,7 +426,7 @@ export async function verifyOpenedAccount(deps: OpeningDeps, input: { orgId: str
 
 async function verifyOnce(deps: OpeningDeps, orgId: string): Promise<VerifyResult> {
   const kyb = await deps.kybState(orgId);
-  if (!openable(kyb)) return refuse(403, 'kyb_not_active', `Splash marks your account verified once your business check is complete. ${kybGateReason(kyb)}`.trim(), 'pending_verify');
+  if (!openable(kyb)) return refuse(403, 'kyb_not_active', `Splashz marks your account verified once your business check is complete. ${kybGateReason(kyb)}`.trim(), 'pending_verify');
   const facts = await orgFacts(deps.db, orgId);
   if (!facts?.accountId) return refuse(409, 'no_account', 'This business has not opened its account on Sui yet.', 'none');
   const accountId = facts.accountId;
@@ -468,7 +468,7 @@ async function activated(deps: OpeningDeps, orgId: string, kyb: KybLifecycleStat
     // Someone else moved it meanwhile (the staff approval itself, or another retry): what it is now decides.
     if ((await deps.kybState(orgId)) !== 'ACTIVE') {
       deps.log?.(`[account-opening] org ${orgId}: the account is verified, and the business could not be activated`);
-      return refuse(502, 'activation_pending', 'Your account is open and verified on Sui. Splash is finishing your business check; try again shortly.', 'pending_verify');
+      return refuse(502, 'activation_pending', 'Your account is open and verified on Sui. Splashz is finishing your business check; try again shortly.', 'pending_verify');
     }
   }
   return result;

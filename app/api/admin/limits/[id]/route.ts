@@ -41,7 +41,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   // The owners are told when a request is decided. The first of two approvals decides nothing, so nobody is told.
   if (!result.replayed && result.stage === 'decided') {
     await sendLimitNotices(db, {
-      notify: (orgId, notice) => tellOwners(db, orgId, { subject: notice.subject, text: notice.text, path: notice.path, emailLead: 'Open Settings, Limits:', whatsappTail: 'Open Splash, Settings, Limits.' }),
+      notify: (orgId, notice) => tellOwners(db, orgId, { subject: notice.subject, text: notice.text, path: notice.path, emailLead: 'Open Settings, Limits:', whatsappTail: 'Open Splashz, Settings, Limits.' }),
     }).catch(() => undefined);
   }
   return NextResponse.json({ request: result.request, replayed: result.replayed, stage: result.stage });

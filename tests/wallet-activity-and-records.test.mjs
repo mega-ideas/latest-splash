@@ -117,7 +117,7 @@ test('labels: a Splash send, an x402 payment, a deposit from a saved recipient, 
   ]);
   const recipients = new Map([[PAYER, 'Cebu Traders']]);
   const [send, x402, deposit, odd] = labelMovements(movements, outflows, recipients);
-  assert.equal(send.label, 'Sent with Splash to Manila Parts Supply');
+  assert.equal(send.label, 'Sent with Splashz to Manila Parts Supply');
   assert.equal(send.origin, 'SPLASH');
   assert.equal(send.feeMinor, 800_000n);
   assert.equal(x402.label, 'x402 payment to api.example.com');
@@ -125,7 +125,7 @@ test('labels: a Splash send, an x402 payment, a deposit from a saved recipient, 
   assert.equal(deposit.label, 'Received from Cebu Traders');
   assert.equal(deposit.origin, 'RECEIVED');
   assert.equal(odd.origin, 'NO_RECORD', 'from a passkey wallet only Splash signs — this one deserves a look');
-  assert.match(odd.label, /no Splash record to Cebu Traders/);
+  assert.match(odd.label, /no Splashz record to Cebu Traders/);
 
   // A connected Slush or MetaMask wallet sends outside Splash all the time.
   const [, , , external] = labelMovements(movements, outflows, recipients, { splashWallet: false });

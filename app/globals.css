@@ -5430,172 +5430,6 @@ th.money { text-align: right; }
   .dash-block-interactive { animation: none; transition: none; }
 }
 
-.fintech-context-bar {
-  position: relative;
-  display: grid;
-  min-height: 126px;
-  grid-template-columns: 132px minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 22px;
-  overflow: hidden;
-  margin-bottom: 22px;
-  border: 1px solid rgba(18, 63, 73, .14);
-  border-radius: 24px;
-  padding: 14px 20px 14px 14px;
-  color: var(--fintech-ink);
-  background:
-    linear-gradient(105deg, rgba(255, 253, 249, .96) 0%, rgba(244, 249, 248, .94) 58%, rgba(220, 238, 235, .9) 100%);
-  box-shadow: 0 18px 48px rgba(9, 45, 54, .08);
-}
-
-.fintech-context-bar::after {
-  position: absolute;
-  right: -72px;
-  bottom: -115px;
-  width: 280px;
-  height: 280px;
-  border: 1px solid rgba(18, 63, 73, .1);
-  border-radius: 50%;
-  box-shadow: 0 0 0 34px rgba(92, 158, 173, .04), 0 0 0 68px rgba(92, 158, 173, .025);
-  content: "";
-}
-
-.fintech-context-bar.is-admin {
-  background:
-    linear-gradient(105deg, rgba(255, 253, 249, .98) 0%, rgba(238, 247, 246, .96) 57%, rgba(205, 230, 228, .92) 100%);
-}
-
-.fintech-context-icon {
-  position: relative;
-  z-index: 1;
-  display: grid;
-  height: 96px;
-  place-items: center;
-  overflow: hidden;
-  border: 1px solid rgba(18, 63, 73, .11);
-  border-radius: 18px;
-  background:
-    radial-gradient(circle at 50% 50%, rgba(159, 207, 199, .3), transparent 68%),
-    rgba(255, 255, 255, .58);
-}
-
-.fintech-context-icon img {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  transform: scale(5);
-  filter: drop-shadow(0 9px 8px rgba(9, 45, 54, .14));
-}
-
-.fintech-context-copy {
-  position: relative;
-  z-index: 1;
-  display: grid;
-  gap: 3px;
-}
-
-.fintech-context-copy span,
-.fintech-admin-trust small {
-  color: rgba(18, 63, 73, .85);
-  font-size: 12px;
-  font-weight: 850;
-  letter-spacing: .14em;
-  text-transform: uppercase;
-}
-
-.fintech-context-copy strong {
-  font-size: clamp(21px, 2.2vw, 31px);
-  font-weight: 950;
-  letter-spacing: -.04em;
-}
-
-.fintech-context-copy p {
-  max-width: 650px;
-  color: rgba(18, 63, 73, .85);
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 1.55;
-}
-
-.fintech-context-signals {
-  position: relative;
-  z-index: 1;
-  display: grid;
-  gap: 7px;
-  justify-items: end;
-}
-
-.fintech-context-signals span {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  border: 1px solid rgba(18, 63, 73, .11);
-  border-radius: 999px;
-  padding: 5px 9px;
-  color: rgba(18, 63, 73, .85);
-  background: rgba(255, 255, 255, .55);
-  font-size: 12px;
-  font-weight: 800;
-  letter-spacing: .08em;
-  text-transform: uppercase;
-}
-
-.fintech-context-signals i {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: #35a66f;
-  box-shadow: 0 0 0 3px rgba(53, 166, 111, .13);
-}
-
-.fintech-admin-trust {
-  position: relative;
-  z-index: 1;
-  display: grid;
-  grid-template-columns: 34px 1fr;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 14px;
-  border: 1px solid rgba(255, 255, 255, .1);
-  border-radius: 14px;
-  padding: 9px;
-  overflow: hidden;
-  background: rgba(255, 255, 255, .07);
-}
-
-.fintech-admin-trust span {
-  display: grid;
-  gap: 2px;
-}
-
-.fintech-admin-trust small {
-  color: rgba(255, 255, 255, .85);
-  font-size: 12px;
-}
-
-.fintech-admin-trust strong {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: rgba(255, 255, 255, .82);
-  font-size: 12px;
-}
-
-.fintech-admin-trust {
-  grid-template-columns: 54px 1fr;
-  margin-bottom: 16px;
-  /* The sidebar is a fixed-height column: on a short screen this block keeps its height and the sidebar scrolls. */
-  flex-shrink: 0;
-}
-
-.fintech-admin-trust img {
-  width: 54px;
-  height: 44px;
-  object-fit: contain;
-  filter: drop-shadow(0 6px 5px rgba(0, 0, 0, .2));
-  transform: scale(1.35);
-}
-
 /* Modern, flat button default — applies ONLY to action buttons that don't set
    their own background/border. Buttons with explicit Tailwind colors (teal,
    emerald, orange, slate, outline) keep them. No black, no extruded shadow. */
@@ -5618,45 +5452,6 @@ th.money { text-align: right; }
 .fintech-dashboard-main button:disabled,
 .fintech-dashboard-header button:disabled {
   opacity: .5;
-}
-
-@media (max-width: 900px) {
-  .fintech-context-bar {
-    grid-template-columns: 92px minmax(0, 1fr);
-    min-height: 108px;
-  }
-
-  .fintech-context-icon {
-    height: 78px;
-  }
-
-  .fintech-context-signals {
-    display: none;
-  }
-}
-
-@media (max-width: 600px) {
-  .fintech-context-bar {
-    grid-template-columns: 68px minmax(0, 1fr);
-    gap: 12px;
-    min-height: 94px;
-    margin-block: 10px 18px;
-    border-radius: 18px;
-    padding: 10px;
-  }
-
-  .fintech-context-icon {
-    height: 64px;
-    border-radius: 13px;
-  }
-
-  .fintech-context-copy strong {
-    font-size: 17px;
-  }
-
-  .fintech-context-copy p {
-    display: none;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -6280,10 +6075,6 @@ button.iso-product-row {
   animation: iso-arrow-coin-launch .78s cubic-bezier(.2, .8, .2, 1) forwards;
 }
 
-.fintech-context-icon img {
-  transform: scale(2.5);
-}
-
 .fintech-dashboard-main .dash-card,
 .fintech-dashboard-main .dash-card-raised {
   border-color: rgba(16, 63, 72, .13);
@@ -6342,68 +6133,6 @@ button.iso-product-row {
   background: rgba(111, 205, 190, .08);
 }
 
-.admin-login-shell {
-  min-height: 100vh;
-  display: grid;
-  grid-template-columns: minmax(0, 1.12fr) minmax(420px, .88fr);
-  background: #f7eddb;
-}
-
-.admin-login-story {
-  position: relative;
-  display: flex;
-  min-height: 100vh;
-  flex-direction: column;
-  justify-content: space-between;
-  overflow: hidden;
-  padding: clamp(34px, 5vw, 72px);
-  background: radial-gradient(circle at 70% 45%, #185c66 0%, #0e3e47 44%, #082b32 100%);
-  color: #fff9ed;
-}
-
-.admin-login-brand,
-.admin-login-trust,
-.admin-login-signals {
-  position: relative;
-  z-index: 2;
-}
-
-.admin-login-brand {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  font-size: 13px;
-  font-weight: 900;
-  letter-spacing: .12em;
-  text-transform: uppercase;
-}
-
-.admin-login-brand img {
-  width: 42px;
-  height: auto;
-  object-fit: contain;
-}
-
-.admin-login-brand span,
-.admin-login-brand strong,
-.admin-login-brand small {
-  display: block;
-}
-
-.admin-login-brand > span {
-  display: grid !important;
-  gap: 4px;
-}
-
-.admin-login-brand > span > strong,
-.admin-login-brand > span > small {
-  display: block !important;
-}
-
-.admin-login-art > div {
-  display: none;
-}
-
 @media (max-width: 640px) {
   .iso-walrus-carousel {
     min-height: 720px;
@@ -6436,262 +6165,7 @@ button.iso-product-row {
   }
 }
 
-.admin-login-brand span {
-  line-height: 1.15;
-}
-
-.admin-login-brand small {
-  margin-top: 4px;
-  color: #d8fff4;
-  font-size: 12px;
-  letter-spacing: .14em;
-}
-
-.admin-login-story h1 {
-  max-width: 720px;
-  margin: 28px 0 18px;
-  font-size: clamp(48px, 7vw, 102px);
-  line-height: .84;
-  letter-spacing: -.075em;
-}
-
-.admin-login-story p {
-  max-width: 600px;
-  color: #d8fff4;
-  font-size: 17px;
-  line-height: 1.6;
-}
-
-.admin-login-art {
-  position: absolute;
-  right: -4%;
-  bottom: 9%;
-  width: min(52vw, 620px);
-  opacity: .72;
-}
-
-.admin-login-art > img {
-  width: 100%;
-  height: auto;
-  object-fit: contain;
-  filter: drop-shadow(0 32px 30px rgba(0, 0, 0, .24));
-  transform: scale(2.25);
-}
-
-.admin-login-art > div {
-  position: absolute;
-  right: 2%;
-  top: 42%;
-  bottom: auto;
-  padding: 10px 13px;
-  border: 1px solid rgba(255, 255, 255, .2);
-  border-radius: 9px;
-  background: rgba(7, 43, 50, .82);
-  box-shadow: 5px 5px 0 rgba(239, 177, 93, .52);
-}
-
-.admin-login-art i {
-  display: inline-block;
-  width: 7px;
-  height: 7px;
-  margin-right: 6px;
-  border-radius: 50%;
-  background: #70d3a4;
-  box-shadow: 0 0 0 5px rgba(112, 211, 164, .12);
-}
-
-.admin-login-art strong,
-.admin-login-art small {
-  display: block;
-}
-
-.admin-login-art strong {
-  font-size: 13px;
-}
-
-.admin-login-art small {
-  margin-top: 3px;
-  color: #9fc9c3;
-  font-size: 11px;
-}
-
-.admin-login-signals {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
-  max-width: 680px;
-}
-
-.admin-login-signals span {
-  padding: 13px 14px;
-  border: 1px solid rgba(194, 239, 232, .17);
-  border-radius: 10px;
-  background: rgba(255, 255, 255, .07);
-  backdrop-filter: blur(8px);
-}
-
-.admin-login-signals svg {
-  color: #ffe6a4;
-}
-
-.admin-login-signals strong,
-.admin-login-signals span {
-  display: block;
-}
-
-.admin-login-signals strong {
-  margin-top: 10px;
-  font-size: 13px;
-}
-
-.admin-login-signals span {
-  margin-top: 4px;
-  color: #d8fff4;
-  font-size: 13px;
-}
-
 /* <small> is 80% of its parent: 10.4px here without this. */
-.admin-login-signals small {
-  font-size: 12px;
-}
-
-.admin-login-form-wrap {
-  display: grid;
-  place-items: center;
-  padding: 40px;
-  background: #f7eddb;
-}
-
-.admin-login-form {
-  width: min(100%, 470px);
-  padding: clamp(30px, 5vw, 52px);
-  border: 2px solid #123f48;
-  border-radius: 22px;
-  background: #fffaf0;
-  box-shadow: 10px 10px 0 #123f48, 0 30px 60px rgba(9, 49, 57, .18);
-}
-
-.admin-login-form h2 {
-  margin: 12px 0 8px;
-  color: #103d46;
-  font-size: clamp(34px, 4vw, 52px);
-  line-height: .95;
-  letter-spacing: -.055em;
-}
-
-.admin-login-form-heading {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 18px;
-}
-
-.admin-login-form-heading > svg {
-  width: 46px;
-  height: 46px;
-  padding: 10px;
-  border: 1px solid #123f48;
-  border-radius: 11px;
-  background: #dceee8;
-  color: #123f48;
-  box-shadow: 4px 4px 0 #efb15d;
-}
-
-.admin-login-form-heading span {
-  color: #9a4a2d;
-  font-size: 12px;
-  font-weight: 900;
-  letter-spacing: .12em;
-  text-transform: uppercase;
-}
-
-.admin-login-form > p {
-  margin-bottom: 28px;
-  color: #607378;
-  line-height: 1.5;
-}
-
-.admin-login-form label {
-  display: grid;
-  gap: 7px;
-  margin-top: 15px;
-  color: #123f48;
-  font-size: 12px;
-  font-weight: 900;
-  letter-spacing: .06em;
-  text-transform: uppercase;
-}
-
-.admin-login-form input {
-  min-height: 48px;
-  border: 1px solid rgba(16, 63, 72, .62);
-  border-radius: 10px;
-  background: #fffdf8;
-  color: #123f48;
-  padding: 0 14px;
-}
-
-.admin-login-form button {
-  width: 100%;
-  min-height: 50px;
-  margin-top: 22px;
-  border: 1px solid #0c333b;
-  border-radius: 10px;
-  background: #0d414a;
-  color: #fff8eb;
-  font-weight: 900;
-  box-shadow: 5px 5px 0 #efb15d;
-  cursor: pointer;
-}
-
-.admin-login-form button:disabled {
-  cursor: wait;
-  opacity: .7;
-}
-
-.admin-login-error {
-  margin-top: 14px;
-  padding: 10px 12px;
-  border-left: 4px solid #d25a43;
-  background: #ffe7df;
-  color: #8b3021;
-  font-size: 12px;
-  font-weight: 800;
-}
-
-.admin-login-note {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  margin-top: 20px;
-  padding: 12px;
-  border: 1px solid rgba(16, 63, 72, .12);
-  border-radius: 10px;
-  background: #f1e7d5;
-  color: #326273;
-  font-size: 13px;
-  line-height: 1.5;
-}
-
-.admin-login-note svg {
-  flex: 0 0 auto;
-  width: 16px;
-  color: #318064;
-}
-
-.admin-login-note strong,
-.admin-login-note small {
-  display: block;
-}
-
-.admin-login-note strong {
-  color: #123f48;
-}
-
-.admin-login-note small {
-  margin-top: 3px;
-  font-size: 12px;
-}
 
 .splash-loading-shell {
   position: fixed;
@@ -6846,23 +6320,6 @@ button.iso-product-row {
     min-height: 320px;
     border-radius: 21px 21px 0 0;
   }
-
-  .admin-login-shell {
-    grid-template-columns: 1fr;
-  }
-
-  .admin-login-story {
-    min-height: auto;
-    gap: 36px;
-  }
-
-  .admin-login-story h1 {
-    font-size: clamp(46px, 12vw, 76px);
-  }
-
-  .admin-login-art {
-    opacity: .32;
-  }
 }
 
 @media (max-width: 640px) {
@@ -6898,19 +6355,6 @@ button.iso-product-row {
 
   .iso-tool-modal-copy {
     padding: 56px 24px 28px;
-  }
-
-  .admin-login-story,
-  .admin-login-form-wrap {
-    padding: 24px;
-  }
-
-  .admin-login-signals {
-    grid-template-columns: 1fr;
-  }
-
-  .admin-login-art {
-    display: none;
   }
 
   .splash-loading-panel {
@@ -6983,9 +6427,7 @@ button.iso-product-row {
 /* (stale duplicate order map removed — the canonical map lives next to
    `.iso-landing { display: flex }` above; keep exactly one.) */
 
-.splash-loading-shell,
-.admin-login-shell,
-.admin-login-form-wrap {
+.splash-loading-shell {
   background-color: #edf4f2;
 }
 
@@ -6999,28 +6441,6 @@ button.iso-product-row {
 .splash-loading-panel {
   background: radial-gradient(circle at 50% 42%, #246875 0%, #103f49 54%, #082b32 100%);
   box-shadow: 12px 12px 0 #9fcfc7, 0 34px 70px rgba(8, 46, 54, .2);
-}
-
-.admin-login-form-wrap {
-  background:
-    #edf4f2;
-}
-
-.admin-login-form {
-  background: #fbfefd;
-  box-shadow: 10px 10px 0 #9fcfc7, 0 30px 60px rgba(9, 49, 57, .15);
-}
-
-.admin-login-form-heading > svg {
-  box-shadow: 4px 4px 0 #9fcfc7;
-}
-
-.admin-login-form button {
-  box-shadow: 5px 5px 0 #9fcfc7;
-}
-
-.admin-login-note {
-  background: #e9f3f0;
 }
 
 .fintech-admin-shell {

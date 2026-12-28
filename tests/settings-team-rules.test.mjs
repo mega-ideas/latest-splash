@@ -223,7 +223,7 @@ const settingsFiles = () => {
   return readdirSync(dir).filter((f) => /\.tsx?$/.test(f)).map((f) => [`components/settings/${f}`, read(`components/settings/${f}`)]);
 };
 
-test('Settings is one page of sections an owner can reach by name: team, rules, signers, funding sources, approvals, alerts, controls and how Splash operates', () => {
+test('Settings is one page of sections an owner can reach by name: team, rules, signers, funding sources, approvals, alerts, controls and how Splashz operates', () => {
   assert.ok(existsSync(new URL('../components/settings/SettingsPage.tsx', import.meta.url)));
   const page = read('components/settings/SettingsPage.tsx');
   for (const part of ['TeamCard', 'PolicyCard', 'RulesSection', 'SignersCard', 'FundingSources', 'ApprovalChannelCard', 'AlertsCard', 'OperatingControls', 'AboutCard']) assert.match(page, new RegExp(`<${part}\\b`), part);
@@ -285,7 +285,7 @@ test('only an owner is offered a change, and no one is offered what the server w
   const team = read('components/settings/TeamCard.tsx');
   assert.match(code(team), /rowControls\(/, 'what is offered comes from the one function that mirrors the server');
   assert.match(code(team), /manager/, 'who manages the team decides what is offered');
-  assert.doesNotMatch(team, /ask Splash support/i, 'a role is no longer a Splash support request');
+  assert.doesNotMatch(team, /ask Splashz? support/i, 'a role is no longer a Splash support request');
 });
 
 test('every call is to the signed-in person’s own business, and none names a business, a wallet or an address of the page’s own choosing', () => {
@@ -321,7 +321,7 @@ test('no coral, Demo, Coming soon, testnet, grid, unsigned partner name or licen
 test('the wallet’s rules card now points an owner to where a rule is given, changed and taken back', () => {
   const card = code(read('components/wallet/RulesCard.tsx'));
   assert.match(card, /href="\/dashboard\/settings#rules"/);
-  assert.doesNotMatch(card, /Ask Splash support to (reissue|take)/);
+  assert.doesNotMatch(card, /Ask Splashz? support to (reissue|take)/);
 });
 
 test('the old spending-rules link lands on Team & rules in Settings', () => {

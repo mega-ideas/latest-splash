@@ -35,7 +35,7 @@ test('Transfer and Send USDC are one flow: the page is the five steps, and the o
 
 test('step 1 has the three cards of the board, and the corridors that are not live are under Pilot access', () => {
   const who = read('components/transfer/StepWho.tsx') + read('lib/transfer/payee.ts');
-  for (const title of ['A business bank account', 'A business on Splash', 'A Sui wallet address']) assert.match(who, new RegExp(title), title);
+  for (const title of ['A business bank account', 'A business on Splashz', 'A Sui wallet address']) assert.match(who, new RegExp(title), title);
   assert.match(who, /role="radiogroup"/);
   assert.match(who, /aria-checked=\{on\}/);
   // The request for access is one component, shared by the desktop form and the phone's questions (v2 brief 5.10).
@@ -79,7 +79,7 @@ test('a bank payout is never checked against a Sui address field, and no copy sa
   assert.doesNotMatch(code(flowSource + read("lib/transfer/addresses.ts")), /invalid Sui address/i);
 });
 
-test('step 2 for a business on Splash searches by registered name, and a wallet is an exchange, a wallet they hold or another chain', () => {
+test('step 2 for a business on Splashz searches by registered name, and a wallet is an exchange, a wallet they hold or another chain', () => {
   const business = read('components/transfer/DetailsBusiness.tsx');
   assert.match(business, /Their registered business name/);
   assert.match(business, /\/api\/wallet\/transfers\/businesses\?q=/);
@@ -90,7 +90,7 @@ test('step 2 for a business on Splash searches by registered name, and a wallet 
 
 test('step 3 shows the wallet balance, the shortfall, and "Top up and continue" from verified sources; the draft is kept and the rate is quoted after funds arrive', () => {
   const amount = read('components/transfer/StepAmount.tsx');
-  assert.match(amount, /Splash Wallet · USDC/);
+  assert.match(amount, /Splashz Wallet · USDC/);
   assert.match(amount, /Short by \{formatUsdc\(funds\.shortByMinor\)\} USDC/);
   assert.match(amount, /<TopUpPanel/);
   assert.match(amount, /The rate is quoted once your funds are in/);
@@ -131,7 +131,7 @@ test('step 5 is the receipt: share by link, WhatsApp, email and PDF, to the acco
   }
   assert.match(receipt, /EINVOICE_GUIDELINE\.portal/);
   assert.match(receipt, /rel="noopener noreferrer"/);
-  assert.match(receipt, /Splash fills in none of these for you/);
+  assert.match(receipt, /Splashz fills in none of these for you/);
 });
 
 test('How it works is a button that opens a pop-up: blurred backdrop, a close X, five steps and the on-chain receipt', () => {

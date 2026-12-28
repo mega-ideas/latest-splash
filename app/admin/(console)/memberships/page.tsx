@@ -1,4 +1,5 @@
 import AdminMemberships from '@/components/admin/AdminMemberships';
+import AdminPageHead from '@/components/admin/AdminPageHead';
 import { listAccounts, listOrganizations } from '@/lib/server/memberships';
 
 /**
@@ -14,12 +15,12 @@ export default async function AdminMembershipsPage() {
   // who cannot do anything about it from here.
   if (!process.env.DATABASE_URL) {
     return (
-      <div className="mx-auto max-w-3xl">
-        <h1 className="text-2xl font-black tracking-[-0.02em] text-[#1f4350]">Workspace access</h1>
+      <div>
+        <AdminPageHead title="Workspace access" />
         <p className="mt-3 rounded-2xl border border-[var(--gold-light)] bg-[var(--gold-tint)] p-5 text-sm leading-relaxed text-[var(--gold-ink)]">
           Account storage is not configured on this deployment. <code>DATABASE_URL</code> is unset, so there are no
-          accounts to list and no membership can be granted. Memberships are the only source of authority — there is
-          no fallback that assumes one.
+          accounts to list and no membership can be granted. Memberships are the only source of authority, and nothing
+          assumes one.
         </p>
       </div>
     );

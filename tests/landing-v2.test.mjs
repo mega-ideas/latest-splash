@@ -276,18 +276,16 @@ test('the product section: pay the invoice, keep the proof, a calculator in fron
 
 /* ── Partners ──────────────────────────────────────────────────────────── */
 
-test('partners render only when signed; otherwise the rails and standards', async () => {
-  const landing = code('components/IsometricLanding.tsx');
-  for (const name of ['Stripe', 'Airwallex', 'Pyth', 'DeepBook', 'Sumsub']) {
-    assert.doesNotMatch(landing, new RegExp(`name: '${name}'`), `${name} is not named on the landing`);
+test('no unsigned partner is named; the logo row is built-with technology only', async () => {
+  // Jade (2026-12-19): the landing carries a "Built with" row, never partners.
+  const landing = code('components/landing/jade/JadeLanding.tsx');
+  for (const name of ['Stripe', 'Airwallex', 'Pyth', 'Sumsub', 'Ondo']) {
+    assert.doesNotMatch(landing, new RegExp(name), `${name} is not named on the landing`);
   }
-  const rail = code('components/landing/PartnersRail.tsx');
-  assert.match(rail, /signed/, 'the rail is given the signed partners');
-  assert.match(rail, /LANDING_RAILS/);
-  const { LANDING_RAILS } = await import('../content/rails.ts');
+  assert.match(landing, /BUILT_WITH/, 'the row comes from content/rails.ts');
+  const { BUILT_WITH, LANDING_RAILS } = await import('../content/rails.ts');
+  assert.deepEqual(BUILT_WITH.map((r) => r.name), ['Sui', 'Walrus', 'Seal', 'NEAR Intents', 'BNB Chain', 'DeepBook', 'Circle']);
   assert.deepEqual(LANDING_RAILS.map((r) => r.name), ['Sui', 'USDC', 'Walrus', 'InstaPay and PESONet', 'BI-FAST']);
-  const page = code('app/page.tsx');
-  assert.match(page, /signedPartners\(\)/, 'the server decides who is signed');
 });
 
 /* ── How it works ──────────────────────────────────────────────────────── */
@@ -319,6 +317,8 @@ test('section 8 greps return nothing on the landing surfaces', () => {
       ['testnet', /testnet/i],
       ['non-custodial', /non-custodial/i],
       ['mainnet live', /mainnet live/i],
+      // Splash is not published on mainnet yet (22 Dec 2026): no badge may say it is.
+      ['live on mainnet', /live on (sui )?mainnet/i],
       ['same-day', /same-day/i],
       ['zero fees', /zero fees/i],
     ]) if (re.test(text)) offenders.push(`${file}: ${label}`);

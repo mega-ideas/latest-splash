@@ -38,8 +38,8 @@ import {
   type FeeState,
 } from './schedule.ts';
 
-/** Which bound set Splash's fee: the tier's rate, the kind's minimum or maximum, the 1% ceiling, or none (fees off). */
-export type FeeBasis = 'rate' | 'minimum' | 'maximum' | 'ceiling' | 'off';
+/** What set Splash's fee: the tier's rate, a fixed price (the tier has no rate, only the kind's minimum), the kind's minimum or maximum, the 1% ceiling, or nothing (fees off). */
+export type FeeBasis = 'rate' | 'fixed' | 'minimum' | 'maximum' | 'ceiling' | 'off';
 
 /** A fee Splash does not set, as its source quoted it. `minor` is null while it has not quoted. */
 export type ThirdPartyFee = { readonly minor: bigint | null; readonly source: string };
@@ -108,6 +108,7 @@ export function buildFeeQuote({
     const bounded = byRate < s.minMinor ? s.minMinor : byRate > s.maxMinor ? s.maxMinor : byRate;
     const ceiling = (principalMinor * FEE_CEILING_BPS) / BPS_DENOM;
     if (minor === ceiling && minor < bounded) basis = 'ceiling';
+    else if (tier.bps === 0n && s.minMinor > 0n) basis = 'fixed';
     else if (bounded !== byRate) basis = byRate < s.minMinor ? 'minimum' : 'maximum';
     else basis = 'rate';
   }
@@ -170,7 +171,7 @@ function u64(v: unknown, what: string): bigint {
   if (n > U64_MAX) throw new RangeError(`${what} does not fit a u64`);
   return n;
 }
-const BASES = new Set<FeeBasis>(['rate', 'minimum', 'maximum', 'ceiling', 'off']);
+const BASES = new Set<FeeBasis>(['rate', 'fixed', 'minimum', 'maximum', 'ceiling', 'off']);
 
 /** A quote back from JSON, checked: its amounts are u64s and its total is principal + fee. */
 export function feeQuoteFromWire(w: unknown): FeeQuote {

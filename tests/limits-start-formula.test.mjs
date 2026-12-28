@@ -44,7 +44,7 @@ test('a business starts at 50,000 USDC a payment and 100,000 a day, as starting 
   assert.deepEqual(grantProblems('monthly', U(3_000_000), U(3_000_000), DEFAULT_LIMITS.monthly), [], 'and can grant it');
   assert.match(raiseProblems('daily', LIMIT_SANITY_MAX.daily + 1n, DEFAULT_LIMITS.daily)[0], /does not offer more than|too large|typo/i, 'only an absurd figure is refused');
   const words = ceilingWords('daily');
-  assert.doesNotMatch(words, /cannot raise|the most Splash will ever/i, 'the words no longer promise a ceiling');
+  assert.doesNotMatch(words, /cannot raise|the most Splashz? will ever/i, 'the words no longer promise a ceiling');
 });
 
 test('the owners’ daily limit that was never chosen stays the 5,000 it always was, whatever the business starts at', () => {
@@ -261,7 +261,7 @@ test('the Controls and Limits block shows both sets of figures and says which pa
   assert.match(flat, /50,000 USDC/);
   assert.match(flat, /100,000 USDC/);
   assert.match(block.controls.says, /payments your team sends/i);
-  assert.match(block.limits.says, /payments Splash makes for you automatically/i);
+  assert.match(block.limits.says, /payments Splashz makes for you automatically/i);
   assert.doesNotMatch(flat, /lower one (always )?wins/i, 'the code never holds one payment to both, so the page does not say a lower one wins');
   assert.match(block.order, /not held to both|one set|never both/i);
   // Controls figures that cannot be read are said so, not shown as zero.

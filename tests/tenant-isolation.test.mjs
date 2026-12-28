@@ -284,7 +284,7 @@ test('the customer dashboard no longer calls the staff-only audit batch routes',
 test('staff can still read the audit batches: the console has a page that lists and verifies them', async () => {
   const page = await source('app/admin/(console)/audit-batches/page.tsx');
   assert.match(page, /listDailyAuditBatchesForStaff\(\)/, 'the page reads through the staff-only reader');
-  const nav = await source('app/admin/(console)/layout.tsx');
+  const nav = await source('components/admin/AdminNav.tsx');
   assert.match(nav, /href: '\/admin\/audit-batches'/, 'the console navigation links to it');
   const component = await source('components/admin/AdminAuditBatches.tsx');
   assert.match(component, /\/api\/audit-batches\/verify/, 'a leaf can be verified from the page');

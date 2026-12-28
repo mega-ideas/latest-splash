@@ -54,7 +54,7 @@ export function parseSignedPartners(raw: string | undefined): ReadonlySet<Partne
     .filter(Boolean);
   const unknown = ids.filter((id) => !isPartnerId(id));
   if (unknown.length > 0) {
-    throw new Error(`SIGNED_PARTNERS names partners Splash does not know: ${unknown.join(', ')}. Known: ${PARTNER_IDS.join(', ')}.`);
+    throw new Error(`SIGNED_PARTNERS names partners Splashz does not know: ${unknown.join(', ')}. Known: ${PARTNER_IDS.join(', ')}.`);
   }
   return new Set(ids as PartnerId[]);
 }

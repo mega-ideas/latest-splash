@@ -1,0 +1,202 @@
+/*
+ * Routes on the landing: a lift through a building (Sky, 26 Dec 2026).
+ * components/landing/jade/RoutesLift.tsx. Every [data-stop] is one floor,
+ * the last one has two more, and its picture stays put for one screen after that,
+ * under the start of the street.
+ */
+.jln .jlv { --screen: calc(100svh / var(--fit, 1)); position: relative; height: calc((var(--floors) + var(--hold) + 1) * var(--screen)); padding: 0; overflow: visible; }
+.jln .jlv > [data-stop] { position: absolute; left: 0; top: calc(var(--k) * var(--screen)); width: 1px; height: var(--screen); pointer-events: none; }
+.jln .jlv-pin { position: sticky; top: 0; height: calc(100dvh / var(--fit, 1)); overflow: hidden; }
+/* The words start under the logo in the bar, a little further in on a wide window; the picture has everything from there to the edge (Sky, 26 Dec 2026). */
+.jln .jlv-in { display: grid; grid-template-columns: minmax(0, 456px) minmax(0, 1fr); gap: 6px; height: 100%; padding-left: max(62px, 62px + (100vw - 1440px) * .22); }
+
+/* ── The words ────────────────────────────────────────────────────── */
+.jln .jlv-say { position: relative; z-index: 1; display: flex; flex-direction: column; min-height: 0; padding: 112px 0 30px; }
+.jln .jlv .jln-routes-h { font-size: 50px; line-height: 1.02; }
+.jln .jlv .jln-routes-h > span { display: block; }
+/* Every floor has its own heading, always on the same line; the rest stands in the middle of what is left. */
+.jln .jlv-words { flex: 1; display: grid; min-height: 0; }
+.jln .jlv-steps { display: grid; grid-template-columns: minmax(0, 1fr); min-height: 0; margin: 0; padding: 0; list-style: none; }
+.jln .jlv-steps > li { grid-area: 1 / 1; display: flex; flex-direction: column; min-width: 0; pointer-events: none; }
+.jln .jlv-rest { margin: auto 0; }
+.jln .jlv-steps > li:last-child .jlv-rest { margin: 0; }
+.jln .jlv-steps > [data-now] { pointer-events: auto; }
+/* Each line comes up on its own, the heading first; the old words leave together. */
+.jln .jlv-steps :is(.jln-routes-h, .jlv-rest > *) { opacity: 0; transform: translateY(44px); transition: opacity .15s, transform .15s; }
+.jln .jlv-steps > [data-past] :is(.jln-routes-h, .jlv-rest > *) { transform: translateY(-44px); }
+.jln .jlv-steps > [data-now] :is(.jln-routes-h, .jlv-rest > *) { opacity: 1; transform: none; transition: opacity .3s var(--late, .08s), transform .5s var(--late, .08s) cubic-bezier(.2, .8, .2, 1); }
+.jln .jlv-rest > * { --late: .13s; }
+.jln .jlv-rest > :nth-child(3) { --late: .19s; }
+.jln .jlv-rest > :nth-child(4) { --late: .24s; }
+.jln .jlv-rest > :nth-child(n + 5) { --late: .29s; }
+
+.jln .jlv-steps p { margin: 0; text-wrap: pretty; color: var(--jl-on-teal); }
+.jln .jlv-steps .jlv-do { font-size: 38px; font-weight: 800; letter-spacing: -.045em; line-height: 1.08; color: #fff; }
+.jln .jlv-steps .jlv-big { margin: 2px 0 0 -4px; font-size: 138px; font-weight: 900; letter-spacing: -.075em; line-height: 1; white-space: nowrap; color: var(--jl-gold-hover); }
+.jln .jlv-steps li:first-child .jlv-big { font-size: 94px; }
+.jln .jlv-big small:first-child { margin: 0 .06em 0 .09em; }
+.jln .jlv-big small:not(:first-child) { margin-left: -.12em; }
+.jln .jlv-big small { font-size: .42em; letter-spacing: -.045em; }
+.jln .jlv-steps .jlv-plus { margin-top: 4px; font-size: 32px; font-weight: 800; letter-spacing: -.04em; line-height: 1.15; color: var(--jl-gold-hover); }
+.jln .jlv-steps .jlv-names { margin-top: 14px; font-size: 20px; line-height: 1.4; }
+.jln .jlv-steps .jlv-next { margin-top: 22px; font-size: 18px; font-weight: 700; color: var(--jl-peach); }
+.jln .jlv-coins { display: flex; gap: 5px; margin: 18px 0 0; padding: 0; list-style: none; }
+.jln .jlv-coins li { position: relative; display: grid; flex: 0 1 36px; place-items: center; min-width: 0; aspect-ratio: 1; overflow: hidden; border-radius: 50%; background: #fff; }
+.jln .jlv-coins li > * { width: 100% !important; height: 100% !important; }
+/* Rupiah on a coin: no logo of theirs, just the money's own sign. */
+.jln .jlv-coins .jlc-badge { display: grid; place-items: center; border-radius: 50%; background: var(--jl-gold); font-size: 17px; font-weight: 900; line-height: 1; letter-spacing: -.05em; color: var(--jl-ink); }
+.jln .jlv-facts { display: flex; gap: 0; margin: 24px 0 0; }
+.jln .jlv-facts > div { display: flex; flex: 1 1 0; flex-direction: column-reverse; justify-content: flex-end; padding: 0 16px; border-left: 2px solid rgba(230, 244, 242, .34); }
+.jln .jlv-facts > div:first-child { padding-left: 0; border: 0; }
+.jln .jlv-facts dd { margin: 0; font-size: 25px; font-weight: 800; letter-spacing: -.035em; line-height: 1.2; white-space: nowrap; color: #fff; }
+.jln .jlv-facts dt { margin-top: 4px; font-size: 17px; line-height: 1.35; text-wrap: pretty; color: var(--jl-on-teal); }
+
+.jln .jlv table { width: 100%; margin: 26px 0 26px; border-collapse: collapse; }
+.jln .jlv caption { padding-bottom: 10px; font-size: 26px; font-weight: 800; letter-spacing: -.035em; text-align: left; color: #fff; }
+.jln .jlv th, .jln .jlv td { padding: 6px 0; font-size: 20px; font-weight: 700; letter-spacing: -.02em; text-align: left; color: #fff; }
+.jln .jlv td small { font-size: 16px; font-weight: 500; letter-spacing: 0; color: var(--jl-on-teal); }
+.jln .jlv td { font-size: 32px; font-weight: 900; line-height: 1.1; letter-spacing: -.04em; text-align: right; white-space: nowrap; }
+/* Three regions side by side, the price over its share. */
+.jln .jlv thead th { padding: 7px 10px 2px; font-size: 16px; font-weight: 600; letter-spacing: 0; line-height: 1.15; text-align: right; vertical-align: bottom; color: var(--jl-on-teal); }
+.jln .jlv tbody tr:not([data-us]) td { padding-left: 10px; }
+.jln .jlv tbody tr:not([data-us]) th { white-space: nowrap; }
+.jln .jlv caption small { font-size: .7em; font-weight: 600; letter-spacing: 0; color: var(--jl-on-teal); }
+/* The route that is being read is a peach card (Sky, 27 Dec 2026); the towers beside it show the same one. */
+.jln .jlv :is(thead th, tbody tr:not([data-us]) td) { padding-right: 10px; transition: background-color .3s, color .3s; }
+.jln .jlv tbody tr:not([data-us]) td:not([data-on]) { color: #C4DEDB; }
+.jln .jlv tr:not([data-us]) > th[scope=row], .jln .jlv tr:not([data-us]) > th:first-child:not([data-on]) { padding-right: 16px; }
+.jln .jlv [data-on], .jln .jlv [data-on] small { color: var(--jl-ink); }
+.jln .jlv [data-on] { background: var(--jl-peach); }
+.jln .jlv thead [data-on] { border-radius: 14px 14px 0 0; font-weight: 800; }
+.jln .jlv tbody tr:nth-child(2) [data-on] { border-radius: 0 0 14px 14px; box-shadow: 0 5px 0 var(--iso-peach-3); }
+.jln .jlv td small { transition: color .3s; }
+.jln .jlv [data-us] td { padding-right: 10px; }
+.jln .jlv td small { display: block; line-height: 1.2; }
+.jln .jlv [data-us] > * { color: var(--jl-gold-hover); }
+/* On the last route an arrow is drawn from our prices to the button, and the button answers. */
+.jln .jlv-go { display: flex; align-items: flex-end; gap: 12px; }
+/* Peach with the grain of the Notes desk, and no ring behind it (Sky, 28 Dec 2026). */
+.jln .jlv-go .jl-btn { flex: none; background: var(--jl-grain-paper) 0 0 / 240px 240px repeat, var(--jl-peach); background-blend-mode: multiply, normal; }
+.jln .jlv-go .jl-btn:hover { background-color: var(--jl-peach-light); }
+.jln .jlv-arrow { flex: 0 1 200px; min-width: 0; margin: -34px 0 -6px; overflow: visible; fill: none; stroke-linecap: round; stroke-linejoin: round; opacity: 0; }
+.jln .jlv-arrow [data-part=edge] { stroke: var(--jl-ink); stroke-width: 13; }
+.jln .jlv-arrow [data-part=ink] { stroke: var(--jl-peach); stroke-width: 7.500; }
+.jln .jlv[data-look] .jlv-arrow { opacity: 1; }
+@media (prefers-reduced-motion: no-preference) {
+  .jln .jlv[data-look] .jlv-arrow { animation: jlv-point 1s ease-in-out 1.5s 4 alternate; }
+  .jln .jlv[data-look] .jlv-arrow path { stroke-dasharray: 1 2; animation: jlv-draw .5s .55s cubic-bezier(.5, 0, .3, 1) both; }
+  .jln .jlv[data-look] .jlv-arrow path + path { animation-duration: .2s; animation-delay: 1s; }
+  .jln .jlv[data-look] .jl-btn { animation: jlv-yes .5s 1.12s cubic-bezier(.3, .7, .4, 1); }
+}
+.jln .jlv tr:not([data-us]) + [data-us] > * { padding-top: 16px; }
+.jln .jlv-steps .jlv-fine { margin-top: 18px; font-size: 14px; line-height: 1.5; }
+.jln .jlv-fine a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+
+/* Which floor this is. Not a control: the page's own scroll moves it. */
+.jln .jlv-dial { position: relative; display: grid; grid-template-columns: repeat(var(--floors), 1fr); padding-top: 14px; border-top: 4px solid rgba(230, 244, 242, .22); font-size: 16px; font-weight: 700; color: var(--jl-on-teal-sub); }
+.jln .jlv-dial::before { content: ''; position: absolute; left: 0; top: -4px; width: calc(100% / var(--floors)); height: 4px; background: var(--jl-gold); transform: translateX(calc(var(--ride, 0) * 100%)); }
+.jln .jlv-dial [data-now] { color: #fff; }
+
+/* ── The building ─────────────────────────────────────────────────── */
+/* Read by the stage itself and by nothing in it, so a new value does not make the browser look at the whole drawing again. */
+@property --cut { syntax: '<length>'; inherits: false; initial-value: 0px; }
+.jln .jlv-stage { position: relative; min-width: 0; }
+.jln .jlv-world { position: absolute; left: 0; right: 0; top: 52%; width: min(100%, 81svh / var(--fit, 1)); margin: 0 auto; aspect-ratio: 690 / 3142; transform-origin: 50% 0; will-change: transform; }
+.jln .jlv-world svg, .jln .jlv-moves { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.jln .jlv-cabin, .jln .jlv-weight, .jln .jlv-yard { position: absolute; }
+.jln .jlv-moves, .jln .jlv-cabin, .jln .jlv-weight, .jln .jlv-yard { will-change: transform; }
+.jln .jlv-lane { fill: none; stroke: var(--jl-ink); stroke-width: 3; stroke-dasharray: 11 9; }
+.jln .jlv-belt { fill: none; stroke: var(--iso-moon-1); stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 13 17; }
+@media (prefers-reduced-motion: no-preference) {
+  .jln .jlv-floor[data-now] .jlv-belt { animation: jlv-belt .9s linear infinite; }
+  .jln .jlv-floor[data-now] .jlv-coin { animation: jlv-drop .34s var(--jl-ease) both; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .jln .jlv-steps > li :is(.jln-routes-h, .jlv-rest > *) { transform: none; transition: none; }
+}
+/* The dash starts just before the line, so no dot of it shows before it is drawn. */
+@keyframes jlv-draw { 0% { opacity: 0; stroke-dashoffset: 1.050; } 1% { opacity: 1; } 100% { stroke-dashoffset: 0; } }
+@keyframes jlv-point { from { transform: none; } to { transform: translateX(-9px); } }
+@keyframes jlv-yes { 40% { transform: scale(1.07) rotate(-1.5deg); } }
+@keyframes jlv-belt { to { stroke-dashoffset: -30; } }
+@keyframes jlv-drop { from { opacity: 0; transform: translateY(-46px); } }
+@media (min-width: 1200px) and (min-height: 600px) { .jln .jlv > [data-stop] { scroll-snap-align: start; scroll-snap-stop: always; } }
+
+/* A short laptop window: less air, the same words. */
+@media (min-width: 1100px) and (max-height: 819.98px) {
+  .jln .jlv-say { padding: 100px 0 22px; }
+  .jln .jlv .jln-routes-h { font-size: 46px; }
+  .jln .jlv-steps .jlv-big { font-size: 126px; }
+  .jln .jlv table { margin: 16px 0 18px; }
+  .jln .jlv caption { padding-bottom: 6px; font-size: 24px; }
+  .jln .jlv th, .jln .jlv td { padding: 4px 0; }
+  .jln .jlv td { font-size: 29px; }
+  .jln .jlv tr:not([data-us]) + [data-us] > * { padding-top: 10px; }
+  .jln .jlv-steps .jlv-fine { margin-top: 12px; line-height: 1.42; }
+  .jln .jlv-dial { padding-top: 10px; }
+}
+/* Tablets and phones: the words on top, the building under them. It fades out before it reaches the words. */
+@media (max-width: 1099.98px) {
+  .jln .jlv-in { position: relative; display: block; width: min(680px, 100% - 40px); margin: 0 auto; padding: 0; }
+  .jln .jlv-say { height: 100%; padding: 86px 0 0; }
+  .jln .jlv .jln-routes-h { font-size: 40px; }
+  .jln .jlv-words { flex: none; }
+  .jln .jlv-steps > li { align-self: start; }
+  .jln .jlv-rest { margin: 10px 0 0; }
+  .jln .jlv-steps .jlv-do { font-size: 28px; }
+  .jln .jlv-steps .jlv-big, .jln .jlv-steps li:first-child .jlv-big { margin-left: -2px; font-size: 84px; }
+  .jln .jlv-steps .jlv-plus { margin-top: 0; font-size: 25px; }
+  .jln .jlv-steps .jlv-names { margin-top: 6px; font-size: 17px; }
+  .jln .jlv-coins { margin-top: 10px; }
+  .jln .jlv-facts { margin-top: 12px; }
+  .jln .jlv-steps .jlv-next { margin-top: 12px; font-size: 16px; }
+  .jln .jlv table { margin: 18px 0 14px; }
+  .jln .jlv caption { padding-bottom: 2px; font-size: 21px; }
+  .jln .jlv th, .jln .jlv td { padding: 2px 0; font-size: 18px; }
+  .jln .jlv td { font-size: 24px; }
+  .jln .jlv tr:not([data-us]) + [data-us] > * { padding-top: 6px; }
+  .jln .jlv-steps .jlv-fine { margin-top: 10px; line-height: 1.4; }
+  .jln .jlv-dial { position: absolute; right: 0; top: 156px; width: 150px; height: 6px; padding: 0; border: 0; border-radius: 3px; font-size: 0; background: rgba(230, 244, 242, .26); }
+  .jln .jlv-dial::before { top: 0; height: 6px; border-radius: 3px; }
+  .jln .jlv-stage { position: absolute; top: 0; bottom: 0; left: 50%; width: 100vw; margin-left: -50vw; -webkit-mask-image: linear-gradient(transparent var(--cut), #000 calc(var(--cut) + 30px)); mask-image: linear-gradient(transparent var(--cut), #000 calc(var(--cut) + 30px)); }
+  .jln .jlv-world { top: 76%; width: min(100% - 40px, 620px); }
+}
+@media (max-width: 760px) {
+  .jln .jlv-say { padding-top: 80px; }
+  .jln .jlv .jln-routes-h { font-size: 33px; }
+  .jln .jlv-steps .jlv-do { font-size: 25px; }
+  .jln .jlv-steps .jlv-big, .jln .jlv-steps li:first-child .jlv-big { font-size: 66px; }
+  .jln .jlv-steps .jlv-plus { font-size: 23px; }
+  .jln .jlv-steps .jlv-names { font-size: 15.5px; }
+  /* All of them in one row, down to 24 px each */
+  .jln .jlv-coins { gap: 4px; }
+  .jln .jlv-coins li { flex-basis: 30px; }
+  .jln .jlv-coins .jlc-badge { font-size: 14px; }
+  .jln .jlv-facts > div { padding: 0 10px; }
+  .jln .jlv-facts dd { font-size: 19px; }
+  .jln .jlv-facts dt { margin-top: 1px; font-size: 14.5px; line-height: 1.3; }
+  .jln .jlv-steps .jlv-next { margin-top: 10px; font-size: 15.5px; }
+  .jln .jlv table { margin: 14px 0 12px; }
+  .jln .jlv caption { font-size: 19px; }
+  .jln .jlv th, .jln .jlv td { padding: 1px 0; font-size: 16px; }
+  .jln .jlv td { font-size: 20px; }
+  .jln .jlv td small { font-size: 14px; }
+  .jln .jlv-dial { top: 151px; width: 74px; }
+  .jln .jlv-world { top: 74%; width: calc(100% - 22px); }
+}
+@media (max-width: 379.98px) {
+  .jln .jlv thead th { padding: 6px 6px 1px; font-size: 14px; }
+  .jln .jlv tbody tr:not([data-us]) th { white-space: normal; line-height: 1.15; }
+  .jln .jlv tbody tr:not([data-us]) td { padding-left: 6px; padding-right: 6px; }
+  .jln .jlv [data-us] td { padding-right: 6px; }
+  .jln .jlv-steps .jlv-big, .jln .jlv-steps li:first-child .jlv-big { font-size: 60px; }
+  .jln .jlv-steps .jlv-do { font-size: 23px; }
+  .jln .jlv-steps .jlv-plus { font-size: 21px; }
+  .jln .jlv-coins { gap: 2px; }
+  .jln .jlv-facts > div { padding: 0 8px; }
+  .jln .jlv-facts dd { font-size: 17px; }
+  .jln .jlv-steps .jlv-next { font-size: 14.5px; }
+  .jln .jlv-dial { width: 58px; }
+}
+/* Two rows on the few phones where one would make them too small: 24 px is the least IDRX allows for its symbol. */
+@media (max-width: 345px) { .jln .jlv-coins { flex-wrap: wrap; gap: 5px; } .jln .jlv-coins li { flex: none; width: 27px; } }

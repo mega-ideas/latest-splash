@@ -71,9 +71,9 @@ export function findingText(evidence: StuckEvidence, at: (iso: string) => string
     case 'route-used':
       return `The payment route accepted this approval at ${at(evidence.at)}. Whether it then paid is not on record.`;
     case 'backfilled':
-      return `This approval was marked used at ${at(evidence.at)}, before Splash recorded which route used it. Whether it paid is not on record.`;
+      return `This approval was marked used at ${at(evidence.at)}, before Splashz recorded which route used it. Whether it paid is not on record.`;
     case 'unreadable':
-      return 'Splash could not read the records for this payment. Reload to try again.';
+      return 'Splashz could not read the records for this payment. Reload to try again.';
   }
 }
 
@@ -127,7 +127,7 @@ export function interpretReconcileResponse(status: number, body: Body, outcome: 
   if (status === 0) {
     return {
       kind: 'unreachable',
-      message: 'Splash could not be reached, so it is not known whether your answer was recorded. Reload the queue to check.',
+      message: 'Splashz could not be reached, so it is not known whether your answer was recorded. Reload the queue to check.',
     };
   }
   if (status === 401) return { kind: 'signed-out', message: 'Your session has ended. Sign in again to record this.' };
@@ -151,5 +151,5 @@ export function interpretReconcileResponse(status: number, body: Body, outcome: 
     return { kind: 'still-sending', message: error || 'This payment may still be going. Check again in a few minutes.' };
   }
   if (status === 404) return { kind: 'refused', message: 'This payment is no longer available to you.' };
-  return { kind: 'refused', message: error || `Splash did not record it (HTTP ${status}).` };
+  return { kind: 'refused', message: error || `Splashz did not record it (HTTP ${status}).` };
 }

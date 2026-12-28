@@ -345,7 +345,7 @@ export async function settleBallots(
       await store.flush();
       return outcome(
         'AWAITING_RELEASE',
-        'Approved by everyone. A signed-in approver sends it from Splash; a WhatsApp reply cannot send a payment.',
+        'Approved by everyone. A signed-in approver sends it from Splashz; a WhatsApp reply cannot send a payment.',
       );
     }
     if (!release.ok) {

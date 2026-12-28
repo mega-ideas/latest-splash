@@ -80,7 +80,7 @@ test('this file runs in Phase 0', async () => {
 
 /* ── The pay link ──────────────────────────────────────────────────────── */
 
-test('the pay link names a Splash collection account only once custody is on', async () => {
+test('the pay link names a Splashz collection account only once custody is on', async () => {
   const { payLinkBankInstructions } = await payLink();
   assert.equal(payLinkBankInstructions({ custodyPackageId: '' }), null);
   assert.equal(payLinkBankInstructions(), null, 'and the live config is Phase 0');
@@ -92,7 +92,7 @@ test('the pay route and page take the gated instructions, and neither holds the 
   for (const file of ['app/api/pay/[slug]/route.ts', 'app/pay/[slug]/page.tsx']) {
     const text = await source(file);
     assert.match(text, /bankInstructions: payLinkBankInstructions\(\)/, `${file} asks the gate`);
-    assert.doesNotMatch(text, /BANK_TRANSFER_INSTRUCTIONS|Splash Labuan|CLIENT-USD-SETTLEMENT|client account/, `${file} carries no account`);
+    assert.doesNotMatch(text, /BANK_TRANSFER_INSTRUCTIONS|Splashz Labuan|CLIENT-USD-SETTLEMENT|client account/, `${file} carries no account`);
   }
 });
 
@@ -140,7 +140,7 @@ test('the settings page presents no fund-holding rung at all, and Treasury is no
   // v2 D9: Treasury is USDY in the business's own wallet, in any phase. No
   // licence is cited for it and no issuer is named (the 5.7 review).
   assert.doesNotMatch(text, /Smart Treasury holds customer funds|CUSTODY_LICENCE|Ondo/);
-  assert.match(text, /USDY in your own Splash Wallet/);
+  assert.match(text, /USDY in your own Splashz Wallet/);
   assert.match(
     await source('components/settings/OperatingControls.tsx'),
     /label="Auto-allocate to treasury"[^\n]*disabled note=\{AUTO_ALLOCATE_NOTE\}/,
@@ -167,7 +167,7 @@ test('a verified business still cannot get a treasury proposal in Phase 0', asyn
 
   // v2 D9: Treasury is USDY in the business's own wallet, so the refusal
   // points there and cites no licence (brief 5.7).
-  assert.match(TREASURY_CUSTODY_REFUSAL, /own Splash Wallet/);
+  assert.match(TREASURY_CUSTODY_REFUSAL, /own Splashz Wallet/);
   assert.match(TREASURY_CUSTODY_REFUSAL, /Treasury page/);
   assert.doesNotMatch(TREASURY_CUSTODY_REFUSAL, /licen[cs]/i);
 });
@@ -184,7 +184,7 @@ test('Zeke reads no Splash-held balance or treasury position in Phase 0', async 
     for (const result of [balances, treasury]) {
       const json = JSON.stringify(result);
       for (const amount of FIXTURE_AMOUNTS) assert.ok(!json.includes(amount), `no fixture ${amount}`);
-      assert.match(json, /own Splash Wallet/, 'the read says where the treasury is');
+      assert.match(json, /own Splashz Wallet/, 'the read says where the treasury is');
       assert.doesNotMatch(json, /licen[cs]/i, 'and cites no licence');
     }
   });
@@ -201,7 +201,7 @@ test('asking Zeke to move cash into Treasury is refused, pointing at the wallet,
       const events = await run({ message, orgId: 'org-verified' });
       assert.ok(events.some((e) => e.type === 'warning' && e.warning.code === 'LANE_LOCKED'), message);
       assert.equal(events.filter((e) => e.type === 'proposal').length, 0, message);
-      assert.match(text(events), /own Splash Wallet/, message);
+      assert.match(text(events), /own Splashz Wallet/, message);
       assert.doesNotMatch(text(events), /licen[cs]/i, message);
     }
   });
@@ -216,7 +216,7 @@ test('asking about treasury yield or balances gets the Phase 0 answer, not a Sma
       const events = await run({ message, orgId: 'org-verified' });
       const reply = text(events);
       assert.equal(events.filter((e) => e.type === 'proposal').length, 0, message);
-      assert.match(reply, /own Splash Wallet/, message);
+      assert.match(reply, /own Splashz Wallet/, message);
       assert.doesNotMatch(reply, /licen[cs]/i, message);
       assert.doesNotMatch(reply, /Smart Treasury earns|allocate idle treasury|balances live on/, message);
     }

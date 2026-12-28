@@ -70,7 +70,7 @@ const plain = (line: string): ShownAction => ({ line, fields: [] });
 
 const RENDER: Renderers = {
   submit_application: (a) => ({
-    line: 'Open your business account on Sui, with your passkey as its owner. It holds no money and moves none. Your registration number is not published: a scrambled reference stands for it. Splash then marks the account verified, and you create your business wallet next.',
+    line: 'Open your business account on Sui, with your passkey as its owner. It holds no money and moves none. Your registration number is not published: a scrambled reference stands for it. Splashz then marks the account verified, and you create your business wallet next.',
     fields: [{ label: 'Company reference', value: a.registrationRef }, { label: 'Business check reference', value: a.kybRef }],
   }),
   nominate_wallet: (a) => ({ line: a.singleSigner ? 'Name the new business wallet on your business account. One signer controls it.' : 'Name the new business wallet on your business account.', fields: [addr('Wallet', a.wallet)] }),
@@ -90,13 +90,13 @@ const RENDER: Renderers = {
   pay_intent: (a) =>
     a.underRule
       ? {
-          line: `Pay it from your business wallet under your spending rule. Splash fee at most ${usdc(a.maxFeeMinor)}; up to ${usdc(a.underRule.withdrawalMinor)} is taken in all, and what the fee does not use stays in the wallet.`,
+          line: `Pay it from your business wallet under your spending rule. Splashz fee at most ${usdc(a.maxFeeMinor)}; up to ${usdc(a.underRule.withdrawalMinor)} is taken in all, and what the fee does not use stays in the wallet.`,
           fields: [],
           covered: true,
         }
       : a.intent
-        ? { line: `Pay the open payment of ${usdc(a.intent.amountMinor)}. Splash fee at most ${usdc(a.maxFeeMinor)}.`, fields: [addr('To', a.intent.recipient), num('Amount', a.intent.amountMinor), num('Splash fee at most', a.maxFeeMinor)] }
-        : { line: `Pay the payment opened here. Splash fee at most ${usdc(a.maxFeeMinor)}.`, fields: [], covered: true },
+        ? { line: `Pay the open payment of ${usdc(a.intent.amountMinor)}. Splashz fee at most ${usdc(a.maxFeeMinor)}.`, fields: [addr('To', a.intent.recipient), num('Amount', a.intent.amountMinor), num('Splashz fee at most', a.maxFeeMinor)] }
+        : { line: `Pay the payment opened here. Splashz fee at most ${usdc(a.maxFeeMinor)}.`, fields: [], covered: true },
   no_second_approval: () => ({ line: 'No second approval is attached: this payment is within your rule.', fields: [], covered: true }),
   anchor_receipt: () => plain('Record the receipt of this payment.'),
   delete_intent: () => plain('Remove the finished payment record.'),
@@ -128,7 +128,7 @@ const RENDER: Renderers = {
   accept_allowance: () => plain('Accept the allowance above into your spending rules.'),
   revoke_allowance: (a) => ({ line: 'Take back an allowance. It can no longer be spent.', fields: [{ label: 'Allowance', value: a.allowance }] }),
   new_billing_allowance: (a) => ({
-    line: `Let the Splash finance account draw at most ${usdc(a.monthlyLimitMinor)} each calendar month for "${a.name}".`,
+    line: `Let the Splashz finance account draw at most ${usdc(a.monthlyLimitMinor)} each calendar month for "${a.name}".`,
     fields: [
       addr('Draws to', a.spender),
       num('Most per month', a.monthlyLimitMinor),

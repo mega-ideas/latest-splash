@@ -74,7 +74,7 @@ test('lowering the length of an allowance says what is true: it holds for the ne
 
 test('the Limits card and Settings, Controls each say which limit governs which payments', () => {
   assert.match(card, /Controls/);
-  assert.match(card, /payments Splash makes for you automatically|automatic payments/);
+  assert.match(card, /payments Splashz makes for you automatically|automatic payments/);
   const controls = code(read('components/settings/OperatingControls.tsx'));
   assert.match(controls, /Limits on automatic payments|Settings, Limits/);
   assert.match(controls, /#limits/);

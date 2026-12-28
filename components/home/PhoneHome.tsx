@@ -77,7 +77,7 @@ export default function PhoneHome({ workspace, summary, summaryFailed, onRetrySu
       ) : null}
 
       <section aria-labelledby="ph-wallet" aria-busy={wallet.kind === 'loading'} className="dash-block dash-block-accent p-5">
-        <h2 id="ph-wallet" className="dash-kicker">Splash Wallet</h2>
+        <h2 id="ph-wallet" className="dash-kicker">Splashz Wallet</h2>
         <WalletBody wallet={wallet} onRetry={onRetryWallet} large />
       </section>
 

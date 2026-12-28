@@ -56,8 +56,8 @@ export async function saveLimitAnswers(db: DrizzleDb, input: SaveAnswersInput): 
   const manager = await teamManager(db, input.orgId, input.actorUserId);
   if (manager !== 'owner') {
     return manager === 'finance_lead'
-      ? fail(403, 'owner_only', 'Only an owner can tell Splash how the business will use it.')
-      : fail(403, 'not_allowed', 'Only an owner can tell Splash how the business will use it.');
+      ? fail(403, 'owner_only', 'Only an owner can tell Splashz how the business will use it.')
+      : fail(403, 'not_allowed', 'Only an owner can tell Splashz how the business will use it.');
   }
   const proposal = proposeStart(isRecord(input.answers) ? input.answers : {});
   if (!proposal.ok) return fail(400, 'bad_answers', 'One or more answers could not be used. Nothing was saved.', { problems: proposal.problems });
@@ -165,10 +165,10 @@ export type SkippedFromAnswers = { kind: StartKind; why: 'fits' | 'restore' | 'o
 export async function askForHigherFromAnswers(db: DrizzleDb, input: { orgId: string; actorUserId: string; now?: Clock }): Promise<{ ok: true; asked: AskedFromAnswers[]; skipped: SkippedFromAnswers[] } | LimitFailure> {
   const manager = await teamManager(db, input.orgId, input.actorUserId);
   if (manager !== 'owner') {
-    return manager === 'finance_lead' ? fail(403, 'owner_only', 'Only an owner can ask Splash for higher limits.') : fail(403, 'not_allowed', 'Only an owner can ask Splash for higher limits.');
+    return manager === 'finance_lead' ? fail(403, 'owner_only', 'Only an owner can ask Splashz for higher limits.') : fail(403, 'not_allowed', 'Only an owner can ask Splashz for higher limits.');
   }
   const answers = await answersOf(db, input.orgId);
-  if (!answers) return fail(409, 'no_answers', 'Tell us how you will use Splash first, and we can ask for limits to match.');
+  if (!answers) return fail(409, 'no_answers', 'Tell us how you will use Splashz first, and we can ask for limits to match.');
   const at = clock(input.now);
   await currentLimits(db, input.orgId, () => at);
   const { values, held } = await valuesOf(db, input.orgId);

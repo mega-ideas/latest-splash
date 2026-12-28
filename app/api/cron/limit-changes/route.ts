@@ -34,7 +34,7 @@ async function handle(request: Request) {
   const { getDb } = await import('@/lib/db/client');
   const db = getDb() as unknown as DrizzleDb;
   const result = await runLimitChangesForCron(db, {
-    notify: (orgId, notice) => tellOwners(db, orgId, { subject: notice.subject, text: notice.text, path: notice.path, emailLead: 'Open Settings, Limits:', whatsappTail: 'Open Splash, Settings, Limits.' }),
+    notify: (orgId, notice) => tellOwners(db, orgId, { subject: notice.subject, text: notice.text, path: notice.path, emailLead: 'Open Settings, Limits:', whatsappTail: 'Open Splashz, Settings, Limits.' }),
   });
   return NextResponse.json({ success: true, ...result });
 }

@@ -132,8 +132,8 @@ export function cadenceSummary(cadence: Cadence, firstDueMs: number): string {
 }
 
 export const MODE_WORDS: Record<ScheduleMode, { label: string; blurb: string }> = {
-  ask: { label: 'Ask me first', blurb: 'At the due time Splash prepares the payment and asks for approval. Nothing is paid until a person signs it with their passkey.' },
-  auto: { label: 'Pay automatically within my limits', blurb: 'At the due time Splash pays with no one present, but only inside the allowance your owners signed. Anything outside it comes back to you for approval.' },
+  ask: { label: 'Ask me first', blurb: 'At the due time Splashz prepares the payment and asks for approval. Nothing is paid until a person signs it with their passkey.' },
+  auto: { label: 'Pay automatically within my limits', blurb: 'At the due time Splashz pays with no one present, but only inside the allowance your owners signed. Anything outside it comes back to you for approval.' },
 };
 
 // ─── The states of a run, in words ───────────────────────────────────────────
@@ -145,7 +145,7 @@ export type RunTone = 'ok' | 'wait' | 'bad';
 export const RUN_STATE: Record<RunStatus, { label: string; tone: RunTone; group: RunGroup; says: string }> = {
   scheduled: { label: 'Scheduled', tone: 'wait', group: 'in_progress', says: 'It has not fallen due yet.' },
   waiting_approval: { label: 'Waiting for approval', tone: 'wait', group: 'in_progress', says: 'It is prepared and waiting for a person to sign it. Nothing is paid until they do.' },
-  approved: { label: 'Approved', tone: 'wait', group: 'in_progress', says: 'It is approved and on its way. Splash is paying it now.' },
+  approved: { label: 'Approved', tone: 'wait', group: 'in_progress', says: 'It is approved and on its way. Splashz is paying it now.' },
   paid: { label: 'Paid', tone: 'ok', group: 'paid', says: 'It was paid.' },
   skipped: { label: 'Skipped', tone: 'bad', group: 'not_paid', says: 'It was skipped. Nothing was paid.' },
   failed: { label: 'Did not go through', tone: 'bad', group: 'failed', says: 'It could not be completed.' },
@@ -153,7 +153,7 @@ export const RUN_STATE: Record<RunStatus, { label: string; tone: RunTone; group:
 };
 
 export const LAPSED_REASON = `${LAPSE_WORDS} There is no late fee or penalty.`;
-export const NOT_STARTED_REASON = 'Splash could not start this run within a day of its due time, so it was not run late. Nothing was paid. There is no late fee or penalty.';
+export const NOT_STARTED_REASON = 'Splashz could not start this run within a day of its due time, so it was not run late. Nothing was paid. There is no late fee or penalty.';
 
 export function runIsOpen(status: RunStatus): boolean {
   return status === 'scheduled' || status === 'waiting_approval' || status === 'approved';
@@ -197,8 +197,8 @@ export const FALLBACK_TEXT: Record<FallbackCode, string> = {
   auto_paused: 'Automatic payments are paused for your business, so this one needs your approval.',
   payer_unavailable: 'Automatic payments are not switched on for your business here, so this one needs your approval.',
   not_owner_created: 'This schedule was not set up by an owner who is still an owner, so it needs your approval.',
-  rule_unreadable: 'Splash could not read your automatic-payment allowance from the network, so this one needs your approval.',
-  no_allowance: 'You have not given Splash an allowance to pay automatically, so this one needs your approval.',
+  rule_unreadable: 'Splashz could not read your automatic-payment allowance from the network, so this one needs your approval.',
+  no_allowance: 'You have not given Splashz an allowance to pay automatically, so this one needs your approval.',
   allowance_ended: 'The allowance for automatic payments has ended or was taken back, so this one needs your approval.',
   allowance_not_started: 'The allowance for automatic payments has not started yet, so this one needs your approval.',
   allowance_ends_soon: 'The allowance for automatic payments ends before this run could be paid, so it needs your approval.',
@@ -212,9 +212,9 @@ export const FALLBACK_TEXT: Record<FallbackCode, string> = {
   new_recipient: 'A recipient has not been paid before. A first payment is never automatic, so this run needs your approval.',
   recipient_changed: 'A recipient changed since you set this schedule up, so this run needs your approval.',
   recipient_not_cleared: 'A recipient is not cleared by screening right now, so this run needs your approval.',
-  fee_changed: 'Splash’s fee for a payment is now higher than the fee you were shown, so this run needs your approval.',
+  fee_changed: 'Splashz’s fee for a payment is now higher than the fee you were shown, so this run needs your approval.',
   balance_short: 'Your wallet does not hold enough USDC for this run and its fees, so it needs your attention.',
-  policy_unreadable: 'Splash could not read your spending policy, so this run needs your approval.',
+  policy_unreadable: 'Splashz could not read your spending policy, so this run needs your approval.',
   changed_in_window: 'The schedule was changed after the notice that this run was starting, so what was announced is not what would be paid. This run needs your approval.',
   window_not_announced: 'The warning that this run was about to start was not sent to your owners, so it was not paid automatically. This run needs your approval.',
 };
@@ -286,7 +286,7 @@ export function allowanceProblems(form: AllowanceForm, policyPerPaymentMaxMinor?
 
 /** The allowance in a sentence, for the owners signing it. */
 export function allowanceSentence(form: AllowanceForm): string {
-  return `Splash may pay verified recipients you have paid before: up to ${formatUsdc(form.perPaymentMinor)} USDC a payment, ${formatUsdc(form.dailyMinor)} USDC a day and ${formatUsdc(form.monthlyMinor)} USDC a month, for ${form.expiresInDays} days. You can take it back at any time.`;
+  return `Splashz may pay verified recipients you have paid before: up to ${formatUsdc(form.perPaymentMinor)} USDC a payment, ${formatUsdc(form.dailyMinor)} USDC a day and ${formatUsdc(form.monthlyMinor)} USDC a month, for ${form.expiresInDays} days. You can take it back at any time.`;
 }
 
 /**
@@ -351,7 +351,7 @@ export function parseGraceMinutes(value: unknown): number | null {
 export function graceWords(minutes: number): string {
   return minutes <= 0
     ? 'There is no warning window: automatic payments start at the due time.'
-    : `Splash tells you ${plural(minutes, 'minute', 'minutes')} before the first automatic payment of a run. You can Skip or Stop until then.`;
+    : `Splashz tells you ${plural(minutes, 'minute', 'minutes')} before the first automatic payment of a run. You can Skip or Stop until then.`;
 }
 
 export const WINDOW_HEAD = 'Starts at ';

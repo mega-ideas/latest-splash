@@ -17,13 +17,13 @@ const HOLD_REASONS: Record<string, string> = {
   source_unverified: 'It came from a funding source your business has not verified yet.',
   first_use_failed: 'The first payment from this source did not match your business.',
   payer_mismatch: 'The payer the provider reported is not the source this top-up named.',
-  origin_unconfirmed: 'It came through a swap route, and which wallet sent it on the other chain is not confirmed yet. Splash keeps checking by itself.',
+  origin_unconfirmed: 'It came through a swap route, and which wallet sent it on the other chain is not confirmed yet. Splashz keeps checking by itself.',
   mint_unattributable: 'It arrived with a CCTP mint that could not be matched to one transfer to this wallet, so who sent it is not confirmed.',
   delivery_short: 'Under review: less arrived than the route promised for this top-up. A person checks it before it can be used.',
   funds_review: 'Under review: this top-up is above the size a person checks by hand, with your statement of where the money is from.',
-  not_screened: 'It has not been screened yet. Splash tries again by itself, or you can check now.',
+  not_screened: 'It has not been screened yet. Splashz tries again by itself, or you can check now.',
   screening_review: 'Under review: screening asked for a closer look. A person checks it before it can be used.',
-  review_refused: 'Splash checked this money and did not release it. Contact support if you have a question.',
+  review_refused: 'Splashz checked this money and did not release it. Contact support if you have a question.',
 };
 
 /** The holds a person reviews by hand. The deposit reads "Under review". */
@@ -76,7 +76,7 @@ export function sourceLine(s: SourceFacts): { name: string; kindLabel: string; s
   const name = `${s.label}${s.last4 ? ` ••${s.last4}` : ''}`;
   if (s.status === 'verified') return { name, kindLabel, state: 'Verified', tone: 'ok', next: '' };
   if (s.status === 'pending') {
-    const next = s.kind === 'wallet' ? 'Sign Splash’s message with this wallet to prove you control it.' : 'It is checked once, on its first deposit, against your company’s name.';
+    const next = s.kind === 'wallet' ? 'Sign Splashz’s message with this wallet to prove you control it.' : 'It is checked once, on its first deposit, against your company’s name.';
     return { name, kindLabel, state: 'Checking', tone: 'wait', next };
   }
   if (s.status === 'rejected') return { name, kindLabel, state: 'Not accepted', tone: 'bad', next: 'It did not match your business. Add the account that is in your company’s name.' };
@@ -88,7 +88,7 @@ export function sourceLine(s: SourceFacts): { name: string; kindLabel: string; s
 export function withdrawalLine(status: string): { state: string; tone: Tone; note: string } {
   switch (status) {
     case 'preparing':
-      return { state: 'Being prepared', tone: 'wait', note: 'Splash is setting this withdrawal up.' };
+      return { state: 'Being prepared', tone: 'wait', note: 'Splashz is setting this withdrawal up.' };
     case 'awaiting_signatures':
       return { state: 'Waiting for your owners to sign', tone: 'wait', note: 'Nothing leaves your wallet until enough owners have signed.' };
     case 'sent':

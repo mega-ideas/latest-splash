@@ -56,14 +56,14 @@ export function revokeWords(name: string | null): { title: string; stops: string
   };
 }
 
-const NOT_OPEN = 'Spending rules are not open for your business yet. Nothing was changed. Your Splash contact will tell you when they are.';
-const UNREACHABLE = 'Could not reach Splash. Check your connection; nothing was changed.';
+const NOT_OPEN = 'Spending rules are not open for your business yet. Nothing was changed. Your Splashz contact will tell you when they are.';
+const UNREACHABLE = 'Could not reach Splashz. Check your connection; nothing was changed.';
 
 /** A failed read of the rules, in words a customer can use. */
 export function explainSpendFailure(status: number, text: string): string {
   if (status === 0) return UNREACHABLE;
   if (status === 503) return NOT_OPEN;
-  if (status === 502) return 'Splash could not reach the chain to read your rules. Nothing was changed.';
+  if (status === 502) return 'Splashz could not reach the chain to read your rules. Nothing was changed.';
   if (status >= 500 || !text.trim()) return 'The spending rules could not be read. Nothing was changed.';
   return text;
 }
@@ -71,7 +71,7 @@ export function explainSpendFailure(status: number, text: string): string {
 /** A refused request for a rule change, in words a customer can use. */
 export function askFailureText(failure: { status: number; code?: string; error: string }, kind: 'give' | 'change' | 'revoke' | 'other'): string {
   void kind;
-  if (failure.status === 0) return 'Could not reach Splash. Nothing was changed.';
+  if (failure.status === 0) return 'Could not reach Splashz. Nothing was changed.';
   if (failure.code === 'request_open') return 'A request like this is already waiting for the owners’ signatures. Find it under Needs your signature at the top of this page, or let it expire.';
   if (failure.code === 'rule_exists') return 'This person already has a rule. Change it instead.';
   if (failure.status === 503) return NOT_OPEN;

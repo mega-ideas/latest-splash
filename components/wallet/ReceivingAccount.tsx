@@ -307,8 +307,8 @@ export default function ReceivingAccount({ origins, onChanged }: { origins: Near
     return (
       <div className="space-y-3 rounded-xl border border-[#326273]/15 bg-white p-4">
         {header}
-        <p className="text-sm text-[#1F4452]">A set of addresses on Tron and Solana that are yours to keep. Save them in a wallet or on an exchange and send whenever you like. What arrives waits in this account until you move it to your Splash Wallet, where it becomes USDC.</p>
-        <Note tone="warn">The receiving account is the business&rsquo;s own account at NEAR Intents, opened with your passkey. Money in it is outside your approval rules: any one owner&rsquo;s passkey on it can move it alone. Add every owner&rsquo;s passkey after you open it, so a lost one can be replaced. If every passkey on it is lost, nobody can move what is in it, Splash included.</Note>
+        <p className="text-sm text-[#1F4452]">A set of addresses on Tron and Solana that are yours to keep. Save them in a wallet or on an exchange and send whenever you like. What arrives waits in this account until you move it to your Splashz Wallet, where it becomes USDC.</p>
+        <Note tone="warn">The receiving account is the business&rsquo;s own account at NEAR Intents, opened with your passkey. Money in it is outside your approval rules: any one owner&rsquo;s passkey on it can move it alone. Add every owner&rsquo;s passkey after you open it, so a lost one can be replaced. If every passkey on it is lost, nobody can move what is in it, Splashz included.</Note>
         {state.passkey?.enrolled ? null : <Note tone="error">Set up your passkey first, under your profile. The receiving account is opened with it.</Note>}
         {error ? <Note tone="error">{error}</Note> : null}
         <PrimaryButton type="button" disabled={busy || !state.passkey?.enrolled} onClick={() => void open()}>{busy ? 'Waiting for your passkey…' : 'Open with your passkey'}</PrimaryButton>
@@ -328,16 +328,16 @@ export default function ReceivingAccount({ origins, onChanged }: { origins: Near
     const rows: Array<{ label: string; detail: string; state: 'done' | 'now' | 'next' }> = [
       { label: `Moved ${coin(quote?.amountMinor ?? '0', moving.token)} from your receiving account`, detail: 'Approved with your passkey.', state: 'done' },
       { label: 'Converted to USDC', detail: `At least ${formatUsdc(BigInt(quote?.arrivesMinMinor ?? '0'))} USDC, or your ${moving.token} goes back to your receiving account.`, state: converted ? 'done' : bad ? 'next' : 'now' },
-      { label: 'Arrives in your Splash Wallet', detail: 'On Sui, as USDC.', state: stage === 'checking' || stage === 'arrived' ? 'done' : stage === 'delivered' ? 'now' : 'next' },
+      { label: 'Arrives in your Splashz Wallet', detail: 'On Sui, as USDC.', state: stage === 'checking' || stage === 'arrived' ? 'done' : stage === 'delivered' ? 'now' : 'next' },
       { label: 'Checked', detail: stage === 'checking' ? 'We check the wallet the money first came from. It is released when that wallet is one you have proven is yours, under Funding sources. Until then it is held.' : 'We check the wallet the money first came from.', state: stage === 'arrived' ? 'done' : stage === 'checking' ? 'now' : 'next' },
     ];
     return (
       <div className="space-y-3 rounded-xl border border-[#326273]/15 bg-white p-4" aria-live="polite">
         <div className={`flex items-center gap-3 ${stage === 'arrived' ? 'justify-between' : ''}`}>
-          <p className="text-sm font-bold text-[#0c3e48]">{stage === 'arrived' ? 'It is in your Splash Wallet' : bad ? 'It did not go through' : stage === 'checking' ? 'Arrived, being checked' : 'Moving to your Splash Wallet'}</p>
+          <p className="text-sm font-bold text-[#0c3e48]">{stage === 'arrived' ? 'It is in your Splashz Wallet' : bad ? 'It did not go through' : stage === 'checking' ? 'Arrived, being checked' : 'Moving to your Splashz Wallet'}</p>
           {stage === 'arrived' ? <SuccessMark /> : null}
         </div>
-        {bad ? <Note tone="error">{stage === 'refunded' ? `The route could not convert at the price you accepted, so your ${moving.token} went back to your receiving account.` : 'The route did not complete this move. Nothing arrived in your Splash Wallet.'}</Note> : null}
+        {bad ? <Note tone="error">{stage === 'refunded' ? `The route could not convert at the price you accepted, so your ${moving.token} went back to your receiving account.` : 'The route did not complete this move. Nothing arrived in your Splashz Wallet.'}</Note> : null}
         <ol className="divide-y divide-[#326273]/10">
           {rows.map((r) => (
             <li key={r.label} className="flex items-start gap-3 py-2.5">
@@ -352,16 +352,16 @@ export default function ReceivingAccount({ origins, onChanged }: { origins: Near
           ))}
         </ol>
         <QuietButton type="button" onClick={resetMove}>Back to the receiving account</QuietButton>
-        <SuccessToast open={landed !== null} title="Moved to your Splash Wallet" line="In your Splash Wallet, ready to pay with." amount={landed ?? ''} onClose={closeLanded} />
+        <SuccessToast open={landed !== null} title="Moved to your Splashz Wallet" line="In your Splashz Wallet, ready to pay with." amount={landed ?? ''} onClose={closeLanded} />
         <FailToast open={failed} line={stage === 'refunded' ? `Nothing was lost. Your ${moving.token} is back in your receiving account.` : 'This move did not complete.'} amount={coin(quote?.amountMinor ?? '0', moving.token)} onRetry={resetMove} onSee={seeFailure} />
         <FailDetail
           open={why}
-          lead={stage === 'refunded' ? 'The price moved while the route was working, so it could not give you the amount you accepted. It returned your coin instead of converting it for less.' : 'The route did not complete this move. Nothing arrived in your Splash Wallet.'}
+          lead={stage === 'refunded' ? 'The price moved while the route was working, so it could not give you the amount you accepted. It returned your coin instead of converting it for less.' : 'The route did not complete this move. Nothing arrived in your Splashz Wallet.'}
           rows={[
             { label: 'You moved', value: coin(quote?.amountMinor ?? '0', moving.token), mono: true },
             { label: 'You accepted at least', value: `${formatUsdc(BigInt(quote?.arrivesMinMinor ?? '0'))} USDC`, mono: true },
-            { label: 'Your money now', value: stage === 'refunded' ? 'Back in your receiving account' : 'Not in your Splash Wallet' },
-            { label: 'Charged by Splash', value: 'Nothing' },
+            { label: 'Your money now', value: stage === 'refunded' ? 'Back in your receiving account' : 'Not in your Splashz Wallet' },
+            { label: 'Charged by Splashz', value: 'Nothing' },
           ]}
           onClose={closeWhy}
           onRetry={resetMove}
@@ -375,7 +375,7 @@ export default function ReceivingAccount({ origins, onChanged }: { origins: Near
     const seconds = quote?.detail?.timeEstimateSeconds;
     return (
       <div className="space-y-3 rounded-xl border border-[#326273]/15 bg-white p-4">
-        <p className="text-sm font-bold text-[#0c3e48]">Move {moving.label} to your Splash Wallet</p>
+        <p className="text-sm font-bold text-[#0c3e48]">Move {moving.label} to your Splashz Wallet</p>
         <p className="text-[13px] text-[#326273]">{moving.token === 'USDC' ? 'It arrives as USDC on Sui.' : `${moving.token} becomes USDC on the way.`} You see what arrives before you approve.</p>
         <Field label={`The ${moving.chain === 'TRON' ? 'Tron' : 'Solana'} transaction that paid your receiving address`} hint="Copy it from the wallet or exchange that sent it. We read it from the chain to see which wallet paid. Up to 5, separated by spaces. Each one can be moved once." htmlFor="ra-tx">
           <TextInput id="ra-tx" value={txIds} onChange={(e) => { setTxIds(e.target.value); setQuote(null); }} mono spellCheck={false} autoComplete="off" />
@@ -388,11 +388,11 @@ export default function ReceivingAccount({ origins, onChanged }: { origins: Near
               <li className="flex justify-between gap-3 font-semibold text-[#0c3e48]"><span>You get at least</span><span className="font-mono">{formatUsdc(BigInt(quote.arrivesMinMinor))} USDC</span></li>
             </ul>
             {quote.detail?.payer ? <p className="mt-2 text-[13px]">Sent from <span className="font-mono">{quote.detail.payer.slice(0, 6)}…{quote.detail.payer.slice(-4)}</span>, read from the chain.</p> : null}
-            <p className="mt-2 text-[13px] text-[#326273]">The route takes its cost out of the amount. Splash adds no fee.{typeof seconds === 'number' ? ` Takes about ${seconds < 90 ? `${Math.round(seconds)} seconds` : `${Math.round(seconds / 60)} minutes`}.` : ''}</p>
+            <p className="mt-2 text-[13px] text-[#326273]">The route takes its cost out of the amount. Splashz adds no fee.{typeof seconds === 'number' ? ` Takes about ${seconds < 90 ? `${Math.round(seconds)} seconds` : `${Math.round(seconds / 60)} minutes`}.` : ''}</p>
           </div>
         ) : null}
         {quote ? <DeclarationFields id="ra-decl" business={null} value={declaration} onChange={setDeclaration} /> : null}
-        {kept ? <Note>Kept in your receiving account. Money here is outside your approval rules. Any one owner&rsquo;s passkey on it can move it, and it is held through NEAR Intents, not in your Sui wallet. Payments only go out from your Splash Wallet.</Note> : null}
+        {kept ? <Note>Kept in your receiving account. Money here is outside your approval rules. Any one owner&rsquo;s passkey on it can move it, and it is held through NEAR Intents, not in your Sui wallet. Payments only go out from your Splashz Wallet.</Note> : null}
         {error ? <Note tone="error">{error}</Note> : null}
         <div className="flex flex-wrap gap-2">
           {quote ? (
@@ -438,7 +438,7 @@ export default function ReceivingAccount({ origins, onChanged }: { origins: Near
             {holding.map((b) => (
               <li key={b.origin} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
                 <span className="text-sm text-[#1F4452]">{b.label}<span className="ml-2 font-mono font-semibold text-[#0c3e48]">{coin(b.amountIn, b.token)}</span></span>
-                {account.yours && origins.some((o) => o.id === b.origin) ? <PrimaryButton type="button" onClick={() => { resetMove(); setMoving(b); }}>Move to Splash Wallet</PrimaryButton> : null}
+                {account.yours && origins.some((o) => o.id === b.origin) ? <PrimaryButton type="button" onClick={() => { resetMove(); setMoving(b); }}>Move to Splashz Wallet</PrimaryButton> : null}
               </li>
             ))}
           </ul>
@@ -447,7 +447,7 @@ export default function ReceivingAccount({ origins, onChanged }: { origins: Near
       </div>
       <KeysSection keys={account.keys} busy={busy} onAsk={() => void askForKey()} onChange={(id, action) => void changeKey(id, action)} />
       {error ? <Note tone="error">{error}</Note> : null}
-      <Note>Money here is outside your approval rules. Any one owner&rsquo;s passkey on it can move it, and it is held through NEAR Intents, not in your Sui wallet. Payments only go out from your Splash Wallet.</Note>
+      <Note>Money here is outside your approval rules. Any one owner&rsquo;s passkey on it can move it, and it is held through NEAR Intents, not in your Sui wallet. Payments only go out from your Splashz Wallet.</Note>
       <QuietButton type="button" onClick={() => void load()}>Look again</QuietButton>
     </div>
   );
@@ -465,7 +465,7 @@ function KeysSection({ keys, busy, onAsk, onChange }: { keys: Keys; busy: boolea
       <p className="text-sm font-semibold text-[#0c3e48]">Who can move this money</p>
       <p className="text-[13px] text-[#326273]">Each owner&rsquo;s passkey. Any one of them can move it alone.</p>
       {stale.map((k) => (
-        <Note key={`stale-${k.id}`} tone="error">{k.name} {PROBLEM[k.problem as KeyProblem]}, but their passkey can still move this money outside Splash. Remove it.</Note>
+        <Note key={`stale-${k.id}`} tone="error">{k.name} {PROBLEM[k.problem as KeyProblem]}, but their passkey can still move this money outside Splashz. Remove it.</Note>
       ))}
       <ul className="mt-2 divide-y divide-[#326273]/10">
         {keys.keys.map((k) => {
@@ -501,7 +501,7 @@ function KeysSection({ keys, busy, onAsk, onChange }: { keys: Keys; busy: boolea
         </div>
       ) : null}
       {keys.you.asked ? <p className="mt-2 text-[13px] text-[#326273]">Waiting for an owner whose passkey is on it to approve yours.</p> : null}
-      {keys.signers <= 1 ? <Note tone="warn">Only one passkey can move this money. If it is lost, nobody can move what is in it, Splash included. Ask another owner to add theirs.</Note> : null}
+      {keys.signers <= 1 ? <Note tone="warn">Only one passkey can move this money. If it is lost, nobody can move what is in it, Splashz included. Ask another owner to add theirs.</Note> : null}
       {!keys.relay ? <Note>Adding or removing a passkey is not set up on this server yet.</Note> : null}
       <p className="mt-2 text-[12px] text-[#326273]">Keep your passkey saved to your Apple or Google account (iCloud Keychain or Google Password Manager). Then a lost or broken phone does not lose it.</p>
     </div>

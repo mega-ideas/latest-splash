@@ -32,7 +32,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     throw error;
   }
   const made = await mintRelayerFromEnv(f.deps.env);
-  if (!made.ok) return refusal(503, 'Splash cannot send this step right now. Your money is safe: it arrives as soon as the step is sent.', 'relayer_unavailable');
+  if (!made.ok) return refusal(503, 'Splashz cannot send this step right now. Your money is safe: it arrives as soon as the step is sent.', 'relayer_unavailable');
 
   const sent = await relayCctpMint({ db: f.deps.db, orgId: f.deps.orgId, network: f.deps.network, now: f.deps.now, iris, relayer: made.relayer }, id);
   if (!sent.ok) return fundingResponse(sent);

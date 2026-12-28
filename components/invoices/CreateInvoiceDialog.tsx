@@ -136,7 +136,7 @@ export default function CreateInvoiceDialog({ issuerName, documentsOpen, close, 
       setCreated(body.invoice);
       onCreated();
     } catch {
-      setSubmitError('The connection dropped before Splash answered. Try again: the invoice will not be made twice.');
+      setSubmitError('The connection dropped before Splashz answered. Try again: the invoice will not be made twice.');
     } finally {
       setSubmitting(false);
     }
@@ -185,7 +185,7 @@ export default function CreateInvoiceDialog({ issuerName, documentsOpen, close, 
             </div>
             {walletReady === false && (
               <div role="alert" className="rounded-xl border border-[var(--warn)]/35 bg-[var(--warn-bg)] p-4 text-sm leading-6 text-[var(--warn-ink)]">
-                <strong className="font-semibold">Your payer cannot pay this link yet.</strong> USDC arrives in the Splash Wallet of your main admin, and that wallet is not set up. Set up a passkey in <Link href="/dashboard/settings" className="font-semibold underline underline-offset-2">Settings, Security</Link>, then share the link.
+                <strong className="font-semibold">Your payer cannot pay this link yet.</strong> USDC arrives in the Splashz Wallet of your main admin, and that wallet is not set up. Set up a passkey in <Link href="/dashboard/settings" className="font-semibold underline underline-offset-2">Settings, Security</Link>, then share the link.
               </div>
             )}
             <label htmlFor="ci-link" className="block text-[13px] font-semibold text-[#1f4452]">Pay link</label>

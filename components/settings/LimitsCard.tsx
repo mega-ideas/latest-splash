@@ -102,7 +102,7 @@ export default function LimitsCard({ controls }: { controls?: ControlsFigures | 
     <Card id="limits" title="Limits on automatic payments">
       <div className="space-y-4">
         <p className="max-w-[62ch] text-[13px] leading-5 text-[#1F4452]">
-          These are the most Splash will pay for you automatically. They are where your business started, and they can go up or down. {data.canAsk ? 'You can lower any of them at once, and put one back at once. To go higher than your business has had, ask Splash.' : 'Only an owner can lower a limit or ask Splash for a higher one.'}
+          These are the most Splashz will pay for you automatically. They are where your business started, and they can go up or down. {data.canAsk ? 'You can lower any of them at once, and put one back at once. To go higher than your business has had, ask Splashz.' : 'Only an owner can lower a limit or ask Splashz for a higher one.'}
         </p>
         {problem ? <Note tone="error">{problem}</Note> : null}
         {data.canAsk ? <FewApprovers /> : null}
@@ -125,11 +125,11 @@ export default function LimitsCard({ controls }: { controls?: ControlsFigures | 
           </div>
         ) : start.ask ? (
           <div className="space-y-3 rounded-xl bg-[#F6F0ED] p-3">
-            <p className="text-[13px] font-bold text-[#0c3e48]">Tell us how you will use Splash</p>
+            <p className="text-[13px] font-bold text-[#0c3e48]">Tell us how you will use Splashz</p>
             <p className="max-w-[62ch] text-[13px] leading-5 text-[#1F4452]">
               {newBusiness
                 ? 'We use your answers to set your starting limits. A rough figure is fine.'
-                : 'Your business keeps the limits it already runs on. Answer these three questions and we will show you what a new business like yours would start at, and you can ask Splash for it.'}
+                : 'Your business keeps the limits it already runs on. Answer these three questions and we will show you what a new business like yours would start at, and you can ask Splashz for it.'}
             </p>
             <StartQuestions submitLabel="Save my answers" onSaved={() => reload()} />
           </div>
@@ -240,7 +240,7 @@ function LimitRow({ limit, canAsk, cancelling, restoring, onRaise, onLower, onRe
       <div className="min-w-0 empty:hidden sm:col-start-1">
         {open ? (
           <div className="space-y-2 rounded-xl bg-[var(--warn-bg)] p-3">
-            <Pill tone="wait"><Clock3 className="mr-1.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />{open.phase === 'asked' ? 'Waiting for Splash' : 'Approved, starts after the notice'}</Pill>
+            <Pill tone="wait"><Clock3 className="mr-1.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />{open.phase === 'asked' ? 'Waiting for Splashz' : 'Approved, starts after the notice'}</Pill>
             <p className="text-[13px] leading-5 text-[#1F4452]">{open.says}</p>
             {canAsk ? (
               <QuietButton type="button" onClick={() => void onCancel(open)} disabled={cancelling === open.id}>
@@ -251,7 +251,7 @@ function LimitRow({ limit, canAsk, cancelling, restoring, onRaise, onLower, onRe
           </div>
         ) : last ? (
           <div className="space-y-1.5 rounded-xl bg-[#F6F0ED] p-3">
-            <Pill tone={last.phase === 'declined' ? 'bad' : 'wait'}>{last.phase === 'declined' ? 'Splash declined' : 'You cancelled'}</Pill>
+            <Pill tone={last.phase === 'declined' ? 'bad' : 'wait'}>{last.phase === 'declined' ? 'Splashz declined' : 'You cancelled'}</Pill>
             <p className="text-[13px] leading-5 text-[#1F4452]">{last.says}</p>
           </div>
         ) : null}
@@ -319,7 +319,7 @@ function LimitSheet({ sheet, onClose, onDone }: { sheet: NonNullable<Sheet>; onC
             <dd className="mt-0.5 text-base font-extrabold tabular-nums text-[#0c3e48]">{limit.currentWords}</dd>
           </div>
           <div>
-            <dt className="text-[#326273]">{raising ? (days ? 'Longest it can be' : 'After Splash approves') : 'Lowest you can set'}</dt>
+            <dt className="text-[#326273]">{raising ? (days ? 'Longest it can be' : 'After Splashz approves') : 'Lowest you can set'}</dt>
             <dd className="mt-0.5 text-base font-extrabold tabular-nums text-[#0c3e48]">{raising ? (days ? limit.ceilingWords : '24 hour notice') : days ? '1 day' : '0.01 USDC'}</dd>
           </div>
         </dl>
@@ -346,7 +346,7 @@ function LimitSheet({ sheet, onClose, onDone }: { sheet: NonNullable<Sheet>; onC
               aria-describedby="limit-reason-help"
               className={TEXTAREA}
             />
-            <p id="limit-reason-help" className="mt-1.5 text-[13px] text-[#326273]">A sentence or two for the person at Splash who reads it. At least {REASON_MIN} characters.</p>
+            <p id="limit-reason-help" className="mt-1.5 text-[13px] text-[#326273]">A sentence or two for the person at Splashz who reads it. At least {REASON_MIN} characters.</p>
           </Field>
         ) : null}
 
@@ -359,13 +359,13 @@ function LimitSheet({ sheet, onClose, onDone }: { sheet: NonNullable<Sheet>; onC
           ) : days ? (
             <>
               <p className="font-bold text-[#0c3e48]">What happens next</p>
-              <p className="mt-1">This holds for the next allowance you give. An allowance you have already given keeps its length until you give it again or take it back, in Automatic payments. There is nothing to ask Splash. If a request for a higher limit is open, it is cancelled so it cannot raise this one later.</p>
+              <p className="mt-1">This holds for the next allowance you give. An allowance you have already given keeps its length until you give it again or take it back, in Automatic payments. There is nothing to ask Splashz. If a request for a higher limit is open, it is cancelled so it cannot raise this one later.</p>
             </>
           ) : (
             <>
               <p className="font-bold text-[#0c3e48]">What happens next</p>
               <p className="mt-1">
-                The lower limit applies at once, to every automatic payment from now on{kind === 'monthly' ? ' (what was paid in the last 30 days counts towards it)' : ''}. There is nothing to ask Splash. If a request for a higher limit is open, it is cancelled so it cannot raise this one later. If you change your mind, you can put the limit back at once with Restore.
+                The lower limit applies at once, to every automatic payment from now on{kind === 'monthly' ? ' (what was paid in the last 30 days counts towards it)' : ''}. There is nothing to ask Splashz. If a request for a higher limit is open, it is cancelled so it cannot raise this one later. If you change your mind, you can put the limit back at once with Restore.
               </p>
             </>
           )}

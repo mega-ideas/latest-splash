@@ -103,7 +103,7 @@ export const PROOF_WINDOW_MS = 30 * 60_000;
  */
 export function proofChallengeText(input: { orgId: string; recipientId: string; address: string; nonce: string; expiresAt: Date }): string {
   return [
-    'Splash: prove this address on BNB Chain is yours.',
+    'Splashz: prove this address on BNB Chain is yours.',
     `Address: ${checksumAddress(input.address)}`,
     `Chain: BNB Chain (chain id ${BSC_CHAIN_ID})`,
     `For business: ${input.orgId}`,
@@ -338,7 +338,7 @@ export function nearBscAdapter(route: NearRouteLike | null, env: Record<string, 
       const quote = await ask(input, false);
       if (!quote.depositAddress || !quote.routeDeadline) throw new OneClickError('The route made no deposit address.', 'bad_answer');
       // The route's deadline is later than Splash's; one that is not is a price that would lapse before Splash's own.
-      if (quote.routeDeadline.getTime() < input.deadline.getTime()) throw new OneClickError("The route's deadline is before Splash's. Nothing was made.", 'bad_answer');
+      if (quote.routeDeadline.getTime() < input.deadline.getTime()) throw new OneClickError("The route's deadline is before Splashz's. Nothing was made.", 'bad_answer');
       return quote as PayoutQuote & { depositAddress: string; routeDeadline: Date };
     },
     async status({ depositAddress }) {
@@ -350,11 +350,11 @@ export function nearBscAdapter(route: NearRouteLike | null, env: Record<string, 
     async returnOrReverse({ sent }) {
       configured();
       return sent
-        ? { accepted: false, note: "The route refunds by itself, to the business's own Sui wallet. Splash cannot reverse a payment already sent." }
+        ? { accepted: false, note: "The route refunds by itself, to the business's own Sui wallet. Splashz cannot reverse a payment already sent." }
         : { accepted: true, note: 'Nothing was paid to the deposit address; it lapses at its deadline.' };
     },
     handleWebhook() {
-      throw new WebhookRejected('The route has no webhook; its status is read by Splash.', 'partner_not_configured');
+      throw new WebhookRejected('The route has no webhook; its status is read by Splashz.', 'partner_not_configured');
     },
   };
 }

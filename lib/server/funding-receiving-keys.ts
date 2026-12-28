@@ -36,7 +36,7 @@ import type { FundingDeps, Refusal } from './wallet-funding.ts';
 
 const refuse = (status: number, code: string, error: string): Refusal => ({ ok: false, status, code, error });
 const OFF = () => refuse(503, 'receiving_not_configured', 'The receiving account is not set up on this server.');
-const NO_RELAY = () => refuse(503, 'relay_not_configured', 'Adding or removing a passkey needs Splash\'s NEAR gas account, which is not set up on this server. Nothing was changed.');
+const NO_RELAY = () => refuse(503, 'relay_not_configured', 'Adding or removing a passkey needs Splashz\'s NEAR gas account, which is not set up on this server. Nothing was changed.');
 /** A change that was sent but not seen on the account is given up this long after its message closed. */
 const SENT_GRACE_MS = 2 * 60 * 1000;
 

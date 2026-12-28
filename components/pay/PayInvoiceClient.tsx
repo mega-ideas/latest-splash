@@ -59,7 +59,7 @@ export default function PayInvoiceClient({ slug, invoice }: { slug: string; invo
       <div className="mx-auto max-w-3xl">
         <header className="mb-7 flex items-center justify-between">
           <div>
-            <div className="text-2xl font-black">Splash<span className="text-primary">.</span></div>
+            <div className="text-2xl font-black">Splashz<span className="text-primary">.</span></div>
             <div className="text-[10px] font-bold uppercase tracking-[0.2em] text-foreground/50">Global settlement engine</div>
           </div>
           <div className="inline-flex items-center gap-2 rounded-full border border-primary/25 bg-card px-3 py-1.5 text-xs font-bold">
@@ -106,7 +106,7 @@ export default function PayInvoiceClient({ slug, invoice }: { slug: string; invo
                 <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-[var(--info)]/20 bg-[var(--info-bg)] p-3">
                   <Info className="mt-0.5 h-4 w-4 shrink-0 text-[var(--info)]" aria-hidden="true" />
                   <p className="text-[13px] leading-relaxed text-[var(--info)]">
-                    <strong className="block font-semibold text-[var(--ink)]">Splash doesn&rsquo;t collect payments yet</strong>
+                    <strong className="block font-semibold text-[var(--ink)]">Splashz doesn&rsquo;t collect payments yet</strong>
                     Collecting a payment for someone else means holding their funds, which needs {CUSTODY_LICENCE}.
                   </p>
                 </div>

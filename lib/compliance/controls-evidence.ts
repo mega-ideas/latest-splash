@@ -260,7 +260,7 @@ export function evidencePdf(e: ControlsEvidence): Uint8Array {
     { kind: 'field', label: 'Payment', value: `${e.payment.ref} (${e.payment.kind.replace('_', ' ')})` },
     { kind: 'field', label: 'Status', value: e.payment.status },
     { kind: 'field', label: 'Amount', value: `${e.payment.amountMinor} USDC minor units (6 decimals)` },
-    { kind: 'field', label: 'Splash fee bound (max_fee)', value: or(e.payment.maxFeeMinor, 'None') },
+    { kind: 'field', label: 'Splashz fee bound (max_fee)', value: or(e.payment.maxFeeMinor, 'None') },
     { kind: 'field', label: 'From wallet', value: e.payment.fromWallet },
     { kind: 'field', label: 'Paid to', value: e.payment.paidTo },
     { kind: 'field', label: 'Intent id', value: or(e.payment.intentId, 'Not yet on chain') },
@@ -354,7 +354,7 @@ export function evidencePdf(e: ControlsEvidence): Uint8Array {
       { kind: 'field', label: 'Rate (local per USDC x 1e6)', value: e.quote.rateMicro },
       { kind: 'field', label: 'Arrives', value: `${e.quote.receiveMinor} ${e.quote.currency} minor units` },
       { kind: 'field', label: 'Partner fees', value: JSON.stringify(e.quote.partnerFees ?? []) },
-      { kind: 'field', label: 'Splash fee', value: or(e.quote.splashFeeMinor, 'None') },
+      { kind: 'field', label: 'Splashz fee', value: or(e.quote.splashFeeMinor, 'None') },
       { kind: 'field', label: 'Quote expired at', value: e.quote.expiresAt },
     );
   } else L.push({ kind: 'text', text: 'No partner quote: this payment went to a wallet.' });

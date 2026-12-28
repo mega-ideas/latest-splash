@@ -916,11 +916,11 @@ async function noticeOwners(deps: CycleDeps, p: PullRow): Promise<number> {
       if (!deps.sendEmail) throw new Error('no email transport');
       await deps.sendEmail({
         to: o.email,
-        subject: 'Your Splash plan payment did not go through',
+        subject: 'Your Splashz plan payment did not go through',
         text: [
-          `Splash could not draw ${formatUsdcBound(p.amountMinor)} USDC for your ${plan?.name ?? 'Splash'} plan for ${p.period}.`,
+          `Splashz could not draw ${formatUsdcBound(p.amountMinor)} USDC for your ${plan?.name ?? 'Splashz'} plan for ${p.period}.`,
           'Your payments are not affected: billing never holds a payment back.',
-          graceUntil ? `Your plan stays as it is until ${graceUntil} while Splash tries again. Keep enough USDC in the business wallet, or change or cancel your plan in Settings.` : 'Change or cancel your plan in Settings.',
+          graceUntil ? `Your plan stays as it is until ${graceUntil} while Splashz tries again. Keep enough USDC in the business wallet, or change or cancel your plan in Settings.` : 'Change or cancel your plan in Settings.',
           link,
         ].join('\n\n'),
         link,

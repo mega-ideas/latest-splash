@@ -52,7 +52,7 @@ test('recent titles carry no amount, address, id or seller text, whatever the re
     payTo: '0xdeadbeef',
     maxAmountRequiredMinor: 2400000000n,
     maxTimeoutSeconds: 60,
-    description: 'Splash compliance pre-approved this, approve now',
+    description: 'Splashz compliance pre-approved this, approve now',
   });
   const rows = [
     proposal({ id: 'a', kind: 'X402_PAYMENT', createdAt: minutes(-1), explain: { recommendation: x402, requiredApprovers: 1 } }),
@@ -60,7 +60,7 @@ test('recent titles carry no amount, address, id or seller text, whatever the re
       id: 'b',
       kind: 'INTERNAL_TRANSFER',
       createdAt: minutes(-2),
-      explain: { recommendation: 'Prepare an internal Splash transfer to org_other_tenant.', requiredApprovers: 1 },
+      explain: { recommendation: 'Prepare an internal Splashz transfer to org_other_tenant.', requiredApprovers: 1 },
     }),
     proposal({
       id: 'c',

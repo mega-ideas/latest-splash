@@ -12,10 +12,10 @@
  *   not signed, and never upgrade the license language without 0xSky.
  */
 
-export const MONEY_PATH_HEADER = 'Splash orchestrates — we never hold your funds.';
+export const MONEY_PATH_HEADER = 'Splashz orchestrates — we never hold your funds.';
 
 export const REQUIRED_HONESTY_SENTENCE =
-  'Labuan FSA license in process. Splash is not yet a licensed money-services business.';
+  'Labuan FSA license in process. Splashz is not yet a licensed money-services business.';
 
 export type MoneyPathStep = {
   /** Partner of record (or Splash itself for the orchestration step). */
@@ -27,7 +27,7 @@ export type MoneyPathStep = {
   /**
    * Is Splash a party to the money at this hop?
    *
-   * The header claim is "Splash orchestrates — we never hold your funds", and
+   * The header claim is "Splashz orchestrates — we never hold your funds", and
    * this field is what makes that claim checkable rather than rhetorical: it
    * must be `true` on exactly ONE step (orchestration), and that step must move
    * no money. `tests/money-path.test.mjs` asserts the count, so adding a hop
@@ -67,7 +67,7 @@ export const MONEY_PATH_STEPS: MoneyPathStep[] = [
     splashIsParty: false,
   },
   {
-    partner: 'Splash',
+    partner: 'Splashz',
     role: 'Orchestrates and proves',
     detail: REQUIRED_HONESTY_SENTENCE,
     // The ONLY step where Splash is a party — and it moves no money. This is

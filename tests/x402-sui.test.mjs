@@ -150,7 +150,7 @@ async function world({ verdict = 'CLEAR', sellerOffer = requiredV2(), sellerOk =
     chain: {
       build: async (input) => new TextEncoder().encode(JSON.stringify({ ...input, legs: input.legs.map((l) => ({ ...l, amountMinor: l.amountMinor.toString() })) })),
       simulate: async (bytes) => observe(bytes),
-      execute: async () => { throw new Error('x402 never executes through Splash'); },
+      execute: async () => { throw new Error('x402 never executes through Splashz'); },
       read: async (digest) => landed.get(digest) ?? null,
       digestOf: (bytes) => createHash('sha256').update(bytes).digest('hex'),
       senderOf: (bytes) => decode(bytes).sender,

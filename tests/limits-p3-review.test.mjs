@@ -140,11 +140,11 @@ test('a request the owner cancelled is closed too; new answers are a new ask', a
 
 test('the note the page shows says what happened to each limit: sent, already answered, or refused', () => {
   const sent = (kind) => ({ kind, replayed: false, request: {} });
-  assert.match(askedNoteWords([sent('daily'), sent('monthly')], []), /^Sent\. Splash is reviewing your 2 requests\./);
-  assert.match(askedNoteWords([sent('daily')], []), /^Sent\. Splash is reviewing your request\./);
+  assert.match(askedNoteWords([sent('daily'), sent('monthly')], []), /^Sent\. Splashz is reviewing your 2 requests\./);
+  assert.match(askedNoteWords([sent('daily')], []), /^Sent\. Splashz is reviewing your request\./);
   const closed = askedNoteWords([], [{ kind: 'monthly', why: 'closed' }]);
   assert.doesNotMatch(closed, /Sent/);
-  assert.match(closed, /Splash already answered/);
+  assert.match(closed, /Splashz already answered/);
   assert.match(closed, /In a month/);
   assert.match(closed, /change your answers|Ask for more/i);
   const refused = askedNoteWords([], [{ kind: 'daily', why: 'refused', error: 'That is more than the most a limit can be.' }]);
@@ -153,7 +153,7 @@ test('the note the page shows says what happened to each limit: sent, already an
   assert.match(askedNoteWords([], [{ kind: 'daily', why: 'fits' }, { kind: 'monthly', why: 'open' }]), /nothing more to ask for/i);
   const mixed = askedNoteWords([sent('daily')], [{ kind: 'monthly', why: 'closed' }]);
   assert.match(mixed, /Sent/);
-  assert.match(mixed, /Splash already answered/);
+  assert.match(mixed, /Splashz already answered/);
 });
 
 test('the Limits card says it through askedNoteWords and does not invent its own "nothing more" sentence', () => {

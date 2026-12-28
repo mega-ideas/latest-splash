@@ -239,10 +239,10 @@ function EInvoice({ base, data, onChange }: { base: string; data: ReceiptAnswer;
     <section aria-labelledby="einv-h" className="space-y-3 rounded-2xl border border-[#326273]/15 bg-white p-4 sm:p-5">
       <h3 id="einv-h" className="text-base font-extrabold text-[#0c3e48]">Self-billed e-invoice (MyInvois)</h3>
       {!offer.offered ? (
-        <p className="text-sm leading-6 text-[#1F4452]">Splash does not have this supplier&rsquo;s country on file, so it cannot tell whether a self-billed e-invoice applies. Ask Splash support to add it.</p>
+        <p className="text-sm leading-6 text-[#1F4452]">Splashz does not have this supplier&rsquo;s country on file, so it cannot tell whether a self-billed e-invoice applies. Ask Splashz support to add it.</p>
       ) : made && !open ? (
         <div className="space-y-3">
-          <p className="text-sm leading-6 text-[#1F4452]">Your file is ready ({made.fileName}). Download it, then upload it in MyInvois. Splash does not submit it for you.</p>
+          <p className="text-sm leading-6 text-[#1F4452]">Your file is ready ({made.fileName}). Download it, then upload it in MyInvois. Splashz does not submit it for you.</p>
           <div className="flex flex-wrap gap-2">
             <a href={`${base}/e-invoice?download=1`} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-[#326273]/25 bg-white px-4 text-sm font-semibold text-[#1F4452] hover:border-[#0d6370] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0d6370]">
               <Download className="h-4 w-4" aria-hidden="true" />Download the file
@@ -256,7 +256,7 @@ function EInvoice({ base, data, onChange }: { base: string; data: ReceiptAnswer;
         </div>
       ) : !open ? (
         <>
-          <p className="text-sm leading-6 text-[#1F4452]">For a Malaysian business paying a supplier outside Malaysia, LHDN asks you to issue the e-invoice yourself. Splash makes the file; you upload it in MyInvois.</p>
+          <p className="text-sm leading-6 text-[#1F4452]">For a Malaysian business paying a supplier outside Malaysia, LHDN asks you to issue the e-invoice yourself. Splashz makes the file; you upload it in MyInvois.</p>
           <QuietButton type="button" onClick={() => setOpen(true)}>Make the e-invoice file</QuietButton>
         </>
       ) : (
@@ -293,7 +293,7 @@ function EInvoice({ base, data, onChange }: { base: string; data: ReceiptAnswer;
             <PrimaryButton type="submit" disabled={busy}>{busy ? 'Making the file…' : 'Make the file'}</PrimaryButton>
             <QuietButton type="button" onClick={() => setOpen(false)}>Cancel</QuietButton>
           </div>
-          <p className="text-[13px] leading-5 text-[#326273]">Splash fills in none of these for you. The file follows {EINVOICE_GUIDELINE.version}, checked {EINVOICE_GUIDELINE.checkedOn}.</p>
+          <p className="text-[13px] leading-5 text-[#326273]">Splashz fills in none of these for you. The file follows {EINVOICE_GUIDELINE.version}, checked {EINVOICE_GUIDELINE.checkedOn}.</p>
         </form>
       )}
     </section>

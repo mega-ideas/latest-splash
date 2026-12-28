@@ -38,7 +38,7 @@ export default async function SetupPage() {
           <section className="dash-surface p-6" role="status">
             <h2 className="text-lg font-bold text-[#1F4452]">Your setup could not be read just now</h2>
             <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#326273]">
-              Splash could not reach your account&rsquo;s records, so it cannot show which steps are done. Nothing was changed. Reload the page in a moment; if it keeps happening, contact Splash support.
+              Splashz could not reach your account&rsquo;s records, so it cannot show which steps are done. Nothing was changed. Reload the page in a moment; if it keeps happening, contact Splashz support.
             </p>
           </section>
         )}

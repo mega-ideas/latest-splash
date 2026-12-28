@@ -39,7 +39,7 @@ export default function BalanceCard({ overview, actions }: { overview: Overview;
   return (
     <section className="jade-balance p-4 sm:p-6" aria-labelledby="balance-title">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id="balance-title" className="jade-balance-label inline-flex items-center gap-2 text-sm font-bold">Splash Wallet balance</h2>
+        <h2 id="balance-title" className="jade-balance-label inline-flex items-center gap-2 text-sm font-bold">Splashz Wallet balance</h2>
         <span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-black/20 px-3 py-1 text-[13px] font-bold">
           <Image src="/jade/coin-usdc.png" alt="" width={18} height={18} className="rounded-full" />
           USDC on
@@ -114,7 +114,7 @@ export default function BalanceCard({ overview, actions }: { overview: Overview;
       )}
       <p className="mt-4 flex items-center gap-2 text-[13px] text-[var(--mint-slab)]">
         <ShieldCheck className="h-4 w-4" aria-hidden="true" />
-        Held by your business. Splash has no key to it.
+        Held by your business. Splashz has no key to it.
       </p>
     </section>
   );

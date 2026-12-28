@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import AdminPageHead, { AdminFigures } from '@/components/admin/AdminPageHead';
 import { BRAND } from '@/content/brand';
 import { Headphones, Loader2, Mail, MessageSquareReply, Send } from 'lucide-react';
 import { toast } from 'sonner';
@@ -20,9 +21,9 @@ const statusLabels: Record<SupportTicketStatus, string> = {
 };
 
 function statusClass(status: SupportTicketStatus) {
-  if (status === 'REPLIED' || status === 'CLOSED') return 'border-[#5C9EAD]/30 bg-[#5C9EAD]/10 text-[#326273]';
+  if (status === 'REPLIED' || status === 'CLOSED') return 'border-[var(--jd-line)] bg-[var(--jd-mint-bg)] text-[var(--jd-sub)]';
   if (status === 'IN_REVIEW') return 'border-[var(--warn)] bg-[var(--warn-bg)] text-[var(--warn-ink)]';
-  return 'border-red-500/20 bg-red-500/10 text-red-700';
+  return 'border-[var(--error)] bg-[var(--error-bg)] text-[var(--error)]';
 }
 
 export default function AdminSupportConsole({ initialTickets }: Props) {
@@ -90,39 +91,33 @@ export default function AdminSupportConsole({ initialTickets }: Props) {
 
   return (
     <div className="space-y-6">
-      <header className="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
-        <div>
-          <div className="mb-2 inline-flex rounded-full bg-[var(--gold-tint)] px-3 py-1 text-xs font-bold uppercase tracking-wide text-[var(--gold-ink)]">Customer Operations</div>
-          <h1 className="text-3xl font-black tracking-[-0.03em] text-[#1f4350]">Feedback and complaint management</h1>
-          <p className="mt-2 max-w-3xl text-sm leading-6 text-[#326273]/90">Staff can triage incoming bugs, feature requests, complaints, and general support tickets separately from the customer dashboard.</p>
-        </div>
-        <div className="grid grid-cols-3 gap-2 rounded-2xl border border-[#326273]/10 bg-white p-2 text-center shadow-sm">
-          <Metric label="Open" value={openCount} />
-          <Metric label="Complaints" value={complaintCount} />
-          <Metric label="Handled" value={repliedCount} />
-        </div>
-      </header>
+      <AdminPageHead
+        title="Feedback and complaints"
+        aside={<AdminFigures items={[{ label: 'Open', value: openCount }, { label: 'Complaints', value: complaintCount }, { label: 'Handled', value: repliedCount }]} />}
+      >
+        Bugs, feature requests, complaints and questions that customers sent from their dashboard.
+      </AdminPageHead>
 
-      <section className="grid gap-6 xl:grid-cols-[0.95fr_1.35fr]">
-        <div className="rounded-2xl border border-[#326273]/10 bg-white p-4 shadow-sm">
+      <section className="grid items-start gap-6 xl:grid-cols-[0.95fr_1.35fr]">
+        <div className="dash-surface p-4">
           <div className="mb-4 flex items-center justify-between">
-            <h2 className="font-bold text-[#1f4350]">Ticket inbox</h2>
-            <button type="button" disabled={refreshing} onClick={() => void refreshTickets()} className="inline-flex items-center gap-2 rounded-lg border border-[#5C9EAD]/30 px-3 py-2 text-xs font-bold text-[#326273] hover:border-[#5C9EAD] disabled:opacity-60">
-              {refreshing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Headphones className="h-4 w-4 text-[#237284]" />}
+            <h2 className="text-[19px] font-black tracking-tight text-[var(--jd-ink)]">Ticket inbox</h2>
+            <button type="button" disabled={refreshing} onClick={() => void refreshTickets()} className="dash-btn dash-btn-ghost ja-btn-sm">
+              {refreshing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Headphones className="h-4 w-4 text-[var(--jd-teal)]" />}
               Refresh
             </button>
           </div>
           <div className="space-y-3">
             {tickets.map((ticket) => (
-              <button key={ticket.id} type="button" onClick={() => setSelectedId(ticket.id)} className={`w-full rounded-2xl border p-4 text-left transition ${selected?.id === ticket.id ? 'border-[#5C9EAD] bg-[#5C9EAD]/10' : 'border-[#326273]/10 hover:border-[#5C9EAD]/40'}`}>
+              <button key={ticket.id} type="button" onClick={() => setSelectedId(ticket.id)} className={`w-full rounded-2xl border p-4 text-left transition ${selected?.id === ticket.id ? 'border-[var(--jd-teal)] bg-[var(--jd-mint-bg)]' : 'border-[var(--jd-line)] hover:border-[var(--jd-teal)]'}`}>
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <div className="truncate font-bold text-[#1f4350]">{ticket.subject}</div>
-                    <div className="mt-1 text-[12px] font-bold uppercase tracking-wide text-[#326273]/90">{ticket.type} · {ticket.priority}</div>
+                    <div className="truncate font-bold text-[var(--jd-ink)]">{ticket.subject}</div>
+                    <div className="mt-1 text-[13px] font-bold text-[var(--jd-sub)]">{plain(ticket.type)}, {ticket.priority.toLowerCase()} priority</div>
                   </div>
-                  <span className={`shrink-0 rounded-full border px-2.5 py-1 text-[12px] font-bold ${statusClass(ticket.status)}`}>{statusLabels[ticket.status]}</span>
+                  <span className={`shrink-0 rounded-full border px-2.5 py-1 text-[13px] font-bold ${statusClass(ticket.status)}`}>{statusLabels[ticket.status]}</span>
                 </div>
-                <p className="mt-3 line-clamp-2 text-xs leading-5 text-[#326273]/90">{ticket.message}</p>
+                <p className="mt-3 line-clamp-2 text-[13px] leading-5 text-[var(--jd-sub)]">{ticket.message}</p>
               </button>
             ))}
           </div>
@@ -130,50 +125,50 @@ export default function AdminSupportConsole({ initialTickets }: Props) {
 
         {selected && (
           <div className="space-y-5">
-            <section className="rounded-2xl border border-[#326273]/10 bg-white p-6 shadow-sm">
+            <section className="dash-surface p-6">
               <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
                 <div>
-                  <div className="text-xs font-bold uppercase tracking-[0.2em] text-[#237284]">{selected.id}</div>
-                  <h2 className="mt-2 text-2xl font-black text-[#1f4350]">{selected.subject}</h2>
-                  <p className="mt-1 text-sm text-[#326273]/90">{selected.email ?? 'No email supplied'} · <LocalTime value={selected.createdAt} /></p>
+                  <div className="text-[13px] font-bold text-[var(--jd-teal)]">{selected.id}</div>
+                  <h2 className="mt-2 text-2xl font-black text-[var(--jd-ink)]">{selected.subject}</h2>
+                  <p className="mt-1 text-sm text-[var(--jd-sub)]">{selected.email ?? 'No email supplied'} · <LocalTime value={selected.createdAt} /></p>
                 </div>
-                <span className={`rounded-full border px-3 py-1 text-xs font-bold ${statusClass(selected.status)}`}>{statusLabels[selected.status]}</span>
+                <span className={`self-start rounded-full border px-3 py-1 text-[13px] font-bold ${statusClass(selected.status)}`}>{statusLabels[selected.status]}</span>
               </div>
 
-              <div className="mt-6 rounded-2xl bg-[#F6F0ED] p-5 text-sm leading-6 text-[#326273]/90">{selected.message}</div>
+              <div className="mt-6 rounded-2xl bg-[var(--jd-mint-bg)] p-5 text-sm leading-6 text-[var(--jd-sub)]">{selected.message}</div>
 
               <div className="mt-5 grid gap-3 md:grid-cols-4">
                 <Info label="Type" value={selected.type} />
-                <Info label="Priority" value={selected.priority} />
+                <Info label="Priority" value={plain(selected.priority)} />
                 <Info label="Assigned" value={selected.assignedTo ?? 'Unassigned'} />
                 <Info label="Replies" value={String(selected.replies.length)} />
               </div>
             </section>
 
-            <section className="rounded-2xl border border-[#326273]/10 bg-white p-5 shadow-sm">
-              <div className="mb-4 flex items-center gap-2 font-bold text-[#1f4350]"><MessageSquareReply className="h-5 w-5 text-[#237284]" /> Staff reply</div>
-              <textarea value={replyMessage} onChange={(event) => setReplyMessage(event.target.value)} rows={6} placeholder="Write a customer reply or internal resolution note" className="w-full resize-none rounded-xl border border-[#326273]/70 bg-[#F6F0ED] px-4 py-3 text-sm outline-none focus:border-[#5C9EAD]" />
+            <section className="dash-surface p-5">
+              <div className="mb-4 flex items-center gap-2 font-bold text-[var(--jd-ink)]"><MessageSquareReply className="h-5 w-5 text-[var(--jd-teal)]" /> Staff reply</div>
+              <textarea value={replyMessage} onChange={(event) => setReplyMessage(event.target.value)} rows={6} aria-label="Reply to the customer" placeholder="Write a reply to the customer, or a note for the team" className="w-full resize-none rounded-xl border border-[var(--jd-sub)] bg-white px-4 py-3 text-sm outline-none focus:border-[var(--jd-teal)]" />
               <div className="mt-4 grid gap-2 sm:grid-cols-3">
-                <button type="button" disabled={loading} onClick={() => void updateTicket('IN_REVIEW')} className="rounded-xl bg-[#326273] px-4 py-3 text-sm font-bold text-white transition hover:bg-[#254e5c] disabled:opacity-60">Mark in review</button>
-                <button type="button" disabled={loading || !replyMessage.trim()} onClick={() => void updateTicket('REPLIED')} className="flex items-center justify-center gap-2 rounded-xl bg-[#237284] px-4 py-3 text-sm font-bold text-white transition hover:bg-[#145d6a] disabled:opacity-60">
+                <button type="button" disabled={loading} onClick={() => void updateTicket('IN_REVIEW')} className="dash-btn dash-btn-ghost ja-btn-sm">Mark in review</button>
+                <button type="button" disabled={loading || !replyMessage.trim()} onClick={() => void updateTicket('REPLIED')} className="dash-btn ja-btn-sm">
                   {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
                   Send reply
                 </button>
-                <button type="button" disabled={loading} onClick={() => void updateTicket('CLOSED')} className="rounded-xl bg-[var(--gold-light)] px-4 py-3 text-sm font-bold text-[#073d49] transition hover:bg-[var(--gold)] disabled:opacity-60">Close ticket</button>
+                <button type="button" disabled={loading} onClick={() => void updateTicket('CLOSED')} className="dash-btn dash-btn-ghost ja-btn-sm">Close ticket</button>
               </div>
             </section>
 
-            <section className="rounded-2xl border border-[#326273]/10 bg-white p-5 shadow-sm">
-              <div className="mb-4 flex items-center gap-2 font-bold text-[#1f4350]"><Mail className="h-5 w-5 text-[#237284]" /> Reply history</div>
+            <section className="dash-surface p-5">
+              <div className="mb-4 flex items-center gap-2 font-bold text-[var(--jd-ink)]"><Mail className="h-5 w-5 text-[var(--jd-teal)]" /> Reply history</div>
               <div className="space-y-3">
-                {selected.replies.length === 0 && <div className="rounded-xl bg-[#F6F0ED] p-4 text-sm text-[#326273]/90">No staff replies yet.</div>}
+                {selected.replies.length === 0 && <div className="rounded-xl bg-[var(--jd-mint-bg)] p-4 text-sm text-[var(--jd-sub)]">No staff replies yet.</div>}
                 {selected.replies.map((reply) => (
-                  <div key={reply.id} className="rounded-xl bg-[#F6F0ED] p-4 text-sm">
+                  <div key={reply.id} className="rounded-xl bg-[var(--jd-mint-bg)] p-4 text-sm">
                     <div className="flex flex-col gap-1 md:flex-row md:items-center md:justify-between">
-                      <span className="font-bold text-[#1f4350]">{reply.actor}</span>
-                      <span className="text-xs text-[#326273]/90"><LocalTime value={reply.createdAt} /></span>
+                      <span className="font-bold text-[var(--jd-ink)]">{reply.actor}</span>
+                      <span className="text-[13px] text-[var(--jd-sub)]"><LocalTime value={reply.createdAt} /></span>
                     </div>
-                    <p className="mt-2 leading-6 text-[#326273]/90">{reply.message}</p>
+                    <p className="mt-2 leading-6 text-[var(--jd-sub)]">{reply.message}</p>
                   </div>
                 ))}
               </div>
@@ -185,20 +180,17 @@ export default function AdminSupportConsole({ initialTickets }: Props) {
   );
 }
 
-function Metric({ label, value }: { label: string; value: number }) {
-  return (
-    <div className="rounded-xl bg-[#F6F0ED] px-5 py-3">
-      <div className="text-2xl font-black text-[#1f4350]">{value}</div>
-      <div className="text-[12px] font-bold uppercase tracking-wide text-[#326273]/90">{label}</div>
-    </div>
-  );
+/** 'NORMAL' → 'Normal'. */
+function plain(value: string) {
+  const words = value.replaceAll('_', ' ').toLowerCase();
+  return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
 function Info({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-xl bg-[#F6F0ED] p-3">
-      <div className="text-[12px] font-bold uppercase tracking-wide text-[#326273]/90">{label}</div>
-      <div className="mt-1 truncate text-sm font-bold capitalize text-[#1f4350]">{value}</div>
+    <div className="rounded-xl bg-[var(--jd-mint-bg)] p-3">
+      <div className="text-[13px] font-bold text-[var(--jd-sub)]">{label}</div>
+      <div className="mt-1 truncate text-sm font-bold capitalize text-[var(--jd-ink)]">{value}</div>
     </div>
   );
 }

@@ -67,7 +67,7 @@ test('extract-invoice takes its tier from the gate and reports the parser confid
   assert.match(success, /confidence: extraction\.confidence,/, 'the recommendation carries the parser confidence');
 
   // The Phase-0 wording names the licence without claiming one.
-  assert.match(success, /money-broking licence Splash does not hold yet/);
+  assert.match(success, /money-broking licence Splashz does not hold yet/);
   assert.doesNotMatch(success, /\blicensed\b/i);
   assert.doesNotMatch(success, /Bank payout - direct local delivery/, 'the old text described the route for every currency as a bank payout');
 });

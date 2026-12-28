@@ -1,34 +1,50 @@
-import { pricingLine } from '../lib/fees/copy.ts';
-import { LAUNCH_SCHEDULE, type FeeSchedule } from '../lib/fees/schedule.ts';
+import { kindPrice, pricingLine } from '../lib/fees/copy.ts';
+import { FEE_KIND, LAUNCH_SCHEDULE, type FeeSchedule } from '../lib/fees/schedule.ts';
+import { BRAND, named } from './brand.ts';
+
+/** `short` is the one sentence of `a` that answers the question; the landing sets it large. */
+export type LandingQuestion = { q: string; short: string; a: string };
 
 /**
  * The questions, shared with the FAQ JSON-LD in app/page.tsx so both say the
- * same thing. The cost answer is Splash's pricing line, rendered from
+ * same thing. The cost answer is our pricing line, rendered from
  * `schedule` (A1 §2.7): the page passes the schedule in force, and whether
  * its fees are on; while they are off the answer says no Splash fee is
  * charged yet.
  */
-export function landingFaq(schedule: FeeSchedule, { feesOn = true }: { feesOn?: boolean } = {}): Array<{ q: string; a: string }> {
+export function landingFaq(schedule: FeeSchedule, { feesOn = true }: { feesOn?: boolean } = {}): LandingQuestion[] {
+  const business = kindPrice(schedule, FEE_KIND.SPLASH_BUSINESS);
+  const toSplash = business === 'Free' ? `Paying another ${BRAND.name} business is free and arrives in seconds.` : `Paying another ${BRAND.name} business costs ${business} and arrives in seconds.`;
   return [
     {
-      q: 'Does Splash hold a money-services licence?',
-      a: 'Not yet. Splash is not yet a licensed money-services business. Today it runs the software that prepares, approves and records a payment, and partners of record carry out the regulated steps. The trust page says who does what.',
+      q: `Is my money safe with ${BRAND.name}?`,
+      short: 'Your money stays in your own wallet.',
+      a: `Your money stays in your own wallet. Only the owners of your business can approve a payment, and ${BRAND.name} holds no key to that wallet.`,
     },
     {
-      q: 'What does a payment cost?',
-      a: `Splash's fee depends on where the payment goes. ${pricingLine(schedule, { feesOn })} The exchange rate is quoted when you send and written on the record.`,
+      q: 'What is USDC?',
+      short: 'USDC is a digital US dollar.',
+      a: 'USDC is a digital US dollar. Circle issues it, and backs each one with cash and short-term US government bonds.',
     },
     {
-      q: 'How long does it take?',
-      a: 'The settlement step is final in under a second. Delivery to a Philippine bank or wallet depends on the local rail, and the quote shows the expected time before you approve.',
+      q: `Does my supplier need ${BRAND.name}?`,
+      short: 'No. You can pay any wallet.',
+      a: `No. You can pay any wallet. ${toSplash} Bank payouts in ringgit and rupiah open in Q1 2027.`,
     },
     {
-      q: 'Does the assistant move money?',
-      a: 'No. The assistant can prepare a payment and suggest a batch. A person approves every payment, and nothing moves without that approval.',
+      q: 'What does it cost?',
+      short: 'You see the fee before you approve.',
+      a: `${named(pricingLine(schedule, { feesOn }))} You see the fee before you approve.`,
     },
     {
-      q: 'Can Splash hold a balance for me or my supplier?',
-      a: 'Not yet. Holding customer funds needs a money-broking licence Splash does not hold. Today Splash pays out only: the supplier is paid, and nothing is kept on your behalf.',
+      q: 'How do I add money?',
+      short: 'Send USDC or USDT from any wallet.',
+      a: `Send USDC or USDT from any wallet. An exchange works too. It lands in your wallet as one dollar balance. ${BRAND.name} adds no fee: a coin that needs converting pays only the route's own fee, shown before you send.`,
+    },
+    {
+      q: `Who can use ${BRAND.name}?`,
+      short: 'Businesses outside the US.',
+      a: `Businesses outside the US. It takes a short business check. ${BRAND.name} is not available to US persons.`,
     },
   ];
 }

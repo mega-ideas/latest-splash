@@ -138,7 +138,7 @@ async function rawKeySigner(env: Env): Promise<Signer> {
       const { Secp256k1Keypair } = await import('@mysten/sui/keypairs/secp256k1');
       return Secp256k1Keypair.fromSecretKey(parsed.secretKey);
     }
-    throw new Error(`unsupported key scheme ${parsed.scheme}; Splash supports ED25519 and Secp256k1`);
+    throw new Error(`unsupported key scheme ${parsed.scheme}; Splashz supports ED25519 and Secp256k1`);
   } catch (error) {
     // The decoder's message never contains the key; ours must not either.
     throw new Error(`Invalid OPERATOR_SUI_PRIVATE_KEY: ${error instanceof Error ? error.message : String(error)}`);

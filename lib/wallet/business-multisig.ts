@@ -133,7 +133,7 @@ export function buildBusinessMultisig(input: {
   const singleSigner = isSingleSigner(weights, threshold);
   if (singleSigner && input.singleSignerChosen !== true) {
     throw new BusinessWalletError(
-      'one owner could sign for this wallet alone. Splash builds a wallet like that only when the business chooses it; otherwise add a second owner passkey.',
+      'one owner could sign for this wallet alone. Splashz builds a wallet like that only when the business chooses it; otherwise add a second owner passkey.',
       'single_signer_not_chosen',
     );
   }

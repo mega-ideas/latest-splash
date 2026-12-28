@@ -30,15 +30,15 @@ export const SHEET_COPY = {
   stateBlocked: 'Cannot be paid',
 
   // Flags on a row.
-  not_verified: 'Not a verified recipient. It cannot be paid until it is saved in Recipients and Splash has screened it.',
+  not_verified: 'Not a verified recipient. It cannot be paid until it is saved in Recipients and Splashz has screened it.',
   currency_not_usdc: 'Batches pay USDC only.',
   repeat_of_earlier_batch: 'This payment is already in a batch you made. Check that you mean to repeat it.',
-  new_payee: 'A business on Splash that nobody on your team has saved. Check its name and country before you go on.',
+  new_payee: 'A business on Splashz that nobody on your team has saved. Check its name and country before you go on.',
   inside_rule: 'Fits your spending rule. A batch is still signed by your owners.',
 
   // Notes on the whole sheet.
   short_of_funds: 'The wallet holds less than this batch and its fees need. Add funds, or remove rows.',
-  balance_unknown: 'The wallet balance could not be read just now, so Splash cannot say whether it covers this batch.',
+  balance_unknown: 'The wallet balance could not be read just now, so Splashz cannot say whether it covers this batch.',
   rule_unavailable: 'Your spending rule could not be checked here, so every row waits for your owners.',
   staff_batch: 'A batch waits for your owners. Rows outside your rule say why.',
   mapped_by_assistant: 'Zeke matched the columns by their names. It read no cell to do it. Check that these are the right columns before you go on.',

@@ -1,0 +1,108 @@
+/* The loading screen, from the Jade handoff (Loading.dc.html, 19 Dec 2026). */
+.jload {
+  position: fixed; inset: 0; z-index: 80; overflow: auto;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 28px;
+  padding: 90px 24px 70px; box-sizing: border-box;
+  font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif; -webkit-font-smoothing: antialiased;
+}
+/* The signed-in app's face: Jade teal. Its light words are scoped to it, so
+   they never land on the public site's light face. */
+.jload.jload-app {
+  color: #fff;
+  background: url(/jade/grain-gs85.png) 0 0 / 240px 240px repeat, radial-gradient(760px 560px at 50% 42%, #18606b 0%, rgba(21, 85, 97, 0) 70%), #155561;
+}
+.jload-top { position: absolute; left: 0; right: 0; top: 0; }
+.jload-top-row { max-width: 1376px; margin: 0 auto; padding: 0 32px; box-sizing: border-box; height: 78px; display: flex; align-items: center; justify-content: space-between; }
+.jload-app .jload-brand { display: flex; align-items: center; gap: 10px; font-size: 20px; font-weight: 800; letter-spacing: -.03em; }
+.jload-app .jload-secure { display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 12px; border-radius: 999px; background: rgba(4, 28, 33, .34); border: 1px solid rgba(141, 247, 220, .3); font-size: 13px; font-weight: 700; color: #e2f3f0; }
+.jload-app .jload-secure svg { color: #8df7dc; }
+.jload-mark { position: relative; width: 140px; height: 140px; flex: 0 0 auto; }
+.jload-halo { position: absolute; inset: 10px; border-radius: 50%; background: radial-gradient(circle, rgba(141, 247, 220, .38), rgba(141, 247, 220, 0) 70%); animation: jload-pulse 2.2s ease-in-out infinite; }
+.jload-ring { position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(from 0deg, rgba(141, 247, 220, 0) 0deg, #8df7dc 290deg, rgba(141, 247, 220, 0) 360deg); -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 5px), #000 calc(100% - 4px)); mask: radial-gradient(farthest-side, transparent calc(100% - 5px), #000 calc(100% - 4px)); animation: jload-rot 1.3s linear infinite; }
+.jload-mark img { position: absolute; left: 50%; top: 50%; width: 74px; height: 74px; margin: -37px 0 0 -37px; filter: drop-shadow(0 12px 16px rgba(2, 21, 25, .45)); }
+.jload-head { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; }
+.jload-app .jload-head h1 { margin: 0; font-size: clamp(34px, 3.4vw, 48px); line-height: 1.02; font-weight: 900; letter-spacing: -.04em; color: #fff; text-shadow: 1px 1px 0 #0e5a64, 2px 2px 0 #0e5a64, 3px 3px 0 #0e5a64, 4px 4px 0 #0e5a64, 5px 5px 0 #021519; }
+.jload-app .jload-head p { margin: 0; max-width: 460px; font-size: 17px; line-height: 1.55; color: #d6ece9; }
+.jload-card { width: 100%; max-width: 460px; box-sizing: border-box; margin-left: 10px; padding: 12px 22px 20px; border-radius: 22px; background: #fff; border: 2px solid #0b2a30;
+  box-shadow: -1px 1px 0 #cfede6, -2px 2px 0 #cfede6, -3px 3px 0 #cfede6, -4px 4px 0 #cfede6, -5px 5px 0 #cfede6, -6px 6px 0 #cfede6, -7px 7px 0 #cfede6, -8px 8px 0 #cfede6, -9px 9px 0 #cfede6, -10px 10px 0 #cfede6, -11px 11px 0 #0b2a30, -18px 22px 30px rgba(0, 0, 0, .25); }
+.jload-row { display: flex; align-items: center; gap: 12px; padding: 11px 0; font-size: 15px; font-weight: 700; color: #132f38; }
+.jload-row + .jload-row { border-top: 1px solid rgba(12, 62, 72, .08); }
+.jload-icon { position: relative; flex: 0 0 22px; height: 22px; display: flex; align-items: center; justify-content: center; }
+.jload-tick { width: 22px; height: 22px; border-radius: 50%; background: #0e8a6f; color: #fff; display: flex; align-items: center; justify-content: center; }
+.jload-spin { display: block; width: 18px; height: 18px; border-radius: 50%; border: 2.5px solid #ddefea; border-top-color: #12a383; box-sizing: border-box; animation: jload-rot .9s linear infinite; }
+/* Each row ticks at its --at (set inline: about 0.3s, 0.6s, 1s), less the
+   time already on screen (--jload-elapsed, set on a copy left on top while
+   the steps finish, see components/loading/JadeLoader.tsx). */
+.jload-row { --go: calc(var(--at, 0ms) - var(--jload-elapsed, 0ms)); }
+.jload-on { position: absolute; inset: 0; animation: jload-on .26s cubic-bezier(.175, .885, .32, 1.275) var(--go) both; }
+.jload-off { position: absolute; inset: 2px; animation: jload-off .12s ease-in var(--go) both; }
+.jload-txt { color: #4e6f78; animation: jload-txt .2s ease-out var(--go) both; }
+.jload-track { margin-top: 10px; height: 8px; border-radius: 99px; background: #e3f2ee; overflow: hidden; }
+.jload-bar { height: 100%; border-radius: 99px; background: linear-gradient(90deg, #12a383, #8df7dc); transform-origin: left; animation: jload-bar 1.05s cubic-bezier(.3, .7, .3, 1) calc(0ms - var(--jload-elapsed, 0ms)) both; }
+.jload-foot { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.jload-app .jload-promise { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; color: #cfe6e4; }
+.jload-app .jload-promise svg { color: #8df7dc; flex: 0 0 17px; }
+.jload-links { display: flex; gap: 18px; align-items: center; }
+.jload-app .jload-links a { font-size: 14px; font-weight: 700; color: #8df7dc; text-decoration: underline; text-underline-offset: 3px; }
+.jload-app .jload-links a.is-gold { font-weight: 800; color: #f4cc78; }
+.jload a:focus-visible { outline: 2px solid #efc46f; outline-offset: 3px; border-radius: 8px; }
+
+@keyframes jload-rot { to { transform: rotate(360deg); } }
+@keyframes jload-pulse { 0%, 100% { transform: scale(.9); opacity: .45; } 50% { transform: scale(1.08); opacity: 1; } }
+@keyframes jload-on { from { opacity: 0; transform: scale(.3); } to { opacity: 1; transform: scale(1); } }
+@keyframes jload-off { from { opacity: 1; } to { opacity: 0; } }
+@keyframes jload-txt { from { color: #4e6f78; } to { color: #132f38; } }
+@keyframes jload-bar { from { transform: scaleX(.06); } to { transform: scaleX(1); } }
+@keyframes jload-part { from { transform: scaleX(.06); } to { transform: scaleX(.3); } }
+
+/* A copy left on top while the steps finish: it never takes a click. */
+.jload.is-held { z-index: 1000; pointer-events: none; transition: opacity .2s ease-in; }
+.jload.is-held.is-leaving { opacity: 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  .jload-halo, .jload-ring, .jload-spin, .jload-on, .jload-off, .jload-txt, .jload-bar { animation: none; }
+  .jload-off { opacity: 0; }
+  .jload-txt { color: #132f38; }
+  .jload-bar { transform: none; }
+  .jload.is-held { transition: none; }
+}
+
+/* ── The public site: light, small, CSS only (no grain image). A soft mint
+   spot follows the pointer (--mx, --my) over a faint dot grid. ── */
+.jload.jload-site {
+  color: #0b2a30; gap: 22px;
+  background:
+    radial-gradient(520px circle at var(--mx, 50%) var(--my, 38%), rgba(91, 230, 196, .22), rgba(91, 230, 196, 0) 70%),
+    radial-gradient(circle, rgba(11, 42, 48, .09) 1px, transparent 1.5px) 0 0 / 22px 22px,
+    linear-gradient(180deg, #fbf8f6 0%, #eef7f4 100%);
+}
+.jload-site .jload-mark { width: 104px; height: 104px; }
+.jload-site .jload-halo { background: radial-gradient(circle, rgba(91, 230, 196, .45), rgba(91, 230, 196, 0) 70%); }
+.jload-site .jload-ring { background: conic-gradient(from 0deg, rgba(14, 138, 111, 0) 0deg, #0e8a6f 290deg, rgba(14, 138, 111, 0) 360deg); }
+.jload-site .jload-mark img { width: 56px; height: 56px; margin: -28px 0 0 -28px; filter: none; }
+.jload-site .jload-head h1 { margin: 0; font-size: 30px; font-weight: 900; line-height: 1.02; color: #0b2a30; text-shadow: none; letter-spacing: -.03em; }
+.jload-site .jload-head p { font-size: 15px; color: #3a5a62; }
+.jload-site .jload-card { max-width: 400px; box-shadow: -1px 1px 0 #cfede6, -2px 2px 0 #cfede6, -3px 3px 0 #cfede6, -4px 4px 0 #cfede6, -5px 5px 0 #cfede6, -6px 6px 0 #0b2a30, -12px 16px 26px rgba(11, 42, 48, .12); }
+/* ── The home page's opening screen (components/landing/jade/Opening.tsx): the
+   same face, but its last step and its bar follow what is really loaded. If
+   the page's scripts never run, it goes away by itself. ── */
+/* Before the home page's opening screen: two steps done, the pictures still coming, the bar where that screen takes it over. */
+.jload.is-home .jload-bar { animation-name: jload-part; transform: scaleX(.3); }
+.jload.is-home .jload-row:nth-child(3) :is(.jload-on, .jload-off, .jload-txt) { animation: none; }
+.jload.is-home .jload-row:nth-child(3) .jload-on { opacity: 0; }
+.jload.is-home .jload-row:nth-child(3) .jload-off { opacity: 1; }
+.jload.is-home .jload-row:nth-child(3) .jload-txt { color: #4e6f78; }
+.jload.jopen { z-index: 1000; transition: opacity .42s ease-in; animation: jopen-out .3s 16s forwards; }
+.jopen[data-leaving] { opacity: 0; pointer-events: none; }
+.jopen .jload-head .jload-name { font-size: 30px; font-weight: 900; line-height: 1.02; letter-spacing: -.03em; color: #0b2a30; }
+.jopen :is(.jload-on, .jload-off, .jload-txt, .jload-bar) { animation: none; }
+.jopen .jload-row:not([data-done]) .jload-on, .jopen .jload-row[data-done] .jload-off { opacity: 0; }
+.jopen .jload-row[data-done] .jload-txt { color: #132f38; }
+.jopen .jload-bar { transform: scaleX(.3); transition: transform .25s ease-out; }
+html[data-opening] { overflow: hidden; scrollbar-gutter: stable; }
+@keyframes jopen-out { to { opacity: 0; visibility: hidden; } }
+@media (max-width: 520px) {
+  .jload { gap: 22px; padding: 84px 18px 48px; }
+  .jload-secure span { display: none; }
+  .jload-card { margin-left: 8px; }
+}

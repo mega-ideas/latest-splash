@@ -11,14 +11,14 @@ import {
 
 test('money path: ends with the Splash honesty sentence', () => {
   const splash = MONEY_PATH_STEPS.at(-1);
-  assert.equal(splash.partner, 'Splash');
+  assert.equal(splash.partner, 'Splashz');
   // Locked copy — never paraphrased (also enforced by scripts/check-copy.mjs).
   assert.equal(splash.detail, REQUIRED_HONESTY_SENTENCE);
   assert.equal(
     REQUIRED_HONESTY_SENTENCE,
-    'Labuan FSA license in process. Splash is not yet a licensed money-services business.',
+    'Labuan FSA license in process. Splashz is not yet a licensed money-services business.',
   );
-  assert.equal(MONEY_PATH_HEADER, 'Splash orchestrates — we never hold your funds.');
+  assert.equal(MONEY_PATH_HEADER, 'Splashz orchestrates — we never hold your funds.');
 });
 
 test('money path: exactly one active PHP payout rail renders in the path', () => {
@@ -29,18 +29,18 @@ test('money path: exactly one active PHP payout rail renders in the path', () =>
 });
 
 test('money path: Splash is a party to exactly one step, and that step moves no money', () => {
-  // The header says "Splash orchestrates - we never hold your funds." This is
+  // The header says "Splashz orchestrates - we never hold your funds." This is
   // that sentence as an assertion. A new hop where Splash touches client funds
   // fails here rather than silently contradicting the panel it renders under.
   const splashSteps = MONEY_PATH_STEPS.filter((step) => step.splashIsParty === true);
   assert.equal(splashSteps.length, 1, 'exactly one step may have splashIsParty === true');
-  assert.equal(splashSteps[0].partner, 'Splash');
+  assert.equal(splashSteps[0].partner, 'Splashz');
   assert.equal(splashSteps[0].role, 'Orchestrates and proves');
 
   // Every other hop is a licensed partner of record, and Splash is not a party.
   for (const step of MONEY_PATH_STEPS) {
     assert.equal(typeof step.splashIsParty, 'boolean', `${step.partner} must declare splashIsParty`);
-    if (step.partner !== 'Splash') {
+    if (step.partner !== 'Splashz') {
       assert.equal(step.splashIsParty, false, `${step.partner} is a partner of record, not Splash`);
     }
   }

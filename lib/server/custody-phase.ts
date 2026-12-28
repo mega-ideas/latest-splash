@@ -87,7 +87,7 @@ export const SWEEP_ACCOUNT_DISABLED_REASON =
  */
 export const SWEEP_ACCOUNT_DISABLED_AT_DELIVERY =
   'Sweep-account delivery is switched off, so this transfer was not delivered: nothing was credited ' +
-  'or paid out to the recipient. Check with Splash before sending it again.';
+  'or paid out to the recipient. Check with Splashz before sending it again.';
 
 /**
  * The delivery tier to recommend for an invoice's payout. PHP used to map to

@@ -124,10 +124,10 @@ export function invitationEmail(input: InvitationEmailInput): { subject: string;
   const inviter = emailLabel(input.inviterName, 'Someone');
   const business = emailLabel(input.businessName, 'a business');
   const ends = plainMoment(input.expiresAt);
-  const subject = `${inviter} invited you to join ${business} on Splash`;
+  const subject = `${inviter} invited you to join ${business} on Splashz`;
 
-  const lead = `${inviter} invited you to join ${business} on Splash.`;
-  const what = 'Splash is the app this business uses for its payments. Open the invitation and sign in with this email address to read it. You choose whether to accept or decline. Nothing happens until you do.';
+  const lead = `${inviter} invited you to join ${business} on Splashz.`;
+  const what = 'Splashz is the app this business uses for its payments. Open the invitation and sign in with this email address to read it. You choose whether to accept or decline. Nothing happens until you do.';
   const button = 'Open the invitation';
   const ending = `The invitation ends on ${ends}. ${timeLeft(input.expiresAt, input.now ?? new Date())}`;
   const safety = 'If you were not expecting it, you can ignore this email. The link does nothing unless you sign in as the person it was sent to, so it is safe if it was forwarded.';
@@ -171,7 +171,7 @@ export type InviteEmailWire = {
 
 export const INVITE_EMAIL_WORDS = {
   failed: 'We could not send the email. The invitation is still waiting for them. Try sending the email again.',
-  not_configured: 'No email was sent. Email is not set up for Splash, so this invitation is waiting in the app only. They will see it when they sign in with this email address.',
+  not_configured: 'No email was sent. Email is not set up for Splashz, so this invitation is waiting in the app only. They will see it when they sign in with this email address.',
   sending: 'The email may already be on its way. If it has not arrived in a few minutes, you will be able to send it again.',
   not_sent: 'No email has been sent for this invitation yet. It is waiting in the app for them.',
   sentPrefix: 'Email sent',

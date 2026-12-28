@@ -92,7 +92,7 @@ test('refused with no route, no reading, not enough on the book, or a sale more 
   assert.equal(fine.quote.valueLossBps, 190);
   const thin = await quoteHeldConversion({ asset: 'SUI_USDE', amountInMinor: coins(26_000) }, real, noFee);
   assert.equal(thin.code, 'too_thin');
-  assert.match(thin.error, /more than the 3% Splash allows/);
+  assert.match(thin.error, /more than the 3% Splashz allows/);
   assert.equal((await quoteHeldConversion({ asset: 'SUI_USDE', amountInMinor: coins(30_000) }, real, noFee)).code, 'no_liquidity');
 });
 

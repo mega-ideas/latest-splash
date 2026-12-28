@@ -112,7 +112,7 @@ export default function StepApprove({
       <dl className="grid gap-3 rounded-2xl border border-[#326273]/15 bg-white p-4 text-sm sm:grid-cols-2">
         <Line label="Payments" value={String(count)} />
         <Line label="Sent to recipients" value={usdc(sent)} />
-        <Line label="Splash fees, at most" value={feesOn ? usdc(fees) : 'None charged yet'} />
+        <Line label="Splashz fees, at most" value={feesOn ? usdc(fees) : 'None charged yet'} />
         <Line label="Most that leaves your wallet" value={usdc(BigInt(sent) + BigInt(feesOn ? fees : '0'))} strong />
       </dl>
       {!feesOn ? <p className="text-[13px] text-[#326273]">{FEES_OFF_NOTICE}</p> : null}
@@ -120,7 +120,7 @@ export default function StepApprove({
       <div className="grid gap-3 md:grid-cols-2">
         <div className="rounded-2xl border border-[#0d6370]/30 bg-[#f4f8fa] p-4">
           <p className="flex items-center gap-2 text-sm font-bold text-[#0c3e48]"><Fingerprint className="h-4 w-4" aria-hidden="true" />Sign once, as owners</p>
-          <p className="mt-1.5 text-sm leading-6 text-[#1F4452]">Your owners sign the whole batch with their passkeys, each on their own device. Each sees every payment, decoded from the transaction itself, before signing. Splash holds no key to your wallet.</p>
+          <p className="mt-1.5 text-sm leading-6 text-[#1F4452]">Your owners sign the whole batch with their passkeys, each on their own device. Each sees every payment, decoded from the transaction itself, before signing. Splashz holds no key to your wallet.</p>
         </div>
         <div className="rounded-2xl border border-[#326273]/15 bg-white p-4">
           <p className="flex items-center gap-2 text-sm font-bold text-[#0c3e48]"><CalendarClock className="h-4 w-4" aria-hidden="true" />Run later</p>

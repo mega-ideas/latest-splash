@@ -378,7 +378,7 @@ test('the shape check refuses a batch whose bytes are not exactly the rows: anot
   const amount = await attempt([rowOf(good[0]), rowOf({ ...good[1], amountMinor: good[1].amountMinor + 1n })], 'b-amount');
   assert.match(amount.error, /not the amount/);
   const fee = await attempt([rowOf(good[0]), rowOf({ ...good[1], maxFeeMinor: 5n })], 'b-fee');
-  assert.match(fee.error, /another Splash fee/);
+  assert.match(fee.error, /another Splashz fee/);
   const fewer = await attempt([rowOf(good[0])], 'b-fewer');
   assert.match(fewer.error, /exactly the 1 payments/);
   const more = await attempt([rowOf(good[0]), rowOf(good[1]), rowOf(payment(2))], 'b-more');
@@ -767,7 +767,7 @@ test('the same intent id answers the batch already made, even after a recipient,
   assert.equal(other.code, 'idempotency_key_reused');
 });
 
-test('a Splash business named in a sheet by its registered name is paid only once the person has confirmed the payee shown', async () => {
+test('a Splashz business named in a sheet by its registered name is paid only once the person has confirmed the payee shown', async () => {
   const t = await setup();
   await t.w.screenClear(NORTH_WALLET);
   await saved(t, WALLET_A, 'Dela Cruz Trading Corp');
@@ -809,7 +809,7 @@ test('a batch nobody has started has no receipts to read', async () => {
   assert.deepEqual([r.ok, r.status, r.code], [false, 409, 'batch_not_started']);
 });
 
-test('before each signature the gate also stops the wallet’s own address and an address Splash has since listed as its own', async () => {
+test('before each signature the gate also stops the wallet’s own address and an address Splashz has since listed as its own', async () => {
   const t = await setup();
   await twoRecipients(t);
   const made = await B.createBatch(t.deps(), OWNER, input(rowsAB()));
@@ -976,7 +976,7 @@ test('a bank row is blocked as Q1 2027 while bank payouts are closed, and is quo
   assert.equal(bank.paid.length, 1);
 });
 
-test('USDC to another chain is recognised and blocked with Transfer’s own words; the own wallet and a Splash address are still refused', async () => {
+test('USDC to another chain is recognised and blocked with Transfer’s own words; the own wallet and a Splashz address are still refused', async () => {
   const t = await setup();
   await t.w.db.insert(schema.suppliers).values({ id: 'rcp_base', orgId: 'acme', name: 'Base Supplier', country: 'PH', payoutMethod: 'CROSS_CHAIN', deliveryKind: 'CROSS_CHAIN', destinationChain: 'BASE', destinationDomain: 6, destinationAddress: '0x1111111111111111111111111111111111111111', mintRecipient: `0x${'0'.repeat(24)}${'1'.repeat(40)}`, createdAt: new Date(0) });
   await saved(t, OPERATOR, 'Looks Like A Supplier');

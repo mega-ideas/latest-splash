@@ -195,7 +195,7 @@ const SCHEDULES = [RENT];
 
 test('before the owners sign, one sentence says what Splash will pay, up to what, and until when', () => {
   const s = automaticSummary({ payments, schedules: SCHEDULES, form: { perPaymentMinor: U(2_000), dailyMinor: U(5_000), monthlyMinor: U(20_000), expiresInDays: 90 }, graceMinutes: 10, nowMs: NOW, firstPaymentMs: NOW });
-  assert.equal(s.headline, 'Splash will pay these 4 payments each time they fall due, up to 2,000 USDC each, from 12 Nov until 10 Feb (UTC). Nothing is paid without your limits. You can stop this anytime.');
+  assert.equal(s.headline, 'Splashz will pay these 4 payments each time they fall due, up to 2,000 USDC each, from 12 Nov until 10 Feb (UTC). Nothing is paid without your limits. You can stop this anytime.');
 });
 
 test('the summary shows the exact payments, the maximum, both caps, the recipients, the end date, the window and how to stop', () => {
@@ -225,7 +225,7 @@ test('one payment is "this payment", and no schedule paying automatically says s
   const form = { perPaymentMinor: U(2_000), dailyMinor: U(5_000), monthlyMinor: U(20_000), expiresInDays: 90 };
   const once = { ...RENT, name: 'Once', cadence: 'once', cadenceText: 'Once, 08:00 UTC on 12 Nov', paymentCount: 1, runTotalMinor: U(500).toString() };
   const one = automaticSummary({ payments: payments.slice(0, 1), schedules: [once], form, graceMinutes: 0, nowMs: NOW, firstPaymentMs: NOW });
-  assert.match(one.headline, /^Splash will pay this payment when it falls due, up to 2,000 USDC/);
+  assert.match(one.headline, /^Splashz will pay this payment when it falls due, up to 2,000 USDC/);
   assert.match(one.graceText, /no warning window|at the due time/i, 'a window of 0 is said plainly');
   const none = automaticSummary({ payments: [], schedules: [], form, graceMinutes: 10, nowMs: NOW, firstPaymentMs: null });
   assert.equal(none.paymentCount, 0);

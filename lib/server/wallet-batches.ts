@@ -323,7 +323,7 @@ async function payeeFromCell(deps: BatchDeps, saved: Saved[], cell: string): Pro
     const hit = saved.filter((s) => s.walletAddress && normalizeSuiAddress(s.walletAddress) === address);
     if (hit.length === 1) return { ok: true, payee: { kind: 'recipient', recipientId: hit[0].id }, byName: false, saved: hit[0] };
     if (hit.length > 1) return { ok: false, code: 'ambiguous_recipient', error: 'More than one saved recipient has this address. Fix it in Recipients.' };
-    return { ok: false, code: 'recipient_not_saved', error: 'This address is not one of your saved recipients. A batch pays only recipients you have saved and Splash has screened: add it in Recipients first.' };
+    return { ok: false, code: 'recipient_not_saved', error: 'This address is not one of your saved recipients. A batch pays only recipients you have saved and Splashz has screened: add it in Recipients first.' };
   }
   const hits = saved.filter((s) => same(s.name, cell) || same(s.legalName, cell));
   if (hits.length === 1) return hits[0].deliveryKind === 'BANK' ? bankFromSaved(deps, hits[0]) : { ok: true, payee: { kind: 'recipient', recipientId: hits[0].id }, byName: false, saved: hits[0] };
@@ -338,7 +338,7 @@ async function payeeFromCell(deps: BatchDeps, saved: Saved[], cell: string): Pro
     const found = (await deps.searchBusinesses(cell.trim().slice(0, 80))).filter((b) => b.id !== deps.orgId && same(b.name, cell));
     if (found.length === 1) return { ok: true, payee: { kind: 'splash_business', businessId: found[0].id }, byName: true, saved: null };
   }
-  return { ok: false, code: 'recipient_not_found', error: 'No saved recipient or Splash business has this name. A batch pays only recipients you have saved: add it in Recipients first.' };
+  return { ok: false, code: 'recipient_not_found', error: 'No saved recipient or Splashz business has this name. A batch pays only recipients you have saved: add it in Recipients first.' };
 }
 
 /**
@@ -509,7 +509,7 @@ export async function reviewBatch(deps: BatchDeps, actor: { userId: string; role
       continue;
     }
     if (splash.includes(address)) {
-      out.push(rowFail(row, 'splash_controlled_address', 'That address belongs to Splash, so it cannot be paid as a recipient.'));
+      out.push(rowFail(row, 'splash_controlled_address', 'That address belongs to Splashz, so it cannot be paid as a recipient.'));
       continue;
     }
     const dupKey = repeatKey({ address }, amount, row.reference);
@@ -797,7 +797,7 @@ export async function createBatch(
   }
   const total = BigInt(review.totalMinor);
   const fees = BigInt(review.feeMinor);
-  if (maxFee * BPS_DENOM > total * FEE_CEILING_BPS) return fail(400, 'fee_above_ceiling', 'The fee bound is above what Splash may ever charge on this batch.');
+  if (maxFee * BPS_DENOM > total * FEE_CEILING_BPS) return fail(400, 'fee_above_ceiling', 'The fee bound is above what Splashz may ever charge on this batch.');
   if (maxFee < fees) return fail(409, 'fee_changed', 'The fee changed since it was shown. Check the new fee and approve again.', { feeMinor: fees.toString() });
   if (review.balance.state === 'ok' && BigInt(review.balance.shortByMinor) > 0n) {
     return fail(409, 'insufficient_balance', 'The wallet does not hold enough for this batch and its fees. Add funds, or remove rows.', { feeMinor: fees.toString() });
@@ -807,7 +807,7 @@ export async function createBatch(
     return fail(409, 'duplicate_of_earlier_batch', 'Some of these payments are already in a batch you made. Paying them again sends the money twice: check the rows, and confirm if you mean to.', { rows: review.rows });
   }
   if (review.newPayeeCount > 0 && input.confirmNewPayees !== true) {
-    return fail(409, 'new_payee_needs_confirmation', 'A business on Splash is named in this sheet that nobody on your team has saved. Check its name, address and country, and confirm it is the one you mean to pay.', { rows: review.rows });
+    return fail(409, 'new_payee_needs_confirmation', 'A business on Splashz is named in this sheet that nobody on your team has saved. Check its name, address and country, and confirm it is the one you mean to pay.', { rows: review.rows });
   }
   if (review.bankCount > 0 && !declaration) {
     return fail(400, 'declaration_required', 'A bank payout says what it is for and where the money comes from. Choose both for the bank rows, then approve again.');
@@ -942,7 +942,7 @@ export async function startBatchSigning(
       return fail(409, 'recipient_changed', `Payment ${r.position}: the recipient changed since the batch was prepared. Prepare the batch again.`);
     }
     if (address === normalizeSuiAddress(members.address)) return fail(400, 'own_wallet', `Payment ${r.position}: that is this business's own wallet.`);
-    if (splash.includes(address)) return fail(409, 'splash_controlled_address', `Payment ${r.position}: that address belongs to Splash.`);
+    if (splash.includes(address)) return fail(409, 'splash_controlled_address', `Payment ${r.position}: that address belongs to Splashz.`);
     const fee = await deps.splashFee({ kind: resolved.kind, principalMinor: r.amountMinor });
     if (fee.feeMinor > r.maxFeeMinor) return fail(409, 'fee_changed', 'The fee changed since the batch was prepared. Check the new fee and prepare the batch again.', { feeMinor: fee.feeMinor.toString() });
     totalFee += r.maxFeeMinor;

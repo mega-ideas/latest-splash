@@ -438,9 +438,9 @@ export async function recordCrossChainMint(
     return refuse(409, 'mint_recorded', 'This payment’s mint is already recorded.');
   }
   if (row.status !== 'attested' || !row.message || !row.messageNonce) return refuse(409, 'not_attested', "Circle has not attested this payment's burn yet.");
-  if (!isCrossChainChain(row.destinationChain)) return refuse(409, 'bad_chain', 'The payment names a chain Splash does not pay.');
+  if (!isCrossChainChain(row.destinationChain)) return refuse(409, 'bad_chain', 'The payment names a chain Splashz does not pay.');
   const chain = row.destinationChain;
-  if (FUNDING_CHAINS[chain].addressFormat !== 'EVM') return refuse(501, 'mint_check_not_built', `Splash does not read ${FUNDING_CHAINS[chain].label} mints yet; the payment stays attested.`);
+  if (FUNDING_CHAINS[chain].addressFormat !== 'EVM') return refuse(501, 'mint_check_not_built', `Splashz does not read ${FUNDING_CHAINS[chain].label} mints yet; the payment stays attested.`);
   if (!isEvmTxHash(input.mintTxHash)) return refuse(400, 'bad_tx_hash', 'An EVM transaction hash is 0x followed by 64 hexadecimal characters.');
   const txHash = input.mintTxHash.toLowerCase();
   let receipt: EvmReceipt | null;

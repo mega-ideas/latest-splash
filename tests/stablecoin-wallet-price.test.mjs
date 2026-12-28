@@ -36,7 +36,7 @@ test("the fee's terms are rendered from the schedule, not typed in", () => {
   const q = lane.quoteStablecoinTransfer(10_000n * USDC, { destination: 'EXTERNAL', anchorFeeOn: true });
   const said = lane.describeStablecoinFee(q);
   assert.ok(said.includes(kindPrice(LAUNCH_SCHEDULE, FEE_KIND.WALLET)), said);
-  assert.match(said, /Splash fee/);
+  assert.match(said, /Splashz fee/);
   assert.doesNotMatch(said, /audit-anchor|min 0\.05/i);
   const source = readFileSync('lib/payments/stablecoin-lane.ts', 'utf8');
   assert.doesNotMatch(source, /0\.02 ?%|min 0\.05/, 'no typed rate or floor');

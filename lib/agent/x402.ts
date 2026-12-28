@@ -175,7 +175,7 @@ export function quoteX402Payment(input: unknown): {
       summaries: challenge.requirements.map(describeX402Requirement),
       settlement,
       message:
-        'This is a quote, not a payment. Splash cannot settle x402 today — read the settlement.reason to the user verbatim if they ask to pay it.',
+        'This is a quote, not a payment. Splashz cannot settle x402 today — read the settlement.reason to the user verbatim if they ask to pay it.',
       observedAt,
     };
   } catch (error) {

@@ -194,17 +194,17 @@ export function graphqlGovernanceStateReader(fetcher: Fetcher = fetch, endpoint 
 }
 
 const SUBJECTS: Record<StoredGovernanceAlert['kind'], string> = {
-  upgrade_proposed: 'An update to the Splash payment contract has been announced',
-  owner_change_proposed: 'A change to who can update the Splash payment contract has been announced',
-  registry_addition_proposed: 'An addition to the Splash payment contract has been announced',
-  upgrade_committed: 'An update to the Splash payment contract has taken effect',
-  registry_addition_activated: 'An addition to the Splash payment contract has taken effect',
-  fee_schedule_proposed: 'A change to the Splash fee schedule has been announced',
-  fee_recipient_proposed: 'A change to the account Splash fees are paid to has been announced',
-  fee_schedule_applied: 'A change to the Splash fee schedule has taken effect',
-  fee_recipient_applied: 'A change to the account Splash fees are paid to has taken effect',
-  fee_schedule_withdrawn: 'A change to the Splash fee schedule has been withdrawn',
-  fee_recipient_withdrawn: 'A change to the account Splash fees are paid to has been withdrawn',
+  upgrade_proposed: 'An update to the Splashz payment contract has been announced',
+  owner_change_proposed: 'A change to who can update the Splashz payment contract has been announced',
+  registry_addition_proposed: 'An addition to the Splashz payment contract has been announced',
+  upgrade_committed: 'An update to the Splashz payment contract has taken effect',
+  registry_addition_activated: 'An addition to the Splashz payment contract has taken effect',
+  fee_schedule_proposed: 'A change to the Splashz fee schedule has been announced',
+  fee_recipient_proposed: 'A change to the account Splashz fees are paid to has been announced',
+  fee_schedule_applied: 'A change to the Splashz fee schedule has taken effect',
+  fee_recipient_applied: 'A change to the account Splashz fees are paid to has taken effect',
+  fee_schedule_withdrawn: 'A change to the Splashz fee schedule has been withdrawn',
+  fee_recipient_withdrawn: 'A change to the account Splashz fees are paid to has been withdrawn',
 };
 
 /** Where an owner can see the same thing on any Sui explorer, without
@@ -226,7 +226,7 @@ const ON_CHAIN: Record<StoredGovernanceAlert['kind'], string> = {
 /** Where the link goes, in words: the fees, or the spending rules. */
 function reviewLead(alert: StoredGovernanceAlert): { line: string; short: string } {
   return FEE_KINDS.includes(alert.kind)
-    ? { line: "See Splash's fees in your settings here:", short: "See Splash's fees" }
+    ? { line: "See Splashz's fees in your settings here:", short: "See Splashz's fees" }
     : { line: 'Review your spending rules and allowances here:', short: 'Review your spending rules and allowances' };
 }
 

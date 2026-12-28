@@ -252,7 +252,7 @@ export default function SignPanel({ initial, expected = null, expectedBatch = nu
                                 <span className="font-mono text-[13px]">{formatUsdc(BigInt(o.amountMinor))} USDC</span>
                               </span>
                               <span className="mt-0.5 block break-all font-mono text-[13px] leading-5 text-[#1F4452]">{groupAddress(normalizeSuiAddress(o.recipient))}</span>
-                              {pays[i] && pays[i].type === 'pay_intent' ? <span className="block text-[13px] text-[#326273]">{`Splash fee at most ${formatUsdc(BigInt(pays[i].maxFeeMinor ?? '0'))} USDC`}</span> : null}
+                              {pays[i] && pays[i].type === 'pay_intent' ? <span className="block text-[13px] text-[#326273]">{`Splashz fee at most ${formatUsdc(BigInt(pays[i].maxFeeMinor ?? '0'))} USDC`}</span> : null}
                             </>
                           ) : null}
                         </li>
@@ -276,7 +276,7 @@ export default function SignPanel({ initial, expected = null, expectedBatch = nu
               ) : null}
               {!isBatch && pay && pay.type === 'pay_intent' ? (
                 <>
-                  <dt className="text-[#326273]">Splash fee at most</dt>
+                  <dt className="text-[#326273]">Splashz fee at most</dt>
                   <dd className="font-mono text-[13px] text-[#0c3e48]">{formatUsdc(BigInt(pay.maxFeeMinor))} USDC</dd>
                 </>
               ) : null}
@@ -352,7 +352,7 @@ export default function SignPanel({ initial, expected = null, expectedBatch = nu
           </div>
         )
       ) : null}
-      {!finished && !dead && !view.you.mustSign && !underRule ? <p className="text-sm text-[#1F4452]">The owners have been told on WhatsApp and in their Splash inbox. This page updates when they sign.</p> : null}
+      {!finished && !dead && !view.you.mustSign && !underRule ? <p className="text-sm text-[#1F4452]">The owners have been told on WhatsApp and in their Splashz inbox. This page updates when they sign.</p> : null}
       {!finished && !dead && view.you.signed ? <p className="text-sm font-semibold text-[#145d6a]">{underRule ? 'You have signed. Sending the payment.' : 'You have signed. Waiting for the others.'}</p> : null}
       {dead ? <QuietButton type="button" onClick={onRestart}>{labels.restart}</QuietButton> : null}
     </section>

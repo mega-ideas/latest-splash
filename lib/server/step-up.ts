@@ -141,7 +141,7 @@ export function maskNumber(e164: string): string {
  */
 export function passkeyApprovalMessage(row: { id: string; purpose: string; subjectId: string; subjectDigest: string }): string {
   return [
-    'Splash approval',
+    'Splashz approval',
     `Purpose: ${row.purpose}`,
     `Subject: ${row.subjectId}`,
     `Digest: ${row.subjectDigest}`,
@@ -261,7 +261,7 @@ export async function requestStepUp(
   },
 ) {
   if (input.style !== 'WHATSAPP_PASSKEY') {
-    return fail(400, 'click_style', 'This workspace approves by clicking Approve in Splash, so no WhatsApp code is sent. Turn on WhatsApp approvals in Settings to use codes.');
+    return fail(400, 'click_style', 'This workspace approves by clicking Approve in Splashz, so no WhatsApp code is sent. Turn on WhatsApp approvals in Settings to use codes.');
   }
   const now = deps.now?.() ?? Date.now();
   const digest = subjectDigest(input.subject);
@@ -302,9 +302,9 @@ export async function requestStepUp(
   });
 
   const fallbackBody =
-    `Splash approval code: ${code}\n\n${input.summary}\n\n` +
-    `Requested by ${input.requesterName}. Enter the code in Splash, then confirm with your passkey. ` +
-    'It expires in 10 minutes. Splash will never ask you for this code.';
+    `Splashz approval code: ${code}\n\n${input.summary}\n\n` +
+    `Requested by ${input.requesterName}. Enter the code in Splashz, then confirm with your passkey. ` +
+    'It expires in 10 minutes. Splashz will never ask you for this code.';
   const delivery = await deps.send(approver.e164, { label: input.label, code, fallbackBody });
   if (delivery.sent) {
     await deps.db.update(stepUpCodes).set({ delivered: true, updatedAt: new Date(now) }).where(eq(stepUpCodes.id, id));
@@ -349,7 +349,7 @@ async function checkRow(deps: StepUpDeps, row: Awaited<ReturnType<typeof openApp
   if (row.method !== 'WHATSAPP_PASSKEY') return fail(400, 'not_a_code', 'This approval does not use a code.');
   if (row.approverUserId !== userId) {
     const [who] = await deps.db.select({ name: users.name }).from(users).where(eq(users.id, row.approverUserId)).limit(1);
-    return fail(403, 'not_the_approver', `This code was sent to ${who?.name ?? 'the main admin'}. Only they can enter it, in their own Splash session.`);
+    return fail(403, 'not_the_approver', `This code was sent to ${who?.name ?? 'the main admin'}. Only they can enter it, in their own Splashz session.`);
   }
   if (new Date(row.expiresAt).getTime() <= now) return fail(410, 'expired', 'This code has expired. Request a new one.');
   return null;

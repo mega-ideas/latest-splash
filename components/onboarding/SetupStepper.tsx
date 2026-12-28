@@ -229,13 +229,13 @@ export default function SetupStepper({ state }: { state: OnboardingState }) {
       {/* The three questions that set the starting limits: for a new business only, not a step, and nothing waits on them. */}
       {state.limitStart.ask || started ? (
         <StepCard id="usage" compact={false} next={false}>
-          <h2 className="text-lg font-bold text-[#1F4452]">How you will use Splash</h2>
+          <h2 className="text-lg font-bold text-[#1F4452]">How you will use Splashz</h2>
           {started ? (
-            <p role="status" className="mt-2 max-w-2xl text-sm leading-relaxed text-[#326273]">{started} You can see this, and ask Splash for more, in Settings, Limits.</p>
+            <p role="status" className="mt-2 max-w-2xl text-sm leading-relaxed text-[#326273]">{started} You can see this, and ask Splashz for more, in Settings, Limits.</p>
           ) : (
             <>
               <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#326273]">
-                We use your answers to set your starting limits on automatic payments. A rough figure is fine: it is your estimate, you can lower any limit yourself at any time, and you can ask Splash for more.
+                We use your answers to set your starting limits on automatic payments. A rough figure is fine: it is your estimate, you can lower any limit yourself at any time, and you can ask Splashz for more.
               </p>
               <div className="mt-4">
                 <StartQuestions

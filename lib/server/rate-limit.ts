@@ -138,6 +138,8 @@ export const RATE_LIMITS = {
   quotePreviewIp: { bucket: 'quote-preview:ip', limit: 120, windowMs: 15 * MINUTE },
   // A request for pilot access writes a row; a few a day is a real company.
   accessRequestIp: { bucket: 'access-request:ip', limit: 10, windowMs: HOUR },
+  /** The landing's builder, partner and question forms: each one is an email to the team. */
+  askIp: { bucket: 'ask:ip', limit: 5, windowMs: HOUR },
 } as const satisfies Record<string, RateLimitRule>;
 
 /**

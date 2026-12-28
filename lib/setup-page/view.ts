@@ -31,7 +31,7 @@ export function setupSummary(state: Pick<OnboardingState, 'steps' | 'complete'>)
 
   const after: SetupSummary['after'] = complete
     ? [
-        { label: 'Create your business wallet', detail: 'Your owners sign for it; Splash holds no key.', href: '/dashboard/wallet' },
+        { label: 'Create your business wallet', detail: 'Your owners sign for it; Splashz holds no key.', href: '/dashboard/wallet' },
         ...(recipientDone ? [] : [{ label: 'Save your first recipient', detail: 'A supplier you will pay, checked before any payment.', href: '/dashboard/recipients' }]),
         { label: 'Give your team their rules', detail: 'What each person may pay on their own.', href: '/dashboard/settings#team' },
       ]

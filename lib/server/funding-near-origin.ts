@@ -6,10 +6,10 @@
  * funded the deposit address on the origin chain. Splash does not take the
  * route's word for the payer: it reads that transaction from the origin
  * chain itself (a Tron node's solidity endpoint, a Solana node at commitment
- * `finalized`, an Arbitrum, Robinhood Chain, BNB Chain or Ethereum node's receipt at or
+ * `finalized`, an Arbitrum, Robinhood Chain, BNB Chain, Ethereum or Base node's receipt at or
  * below its `finalized` block, from a node that answers that chain's id
- * (42161, 4663, 56, 1), and also a number of blocks deep: 20, 20, 15 and 32
- * by default), checks that it is final, that it succeeded, and that it paid
+ * (42161, 4663, 56, 1, 8453), and also a number of blocks deep: 20, 20, 15, 32
+ * and 20 by default), checks that it is final, that it succeeded, and that it paid
  * the origin token to the deposit address this top-up was given, and takes
  * the sender from the chain's own record.
  *
@@ -329,14 +329,14 @@ function retryingFetcher(fetcher: Fetcher, options: OriginReaderOptions): { fetc
 
 /** The line a business is shown while a chain's node is failing. */
 export function chainSlowNotice(chain: OriginChain): string {
-  return `${CHAIN_LABEL[chain]} is slow. Your money is not affected: it stays held until the payment can be read, and Splash checks again.`;
+  return `${CHAIN_LABEL[chain]} is slow. Your money is not affected: it stays held until the payment can be read, and Splashz checks again.`;
 }
 
 /** Reads the origin chain. `fetcher` is replaced in tests. */
 export function originReaderFromEnv(env: NodeJS.ProcessEnv = process.env, fetcher: Fetcher = fetch, options: OriginReaderOptions = {}): OriginReader {
   return async (input) => {
     const def = ONE_CLICK_ORIGINS.find((o) => o.id === input.origin);
-    if (!def) return { state: 'unconfirmed', reason: 'Splash does not read that chain.' };
+    if (!def) return { state: 'unconfirmed', reason: 'Splashz does not read that chain.' };
     const node = retryingFetcher(fetcher, options);
     const reading = await readOrigin(env, node.fetch, def, input);
     // The node failed even after a retry: never a confirmation; the money stays held and the business is told why it waits.
@@ -414,7 +414,7 @@ export async function settleNearDelivery(deps: FundingDeps, intentId: string, re
  * Read the origin chain again for one held deposit, before it is looked at
  * again ("Check again" in the funding history). A chain that takes longer to
  * make a payment final than a person keeps the page open (Ethereum, about 15
- * minutes) would otherwise leave the deposit held with nothing to read it.
+ * minutes; Base, about 20) would otherwise leave the deposit held with nothing to read it.
  *
  * If the page was closed before the USDC landed, the wallet's watcher recorded
  * it as a plain transfer from a stranger, tied to no top-up. The business's

@@ -15,7 +15,7 @@ export function bscPayoutLine(p: { status: BscPayoutStatus; quoteCount: number; 
   const deadline = new Date(p.quoteDeadline).getTime();
   switch (p.status) {
     case 'preparing':
-      return { state: 'Preparing', tone: 'neutral', note: 'Splash is getting the price from NEAR Intents. Nothing has left your wallet.' };
+      return { state: 'Preparing', tone: 'neutral', note: 'Splashz is getting the price from NEAR Intents. Nothing has left your wallet.' };
     case 'awaiting_signatures':
       if (now.getTime() >= deadline) return { state: 'Price passed', tone: 'warn', note: 'This price has passed and cannot be sent. Get a new price; your owners approve it again. Nothing has left your wallet.' };
       if (p.quoteCount > 1) return { state: 'Price refreshed', tone: 'progress', note: 'A new price, with a new deposit address. Your owners approve it again before anything leaves your wallet.' };
@@ -23,15 +23,15 @@ export function bscPayoutLine(p: { status: BscPayoutStatus; quoteCount: number; 
     case 'sent':
       return { state: 'Sent', tone: 'progress', note: `Your USDC left your wallet for NEAR Intents. Waiting for delivery on ${BNB_CHAIN_WORDS}.` };
     case 'confirming':
-      return { state: 'Confirming', tone: 'progress', note: `NEAR Intents reports a delivery. Splash is reading ${BNB_CHAIN_WORDS} to confirm it before it counts as paid.` };
+      return { state: 'Confirming', tone: 'progress', note: `NEAR Intents reports a delivery. Splashz is reading ${BNB_CHAIN_WORDS} to confirm it before it counts as paid.` };
     case 'paid':
-      return { state: 'Paid', tone: 'good', note: `Delivered to the supplier on ${BNB_CHAIN_WORDS}, and confirmed there by Splash.` };
+      return { state: 'Paid', tone: 'good', note: `Delivered to the supplier on ${BNB_CHAIN_WORDS}, and confirmed there by Splashz.` };
     case 'under_review':
-      return { state: 'Under review', tone: 'warn', note: `What arrived on ${BNB_CHAIN_WORDS} is not what was quoted. Splash is looking into it; it is not counted as paid.` };
+      return { state: 'Under review', tone: 'warn', note: `What arrived on ${BNB_CHAIN_WORDS} is not what was quoted. Splashz is looking into it; it is not counted as paid.` };
     case 'delayed':
       return { state: 'Delayed, we are checking', tone: 'warn', note: `NEAR Intents has not delivered on ${BNB_CHAIN_WORDS} yet. If it cannot, the USDC comes back to your own Sui wallet.` };
     case 'refunded':
-      return { state: 'Refunded', tone: 'neutral', note: 'NEAR Intents could not deliver, and the USDC came back to your Sui wallet. Splash read the refund there.' };
+      return { state: 'Refunded', tone: 'neutral', note: 'NEAR Intents could not deliver, and the USDC came back to your Sui wallet. Splashz read the refund there.' };
     case 'held':
       return { state: 'Held', tone: 'warn', note: 'A screening of the supplier address was not a clear answer, so nothing was sent.' };
     default:

@@ -316,7 +316,7 @@ export async function openReceivingAccount(deps: FundingDeps, userId: string, in
   const { passkey, accountId } = who;
   const existing = await store.getReceivingAccount(deps.db, deps.orgId);
   const now = deps.now();
-  if (typeof input.payload !== 'string' || !isOwnershipPayload(input.payload, accountId, now)) return refuse(400, 'bad_proof', 'That is not the message Splash asked your passkey to sign, or it is out of time. Try again.');
+  if (typeof input.payload !== 'string' || !isOwnershipPayload(input.payload, accountId, now)) return refuse(400, 'bad_proof', 'That is not the message Splashz asked your passkey to sign, or it is out of time. Try again.');
   let addresses: ReceivingAddress[];
   try {
     const signed = readPasskeyAssertion({ payload: input.payload, publicKey: passkey.publicKey, rpId: passkey.rpId, assertion: assertionOf(input.assertion) });
@@ -329,7 +329,7 @@ export async function openReceivingAccount(deps: FundingDeps, userId: string, in
   } catch (error) {
     return refusalOf(error);
   }
-  if (addresses.length === 0) return refuse(502, 'no_addresses', 'NEAR Intents gave no address Splash can use on a chain it reads. Nothing was opened.');
+  if (addresses.length === 0) return refuse(502, 'no_addresses', 'NEAR Intents gave no address Splashz can use on a chain it reads. Nothing was opened.');
   const saved = existing
     ? await store.saveReceivingAccount(deps.db, { ...existing, addresses }, now)
     : await store.saveReceivingAccount(deps.db, {

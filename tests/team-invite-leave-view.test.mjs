@@ -85,7 +85,7 @@ test('every new trail action is a team action, reads as a sentence, and names no
     assert.match(text, pattern, action);
     assert.doesNotMatch(text, /changed the team/, action);
   }
-  const closed = activitySummary({ action: 'team_invitation_withdrawn', detail: { reason: 'inviter_no_longer_manages', emailMask: 'f***@example.test' }, actorName: 'Splash', subjectName: null });
+  const closed = activitySummary({ action: 'team_invitation_withdrawn', detail: { reason: 'inviter_no_longer_manages', emailMask: 'f***@example.test' }, actorName: 'Splashz', subjectName: null });
   assert.match(closed, /no longer manages the team/);
 });
 

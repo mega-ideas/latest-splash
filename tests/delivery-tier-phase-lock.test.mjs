@@ -72,7 +72,7 @@ test('the server gate re-exports the shared lists and reason, and the API wordin
   assert.equal(
     shared.CUSTODY_PHASE_REASON,
     'Holding customer funds — stored balances, sweep accounts and the treasury — is a Phase 2 capability that needs ' +
-      'a money-broking licence Splash does not hold yet. Phase 0 pays out only: choose the PAYOUT_ONLY delivery.',
+      'a money-broking licence Splashz does not hold yet. Phase 0 pays out only: choose the PAYOUT_ONLY delivery.',
   );
   const body = await server.custodyPhaseResponse().json();
   assert.equal(body.error, shared.CUSTODY_PHASE_REASON);
@@ -84,7 +84,7 @@ test('the reason the form shows is the gate reason, licence-named, and never say
   assert.ok(CUSTODY_PHASE_REASON.startsWith(`${CUSTODY_PHASE_WHY} `), 'the refusal opens with the sentence the form shows');
   assert.match(CUSTODY_PHASE_WHY, /money-broking licence/i, 'the licence is named');
   assert.match(CUSTODY_PHASE_WHY, /Phase 2/, 'the phase is named');
-  assert.match(CUSTODY_PHASE_WHY, /Splash does not hold/i, 'and it is plain that Splash does not hold it');
+  assert.match(CUSTODY_PHASE_WHY, /Splashz does not hold/i, 'and it is plain that Splash does not hold it');
   assert.doesNotMatch(CUSTODY_PHASE_WHY, /\blicensed\b/i);
 });
 

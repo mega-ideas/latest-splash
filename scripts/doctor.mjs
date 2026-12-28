@@ -109,7 +109,7 @@ function finish(code) {
 
 const pkg = JSON.parse(await (await import('node:fs/promises')).readFile(path.join(ROOT, 'package.json'), 'utf8'));
 
-console.log(`\n${bold('Splash doctor')} ${dim(`— ${new Date().toISOString()}`)}\n`);
+console.log(`\n${bold('Splashz doctor')} ${dim(`— ${new Date().toISOString()}`)}\n`);
 
 const rows = [nodeVersionCheck(pkg), envFileCheck()];
 

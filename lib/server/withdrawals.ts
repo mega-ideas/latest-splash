@@ -171,7 +171,7 @@ export async function splashAddressSet(deps: Pick<WithdrawalDeps, 'splashAddress
   try {
     return new Set((await deps.splashAddresses()).map((a) => normalizeSuiAddress(a)));
   } catch {
-    return refuse(503, 'splash_addresses_unreadable', "Splash's own addresses (its fee recipient among them) could not be read, so no deposit address can be checked against them.");
+    return refuse(503, 'splash_addresses_unreadable', "Splashz's own addresses (its fee recipient among them) could not be read, so no deposit address can be checked against them.");
   }
 }
 
@@ -592,7 +592,7 @@ export async function requestPartnerDepositAddress(deps: WithdrawalDeps, userId:
   const splash = await splashAddressSet(deps);
   if (!(splash instanceof Set)) return splash;
   if (splash.has(address)) {
-    return refuse(409, 'splash_address', 'That address is one Splash controls. Splash never receives client money, so it cannot be a deposit address.');
+    return refuse(409, 'splash_address', 'That address is one Splashz controls. Splashz never receives client money, so it cannot be a deposit address.');
   }
   const wallet = (await deps.ctx.readAccount()).wallet;
   if (wallet && normalizeSuiAddress(wallet) === address) return refuse(409, 'own_wallet', 'The deposit address is the business wallet itself.');
@@ -680,7 +680,7 @@ export async function depositReady(deps: WithdrawalDeps, adapter: PayoutPartner)
   if (normalizeSuiAddress(deposit.address) === normalizeSuiAddress(wallet.address)) return refuse(409, 'own_wallet', 'The deposit address is the business wallet itself.');
   const splash = await splashAddressSet(deps);
   if (!(splash instanceof Set)) return splash;
-  if (splash.has(normalizeSuiAddress(deposit.address))) return refuse(409, 'splash_address', 'That address is one Splash controls.');
+  if (splash.has(normalizeSuiAddress(deposit.address))) return refuse(409, 'splash_address', 'That address is one Splashz controls.');
   return { deposit, wallet: { address: normalizeSuiAddress(wallet.address), members: wallet.members } };
 }
 
@@ -724,7 +724,7 @@ export async function feeFor(deps: WithdrawalDeps, principal: bigint): Promise<{
   try {
     return await deps.bankPayoutFee(principal);
   } catch {
-    return refuse(503, 'fee_unavailable', "Splash's fee could not be read from the chain, so nothing was quoted.");
+    return refuse(503, 'fee_unavailable', "Splashz's fee could not be read from the chain, so nothing was quoted.");
   }
 }
 
@@ -788,7 +788,7 @@ export function parseBankPayoutRequest(input: { amountMinor: unknown; acceptedRe
   if (accepted === null) return refuse(400, 'accepted_quote_required', 'Send the receive amount of the quote you accepted.');
   // "At least nothing" would let the partner keep the USDC and pay the bank nothing.
   if (accepted <= 0n) return refuse(400, 'nothing_received', 'The least the bank account receives must be more than nothing.');
-  if (shownFee === null) return refuse(400, 'fee_shown_required', 'Send the Splash fee you were shown.');
+  if (shownFee === null) return refuse(400, 'fee_shown_required', 'Send the Splashz fee you were shown.');
   // No Splash fee is ever above 1% of the principal (the ceiling, A1).
   if (shownFee * 10_000n > amount * 100n) return refuse(400, 'bad_fee', 'The fee shown is above the 1% ceiling.');
   return { amount, accepted, shownFee };
@@ -889,7 +889,7 @@ export async function openBankPayout(
   const noun = p.kind === 'withdrawal' ? 'withdrawal' : 'payout';
   const fee = await feeFor(deps, amount);
   if ('ok' in fee) return fee;
-  if (fee.feeMinor > shownFee) return refuse(409, 'fee_above_shown', "Splash's fee is now above the one you were shown. Nothing was sent.", { feeMinor: fee.feeMinor.toString() });
+  if (fee.feeMinor > shownFee) return refuse(409, 'fee_above_shown', "Splashz's fee is now above the one you were shown. Nothing was sent.", { feeMinor: fee.feeMinor.toString() });
   const funds = await fundsAvailable(deps, r.wallet.address, amount + shownFee);
   if (funds) return funds;
   let q: PayoutQuote;
@@ -1680,7 +1680,7 @@ export async function handlePayoutWebhook(input: WebhookInput): Promise<WebhookA
       return { status: 503, body: { error: 'the test deposit is not recorded yet; retry' } };
     }
     if (row.status !== 'test_sent' || row.testDigest !== event.suiDigest) {
-      await store.recordWithdrawalEvent(input.db, { orgId: row.orgId, subject: 'deposit_address', subjectId: row.id, actor: `partner:${adapter.id}`, action: 'test_confirmation_refused', detail: { reason: 'not the test deposit Splash sent', suiDigest: event.suiDigest }, at });
+      await store.recordWithdrawalEvent(input.db, { orgId: row.orgId, subject: 'deposit_address', subjectId: row.id, actor: `partner:${adapter.id}`, action: 'test_confirmation_refused', detail: { reason: 'not the test deposit Splashz sent', suiDigest: event.suiDigest }, at });
       return { status: 200, body: { ignored: 'not the test deposit sent' } };
     }
     const claimed = await store.claimPartnerEvent(input.db, { partner: adapter.id, eventId: event.eventId, orgId: row.orgId, subjectId: row.id, status: 'test_deposit', at });

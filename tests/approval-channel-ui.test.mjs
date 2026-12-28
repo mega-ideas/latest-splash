@@ -40,7 +40,7 @@ test('the choice between modes states what each one actually authenticates', asy
   assert.match(source, /whoever is holding the phone can approve for its owner/i);
   // And it no longer claims a reply sends money: a reply stops at approved,
   // and a signed-in approver sends it (lib/server/approval-settle.ts).
-  assert.match(source, /Sending the payment still needs an approver signed in to Splash/);
+  assert.match(source, /Sending the payment still needs an approver signed in to Splashz/);
   assert.doesNotMatch(source, /Whoever is holding the phone can release the payment/i);
 
   // And the weaker option is marked as weaker rather than merely "faster".

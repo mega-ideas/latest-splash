@@ -31,8 +31,8 @@ export default async function SharedReceiptPage({ params }: { params: Promise<{ 
         <div className="mx-auto max-w-xl space-y-5">
           <header className="flex items-center justify-between gap-3">
             <Link href="/" className="inline-flex items-center gap-2 text-[#1F4452]">
-              <Image src="/splash-main-icon.png" alt="Splash" width={32} height={31} className="h-8 w-8 object-contain" />
-              <strong className="text-lg font-semibold">Splash<span className="text-[#5C9EAD]">.</span></strong>
+              <Image src="/splash-main-icon.png" alt="Splashz" width={32} height={31} className="h-8 w-8 object-contain" />
+              <strong className="text-lg font-semibold">Splashz<span className="text-[#5C9EAD]">.</span></strong>
             </Link>
             <span className="text-[13px] font-medium text-[#326273]">Read-only receipt</span>
           </header>
@@ -59,22 +59,22 @@ export default async function SharedReceiptPage({ params }: { params: Promise<{ 
       <div className="mx-auto max-w-xl space-y-5">
         <header className="flex items-center justify-between gap-3">
           <Link href="/" className="inline-flex items-center gap-2 text-[#1F4452]">
-            <Image src="/splash-main-icon.png" alt="Splash" width={32} height={31} className="h-8 w-8 object-contain" />
-            <strong className="text-lg font-semibold">Splash<span className="text-[#5C9EAD]">.</span></strong>
+            <Image src="/splash-main-icon.png" alt="Splashz" width={32} height={31} className="h-8 w-8 object-contain" />
+            <strong className="text-lg font-semibold">Splashz<span className="text-[#5C9EAD]">.</span></strong>
           </Link>
           <span className="text-[13px] font-medium text-[#326273]/60">Read-only receipt</span>
         </header>
 
         <Receipt
           txDigest={intent.suiTxDigest ?? intent.receiptObjectId ?? 'Pending'}
-          sender="Splash operator"
+          sender="Splashz operator"
           recipient={intent.recipientName}
           recipientName={intent.recipientName}
           amount={intent.sourceAmountUsd}
           currency="USD"
           fees={intent.fees}
           fee={display.fee ?? '—'}
-          fundingSource={intent.fundingMethod === 'BANK_USD' ? 'Bank USD' : intent.fundingMethod === 'HELD_BALANCE' ? 'Splash balance' : undefined}
+          fundingSource={intent.fundingMethod === 'BANK_USD' ? 'Bank USD' : intent.fundingMethod === 'HELD_BALANCE' ? 'Splashz balance' : undefined}
           status={settled ? 'Settled' : 'Pending'}
           timestamp={display.issuedAt ?? intent.createdAt}
           reference={display.reference ?? intent.verificationReference ?? undefined}

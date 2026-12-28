@@ -119,7 +119,7 @@ export async function quoteX402(
   // The payee is a stranger's address: the same sanctions floor as a saved
   // wallet recipient — screened, or an admin vouching by name.
   const screening = await deps.screen(payTo);
-  if (screening.verdict === 'BLOCK') return fail(403, 'payee_blocked', 'This seller’s wallet is on a sanctions list. Splash will not pay it.');
+  if (screening.verdict === 'BLOCK') return fail(403, 'payee_blocked', 'This seller’s wallet is on a sanctions list. Splashz will not pay it.');
   if (screening.verdict === 'ERROR') return fail(403, 'payee_unscreened', 'Screening could not complete for this seller’s wallet. Try again.');
   if (screening.verdict === null) {
     if (!input.attestPayee) {

@@ -344,7 +344,7 @@ export async function offboardMember(
 /** The statement the approver's passkey signs. Every field is bound. */
 export function signOffMessage(s: { orgId: string; memberUserId: string; fromAddress: string; toWallet: string; nonce: string; expiresAt: Date }): string {
   return [
-    'Splash: I approve this member moving their USDC into the business wallet.',
+    'Splashz: I approve this member moving their USDC into the business wallet.',
     `Business: ${s.orgId}`,
     `Member: ${s.memberUserId}`,
     'Asset: USDC',

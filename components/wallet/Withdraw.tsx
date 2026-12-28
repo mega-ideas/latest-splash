@@ -114,7 +114,7 @@ export default function Withdraw({ canAsk, owner, onChanged }: { canAsk: boolean
   return (
     <Card id="withdraw" title="Withdraw to your bank">
       <div className="space-y-4">
-        <p className="text-[13px] leading-5 text-[#326273]">Only to a bank account in your company&rsquo;s own name. Splash never receives the money: your wallet pays your bank partner directly, and the partner pays your bank.</p>
+        <p className="text-[13px] leading-5 text-[#326273]">Only to a bank account in your company&rsquo;s own name. Splashz never receives the money: your wallet pays your bank partner directly, and the partner pays your bank.</p>
         {request ? (
           <SignPanel initial={request} labels={LABELS} onExecuted={() => { setRequest(null); data.reload(); onChanged(); }} onRestart={() => setRequest(null)} />
         ) : !canAsk ? (
@@ -144,7 +144,7 @@ export default function Withdraw({ canAsk, owner, onChanged }: { canAsk: boolean
                 <p className="text-[13px] text-[#326273]">1 USDC = {rateText(quote.rateMicro)} {quote.currency}. The rate is fixed when the partner receives your USDC; you accept no less than this amount.</p>
                 <dl className="mt-3 space-y-1 text-[13px]">
                   <div className="flex justify-between gap-3"><dt>You withdraw</dt><dd className="font-mono">{formatUsdc(BigInt(quote.sendMinor))} USDC</dd></div>
-                  <div className="flex justify-between gap-3"><dt>Splash fee</dt><dd className="font-mono">{quote.splashFee.feesOn ? `${formatUsdc(BigInt(quote.splashFee.minor))} USDC` : 'None'}</dd></div>
+                  <div className="flex justify-between gap-3"><dt>Splashz fee</dt><dd className="font-mono">{quote.splashFee.feesOn ? `${formatUsdc(BigInt(quote.splashFee.minor))} USDC` : 'None'}</dd></div>
                   {quote.partnerFees.map((l, i) => <div key={`${l.label}-${i}`} className="flex justify-between gap-3"><dt>{l.label}<span className="text-[#326273]"> (partner&rsquo;s own fee)</span></dt><dd className="font-mono">{formatMoney(BigInt(l.amountMinor), l.currency)}</dd></div>)}
                   <div className="flex justify-between gap-3 border-t border-dashed border-[#326273]/25 pt-1.5 font-semibold"><dt>Leaves your wallet at most</dt><dd className="font-mono">{formatUsdc(BigInt(quote.totalDebitMinor))} USDC</dd></div>
                 </dl>

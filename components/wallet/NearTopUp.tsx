@@ -7,9 +7,15 @@ import { call, errorText } from '@/components/transfer/api';
 import { Field, PrimaryButton, QuietButton, SelectInput, TextInput } from '@/components/transfer/ui';
 import LocalTime from '@/components/LocalTime';
 import { formatUsdc } from '@/lib/fees/copy';
+import type { SwapCoin } from '@/lib/funding/coin-swap';
+import { IDRX } from '@/lib/funding/idrx-swap';
+import { MYRC } from '@/lib/funding/myrc-swap';
+import { CHAIN_LABEL } from '@/lib/funding/near-origins';
+import IdrxSwap, { type ProvenWallet } from './IdrxSwap';
 import { DeclarationFields, EMPTY_DECLARATION, declarationBody, declarationReady } from './FundingDeclaration';
 import { Address, CopyButton, Note, newKey } from './parts';
 import { FailDetail, FailToast, SuccessMark, SuccessToast } from './SuccessToast';
+import '@/styles/jade-wallet-sub.css';
 
 export type NearOrigin = { id: string; chain: string; token: string; label: string; chainLabel: string };
 type Quote = { amountMinor: string; arrivesMinMinor: string; lines: Array<{ label: string; amountMinor: string }>; detail?: { estimatedOutMinor?: string; timeEstimateSeconds?: number | null; refundFeeIn?: string | null } };
@@ -18,6 +24,8 @@ type Stage = 'not_opened' | 'waiting' | 'seen' | 'short' | 'converting' | 'deliv
 type Status = { stage?: Stage; deposit?: Deposit | null; deliveredOutMinor?: string | null; refundedIn?: string | null };
 
 const AMOUNT = /^\d{1,9}(\.\d{1,6})?$/;
+/** IDRX and MYRC are no coins of the route: each is changed to USDC in the business's own wallet (IDRX on Base, MYRC on Arbitrum), and that is sent in. This is such a coin's place in the list. */
+const swapId = (coin: SwapCoin) => `${coin.symbol}_${coin.chain}`;
 const ENDED: Stage[] = ['arrived', 'refunded', 'failed', 'closed'];
 
 /** A decimal amount of a six-decimal coin, in its smallest unit. */
@@ -34,11 +42,17 @@ const coin = (minor: string | bigint, token: string) => `${formatUsdc(BigInt(min
  * is made, says where the money is from, and only then gets an address to
  * send to from its own wallet. If the route cannot convert at that price it
  * returns the money to the sending wallet.
+ *
+ * With `idrx` on, IDRX on Base is in the list too: choosing it opens the change
+ * to USDC in the business's own wallet (IdrxSwap.tsx), and what arrives there
+ * comes back here as an ordinary top-up of USDC on Base, filled in. `myrc` does
+ * the same for MYRC, with USDC on Arbitrum.
  */
-export default function NearTopUp({ origins, onChanged }: { origins: NearOrigin[]; onChanged: () => void }) {
+export default function NearTopUp({ origins, idrx = false, myrc = false, wallets = [], onChanged }: { origins: NearOrigin[]; /** The server says IDRX on Base is taken. */ idrx?: boolean; /** The server says MYRC on Arbitrum is taken. */ myrc?: boolean; /** The business's own proven EVM wallets. */ wallets?: ProvenWallet[]; onChanged: () => void }) {
   const [originId, setOriginId] = useState(origins[0]?.id ?? '');
   const [amount, setAmount] = useState('');
   const [from, setFrom] = useState('');
+  const [changed, setChanged] = useState<SwapCoin | null>(null);
   const [quote, setQuote] = useState<Quote | null>(null);
   const [declaration, setDeclaration] = useState(EMPTY_DECLARATION);
   const [intentId, setIntentId] = useState<string | null>(null);
@@ -54,6 +68,8 @@ export default function NearTopUp({ origins, onChanged }: { origins: NearOrigin[
   const seeFailure = useCallback(() => { setFailed(false); setWhy(true); }, []);
   const closeWhy = useCallback(() => setWhy(false), []);
 
+  const swaps = [...(idrx ? [IDRX] : []), ...(myrc ? [MYRC] : [])].filter((c) => origins.some((o) => o.id === c.arrivesAs));
+  const via = swaps.find((c) => swapId(c) === originId) ?? null;
   const origin = origins.find((o) => o.id === originId) ?? origins[0];
   const valid = AMOUNT.test(amount.trim()) && Number(amount) > 0 && from.trim().length >= 32;
   const ask = useCallback(() => ({ channel: 'swap', route: 'near_intents', sourceChain: origin?.chain, fromToken: origin?.token, amountIn: AMOUNT.test(amount.trim()) ? minorOf(amount) : '0', refundTo: from.trim() }), [origin, amount, from]);
@@ -68,6 +84,17 @@ export default function NearTopUp({ origins, onChanged }: { origins: NearOrigin[
     key.current = null;
     told.current = false;
   }
+
+  /** The coin became USDC in the business's own wallet: the ordinary top-up of USDC on that chain, with that amount and wallet filled in. */
+  const sendIn = useCallback((coin: SwapCoin, usdc: string, wallet: string) => {
+    setOriginId(coin.arrivesAs);
+    setAmount(usdc);
+    setFrom(wallet);
+    setQuote(null);
+    setError(null);
+    setChanged(coin);
+    window.requestAnimationFrame(() => document.getElementById('nt-amount')?.focus());
+  }, []);
 
   async function showQuote() {
     setBusy(true);
@@ -142,14 +169,14 @@ export default function NearTopUp({ origins, onChanged }: { origins: NearOrigin[
     const rows: Array<{ label: string; detail: string; state: 'done' | 'now' | 'next' }> = [
       { label: `Send ${coin(deposit.amountIn, deposit.token)} on ${deposit.chainLabel}`, detail: stage === 'short' ? 'Less than the full amount has arrived. Send the rest before the address closes.' : 'From your own wallet, to the address above, before it closes.', state: sent && stage !== 'short' ? 'done' : 'now' },
       { label: 'Converted to USDC', detail: `At least ${formatUsdc(BigInt(deposit.minOutMinor))} USDC, or your ${deposit.token} is returned.`, state: converted ? 'done' : stage === 'seen' || stage === 'converting' ? 'now' : 'next' },
-      { label: 'Arrives in your Splash Wallet', detail: 'On Sui, as USDC.', state: stage === 'checking' || stage === 'arrived' ? 'done' : stage === 'delivered' ? 'now' : 'next' },
+      { label: 'Arrives in your Splashz Wallet', detail: 'On Sui, as USDC.', state: stage === 'checking' || stage === 'arrived' ? 'done' : stage === 'delivered' ? 'now' : 'next' },
       { label: 'Checked', detail: stage === 'checking' ? 'We read the wallet that paid from the chain. It is released when that wallet is one you have proven is yours, under Funding sources. Until then it is held.' : 'We read the wallet that paid from the chain. Money from a wallet you have proven is yours is released straight away.', state: stage === 'arrived' ? 'done' : stage === 'checking' ? 'now' : 'next' },
     ];
     return (
       <div className="space-y-3 rounded-xl border border-[#326273]/15 bg-white p-4" aria-live="polite">
         <div className={`flex items-center gap-3 ${stage === 'arrived' ? 'justify-between' : ''}`}>
           <p className="text-sm font-bold text-[#0c3e48]">
-            {stage === 'arrived' ? 'It is in your Splash Wallet' : bad ? 'It did not go through' : stage === 'closed' ? 'This address has closed' : stage === 'checking' ? 'Arrived, being checked' : `Send ${coin(deposit.amountIn, deposit.token)} to this address`}
+            {stage === 'arrived' ? 'It is in your Splashz Wallet' : bad ? 'It did not go through' : stage === 'closed' ? 'This address has closed' : stage === 'checking' ? 'Arrived, being checked' : `Send ${coin(deposit.amountIn, deposit.token)} to this address`}
           </p>
           {stage === 'arrived' ? <SuccessMark /> : null}
         </div>
@@ -163,7 +190,7 @@ export default function NearTopUp({ origins, onChanged }: { origins: NearOrigin[
           </>
         ) : null}
         {stage === 'closed' ? <Note tone="warn">Nothing arrived before the address closed. Do not send to it now. Start a new top-up for a new address.</Note> : null}
-        {bad ? <Note tone="error">{stage === 'refunded' ? `The route could not convert at the price you accepted, so it is returning your ${deposit.token} to the wallet you sent from.` : 'The route did not complete this. Nothing arrived in your Splash Wallet.'}</Note> : null}
+        {bad ? <Note tone="error">{stage === 'refunded' ? `The route could not convert at the price you accepted, so it is returning your ${deposit.token} to the wallet you sent from.` : 'The route did not complete this. Nothing arrived in your Splashz Wallet.'}</Note> : null}
         <ol className="divide-y divide-[#326273]/10">
           {rows.map((r) => (
             <li key={r.label} className="flex items-start gap-3 py-2.5">
@@ -178,17 +205,17 @@ export default function NearTopUp({ origins, onChanged }: { origins: NearOrigin[
           ))}
         </ol>
         <QuietButton type="button" onClick={reset}>{ENDED.includes(stage) ? 'Add more funds' : 'Start over'}</QuietButton>
-        <SuccessToast open={landed !== null} title="Top-up successful" line="In your Splash Wallet, ready to pay with." amount={landed ?? ''} onClose={closeLanded} />
+        <SuccessToast open={landed !== null} title="Top-up successful" line="In your Splashz Wallet, ready to pay with." amount={landed ?? ''} onClose={closeLanded} />
         <FailToast open={failed} line={stage === 'refunded' ? `Nothing was lost. Your ${deposit.token} is going back to the wallet you sent from.` : 'This top-up did not complete.'} amount={coin(deposit.amountIn, deposit.token)} onRetry={reset} onSee={seeFailure} />
         <FailDetail
           open={why}
-          lead={stage === 'refunded' ? 'The price moved while the route was working, so it could not give you the amount you accepted. It returned your money instead of converting it for less.' : 'The route did not complete this top-up. Nothing arrived in your Splash Wallet for it.'}
+          lead={stage === 'refunded' ? 'The price moved while the route was working, so it could not give you the amount you accepted. It returned your money instead of converting it for less.' : 'The route did not complete this top-up. Nothing arrived in your Splashz Wallet for it.'}
           rows={[
             { label: 'You sent', value: coin(deposit.amountIn, deposit.token), mono: true },
             { label: 'You accepted at least', value: `${formatUsdc(BigInt(deposit.minOutMinor))} USDC`, mono: true },
             ...(status.refundedIn ? [{ label: 'Returned to you', value: coin(status.refundedIn, deposit.token), mono: true }] : []),
-            { label: 'Your money now', value: stage === 'refunded' ? 'Going back to the wallet you sent from' : 'Not in your Splash Wallet' },
-            { label: 'Charged by Splash', value: 'Nothing' },
+            { label: 'Your money now', value: stage === 'refunded' ? 'Going back to the wallet you sent from' : 'Not in your Splashz Wallet' },
+            { label: 'Charged by Splashz', value: 'Nothing' },
           ]}
           onClose={closeWhy}
           onRetry={reset}
@@ -202,14 +229,17 @@ export default function NearTopUp({ origins, onChanged }: { origins: NearOrigin[
     <div className="space-y-3">
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Coin you are sending" htmlFor="nt-origin">
-          <SelectInput id="nt-origin" value={origin.id} onChange={(e) => { setOriginId(e.target.value); setFrom(''); setQuote(null); }}>
+          <SelectInput id="nt-origin" value={via ? swapId(via) : origin.id} onChange={(e) => { setOriginId(e.target.value); setFrom(''); setQuote(null); setError(null); setChanged(null); }}>
             {origins.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
+            {swaps.map((c) => <option key={swapId(c)} value={swapId(c)}>{c.symbol} on {CHAIN_LABEL[c.chain]}</option>)}
           </SelectInput>
         </Field>
-        <Field label="Amount to send" hint={origin.token} htmlFor="nt-amount">
+        {via ? null : <Field label="Amount to send" hint={origin.token} htmlFor="nt-amount">
           <TextInput id="nt-amount" value={amount} onChange={(e) => { setAmount(e.target.value.replace(/[^\d.]/g, '')); setQuote(null); }} inputMode="decimal" mono placeholder="1,000.00" autoComplete="off" />
-        </Field>
+        </Field>}
       </div>
+      {via ? <IdrxSwap key={via.id} coin={via} wallets={wallets} onArrived={(usdc, wallet) => sendIn(via, usdc, wallet)} /> : <>
+      {changed ? <Note>Filled in from your {changed.symbol}. Get a price, then send this USDC from the same wallet on {CHAIN_LABEL[changed.chain]}.</Note> : null}
       <Field label={`Your ${origin.chainLabel} wallet address`} hint="The wallet you send from. If it cannot be converted, the money goes back here. Prove this wallet is yours under Funding sources, or what arrives is held." htmlFor="nt-from">
         <TextInput id="nt-from" value={from} onChange={(e) => { setFrom(e.target.value.trim()); setQuote(null); }} mono spellCheck={false} autoComplete="off" />
       </Field>
@@ -221,7 +251,7 @@ export default function NearTopUp({ origins, onChanged }: { origins: NearOrigin[
             {quote.detail?.estimatedOutMinor ? <li className="flex justify-between gap-3"><span>Expected to arrive</span><span className="font-mono">{formatUsdc(BigInt(quote.detail.estimatedOutMinor))} USDC</span></li> : null}
             {quote.lines.map((l, i) => <li key={`${l.label}-${i}`} className="flex justify-between gap-3"><span>{l.label}</span><span className="font-mono">{formatUsdc(BigInt(l.amountMinor))} USDC</span></li>)}
           </ul>
-          <p className="mt-2 text-[13px] text-[#326273]">The route&rsquo;s cost is its own. Splash adds none to a top-up.{typeof seconds === 'number' ? ` It usually takes about ${seconds < 90 ? `${Math.round(seconds)} seconds` : `${Math.round(seconds / 60)} minutes`} after you send.` : ''} If it cannot give you at least this, your {origin.token} is returned.</p>
+          <p className="mt-2 text-[13px] text-[#326273]">The route&rsquo;s cost is its own. Splashz adds none to a top-up.{typeof seconds === 'number' ? ` It usually takes about ${seconds < 90 ? `${Math.round(seconds)} seconds` : `${Math.round(seconds / 60)} minutes`} after you send.` : ''} If it cannot give you at least this, your {origin.token} is returned.</p>
         </div>
       ) : null}
       {quote ? <DeclarationFields id="nt-decl" business={null} value={declaration} onChange={setDeclaration} /> : null}
@@ -236,6 +266,7 @@ export default function NearTopUp({ origins, onChanged }: { origins: NearOrigin[
           <PrimaryButton type="button" disabled={busy || !valid} onClick={() => void showQuote()}>{busy ? 'Getting the price…' : 'Get a price'}</PrimaryButton>
         )}
       </div>
+      </>}
     </div>
   );
 }

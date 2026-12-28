@@ -34,8 +34,9 @@ registerHooks({
   },
 });
 
-import { FEE_KIND, LAUNCH_SCHEDULE } from '../lib/fees/schedule.ts';
-import { pricingLine, pricingSummary, rateRange, scheduleToWire } from '../lib/fees/copy.ts';
+import { FEE_KIND, LAUNCH_SCHEDULE, PLANNED_SCHEDULE, splashFee } from '../lib/fees/schedule.ts';
+import { pricingLine, pricingSummary, rateRange, scheduleFromWire, scheduleToWire } from '../lib/fees/copy.ts';
+import { bankPrice } from '../lib/landing/bank-price.ts';
 
 const read = (path) => readFileSync(path, 'utf8');
 
@@ -50,14 +51,14 @@ function sources(dir) {
 
 // ─── L7a: fees off, on every surface that shows a fee ──────────────────────
 
-const OFF_LEAD = "No Splash fee is charged yet. Once fees start, after 24 hours' public notice: ";
+const OFF_LEAD = "No Splashz fee is charged yet. Once fees start, after 24 hours' public notice: ";
 
 test('the price list says no Splash fee is charged while the fees are off', () => {
   const on = pricingSummary(LAUNCH_SCHEDULE);
   assert.equal(on.feesOn, true);
   assert.equal(on.line, pricingLine(LAUNCH_SCHEDULE));
   assert.equal(on.bankFee, rateRange(LAUNCH_SCHEDULE[FEE_KIND.BANK_PAYOUT]));
-  assert.equal(on.bankFeePhrase, `${on.bankFee} Splash fee to a bank`);
+  assert.equal(on.bankFeePhrase, `${on.bankFee} Splashz fee to a bank`);
   assert.equal(on.notice, null);
 
   const off = pricingSummary(LAUNCH_SCHEDULE, { feesOn: false });
@@ -66,17 +67,18 @@ test('the price list says no Splash fee is charged while the fees are off', () =
   assert.ok(off.line.startsWith(OFF_LEAD), off.line);
   assert.ok(off.line.includes(on.parts.join(' · ')), 'and the schedule that will apply once they start');
   assert.equal(off.bankFee, 'None yet');
-  assert.equal(off.bankFeePhrase, 'No Splash fee charged yet');
-  assert.match(off.notice, /^No Splash fee is charged yet\./);
+  assert.equal(off.bankFeePhrase, 'No Splashz fee charged yet');
+  assert.match(off.notice, /^No Splashz fee is charged yet\./);
 });
 
 test("the FAQ's cost answer says no fee is charged while the fees are off", async () => {
   const { landingFaq } = await import('../content/landing-faq.ts');
+  const { named } = await import('../content/brand.ts');
   const cost = landingFaq(LAUNCH_SCHEDULE, { feesOn: false }).find((item) => /cost/i.test(item.q));
-  assert.ok(cost.a.includes(OFF_LEAD), cost.a);
-  assert.ok(cost.a.includes(pricingLine(LAUNCH_SCHEDULE, { feesOn: false })), cost.a);
+  assert.ok(cost.a.includes(named(OFF_LEAD)), cost.a);
+  assert.ok(cost.a.includes(named(pricingLine(LAUNCH_SCHEDULE, { feesOn: false }))), cost.a);
   const onCost = landingFaq(LAUNCH_SCHEDULE).find((item) => /cost/i.test(item.q));
-  assert.ok(onCost.a.includes(pricingLine(LAUNCH_SCHEDULE)), 'and the price list while they are on');
+  assert.ok(onCost.a.includes(named(pricingLine(LAUNCH_SCHEDULE))), 'and the price list while they are on');
 });
 
 test('the calculator charges no Splash fee while the fees are off', async () => {
@@ -125,8 +127,10 @@ test('publishedFeeSchedule and GET /api/fees/schedule carry whether the fees are
   try {
     const { publishedFeeSchedule } = await import('../lib/fees/fee-config.ts');
     const published = await publishedFeeSchedule();
-    assert.equal(published.source, 'fee-config');
+    // Fees off: the page shows the price list Splash switches on, not the chain's default.
+    assert.equal(published.source, 'planned');
     assert.equal(published.feesOn, false);
+    assert.deepEqual(published.schedule, PLANNED_SCHEDULE);
 
     const { GET } = await import('../app/api/fees/schedule/route.ts');
     const body = await (await GET()).json();
@@ -143,6 +147,9 @@ test('publishedFeeSchedule and GET /api/fees/schedule carry whether the fees are
   const { publishedFeeSchedule } = await import('../lib/fees/fee-config.ts');
   const launch = await publishedFeeSchedule({ SUI_NETWORK: 'testnet' });
   assert.equal(launch.source, 'launch-schedule');
+  // The public pages never show the contract's default: a missing setting shows the approved prices.
+  const { publicPrices } = await import('../lib/fees/fee-config.ts');
+  assert.deepEqual(await publicPrices({ SUI_NETWORK: 'testnet' }), { schedule: PLANNED_SCHEDULE, feesOn: true });
   assert.equal(launch.feesOn, true, 'off mainnet with no FeeConfig, as a testnet quote charges the launch schedule');
 });
 
@@ -184,7 +191,11 @@ test("the landing, the delivery step and the overview show Splash's bank fee thr
   const landing = read('components/IsometricLanding.tsx');
   assert.doesNotMatch(landing, /splash: pricing\.bank,/, "the comparison's Splash cell says so too");
   const page = read('app/page.tsx');
-  assert.match(page, /pricingSummary\(schedule, \{ feesOn \}\)/, 'the page prices the landing with the fees-on flag');
+  assert.match(page, /scheduleToWire\(schedule\), feesOn \}/, 'the page hands the landing the fees-on flag');
+  assert.match(read('components/landing/jade/RoutesLift.tsx'), /<WhySource fees=\{fees\}/, 'Routes ends with the note under the prices');
+  const under = read('components/landing/jade/WhySource.tsx');
+  assert.match(under, /const NOTICE = "Splashz fees start only after 24 hours' public notice\. "/);
+  assert.equal(under.match(/fees\.feesOn \? '' : NOTICE/g).length, 2, 'which says when fees start, until they do; and so does the street after it');
   assert.match(page, /landingFaq\(schedule, \{ feesOn \}\)/, 'and the FAQ JSON-LD');
 });
 
@@ -301,4 +312,32 @@ test("the first step shows each payee kind's price from the published schedule",
   assert.match(step, /usePublishedFees\(\)/);
   assert.match(step, /kindPrice\(fees\.schedule, FEE_KIND\.BANK_PAYOUT\)/);
   assert.doesNotMatch(step, /\d\s?%/, 'no rate is typed into the card');
+});
+
+test('the price list Splash switches on (Sky, 22 and 26 Dec 2026)', () => {
+  const fee = (kind, usdc) => splashFee({ kind, principalMinor: BigInt(usdc) * 1_000_000n, discountBps: 0, schedule: PLANNED_SCHEDULE });
+  // To a wallet on Sui: the proof only, 0.25 USDC whatever the amount.
+  for (const usdc of [25, 100, 999, 1_000, 10_000, 1_000_000]) assert.equal(fee(FEE_KIND.WALLET, usdc), 250_000n, `${usdc} on Sui`);
+  // Where the money leaves Sui: the same 0.25 USDC under 1,000, 0.05% from 1,000, and no maximum.
+  for (const kind of [FEE_KIND.EXCHANGE, FEE_KIND.CROSS_CHAIN]) {
+    assert.equal(fee(kind, 100), 250_000n);
+    assert.equal(fee(kind, 999), 250_000n);
+    assert.equal(splashFee({ kind, principalMinor: 999_999_999n, discountBps: 0, schedule: PLANNED_SCHEDULE }), 250_000n, 'one unit under 1,000');
+    assert.equal(fee(kind, 1_000), 500_000n);
+    assert.equal(fee(kind, 10_000), 5_000_000n);
+    assert.equal(fee(kind, 100_000), 50_000_000n);
+  }
+  for (const kind of [FEE_KIND.WALLET, FEE_KIND.EXCHANGE, FEE_KIND.CROSS_CHAIN]) assert.equal(fee(kind, 10), 100_000n, 'the 1% ceiling beats the minimum on a tiny payment');
+  // To a bank: 0.25% at every size, and the off-ramp's own quote on top of it.
+  assert.equal(fee(FEE_KIND.BANK_PAYOUT, 500), 1_250_000n);
+  assert.equal(fee(FEE_KIND.BANK_PAYOUT, 100_000), 250_000_000n);
+  assert.deepEqual(bankPrice(PLANNED_SCHEDULE), { from: '0.25%', allIn: '0.40% to 0.60%' });
+  // Free between Splash businesses.
+  assert.equal(fee(FEE_KIND.SPLASH_BUSINESS, 10_000), 0n);
+  // A schedule fee_config would take as a proposal.
+  assert.deepEqual(scheduleFromWire(scheduleToWire(PLANNED_SCHEDULE)), PLANNED_SCHEDULE);
+  assert.equal(
+    pricingLine(PLANNED_SCHEDULE),
+    'Free between Splashz businesses · 0.25 USDC to any Sui wallet · 0.25 USDC to an exchange or a wallet outside Sui, or 0.05% from 1,000 USDC · 0.25% to a bank. The bank off-ramp quote and Circle\'s fee are shown separately before you approve.',
+  );
 });

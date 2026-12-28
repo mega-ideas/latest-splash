@@ -104,7 +104,7 @@ export default function Migration({ onChanged }: { onChanged: () => void }) {
     <Card id="migration" title="Move to your business wallet">
       <div className="space-y-3">
         <p className="text-[13px] leading-5 text-[#326273]">
-          USDC that sits in a team member&rsquo;s own Splash passkey wallet can be moved into the business wallet. Each person signs their own move on their own device. Only USDC is moved.
+          USDC that sits in a team member&rsquo;s own Splashz passkey wallet can be moved into the business wallet. Each person signs their own move on their own device. Only USDC is moved.
         </p>
         {request ? (
           <SignPanel initial={request} labels={LABELS} onExecuted={() => { setRequest(null); data.reload(); onChanged(); }} onRestart={() => setRequest(null)} />

@@ -126,7 +126,7 @@ function Body({ onClose, onSaved, editing, canAutomatic, autoWhy, graceMinutes, 
       setError(errorText(answer, 'The schedule was not saved. Nothing was scheduled.'));
       return;
     }
-    onSaved(editing ? 'Saved. The change is in force now.' : mode === 'auto' ? 'Scheduled. Your owners get a notice the day before it is paid.' : 'Scheduled. At the due time Splash prepares it and asks your owners to approve.', { automatic: mode === 'auto' });
+    onSaved(editing ? 'Saved. The change is in force now.' : mode === 'auto' ? 'Scheduled. Your owners get a notice the day before it is paid.' : 'Scheduled. At the due time Splashz prepares it and asks your owners to approve.', { automatic: mode === 'auto' });
     onClose();
   }
 
@@ -150,7 +150,7 @@ function Body({ onClose, onSaved, editing, canAutomatic, autoWhy, graceMinutes, 
         <p className="max-w-xl text-[13px] leading-5 text-[#326273]">{MODE_WORDS[mode].blurb}</p>
         {mode === 'auto' ? (
           <p className="max-w-xl text-[13px] leading-5 text-[#326273]">
-            {graceWords(graceMinutes)} {allowanceActive ? 'It is paid inside the allowance your owners already signed.' : 'After you save, you check what Splash will pay before your owners sign the allowance.'}
+            {graceWords(graceMinutes)} {allowanceActive ? 'It is paid inside the allowance your owners already signed.' : 'After you save, you check what Splashz will pay before your owners sign the allowance.'}
           </p>
         ) : null}
         {!canAutomatic ? <Note>{autoWhy ?? 'Only an owner can make a schedule pay automatically.'}</Note> : null}
@@ -172,7 +172,7 @@ function Body({ onClose, onSaved, editing, canAutomatic, autoWhy, graceMinutes, 
       <fieldset className="space-y-3">
         <legend className="text-[13px] font-semibold text-[#1F4452]">Payments</legend>
         {recipients === null ? <p role="status" className="text-[13px] text-[#326273]">Reading your recipients…</p> : null}
-        {recipients !== null && choices.length === 0 ? <Note tone="warn">You have no saved wallet recipients to schedule yet. Add one in Recipients first: a schedule pays only people you have saved and Splash has screened.</Note> : null}
+        {recipients !== null && choices.length === 0 ? <Note tone="warn">You have no saved wallet recipients to schedule yet. Add one in Recipients first: a schedule pays only people you have saved and Splashz has screened.</Note> : null}
         <ul className="space-y-3">
           {rows.map((r, i) => (
             <li key={r.key} className="dash-block grid gap-3 p-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end">
@@ -210,7 +210,7 @@ function Body({ onClose, onSaved, editing, canAutomatic, autoWhy, graceMinutes, 
           </QuietButton>
           <p className="text-sm font-bold tabular-nums text-[#0c3e48]">{rows.length} {rows.length === 1 ? 'payment' : 'payments'} · {formatUsdc(total)} USDC</p>
         </div>
-        <p className="text-[13px] leading-5 text-[#326273]">Splash&rsquo;s fee for each payment is worked out when you save and shown on the schedule. If it is ever higher at the due time, an automatic run comes to you for approval.</p>
+        <p className="text-[13px] leading-5 text-[#326273]">Splashz&rsquo;s fee for each payment is worked out when you save and shown on the schedule. If it is ever higher at the due time, an automatic run comes to you for approval.</p>
       </fieldset>
 
       {problem && (name.trim() || rows.some((r) => r.recipientId)) ? (

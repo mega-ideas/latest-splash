@@ -207,7 +207,7 @@ export default function StepReview({ flow, ctx, balance, reload, back, made, onM
       return;
     }
     if (answer.status === 409 && answer.body?.code === 'fee_changed') {
-      setSendError('Splash’s fee changed since it was shown. Check the new fee below, then approve again.');
+      setSendError('Splashz’s fee changed since it was shown. Check the new fee below, then approve again.');
       void load();
       return;
     }
@@ -254,7 +254,7 @@ export default function StepReview({ flow, ctx, balance, reload, back, made, onM
                 </ul>
               </div>
             ) : null}
-            <p className="text-sm leading-6 text-[#1F4452]">Nothing has left your wallet. An owner reviews the payment and signs it with the other owners; you are told in Splash when it is paid. The receipt appears here and in History.</p>
+            <p className="text-sm leading-6 text-[#1F4452]">Nothing has left your wallet. An owner reviews the payment and signs it with the other owners; you are told in Splashz when it is paid. The receipt appears here and in History.</p>
             <QuietButton type="button" onClick={onRestart}>Start another payment</QuietButton>
           </div>
         )}
@@ -293,7 +293,7 @@ export default function StepReview({ flow, ctx, balance, reload, back, made, onM
           <Row
             label="To"
             value={chosen?.name ?? ''}
-            sub={chosen?.kind === 'bank' ? `${chosen.country} bank account ••${chosen.last4}` : chosen?.kind === 'splash_business' ? 'A business on Splash' : chosen?.kind === 'recipient' ? (chosen.deliveryKind === 'EXCHANGE' ? 'Exchange account on Sui' : 'Sui wallet') : undefined}
+            sub={chosen?.kind === 'bank' ? `${chosen.country} bank account ••${chosen.last4}` : chosen?.kind === 'splash_business' ? 'A business on Splashz' : chosen?.kind === 'recipient' ? (chosen.deliveryKind === 'EXCHANGE' ? 'Exchange account on Sui' : 'Sui wallet') : undefined}
             extra={
               quote.payee ? (
                 <>
@@ -305,7 +305,7 @@ export default function StepReview({ flow, ctx, balance, reload, back, made, onM
           />
           {quote.receive ? <Row label="They receive" value={formatMoney(BigInt(quote.receive.minor), quote.receive.currency)} sub={`1 USDC = ${rateText(quote.receive.rateMicro)} ${quote.receive.currency}`} /> : null}
           <Row label="You pay" value={`${formatUsdc(quote.principalMinor)} USDC`} />
-          <Row label={`Splash fee · ${kindLabel(quote.kind)}`} value={feeLine} sub={quote.feesOn ? 'You will never be charged more than this.' : "No Splash fee is charged yet. Fees start only after 24 hours' public notice."} />
+          <Row label={`Splashz fee · ${kindLabel(quote.kind)}`} value={feeLine} sub={quote.feesOn ? 'You will never be charged more than this.' : "No Splashz fee is charged yet. Fees start only after 24 hours' public notice."} />
           {quote.partnerFees.map((f, i) => (
             <Row key={`${f.label}-${i}`} label={f.partner === 'Circle' ? 'Circle fee' : 'Payout partner fee'} value={formatMoney(BigInt(f.amountMinor), f.currency)} sub={`${f.label}. This is the partner’s own fee, taken from what arrives.`} />
           ))}
@@ -334,7 +334,7 @@ export default function StepReview({ flow, ctx, balance, reload, back, made, onM
         <section aria-labelledby="who-approves" className="space-y-2 rounded-2xl border border-[#326273]/15 bg-[#f4f8fa] p-4">
           <h3 id="who-approves" className="flex items-center gap-2 text-sm font-extrabold text-[#0c3e48]"><ShieldCheck className="h-4 w-4 text-[#0d6370]" aria-hidden="true" />Who approves</h3>
           {plan.route === 'owners_sign' ? (
-            <p className="text-sm leading-6 text-[#1F4452]">Your owners approve this together. Each signs on their own device with their own passkey, and Splash combines the signatures. Splash has no key to your wallet.</p>
+            <p className="text-sm leading-6 text-[#1F4452]">Your owners approve this together. Each signs on their own device with their own passkey, and Splashz combines the signatures. Splashz has no key to your wallet.</p>
           ) : plan.route === 'staff_rule' && askInstead === null ? (
             <>
               <h4 className="text-sm font-bold text-[#145d6a]">Within your spending rule</h4>

@@ -14,7 +14,7 @@
  * the numbers page and a dead phone landing.
  */
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 
 const read = (p) => readFileSync(p, 'utf8');
@@ -96,13 +96,14 @@ test('the loops badges, Live chip and platform labels clear 4.5:1', () => {
 
 /* ── True claims ───────────────────────────────────────────────────────── */
 
-test('the loops make no free or zero-fee claim, and Save is not "Live" before sign-off', () => {
-  const landing = LANDING();
-  assert.doesNotMatch(landing, /for free|zero[- ]fee|Collect USD/i);
-  assert.match(landing, /treasuryLive \? 'live' : 'signoff'/, 'Save is Live only once treasury execution is on');
-  const page = code('app/page.tsx');
-  assert.match(page, /TREASURY_EXECUTION_ENABLED === "true"/, 'the switch is the treasury execution flag');
-  assert.match(page, /treasuryLive=\{treasuryLive\}/);
+test('the landing makes no free or zero-fee claim, and Treasury is not "Live" before sign-off', () => {
+  // Jade (2026-12-19, shortened 2026-12-25): Treasury is a panel of the product
+  // deck, which opens its own pop-up; it says Coming, never Live or Ready.
+  const dir = 'components/landing/jade';
+  for (const f of readdirSync(dir)) assert.doesNotMatch(code(`${dir}/${f}`), /for free|zero[- ]fee|Collect USD/i, f);
+  assert.match(code(`${dir}/Bits.tsx`), /Interest-based, not Shariah-compliant in our assessment/);
+  assert.match(code(`${dir}/TreasuryModal.tsx`), /\{INTEREST\}/, 'and the pop-up says it');
+  assert.match(code(`${dir}/ProductDeck.tsx`), /id: 'treasury', title: 'Treasury', status: 'Coming'/);
 });
 
 test('a route says "Live" only once its payout partner is signed', async () => {
@@ -113,11 +114,13 @@ test('a route says "Live" only once its payout partner is signed', async () => {
   assert.deepEqual(livePayoutCurrencies(new Set()), []);
   assert.deepEqual(livePayoutCurrencies(new Set(['durianpay'])), ['IDR']);
 
-  const landing = LANDING();
-  assert.match(landing, /livePayouts\.includes\(route\.currency\)/, 'the Live group is built from the signed routes');
-  // The wallet payout is the stablecoin lane, live on its own; a bank payout waits for a partner.
-  assert.match(landing, /title: 'Bank payout',\s*status: bankLive \? 'Live'/, 'no hard-coded Live bank payout');
-  assert.match(code('app/page.tsx'), /livePayoutCurrencies\(signed\)/);
+  // Jade (2026-12-19): the bank payout is dated, never Live, until a partner signs.
+  const { landingFeeRows } = await import('../lib/landing/try-it.ts');
+  const { LAUNCH_SCHEDULE } = await import('../lib/fees/schedule.ts');
+  const bank = landingFeeRows(LAUNCH_SCHEDULE, true).find((r) => /bank/i.test(r.payment));
+  assert.ok(bank, 'the fee table has a bank row');
+  assert.doesNotMatch(JSON.stringify(bank), /\bLive\b/);
+  assert.doesNotMatch(code('components/landing/jade/JadeLanding.tsx'), /Bank payout[^<]{0,40}Live/);
 
   const { claims } = await import('../content/claims.ts');
   assert.doesNotMatch(claims.footerLegal.claim, /Labuan|not live yet/i, 'the claims register agrees with the landing');

@@ -180,11 +180,11 @@ export function labelMovements(
     if (m.direction === 'OUT' && outflow) {
       const label = outflow.kind === 'X402'
         ? `x402 payment${outflow.resource ? ` to ${hostOf(outflow.resource)}` : ''}`
-        : `Sent with Splash to ${outflow.recipientName ?? who ?? (m.counterparty ? shortAddress(m.counterparty) : 'the recipient')}`;
+        : `Sent with Splashz to ${outflow.recipientName ?? who ?? (m.counterparty ? shortAddress(m.counterparty) : 'the recipient')}`;
       return { ...m, label, origin: 'SPLASH', feeMinor: outflow.kind === 'X402' ? null : outflow.feeMinor };
     }
     if (m.direction === 'OUT' && opts.elsewhereDigests?.has(m.digest)) {
-      return { ...m, label: 'Sent with Splash from another workspace', origin: 'SPLASH', feeMinor: null };
+      return { ...m, label: 'Sent with Splashz from another workspace', origin: 'SPLASH', feeMinor: null };
     }
     const invoice = m.direction === 'IN' ? opts.invoicesByDigest?.get(m.digest) : undefined;
     if (invoice) {
@@ -196,7 +196,7 @@ export function labelMovements(
     }
     const to = m.counterparty ? ` to ${who ?? shortAddress(m.counterparty)}` : '';
     return opts.splashWallet
-      ? { ...m, label: `Sent with no Splash record${to}`, origin: 'NO_RECORD', feeMinor: null }
+      ? { ...m, label: `Sent with no Splashz record${to}`, origin: 'NO_RECORD', feeMinor: null }
       : { ...m, label: `Sent${to}`, origin: 'SENT', feeMinor: null };
   });
 }

@@ -181,14 +181,14 @@ export function fundingMethodForSelection(selection: FundingSelection): PaymentM
 }
 
 export function labelForFundingSource(source: FundingSourceId) {
-  if (source === 'SPLASH_BALANCE') return 'Splash balance';
+  if (source === 'SPLASH_BALANCE') return 'Splashz balance';
   if (source === 'BANK_USD') return 'Bank USD';
   if (source === 'USDSUI') return 'USDsui';
   return source;
 }
 
 export function describeFundingSelection(selection: FundingSelection) {
-  if (selection.type === 'held') return 'Splash balance';
+  if (selection.type === 'held') return 'Splashz balance';
   if (selection.type === 'fiat') return `Bank USD via ${selection.provider}`;
   return `${selection.asset} via ${selection.rail}${selection.sourceChain ? ` / ${selection.sourceChain}` : ''}`;
 }
@@ -227,7 +227,7 @@ export function buildFundingSources(input: {
     {
       id: 'SPLASH_BALANCE',
       type: 'held',
-      label: 'Splash balance',
+      label: 'Splashz balance',
       description: 'Use held native USDC balance instantly.',
       feeTier: 'DISCOUNT',
       instant: true,
@@ -251,7 +251,7 @@ export function buildFundingSources(input: {
       label: asset.label,
       description: asset.symbol === 'USDC'
         ? 'Deposit USDC; CCTP mints native USDC on Sui when selected.'
-        : `Deposit ${asset.label}; Splash normalizes it to native USDC.`,
+        : `Deposit ${asset.label}; Splashz normalizes it to native USDC.`,
       feeTier: 'DISCOUNT' as const,
       enabled: true,
       rails: asset.rails,
@@ -281,7 +281,7 @@ export function resolveFundingSelection(
   if (!registry.featureEnabled) throw new FundingRegistryError('Dual funding is disabled');
 
   if (selection.type === 'held') {
-    if (selection.source !== 'SPLASH_BALANCE') throw new FundingRegistryError('Held funding must use the Splash balance source');
+    if (selection.source !== 'SPLASH_BALANCE') throw new FundingRegistryError('Held funding must use the Splashz balance source');
     if (selection.feeTier !== 'DISCOUNT') throw new FundingRegistryError('Held balance funding must use the DISCOUNT fee tier');
     return { selection };
   }

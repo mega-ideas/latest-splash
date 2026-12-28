@@ -147,7 +147,7 @@ it holds it.
    per network address) and sees the fixed message:
 
    ```
-   Splash wallet ownership proof
+   Splashz wallet ownership proof
 
    I control this wallet. I ask that payments to me be sent to it.
 

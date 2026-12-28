@@ -1,0 +1,8 @@
+/* The conveyor (Rail.tsx), wherever it stands. It runs all the time, and fast while something rides on it. */
+@media (prefers-reduced-motion: no-preference) {
+  .jln [data-run] .jlr-run { animation: jlr-run 1.1s linear infinite; }
+  .jln [data-run] .jlr-run[data-fast] { animation-duration: .16s; }
+  .jln [data-run] .jlr-cap { animation: jlr-spin 2.4s linear infinite; }
+}
+@keyframes jlr-run { to { transform: var(--by); } }
+@keyframes jlr-spin { to { transform: rotate(360deg); } }

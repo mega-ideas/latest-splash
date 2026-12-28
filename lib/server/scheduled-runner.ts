@@ -611,7 +611,7 @@ async function evaluateAuto(d: ScheduleDeps, sch: ScheduleRow): Promise<CheckedR
   if (!verdict.ok) return { ok: false, code: verdict.code, text: verdict.text };
   // A rule that reads as active but names no allowance or policy to build on cannot pay.
   if (!payerResult.ok || !sc || !rule || !rule.allowance || !rule.policy || rule.spender !== normalizeSuiAddress(payerResult.payer.address)) {
-    return { ok: false, code: 'no_allowance', text: 'You have not given Splash an allowance to pay automatically, so this one needs your approval.' };
+    return { ok: false, code: 'no_allowance', text: 'You have not given Splashz an allowance to pay automatically, so this one needs your approval.' };
   }
   return { ...verdict, payer: payerResult.payer, sc };
 }
@@ -712,7 +712,7 @@ async function payOne(d: ScheduleDeps, sch: ScheduleRow, run: RunRow, checked: C
 
   // The fee is the fee that was checked and shown: a rise since is refused, never paid.
   const fee = await d.splashFee({ kind: row.feeKind, principalMinor: row.amountMinor });
-  if (fee.feeMinor > row.maxFeeMinor) return failRow('Splash’s fee rose after the run was checked, so this payment was not sent.');
+  if (fee.feeMinor > row.maxFeeMinor) return failRow('Splashz’s fee rose after the run was checked, so this payment was not sent.');
 
   const sc = checked.sc;
   const sponsor = sc.wallet.signing.sponsor;
@@ -843,7 +843,7 @@ async function followAuto(d: ScheduleDeps, runId: string): Promise<number> {
     }
     // A payment still pending after Splash stopped working on the run is not sent late.
     if (p.status === 'pending' && now.getTime() - run.updatedAt.getTime() >= RUN_CLAIM_LEASE_MS) {
-      await finishPayment(d.db, d.orgId, p.id, { status: 'failed', error: 'Splash stopped before sending this payment, so it was not sent late. Nothing was paid for it.', now }, ['pending']);
+      await finishPayment(d.db, d.orgId, p.id, { status: 'failed', error: 'Splashz stopped before sending this payment, so it was not sent late. Nothing was paid for it.', now }, ['pending']);
     }
   }
   return settleAuto(d, run.id);

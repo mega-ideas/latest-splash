@@ -99,7 +99,7 @@ export default function AutomaticPanel({ status, schedules, allowanceOpen, onAll
             ) : allowance.state === 'none' ? (
               'Give one and your owners sign it.'
             ) : (
-              'Splash could not read it from the network just now.'
+              'Splashz could not read it from the network just now.'
             )}
           </dd>
         </div>
@@ -290,7 +290,7 @@ function AllowanceModal({ open, onClose, onAsked, status, schedules }: { open: b
           className="space-y-4"
           noValidate
         >
-          <p className="text-sm leading-6 text-[#326273]">Splash can pay recipients you verified and have paid before, up to these limits, for as long as the allowance lasts. It is signed by your owners&rsquo; passkeys and you can take it back at any time.</p>
+          <p className="text-sm leading-6 text-[#326273]">Splashz can pay recipients you verified and have paid before, up to these limits, for as long as the allowance lasts. It is signed by your owners&rsquo; passkeys and you can take it back at any time.</p>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Most for one payment" hint="USDC" htmlFor="al-per"><TextInput id="al-per" inputMode="decimal" value={perPayment} onChange={(e) => setPerPayment(e.target.value)} className="tabular-nums" /></Field>
             <Field label="Most in a day" hint="USDC" htmlFor="al-day"><TextInput id="al-day" inputMode="decimal" value={daily} onChange={(e) => setDaily(e.target.value)} className="tabular-nums" /></Field>
@@ -306,7 +306,7 @@ function AllowanceModal({ open, onClose, onAsked, status, schedules }: { open: b
           ) : (
             <p className="rounded-xl bg-[#F6F0ED] p-3 text-[13px] leading-5 text-[#1F4452]">{allowanceSentence(form)}</p>
           )}
-          <Note>The monthly limit is held by the network itself. The daily limit is held by Splash. {status.dailyCapMinor !== '0' ? `Today it is ${usdc(status.dailyCapMinor)}.` : ''}</Note>
+          <Note>The monthly limit is held by the network itself. The daily limit is held by Splashz. {status.dailyCapMinor !== '0' ? `Today it is ${usdc(status.dailyCapMinor)}.` : ''}</Note>
           <div className="flex flex-wrap justify-end gap-2 border-t border-[#326273]/12 pt-4">
             <QuietButton type="button" onClick={close}>Cancel</QuietButton>
             <PrimaryButton type="submit" disabled={problems.length > 0}>Check what you are agreeing to</PrimaryButton>
@@ -347,7 +347,7 @@ function Review({ summary, changed, error, busy, onBack, onAsk }: { summary: Aut
               <li key={x.name} className="px-3 py-2.5">
                 <p className="text-sm font-semibold text-[#0c3e48]">{x.name}</p>
                 <p className="text-[13px] leading-5 text-[#326273]">
-                  {x.cadenceText}. {x.runs === 1 ? '1 run' : `${x.runs} runs`} before the allowance ends, {x.paymentCount === 1 ? '1 payment' : `${x.paymentCount} payments`} each run, {usdc(x.runTotalMinor)} a run with Splash&rsquo;s fee.
+                  {x.cadenceText}. {x.runs === 1 ? '1 run' : `${x.runs} runs`} before the allowance ends, {x.paymentCount === 1 ? '1 payment' : `${x.paymentCount} payments`} each run, {usdc(x.runTotalMinor)} a run with Splashz&rsquo;s fee.
                 </p>
                 {x.notes.map((n) => (
                   <Caution key={n}>{n}</Caution>
@@ -387,7 +387,7 @@ function Review({ summary, changed, error, busy, onBack, onAsk }: { summary: Aut
 
       <dl className="grid gap-3 sm:grid-cols-2">
         <Figure label="Most for one payment" value={usdc(summary.perPaymentMinor)} />
-        <Figure label="Most in a day" value={usdc(summary.dailyMinor)} note="Held by Splash." />
+        <Figure label="Most in a day" value={usdc(summary.dailyMinor)} note="Held by Splashz." />
         <Figure label="Most in a month" value={usdc(summary.monthlyMinor)} note="Held by the network itself." />
         <div className="dash-block p-3">
           <dt className="font-mono text-[12px] font-bold uppercase tracking-[0.12em] text-[#145d6a]">The allowance ends</dt>

@@ -37,7 +37,7 @@ export async function POST(request: Request) {
   } catch (error) {
     if (error instanceof FeeConfigUnavailableError) {
       return NextResponse.json(
-        { error: "Splash's fee cannot be read from the network right now, so there is no quote. Nothing was sent; try again shortly.", code: 'fee_unavailable' },
+        { error: "Splashz's fee cannot be read from the network right now, so there is no quote. Nothing was sent; try again shortly.", code: 'fee_unavailable' },
         { status: 503, headers: NO_STORE },
       );
     }

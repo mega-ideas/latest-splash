@@ -1,0 +1,164 @@
+/*
+ * The hero (Sky, 27 Dec 2026): two big words and what follows them, and our
+ * harbour lying in front. components/landing/jade/HeroTitle.tsx,
+ * HeroHarbour.tsx. --f is one letter's size. Everything else is measured from
+ * that, so the picture always lies on the words in the same way, and the whole
+ * of it fits the first screen.
+ */
+.jln .jln-hero {
+  --screen: calc(100svh / var(--fit, 1)); --f: min(11.8cqw, calc(var(--screen) * .256)); --left: calc((100cqw - var(--f) * 7.6) / 2);
+  position: relative; display: flex; flex-direction: column; min-height: var(--screen); overflow: hidden; container-type: inline-size;
+  /* Jade with grain, lit from the left and under the harbour. The light is gone before the bottom, and the grain is counted from there, so the coins below stand on the same colour. */
+  background: var(--jl-grain) 0 100% / 240px 240px repeat, linear-gradient(rgba(21, 85, 97, 0), var(--jl-teal) 88%) 0 100% / 100% 300px no-repeat, radial-gradient(1200px 760px at 14% 0%, #2B7E89 0%, rgba(43, 126, 137, 0) 66%), radial-gradient(1000px 700px at 78% 70%, #2A818C 0%, rgba(42, 129, 140, 0) 70%), var(--jl-teal);
+}
+.jln .jlh { margin: 0 0 0 -.05em; padding: calc(var(--screen) * .112) 0 0 var(--left); font-size: var(--f); font-weight: 900; letter-spacing: -.06em; line-height: .88; white-space: nowrap; color: #fff; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+.jln .jlh > [aria-hidden] { display: block; }
+.jln .jlh b { font-weight: inherit; }
+/* The footer's lettering: the wall's own grain runs over it, and it sinks into the jade at its foot. The box is larger than the letters, so that nothing of them is cut. */
+.jln .jlh-t { --ink-1: rgba(255, 255, 255, .97); --ink-2: rgba(255, 255, 255, .36); display: inline-block; margin: -.1em -.1em -.24em -.02em; padding: .1em .1em .24em .02em; color: transparent; background: var(--jl-grain) 0 0 / 240px 240px repeat, linear-gradient(var(--ink-1) 22%, var(--ink-2) 98%); -webkit-background-clip: text; background-clip: text; }
+.jln .jlh-o { position: relative; display: inline-block; width: .6em; height: .62em; margin: 0 .035em 0 .055em; vertical-align: -.052em; perspective: 5em; font-style: normal; }
+.jln .jlh-o svg { position: absolute; inset: 0; display: block; width: 100%; height: 100%; overflow: visible; }
+.jln .jlh-o > [data-role=was], .jln .jlh-word[data-role=was] { opacity: 0; }
+/* The one that turns: a coin on each side, and its edge between them. */
+.jln .jlh-turn { position: absolute; inset: 0; transform: rotateY(180deg); transform-style: preserve-3d; }
+.jln .jlh-turn > svg { -webkit-backface-visibility: hidden; backface-visibility: hidden; transform: translateZ(.036em); }
+.jln .jlh-turn > [data-role=now] { transform: rotateY(180deg) translateZ(.036em); }
+.jln .jlh-rim { position: absolute; left: calc(50% - .03em); top: 2.5%; width: .06em; height: 95%; transform: rotateY(90deg); background: linear-gradient(90deg, var(--r3), var(--r1) 46%, var(--r4)); }
+.jln .jlh-line { position: relative; }
+.jln .jlh-word { display: block; perspective: 7em; }
+.jln .jlh-word[data-role=was] { position: absolute; left: 0; top: 0; }
+.jln .jlh-word:not([data-name]) .jlh-t { --ink-1: var(--jl-peach-light); --ink-2: rgba(255, 178, 138, .5); }
+.jln .jlh-word img { display: inline-block; width: .74em; height: .74em; margin: 0 .1em 0 .05em; vertical-align: -.09em; }
+
+/* The harbour, in front of the words: its near corner under the full stop, room left under it for the last row, and what is left on a wide screen shared between its two sides. */
+.jln .jln-harbour { --from: calc(var(--left) + var(--f) * 3.29); --wide: min(57cqw, calc((var(--screen) * .682 - 78px) / .64)); position: absolute; z-index: 1; inset: 0; pointer-events: none; }
+.jln .jln-harbour .jln-stage { position: absolute; left: calc(var(--from) + max(0px, 100cqw - var(--from) - var(--wide)) * .45); top: calc(var(--screen) * .318); width: var(--wide); }
+/* What it throws on the page. */
+.jln .jln-harbour .jln-stage::before { content: ''; position: absolute; left: 9%; top: 21%; width: 94%; height: 84%; background: radial-gradient(closest-side, rgba(4, 30, 37, .62), rgba(4, 30, 37, 0)); }
+.jln .jln-harbour .jln-say-size { transform: scale(1.2); }
+
+/*
+ * The crane. --lift is the whole of it, from the door to the deck, and is as
+ * long as that beat in HeroHarbour.tsx: the coins are on the plate at 3.4 s, the
+ * magnet comes down on them, and from then on they are its own.
+ */
+.jln .jln-harbour { --lift: 6s; }
+.jln .jln-held { opacity: 0; }
+
+.jln .jln-hero-words { position: relative; z-index: 2; width: min(470px, 33cqw); margin: calc(var(--screen) * .045) 0 0 var(--left); }
+.jln .jln-hero-copy { max-width: 21em; margin: 0; font-size: clamp(17px, 1.34cqw, 23px); font-weight: 500; line-height: 1.45; color: var(--jl-on-teal); text-wrap: pretty; }
+.jln .jln-hero-ctas { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 22px; }
+.jln .jln-hero > .jln-built { margin-top: auto; }
+
+/*
+ * The metals: r is the rim (light, middle, shade, deep), f the field, and f5 what
+ * is struck on it. Everything starts as the gold of the one dollar coin; the one
+ * euro is silver in a gold ring. A stablecoin or a chain's coin has the colour
+ * of its own logo.
+ */
+.jln .jlh-money {
+  --r1: #FFF1C4; --r2: #F0BE58; --r3: #C1832A; --r4: #7A4A10;
+  --f1: #FFF3CB; --f2: #EFBF5C; --f3: #CC8E33; --f4: #8A5414; --f5: #F8D27C; --ink: #4A2A06; --white: #fff; --shine: rgba(255, 255, 255, .82);
+}
+.jln .jlh-money[data-kind=usd] { --r2: #F3C868; --r3: #C98F34; }
+.jln .jlh-money[data-kind=eur] { --r2: #E9C25F; --r3: #B98A2C; --r4: #6B4A12; --f1: #FFFFFF; --f2: #D3DCDF; --f3: #A9BAC0; --f4: #56707A; --ink: #17363F; }
+.jln .jlh-money[data-kind=usdc] { --r1: #A9C8FF; --r2: #3D7FE6; --r3: #0A53BE; --r4: #062F74; --f2: #2775CA; }
+.jln .jlh-money[data-kind=usdt] { --r1: #B6F1DE; --r2: #3DB894; --r3: #1C8264; --r4: #0B4937; --f2: #26A17B; }
+.jln .jlh-money[data-kind=usdg] { --r1: #E6F7AE; --r2: #A5C94A; --r3: #64821F; --r4: #2C3C0C; --f2: #324012; }
+.jln .jlh-money[data-kind=usde] { --r1: #C6D0D2; --r2: #5C686B; --r3: #23282A; --r4: #0B0E0F; --f2: #15191A; }
+.jln .jlh-money[data-kind=sui] { --r1: #C9E4FF; --r2: #6FB6FF; --r3: #2F7FD6; --r4: #124A8C; --f2: #4DA2FF; }
+.jln .jlh-money[data-kind=bnb] { --r1: #FFF0B4; --r2: #F6C93A; --r3: #C08A0B; --r4: #6E4C04; --f2: #F0B90B; }
+.jln .jlh-money[data-kind=btc] { --r1: #FFE0B0; --r2: #F9A73E; --r3: #C36A08; --r4: #713A02; --f2: #F7931A; }
+.jln .jlh-money[data-kind=eth] { --r1: #E4E8FF; --r2: #8C9EF0; --r3: #5063BE; --r4: #26337A; --f2: #F4F5FF; }
+.jln .jlh-money[data-kind=sol] { --r1: #E3CCFF; --r2: #9945FF; --r3: #5B1FB0; --r4: #1D0A3D; --f2: #0E0818; }
+
+@media (prefers-reduced-motion: no-preference) {
+  /* It crouches, flies, and lands as the next one, with all its weight; the letters beside it feel that. */
+  .jln .jlh-o[data-toss] > [data-role=was] { animation: jlh-up .54s both; }
+  .jln .jlh-o[data-toss] > [data-role=now] { animation: jlh-down .86s .52s both; }
+  .jln .jlh-t[data-bump] { animation: jlh-bump .5s .84s cubic-bezier(.3, .7, .4, 1); }
+  /* Where it lands, the word under it changes, letter by letter. */
+  .jln .jlh-word[data-role=was] { animation: jlh-gone .01s 1.4s forwards; opacity: 1; }
+  .jln .jlh-word[data-role=was] .jlh-l { animation: jlh-roll-out .24s calc(.86s + var(--i, 0) * 14ms) cubic-bezier(.5, 0, .9, .5) both; }
+  .jln .jlh-word[data-role=was] + .jlh-word .jlh-l { animation: jlh-roll-in .56s calc(1.04s + var(--i, 0) * 30ms) both; }
+  /* Half a turn, and the other side is another coin. */
+  .jln .jlh-turn[data-go] { animation: jlh-turn 1.15s both; }
+  .jln [data-open]:not([data-sent]) .jln-hook { animation: jln-lift-hook var(--lift) both; }
+  .jln [data-open]:not([data-sent]) .jln-cart { animation: jln-lift-cart var(--lift) both; }
+  .jln [data-open]:not([data-sent]) .jln-swing { animation: jln-lift-swing var(--lift) both; }
+  .jln [data-open]:not([data-sent]) .jln-held { animation: jln-lift-held var(--lift) step-end both; }
+  .jln [data-open]:not([data-sent]) .jln-stack { animation: jln-lift-left var(--lift) step-end both; }
+  .jln [data-sent] .jln-stack { opacity: 0; }
+  .jln [data-sent] .jln-hook { animation: jln-back-hook 2.6s .12s both; }
+  .jln [data-sent] .jln-cart { animation: jln-back-cart 2.6s .12s both; }
+  /* When the page opens, the harbour comes in, in front of the words. */
+  .jln .jln-harbour .jln-stage { animation: jlh-dock 1.25s .28s cubic-bezier(.2, .75, .2, 1) backwards; }
+  html[data-opening] .jln .jln-harbour .jln-stage { animation-play-state: paused; }
+}
+@keyframes jlh-up {
+  0% { opacity: 1; transform: translateY(0) rotateX(0) scale(1); animation-timing-function: cubic-bezier(.3, 0, .6, 1); }
+  20% { transform: translateY(7%) rotateX(0) scale(1.08, .86); animation-timing-function: cubic-bezier(.12, .7, .4, 1); }
+  99% { opacity: 1; transform: translateY(-88%) rotateX(450deg) scale(1); }
+  100% { opacity: 0; transform: translateY(-88%) rotateX(450deg) scale(1); }
+}
+@keyframes jlh-down {
+  0% { opacity: 0; transform: translateY(-88%) rotateX(-450deg) scale(1); animation-timing-function: cubic-bezier(.5, 0, .85, .6); }
+  1% { opacity: 1; }
+  40% { transform: translateY(0) rotateX(0) scale(1); animation-timing-function: ease-out; }
+  50% { transform: translateY(6%) rotateX(0) scale(1.12, .84); animation-timing-function: cubic-bezier(.2, .7, .4, 1); }
+  68% { transform: translateY(-15%) rotateX(0) scale(.97, 1.04); animation-timing-function: cubic-bezier(.5, 0, .8, .5); }
+  84% { transform: translateY(0) rotateX(0) scale(1.03, .96); }
+  100% { opacity: 1; transform: translateY(0) rotateX(0) scale(1); }
+}
+@keyframes jlh-bump { 0%, 100% { transform: none; } 24% { transform: translateY(.045em); } 58% { transform: translateY(-.02em); } }
+@keyframes jlh-turn {
+  0% { transform: translateY(0) rotateY(0) scale(1); animation-timing-function: cubic-bezier(.45, 0, .7, .6); }
+  40% { transform: translateY(-13%) rotateY(90deg) scale(1.1); animation-timing-function: cubic-bezier(.25, .4, .4, 1); }
+  74% { transform: translateY(0) rotateY(196deg) scale(1); }
+  88% { transform: translateY(0) rotateY(175deg) scale(1); }
+  100% { transform: translateY(0) rotateY(180deg) scale(1); }
+}
+@keyframes jlh-roll-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(.42em) rotateX(-88deg); } }
+@keyframes jlh-roll-in {
+  0% { opacity: 0; transform: translateY(-.46em) rotateX(88deg); animation-timing-function: cubic-bezier(.2, .7, .4, 1); }
+  30% { opacity: 1; }
+  62% { opacity: 1; transform: translateY(.035em) rotateX(-12deg); }
+  100% { opacity: 1; transform: translateY(0) rotateX(0); }
+}
+@keyframes jlh-gone { to { visibility: hidden; } }
+@keyframes jln-lift-hook {
+  0%, 51% { transform: none; animation-timing-function: cubic-bezier(.45, 0, .6, 1); }
+  59%, 61.5% { transform: var(--pick); animation-timing-function: cubic-bezier(.4, 0, .4, 1); }
+  72%, 84% { transform: var(--carry); animation-timing-function: cubic-bezier(.45, 0, .35, 1); }
+  98.5%, 100% { transform: var(--drop); }
+}
+@keyframes jln-lift-cart { 0%, 68% { transform: none; animation-timing-function: cubic-bezier(.5, 0, .4, 1); } 88%, 100% { transform: var(--over); } }
+/* The load hangs on ropes: it stays behind, then swings on. */
+@keyframes jln-lift-swing { 0%, 68% { transform: rotate(0); animation-timing-function: ease-in-out; } 75% { transform: rotate(3.2deg); animation-timing-function: ease-in-out; } 85% { transform: rotate(-2.6deg); animation-timing-function: ease-in-out; } 92% { transform: rotate(1.1deg); animation-timing-function: ease-in-out; } 98%, 100% { transform: rotate(0); } }
+@keyframes jln-lift-held { 0% { opacity: 0; } 60%, 100% { opacity: 1; } }
+@keyframes jln-lift-left { 0% { opacity: 1; } 60%, 100% { opacity: 0; } }
+@keyframes jln-back-hook { 0% { transform: var(--drop); animation-timing-function: cubic-bezier(.5, 0, .3, 1); } 34%, 100% { transform: none; } }
+@keyframes jln-back-cart { 0%, 26% { transform: var(--over); animation-timing-function: cubic-bezier(.5, 0, .4, 1); } 100% { transform: none; } }
+@keyframes jlh-dock { from { transform: translate(17%, 21%); } to { transform: none; } }
+
+/* A screen that stands up: the words, what they mean, and the harbour under them. */
+@media (max-width: 1023px), (max-aspect-ratio: 1 / 1) {
+  .jln .jln-hero { min-height: 0; }
+  .jln .jlh { padding-top: 116px; }
+  .jln .jln-hero-words { order: 1; width: min(560px, 100cqw - var(--left) * 2); margin-top: 30px; }
+  .jln .jln-hero-copy { max-width: none; font-size: 19px; }
+  .jln .jln-harbour { position: relative; order: 2; inset: auto; margin-top: -2cqw; }
+  .jln .jln-harbour .jln-stage { position: relative; left: auto; top: auto; width: 106cqw; margin-left: -6cqw; }
+  .jln .jln-hero > .jln-built { order: 3; margin-top: -2cqw; }
+}
+@media (max-width: 767px) {
+  .jln .jln-hero { --f: max(11.5cqw, min(18.6cqw, calc(var(--screen) * .118))); --left: 20px; }
+  .jln .jlh { padding-top: 92px; line-height: .9; }
+  .jln .jlh b { display: block; }
+  .jln .jln-hero-words { width: calc(100cqw - 40px); margin-top: 18px; }
+  .jln .jln-hero-copy { font-size: 16.5px; line-height: 1.42; }
+  .jln .jln-harbour { margin-top: 0; }
+  .jln .jln-harbour .jln-stage { width: 108cqw; margin-left: -7cqw; }
+  /* The drawing is a third of its size here, so what the owners say is written larger. */
+  .jln .jln-harbour .jln-say-size { transform: scale(1.92); }
+}

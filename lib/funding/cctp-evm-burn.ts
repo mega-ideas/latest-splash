@@ -53,12 +53,14 @@ export const DEPOSIT_FOR_BURN_SELECTOR = `0x${selector('depositForBurn(uint256,u
 const UINT256_MAX = (1n << 256n) - 1n;
 const UINT32_MAX = 0xffff_ffffn;
 
-function word(value: bigint, max = UINT256_MAX): string {
+/** A number as one 32-byte word of calldata, without 0x. */
+export function word(value: bigint, max = UINT256_MAX): string {
   if (value < 0n || value > max) throw new EvmBurnError('A number in the burn is out of range.');
   return value.toString(16).padStart(64, '0');
 }
 
-function addressWord(address: string): string {
+/** An EVM address as one 32-byte word of calldata, without 0x. Throws on a bad address or checksum. */
+export function addressWord(address: string): string {
   if (!/^0x[0-9a-fA-F]{40}$/.test(address)) throw new EvmBurnError('An EVM address is 0x followed by 40 hexadecimal characters.');
   const body = address.slice(2);
   if (body !== body.toLowerCase() && body !== body.toUpperCase() && !evmChecksumHolds(body)) {
@@ -70,6 +72,12 @@ function addressWord(address: string): string {
 function bytes32Word(value: string): string {
   if (!/^0x[0-9a-fA-F]{64}$/.test(value)) throw new EvmBurnError('A 32-byte value is 0x followed by 64 hexadecimal characters.');
   return value.slice(2).toLowerCase();
+}
+
+/** Calldata of ERC-20 approve(spender, amount): exactly `amount`, which must be more than zero, and never an unlimited one. */
+export function encodeApprove(spender: string, amount: bigint): string {
+  if (amount <= 0n || amount >= UINT256_MAX) throw new EvmBurnError('An allowance is for an exact amount.');
+  return APPROVE_SELECTOR + addressWord(spender) + word(amount);
 }
 
 /** One transaction for the wallet to sign: no value is ever sent with it. */
@@ -97,7 +105,7 @@ export function buildEvmBurnCalls(input: { chain: CctpPeerChain; amountMinor: bi
   if (burn.maxFeeMinor < 0n || burn.maxFeeMinor >= amountMinor) throw new EvmBurnError('Circle’s fee limit must be less than the amount.');
   if (/^0x0{64}$/.test(burn.mintRecipient)) throw new EvmBurnError('The burn names no recipient.');
   const facts = EVM_BURN_CHAINS[chain];
-  const approve = APPROVE_SELECTOR + addressWord(TOKEN_MESSENGER_V2) + word(amountMinor);
+  const approve = encodeApprove(TOKEN_MESSENGER_V2, amountMinor);
   const data =
     DEPOSIT_FOR_BURN_SELECTOR +
     word(amountMinor) +

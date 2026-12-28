@@ -716,7 +716,7 @@ function RecipientStep({ bill, canWrite, onMatch, busy }: { bill: BillView; canW
       )}
       {bill.extraction.paymentDetailsRead === 'zeke_pdf' && (
         <p className="mt-3 rounded-xl border border-[var(--info)]/25 bg-[var(--info-bg)] p-3 text-[13px] leading-5 text-[var(--info)]">
-          The account or wallet check on this PDF rests on Zeke’s reading of it, not on text Splash could compare itself. Check it against your copy before you schedule.
+          The account or wallet check on this PDF rests on Zeke’s reading of it, not on text Splashz could compare itself. Check it against your copy before you schedule.
         </p>
       )}
       {bill.paymentDetailsDiffer && (
@@ -1003,7 +1003,7 @@ function EInvoiceCard({ bill, canWrite, onChange }: { bill: BillView; canWrite: 
               <div className="sm:col-span-2">
                 <label htmlFor={`rate-${bill.id}`} className="text-[13px] font-semibold text-[#1f4452]">MYR per 1 {currency === 'USDC' ? 'USD' : currency}<span className="text-[var(--error)]" aria-hidden="true">*</span></label>
                 <input id={`rate-${bill.id}`} inputMode="decimal" value={form.exchangeRateToMyr} onChange={(e) => setForm({ ...form, exchangeRateToMyr: e.target.value })} aria-describedby={`rate-${bill.id}-help`} className={cn(input, 'font-mono')} />
-                <p id={`rate-${bill.id}-help`} className="mt-1 text-[12px] text-[#326273]">The rate you use for tax, such as Bank Negara Malaysia’s for the payment date. Splash does not fill this in.{currency === 'USDC' ? ' USDC is recorded as USD.' : ''}</p>
+                <p id={`rate-${bill.id}-help`} className="mt-1 text-[12px] text-[#326273]">The rate you use for tax, such as Bank Negara Malaysia’s for the payment date. Splashz does not fill this in.{currency === 'USDC' ? ' USDC is recorded as USD.' : ''}</p>
               </div>
             )}
           </div>

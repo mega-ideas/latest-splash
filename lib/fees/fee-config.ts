@@ -36,6 +36,7 @@ import {
   FEE_KIND_COUNT,
   FEE_MAX_TIERS,
   LAUNCH_SCHEDULE,
+  PLANNED_SCHEDULE,
   U64_MAX,
   feeUnderConfig,
   freezeSchedule,
@@ -409,7 +410,7 @@ let lastRead: { schedule: FeeSchedule; feesOn: boolean } | null = null;
  * schedule. A quote never uses it.
  */
 export function lastPublishedFeeSchedule(): FeeSchedule {
-  return lastRead?.schedule ?? LAUNCH_SCHEDULE;
+  return lastPublishedFees().schedule;
 }
 
 /**
@@ -418,7 +419,8 @@ export function lastPublishedFeeSchedule(): FeeSchedule {
  * read as on, as `publishedFeeSchedule` reads it when it has no config.
  */
 export function lastPublishedFees(): { schedule: FeeSchedule; feesOn: boolean } {
-  return lastRead ?? { schedule: LAUNCH_SCHEDULE, feesOn: true };
+  if (!lastRead) return { schedule: LAUNCH_SCHEDULE, feesOn: true };
+  return lastRead.feesOn ? lastRead : { schedule: PLANNED_SCHEDULE, feesOn: false };
 }
 
 /** For the event listener: pass every event type seen; a FeeScheduleApplied
@@ -462,6 +464,9 @@ export async function currentSplashFee({
 
 /** Where a fee state came from: the live FeeConfig, or A1's launch schedule. */
 export type FeeScheduleSource = 'fee-config' | 'launch-schedule';
+/** Where a published price list came from: a quote's sources, or the price
+ *  list Splash switches on, shown while the live FeeConfig's fees are off. */
+export type PublishedScheduleSource = FeeScheduleSource | 'planned';
 
 function onMainnet(env: NodeJS.ProcessEnv): boolean {
   return (env.SUI_NETWORK ?? '').trim().toLowerCase() === 'mainnet';
@@ -506,8 +511,11 @@ export async function quoteDiscountBps(
 
 /**
  * The schedule Splash's pricing copy renders from, and whether its fees are
- * on: the live FeeConfig's when it is configured and can be read, else the
- * launch schedule (the FeeConfig default at publish). Never throws: a pricing
+ * on: the live FeeConfig's when it is configured, can be read and has its
+ * fees on; while its fees are off, the price list Splash switches on
+ * (PLANNED_SCHEDULE, source 'planned'), which the copy shows as the prices
+ * that apply once fees start; else the launch schedule (the FeeConfig
+ * default at publish). Never throws: a pricing
  * line is not a payment, and the quote, which is, fails closed on its own.
  *
  * `feesOn` is the FeeConfig's (false until a fee recipient is applied), so a
@@ -517,12 +525,42 @@ export async function quoteDiscountBps(
  */
 export async function publishedFeeSchedule(
   env: NodeJS.ProcessEnv = process.env,
-): Promise<{ schedule: FeeSchedule; source: FeeScheduleSource; feesOn: boolean }> {
+): Promise<{ schedule: FeeSchedule; source: PublishedScheduleSource; feesOn: boolean }> {
   if (!feeConfigIdFromEnv(env).ok) return { schedule: LAUNCH_SCHEDULE, source: 'launch-schedule', feesOn: true };
   try {
     const cfg = await getFeeConfig();
-    return { schedule: cfg.schedule, source: 'fee-config', feesOn: cfg.feesOn };
+    if (!cfg.feesOn) return { schedule: PLANNED_SCHEDULE, source: 'planned', feesOn: false };
+    return { schedule: cfg.schedule, source: 'fee-config', feesOn: true };
   } catch {
     return { schedule: LAUNCH_SCHEDULE, source: 'launch-schedule', feesOn: true };
   }
 }
+
+/**
+ * The prices on the pages anyone can open (the home page and the notes): the
+ * same as `publishedFeeSchedule`, but when the FeeConfig is not configured or
+ * cannot be read, the price list Splash has approved and not the contract's
+ * default, which is what a quote uses and was never the public price.
+ */
+export async function publicPrices(env: NodeJS.ProcessEnv = process.env): Promise<{ schedule: FeeSchedule; feesOn: boolean }> {
+  const read = publishedFeeSchedule(env).then(({ schedule, source, feesOn }) => {
+    if (source === 'launch-schedule') return { schedule: PLANNED_SCHEDULE, feesOn };
+    shownPrices = { schedule, feesOn, at: Date.now() };
+    return { schedule, feesOn };
+  });
+  // A page does not wait for a slow node (a read may take eight seconds): it
+  // shows the last prices read in the past ten minutes, or the approved list.
+  // The read goes on, and the next page has its answer.
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const soon = new Promise<{ schedule: FeeSchedule; feesOn: boolean }>((done) => {
+    timer = setTimeout(() => {
+      const last = shownPrices && Date.now() - shownPrices.at < LAST_READ_MS ? shownPrices : null;
+      done(last ? { schedule: last.schedule, feesOn: last.feesOn } : { schedule: PLANNED_SCHEDULE, feesOn: true });
+    }, PAGE_WAIT_MS);
+  });
+  return Promise.race([read, soon]).finally(() => clearTimeout(timer));
+}
+/** How long a public page waits for the FeeConfig, and how old the prices may be that it shows instead. */
+const PAGE_WAIT_MS = 1_000;
+const LAST_READ_MS = 10 * 60_000;
+let shownPrices: { schedule: FeeSchedule; feesOn: boolean; at: number } | undefined;

@@ -107,7 +107,7 @@ export function normalizeScreeningSubject(chainInput: unknown, addressInput: unk
   const chain = typeof chainInput === 'string' ? chainInput.trim().toUpperCase() : '';
   const raw = typeof addressInput === 'string' ? addressInput.trim() : '';
   if (!(SCREENING_CHAINS as readonly string[]).includes(chain)) {
-    throw new ScreeningSubjectError('unsupported_chain', `Splash screens addresses on ${SCREENING_CHAINS.join(', ')}.`);
+    throw new ScreeningSubjectError('unsupported_chain', `Splashz screens addresses on ${SCREENING_CHAINS.join(', ')}.`);
   }
   if (kind === 'cross_chain_recipient' && chain === 'SUI') {
     throw new ScreeningSubjectError('wrong_chain_for_kind', 'A cross-chain recipient is on another chain than Sui.');
@@ -249,7 +249,7 @@ export function ellipticProvider(config: EllipticConfig, deps: { fetcher?: Fetch
       try {
         answer = (await res.json()) as typeof answer;
       } catch {
-        return unanswered('elliptic', 'Elliptic sent an answer Splash could not read, so this was not screened.');
+        return unanswered('elliptic', 'Elliptic sent an answer Splashz could not read, so this was not screened.');
       }
       const id = typeof answer.id === 'string' && /^[A-Za-z0-9-]{6,80}$/.test(answer.id) ? answer.id : null;
       if (!id || answer.error) return unanswered('elliptic', 'Elliptic did not complete the analysis, so this was not screened.');
@@ -258,7 +258,7 @@ export function ellipticProvider(config: EllipticConfig, deps: { fetcher?: Fetch
         return { provider: 'elliptic', verdict: 'REVIEW', reference: `elliptic:${id}`, detail: 'Elliptic holds no risk score for this address. A person reviews it first.', screenedAt: at, riskScore: null };
       }
       const score = typeof answer.risk_score === 'number' && Number.isFinite(answer.risk_score) ? answer.risk_score : null;
-      if (score === null || score < 0 || score > 10) return unanswered('elliptic', 'Elliptic sent a risk score Splash could not read, so this was not screened.');
+      if (score === null || score < 0 || score > 10) return unanswered('elliptic', 'Elliptic sent a risk score Splashz could not read, so this was not screened.');
       const verdict: KytVerdict = score >= config.blockScore ? 'BLOCK' : score >= config.reviewScore ? 'REVIEW' : 'CLEAR';
       const detail = verdict === 'BLOCK' ? `Elliptic risk score ${score}: refused.` : verdict === 'REVIEW' ? `Elliptic risk score ${score}: a person reviews it first.` : `Elliptic risk score ${score}.`;
       return { provider: 'elliptic', verdict, reference: `elliptic:${id}`, detail, screenedAt: at, riskScore: score };
@@ -314,9 +314,9 @@ function ofacSdn(lookup: SanctionsListLookup | null, now?: () => Date): KytProvi
       try {
         answer = await lookup.check(subject.address);
       } catch {
-        return unanswered('ofac_sdn', 'Splash\'s copy of OFAC\'s list could not be read, so this was not screened.');
+        return unanswered('ofac_sdn', 'Splashz\'s copy of OFAC\'s list could not be read, so this was not screened.');
       }
-      if (!answer) return unanswered('ofac_sdn', 'Splash\'s copy of OFAC\'s list has not been refreshed in the last two days, so this was not screened.');
+      if (!answer) return unanswered('ofac_sdn', 'Splashz\'s copy of OFAC\'s list has not been refreshed in the last two days, so this was not screened.');
       const at = (now?.() ?? new Date()).toISOString();
       if (answer.listed) {
         return {

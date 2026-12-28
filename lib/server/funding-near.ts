@@ -119,7 +119,7 @@ export function resetLaneChecks(): void {
 }
 
 /**
- * The lanes in CHECKED_LANES (BNB Chain, Ethereum) whose asset ids this server has
+ * The lanes in CHECKED_LANES (BNB Chain, Ethereum, Base) whose asset ids this server has
  * confirmed against the route's live token list. Checked at first use, once
  * per server while it passes; a failed or unreadable list keeps the lane off
  * and is tried again after LANE_RECHECK_MS. A lane switched off is never

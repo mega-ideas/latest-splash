@@ -1,28 +1,22 @@
 import Image from 'next/image';
 
-/* Route-level loading state: the original droplet mark riding ripple
-   rings on the brand stage, with a settling progress shimmer. */
+import JadeLoader from '@/components/loading/JadeLoader';
+
+/*
+ * Route-level loading screen (Jade handoff, Loading.dc.html, 19 Dec 2026).
+ * The signed-in app gets the teal "Securing your session" screen; the public
+ * site a light, tiny one. Both show their three steps finishing, then go on
+ * as soon as the route is ready (components/loading/JadeLoader.tsx). The
+ * marks are sized here: 32 and 74 px, never the full-size file.
+ */
 export default function Loading() {
   return (
-    <div className="cin-loading" role="status" aria-label="Loading Splash">
-      <div className="cin-loading-stage">
-        <span className="cin-loading-ring" aria-hidden="true" />
-        <span className="cin-loading-ring is-late" aria-hidden="true" />
-        <Image
-          src="/splash-main-icon.png"
-          alt=""
-          width={841}
-          height={823}
-          className="cin-loading-mark"
-          sizes="68px"
-          priority
-        />
-      </div>
-      <strong className="cin-loading-word">Splash</strong>
-      <span className="cin-loading-bar" aria-hidden="true">
-        <i />
-      </span>
-      <small className="cin-loading-line">Preparing your desk</small>
-    </div>
+    <JadeLoader
+      marks={{
+        brand: <Image src="/jade/splash-logo-white.png" alt="" width={32} height={32} sizes="32px" priority />,
+        app: <Image src="/jade/splash-logo-white.png" alt="" width={74} height={74} sizes="74px" priority />,
+        site: <Image src="/jade/splash-logo.png" alt="" width={74} height={74} sizes="74px" priority />,
+      }}
+    />
   );
 }

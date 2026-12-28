@@ -118,7 +118,7 @@ test('the receipt of an executed payment shows the fee the chain charged, the pe
   // A payment that took no fee on chain (fees off, or a free kind) shows none charged.
   const none = await paymentReceiptFor(t.rdeps('acme', { readTransaction: async (digest) => ({ digest, success: true, balanceChanges: [], events: [] }), feesOn: false }), t.requestId, 'u-founder');
   assert.equal(none.receipt.fees.splash.minor, '0');
-  assert.match(receiptRows(none.receipt).find((x) => x.label === 'Splash fee').value, /No Splash fee/);
+  assert.match(receiptRows(none.receipt).find((x) => x.label === 'Splashz fee').value, /No Splashz fee/);
 });
 
 test('a payment still waiting for signatures, or whose transaction cannot be read, is not a final receipt', async () => {

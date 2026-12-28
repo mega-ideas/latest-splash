@@ -1,0 +1,475 @@
+/* ─────────────────────────────────────────────────────────────────────
+   Jade dashboard frame (handoff 19 Dec 2026, design/Dashboard-*.dc.html)
+
+   The frame every /dashboard page sits in: the 248px grained teal sidebar,
+   the peach top bar (search, Approvals, notifications, New payment, account
+   menu) and the "Ask Zeke" pill. Pages keep their own components; their
+   cards pick up the Jade surface through .dash-surface below.
+
+   Scoped under .jd. Colours are the landing's Jade tokens
+   (styles/jade-landing.css), repeated here so the dashboard does not load
+   the landing stylesheet.
+   ───────────────────────────────────────────────────────────────────── */
+
+.jd {
+  --jd-teal: #155561;
+  --jd-teal-deep: #0f4650;
+  --jd-ink: #0c2f37;
+  --jd-text: #1d3b42;
+  --jd-sub: #3f575d; /* 7.7:1 on white, 5.8:1 on the canvas (Sky, 20 Dec 2026: secondary words on white at 6:1 and up) */
+  --jd-mint: #5be6c4;
+  --jd-mint-ink: #06664f; /* 5.2:1 on the darker canvas, 6.9:1 on white (was #09715a, 4.5:1 on the canvas) */
+  /* Shared names (styles/tokens.css) read on the canvas inside the frame: muted 5.2:1, error 5.3:1. */
+  --ink-muted: #3f5f68;
+  --error: #9c3624;
+  --jd-mint-bg: #e3f5ef;
+  --jd-canvas: #d5e5e8; /* Sea glass (Sky, 20 Dec 2026): sits between the dark cyan sidebar and the light cyan top bar */
+  --jd-peach: #ffbe9a;
+  /* The top bar: a light granite cyan beside the deep teal rail (Sky, 20 Dec 2026). Ink on it 10:1 and up. */
+  --jd-bar: #c9e8ee;
+  --jd-bar-deep: #b3dde6;
+  --jd-peach-soft: #ffd9c4;
+  --jd-gold: #efc46f;
+  --jd-gold-bg: #fdf1d8;
+  --jd-line: rgba(12, 47, 55, .14);
+  --jd-shadow: #9fd3c4;
+  --jd-grain: url(/jade/landing/grain-gs85.png);
+  --jd-grain-peach: url(/jade/landing/grain-peach-half.png);
+
+  background: var(--jd-canvas);
+  color: var(--jd-text);
+}
+
+/* ── Sidebar ───────────────────────────────────────────────────────── */
+
+/* app/globals.css paints the old rail and header with !important; Jade wins here. */
+.jd.fintech-dashboard-shell::before,
+.jd .fintech-dashboard-sidebar.jd-side::after { display: none; }
+.jd .fintech-dashboard-sidebar.jd-side { border-right: 0; box-shadow: none; }
+.jd .fintech-dashboard-header.jd-top {
+  border-color: var(--jd-ink) !important;
+  background:
+    var(--jd-grain) 0 0 / 240px repeat,
+    linear-gradient(180deg, var(--jd-bar), var(--jd-bar-deep)) !important;
+  box-shadow: none !important;
+  backdrop-filter: none;
+}
+
+.jd .jd-side, .jd .fintech-dashboard-sidebar.jd-side {
+  background:
+    var(--jd-grain) 0 0 / 240px repeat,
+    radial-gradient(120% 60% at 0% 0%, rgba(91, 230, 196, .05), transparent 60%),
+    var(--jd-teal) !important;
+  color: #fff;
+}
+
+.jd .jd-brand { display: flex; align-items: center; gap: 10px; font-size: 20px; font-weight: 800; letter-spacing: -.02em; color: #fff; }
+
+.jd .jd-org {
+  display: flex; align-items: center; gap: 10px;
+  width: 100%; min-height: 56px; padding: 10px 12px;
+  border: 1px solid rgba(255, 255, 255, .16); border-radius: 14px;
+  background: rgba(255, 255, 255, .07);
+  text-align: left;
+}
+.jd .jd-org-chip {
+  display: grid; place-items: center; flex: none;
+  width: 34px; height: 34px; border-radius: 10px;
+  background: var(--jd-gold); color: var(--jd-ink);
+  font-size: 13px; font-weight: 800;
+}
+.jd .jd-org b { display: block; font-size: 15px; line-height: 1.2; color: #fff; }
+.jd .jd-org small { display: flex; align-items: center; gap: 6px; font-size: 13px; color: rgba(255, 255, 255, .86); }
+.jd .jd-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--jd-mint); flex: none; }
+.jd .jd-dot.is-wait { background: var(--jd-gold); }
+
+.jd .jd-group { margin: 0 0 4px; padding: 0 12px; font-size: 13px; font-weight: 700; letter-spacing: .01em; color: rgba(255, 255, 255, .86); }
+
+.jd .jd-link {
+  position: relative; display: flex; align-items: center; gap: 12px;
+  min-height: 44px; padding: 8px 12px; border-radius: 12px;
+  font-size: 15px; font-weight: 600; color: rgba(255, 255, 255, .9);
+  transition: background-color .15s ease, color .15s ease;
+}
+.jd .jd-link:hover { background: rgba(255, 255, 255, .1); color: #fff; }
+.jd .jd-link[aria-current="page"] {
+  background: #fff; color: var(--jd-ink); font-weight: 800;
+  box-shadow: 0 2px 0 rgba(5, 30, 36, .25);
+}
+.jd .jd-link .jd-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.jd #dashboard-rail { scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.25) transparent; }
+.jd .jd-link.is-nested { padding-left: 40px; font-size: 14px; }
+.jd .jd-link.is-locked .jd-label { color: rgba(255, 255, 255, .75); }
+.jd .jd-badge {
+  margin-left: auto; padding: 2px 8px; border-radius: 999px;
+  background: rgba(8, 36, 42, .35); color: var(--jd-mint);
+  font-size: 12px; font-weight: 800; font-variant-numeric: tabular-nums;
+}
+.jd .jd-link[aria-current="page"] .jd-badge { background: var(--jd-mint-bg); color: var(--jd-mint-ink); }
+
+.jd .jd-hold {
+  display: flex; gap: 10px; padding: 12px 14px; margin-bottom: 12px;
+  border: 1px solid rgba(255, 255, 255, .14); border-radius: 14px;
+  background: rgba(5, 30, 36, .22);
+  font-size: 13px; line-height: 1.45; color: rgba(255, 255, 255, .88);
+}
+.jd .jd-hold b { color: #fff; }
+.jd .jd-hold svg { flex: none; margin-top: 2px; color: var(--jd-mint); }
+.jd .jd-net { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 13px; color: rgba(255, 255, 255, .86); }
+
+/* Short laptop screens (1440×900, 1366×768): every rail link stays in view
+   with no hidden scroll. Spacing closes up and the trust card folds to one
+   line; at 780px and under it gives its room to the links. Links keep 44px. */
+@media (min-width: 768px) and (max-height: 920px) {
+  .jd aside.fintech-dashboard-sidebar { padding-top: 12px; padding-bottom: 10px; }
+  .jd aside.fintech-dashboard-sidebar .jd-brand { margin-bottom: 8px; }
+  .jd aside.fintech-dashboard-sidebar .jd-org { min-height: 48px; padding: 6px 10px; }
+  .jd #dashboard-rail { margin-top: 10px; }
+  .jd #dashboard-rail > div:first-child > :not(:last-child) { margin-block: 0 8px; }
+  .jd #dashboard-rail > div:last-child { padding-top: 8px; }
+  .jd #dashboard-rail .jd-hold { padding: 8px 12px; margin-bottom: 6px; }
+  .jd #dashboard-rail .jd-hold-more { display: none; }
+  .jd #dashboard-rail .jd-net { margin-top: 2px; }
+}
+/* Under the root zoom (styles/fit.css) a 780px window still lays out about 880px of rail. */
+@media (min-width: 768px) and (max-height: 780px) {
+  .jd #dashboard-rail ul > li:not(:last-child) { margin-block: 0; }
+  .jd #dashboard-rail .jd-hold { display: none; }
+}
+
+/* The read-only banner above every page while the business check is open:
+   a Jade card in gold, ink words (11:1 on the gold tint). */
+.jd .jd-banner {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 12px 14px;
+  margin-bottom: 20px; padding: 14px 16px;
+  border: 2px solid var(--jd-ink); border-radius: 16px;
+  background: var(--jd-gold-bg);
+  box-shadow: -4px 4px 0 var(--jd-gold);
+}
+.jd .jd-banner-icon {
+  display: grid; place-items: center; flex: none;
+  width: 36px; height: 36px; border-radius: 10px;
+  background: var(--jd-gold); color: var(--jd-ink);
+}
+.jd .jd-banner-title { font-size: 16px; font-weight: 800; line-height: 1.3; color: var(--jd-ink); }
+.jd .jd-banner-body { margin-top: 2px; font-size: 15px; line-height: 1.45; color: var(--jd-text); }
+
+/* ── Top bar ───────────────────────────────────────────────────────── */
+
+.jd .jd-top {
+  background:
+    var(--jd-grain) 0 0 / 240px repeat,
+    linear-gradient(180deg, var(--jd-bar), var(--jd-bar-deep));
+  border-bottom: 2px solid var(--jd-ink);
+}
+.jd .jd-search {
+  display: flex; align-items: center; gap: 10px;
+  width: min(440px, 100%); min-height: 44px; padding: 0 12px 0 14px;
+  /* Sub-ink edge: 5.4:1 on the granite cyan bar (the field must read as a field, 3:1). */
+  border: 1.5px solid var(--jd-sub); border-radius: 12px;
+  background: rgba(255, 255, 255, .8);
+}
+.jd .jd-search:focus-within { border-color: var(--jd-ink); background: #fff; }
+.jd .jd-search input { flex: 1; min-width: 0; background: transparent; outline: none; font-size: 15px; color: var(--jd-ink); }
+.jd .jd-search input::placeholder { color: #5b6d71; }
+.jd .jd-kbd { display: grid; place-items: center; min-width: 22px; height: 22px; padding: 0 5px; border: 1px solid rgba(12, 47, 55, .3); border-radius: 6px; font-size: 12px; font-weight: 700; color: var(--jd-ink); }
+
+.jd .jd-results {
+  position: absolute; left: 0; right: 0; top: calc(100% + 8px); z-index: 60;
+  padding: 6px; border: 2px solid var(--jd-ink); border-radius: 14px; background: #fff;
+  box-shadow: -5px 5px 0 var(--jd-shadow);
+}
+.jd .jd-results a, .jd .jd-results button {
+  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 8px 10px;
+  border-radius: 10px; font-size: 14px; color: var(--jd-ink); text-align: left;
+}
+.jd .jd-results [data-active="true"], .jd .jd-results a:hover, .jd .jd-results button:hover { background: var(--jd-mint-bg); }
+.jd .jd-results small { margin-left: auto; font-size: 12px; color: var(--jd-sub); }
+
+.jd .jd-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 44px; padding: 0 16px; border-radius: 12px;
+  border: 2px solid var(--jd-ink); font-size: 15px; font-weight: 800; white-space: nowrap;
+  box-shadow: -3px 3px 0 var(--jd-ink);
+  transition: transform .12s ease, box-shadow .12s ease;
+}
+.jd .jd-btn:active { transform: translate(-2px, 2px); box-shadow: -1px 1px 0 var(--jd-ink); }
+.jd .jd-btn-white { background: #fff; color: var(--jd-ink); }
+.jd .jd-btn-dark { background: var(--jd-teal-deep); color: #fff; }
+.jd .jd-btn-gold { background: var(--jd-gold); color: var(--jd-ink); }
+.jd .jd-btn-icon { width: 44px; padding: 0; }
+.jd .jd-count {
+  display: grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 999px;
+  background: var(--jd-teal-deep); color: #fff; font-size: 12px; font-weight: 800; font-variant-numeric: tabular-nums;
+}
+.jd .jd-bell-dot { position: absolute; top: 8px; right: 9px; width: 9px; height: 9px; border-radius: 50%; background: var(--jd-teal); box-shadow: 0 0 0 2px #fff; }
+
+.jd .jd-me { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 2px 6px 2px 2px; border-radius: 999px; text-align: left; }
+.jd .jd-me:hover { background: rgba(255, 255, 255, .35); }
+.jd .jd-avatar {
+  display: grid; place-items: center; flex: none; overflow: hidden;
+  width: 40px; height: 40px; border-radius: 50%;
+  border: 2px solid var(--jd-ink); background: var(--jd-mint-bg);
+  font-size: 14px; font-weight: 800; color: var(--jd-ink);
+}
+.jd .jd-me b { display: block; font-size: 15px; line-height: 1.2; color: var(--jd-ink); }
+.jd .jd-me small { display: block; font-size: 13px; color: var(--jd-sub); text-transform: capitalize; }
+
+.jd .jd-menu {
+  position: absolute; right: 0; top: calc(100% + 10px); z-index: 60; width: 240px; overflow: hidden;
+  border: 2px solid var(--jd-ink); border-radius: 14px; background: #fff;
+  box-shadow: -5px 5px 0 var(--jd-shadow);
+}
+.jd .jd-menu-item { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 0 14px; font-size: 14px; color: var(--jd-ink); text-align: left; }
+.jd .jd-menu-item:hover { background: var(--jd-mint-bg); }
+
+/* Notifications drawer */
+.jd .jd-drawer {
+  position: fixed; top: 0; right: 0; bottom: 0; z-index: 70; display: flex; flex-direction: column;
+  width: min(400px, 92vw); border-left: 2px solid var(--jd-ink); background: #fff;
+  box-shadow: -8px 0 0 rgba(12, 47, 55, .08);
+  animation: jd-slide .22s cubic-bezier(.2, .8, .2, 1);
+}
+/* The same dim as the phone drawer: at 35% the teal sidebar did not look covered. */
+.jd .jd-scrim { position: fixed; inset: 0; z-index: 65; background: rgba(12, 47, 55, .55); backdrop-filter: blur(2px); }
+@keyframes jd-slide { from { transform: translateX(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+.jd .jd-notice { display: block; padding: 14px 18px; border-bottom: 1px solid var(--jd-line); }
+.jd .jd-notice:hover { background: var(--jd-mint-bg); }
+.jd .jd-notice b { display: block; font-size: 14px; color: var(--jd-ink); }
+.jd .jd-notice p { margin-top: 4px; font-size: 13px; line-height: 1.5; color: var(--jd-sub); }
+.jd .jd-notice .jd-notice-time { display: block; margin-top: 6px; font-size: 12px; color: var(--jd-sub); }
+
+/* ── Ask Zeke ──────────────────────────────────────────────────────── */
+
+.jd .jd-zeke {
+  display: flex; align-items: center; gap: 10px; min-height: 60px; padding: 6px 18px 6px 6px;
+  border: 2px solid var(--jd-ink); border-radius: 999px; color: #fff; text-align: left;
+  background: var(--jd-grain) 0 0 / 240px repeat, var(--jd-teal-deep);
+  box-shadow: -4px 4px 0 var(--jd-ink);
+  transition: transform .15s ease, box-shadow .15s ease;
+}
+.jd .jd-zeke:hover { transform: translate(1px, -1px); box-shadow: -5px 5px 0 var(--jd-ink); }
+.jd .jd-zeke-face { display: grid; place-items: end center; overflow: hidden; width: 46px; height: 46px; border-radius: 50%; border: 2px solid #fff; background: var(--jd-mint-bg); }
+.jd .jd-zeke b { display: block; font-size: 16px; line-height: 1.15; }
+.jd .jd-zeke small { display: flex; align-items: center; gap: 6px; font-size: 12px; color: rgba(255, 255, 255, .88); }
+
+/* ── Page canvas and the cards pages already use ───────────────────── */
+
+.jd .fintech-dashboard-main { background: transparent; }
+.jd .dash-surface {
+  border: 2px solid var(--jd-ink) !important;
+  border-radius: 18px !important;
+  background: #fff;
+  box-shadow: -5px 5px 0 var(--jd-shadow) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .jd .jd-drawer { animation: none; }
+  .jd .jd-btn, .jd .jd-zeke { transition: none; }
+}
+
+/* ── Shared page primitives (app/globals.css .dash-*), in Jade ─────── */
+
+.jd .dash-block {
+  border: 2px solid var(--jd-ink);
+  border-radius: 18px;
+  background-color: #fff;
+  box-shadow: -5px 5px 0 var(--jd-shadow);
+}
+.jd .dash-block::after { display: none; }
+.jd .dash-block-interactive:hover { transform: translate(1px, -2px); border-color: var(--jd-ink); box-shadow: -7px 7px 0 var(--jd-shadow); }
+.jd .dash-block-accent::before { background: linear-gradient(135deg, rgba(91, 230, 196, .12), transparent 46%); }
+.jd .dash-surface { backdrop-filter: none; background-color: #fff; }
+
+/* Eyebrow: a short green line above the title, sentence case. */
+.jd .dash-kicker {
+  border-left: 0;
+  padding-left: 0;
+  color: var(--jd-mint-ink);
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.jd .dash-title {
+  color: var(--jd-ink);
+  font-size: clamp(30px, 2.8vw, 40px);
+  font-weight: 900;
+  letter-spacing: -.035em;
+  line-height: 1.02;
+  /* No extrusion: the mint copy behind the word sat at 1.4:1 on the canvas and
+     read as a smudge, not depth (Sky, 20 Dec 2026). */
+  text-shadow: none;
+}
+/* A header kicker that is still there (Wallet's network, Settings, Security,
+   the queue) reads in ink: green on the green canvas looked like background. */
+.jd header .dash-kicker { color: var(--jd-ink); }
+
+.jd .dash-btn {
+  min-height: 44px;
+  border: 2px solid var(--jd-ink);
+  border-radius: 12px;
+  background-color: var(--jd-teal-deep);
+  color: #fff;
+  font-size: 15px;
+  box-shadow: -3px 3px 0 var(--jd-ink);
+}
+.jd .dash-btn:hover { transform: translate(1px, -1px); background-color: var(--jd-teal); box-shadow: -4px 4px 0 var(--jd-ink); }
+.jd .dash-btn:active { transform: translate(-2px, 2px); box-shadow: -1px 1px 0 var(--jd-ink); }
+.jd .dash-btn-gold { background-color: var(--jd-gold); color: var(--jd-ink); box-shadow: -3px 3px 0 var(--jd-ink); }
+.jd .dash-btn-gold:hover { background-color: #f3cf86; box-shadow: -4px 4px 0 var(--jd-ink); }
+.jd .dash-btn-gold:active { box-shadow: -1px 1px 0 var(--jd-ink); }
+.jd .dash-btn-ghost { background-color: #fff; color: var(--jd-ink); border: 2px solid var(--jd-ink); box-shadow: -3px 3px 0 var(--jd-ink); }
+.jd .dash-btn-ghost:hover { background-color: #fff; border-color: var(--jd-ink); box-shadow: -4px 4px 0 var(--jd-ink); }
+.jd .dash-btn-ghost:active { box-shadow: -1px 1px 0 var(--jd-ink); }
+
+/* The old frosted paper becomes plain white on the mint canvas. */
+.jd .fintech-dashboard-main [class~="bg-white"] { background-color: #fff !important; backdrop-filter: none; }
+
+/* Jade status pills for any page that wants them. */
+.jd .jd-pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; font-size: 13px; font-weight: 700; white-space: nowrap; }
+.jd .jd-pill::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.jd .jd-pill-ok { background: var(--jd-mint-bg); color: var(--jd-mint-ink); }
+.jd .jd-pill-wait { background: var(--jd-gold-bg); color: #8a5a00; }
+.jd .jd-pill-info { background: #e3eef7; color: #1d4f7a; }
+.jd .jd-pill-off { background: #eef1f1; color: #4a5a5e; }
+.jd .jd-pill-bad { background: #fde6df; color: #a3361d; }
+
+/* ── Home ─────────────────────────────────────────────────────────── */
+
+/* The wallet card is the one teal block on the page (design: Dashboard-Home).
+   WalletBody paints its words for white cards, so they are lifted to white
+   here; every word on #155561 reads above 7:1. */
+.jd .dash-block.jd-wallet-card {
+  background-color: var(--jd-teal);
+  background-image: var(--jd-grain), radial-gradient(circle at 85% 0%, rgba(91, 230, 196, .14), transparent 45%);
+  background-size: 240px, auto;
+  color: #fff;
+}
+.jd .jd-wallet-card .dash-btn-ghost { color: var(--jd-ink); }
+.jd .jd-wallet-card [class*="bg-[#326273]/10"] { background-color: rgba(255, 255, 255, .18); }
+.jd .jd-chain-chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 5px 12px; border-radius: 999px;
+  background: rgba(8, 36, 42, .45); color: #fff;
+  font-size: 13px; font-weight: 800;
+}
+
+/* Data tables inside Jade cards. */
+.jd .jd-table thead tr { background: var(--jd-mint-bg); }
+.jd .jd-table th { padding: 10px 16px; color: var(--jd-sub); font-size: 13px; font-weight: 700; text-align: left; }
+.jd .jd-table tbody tr { border-top: 1px solid var(--jd-line); }
+.jd .jd-table .money { font-family: var(--font-mono), ui-monospace, monospace; }
+.jd .jd-initials {
+  display: inline-grid; place-items: center; flex: none;
+  width: 30px; height: 30px; border-radius: 50%;
+  background: var(--jd-mint-bg); color: var(--jd-ink);
+  font-size: 12px; font-weight: 800;
+}
+
+/* ── Transfer stepper (design: Dashboard-Transfer) ─────────────────── */
+.jd .jd-stepper { padding: 14px 18px 16px; border: 2px solid var(--jd-ink); border-radius: 16px; background: var(--jd-mint-bg); box-shadow: -4px 4px 0 var(--jd-shadow); }
+.jd .jd-step-chip { padding: 4px 10px; border-radius: 999px; background: var(--jd-teal-deep); color: #fff; font-size: 13px; font-weight: 800; }
+.jd .jd-step-dot { width: 7px; height: 7px; border-radius: 999px; background: rgba(12, 47, 55, .2); }
+.jd .jd-step-dot.is-done { background: var(--jd-teal); }
+.jd .jd-step-dot.is-now { width: 18px; background: var(--jd-teal-deep); }
+.jd .jd-steps { position: relative; }
+.jd .jd-steps::before { content: ""; position: absolute; top: 20px; left: 10%; right: 10%; height: 3px; background: rgba(12, 47, 55, .14); }
+.jd .jd-steps-item { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; color: var(--jd-sub); font-size: 13px; font-weight: 700; }
+.jd .jd-steps-item small { margin-top: 6px; font-size: 13px; font-weight: 600; }
+.jd .jd-steps-dot { display: grid; place-items: center; width: 42px; height: 42px; border: 2px dashed rgba(12, 47, 55, .35); border-radius: 50%; background: #fff; color: var(--jd-ink); font-size: 14px; font-weight: 800; }
+.jd .jd-steps-item.is-done .jd-steps-dot { border-style: solid; border-color: var(--jd-teal); background: var(--jd-teal); color: #fff; }
+.jd .jd-steps-item.is-now { color: var(--jd-ink); }
+.jd .jd-steps-item.is-now .jd-steps-dot { border: 2px solid var(--jd-ink); background: var(--jd-teal-deep); color: #fff; box-shadow: -2px 2px 0 var(--jd-ink); }
+
+/* The teal summary list (This payment). */
+.jd .jd-summary > div { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid rgba(255, 255, 255, .16); }
+.jd .jd-summary dt { color: rgba(255, 255, 255, .86); }
+.jd .jd-summary dd { font-weight: 800; }
+
+/* ── The old warm paper, retired inside the Jade frame ─────────────
+   Pages written for the earlier palette keep their classes; these map the
+   cream tints to Jade's mint and white so no page reads as the old brand. */
+.jd.fintech-dashboard-shell { --fintech-paper: #fff; --zeke-paper: #fff; --zeke-tint: var(--jd-mint-bg); --zeke-mint: #5be6c4; }
+.jd [class~="bg-[#F6F0ED]"], .jd [class~="bg-[#f6f0ed]"] { background-color: var(--jd-mint-bg) !important; }
+.jd [class*="bg-[#F6F0ED]/"], .jd [class*="bg-[#f6f0ed]/"] { background-color: rgba(227, 245, 239, .8) !important; }
+.jd [class~="bg-[#fffaf6]"], .jd [class~="bg-[#fffdf9]"] { background-color: #fff !important; }
+.jd .jd-btn-mint { background: #5be6c4; color: var(--jd-ink); }
+
+/* Page lines under a title: 16px, Jade sub-ink (5.8:1 on the canvas). */
+.jd .dash-page-desc { font-size: 16px !important; color: var(--jd-sub) !important; }
+
+/* Table headers, Jade (handoff 19 Dec 2026): sentence case in the body face on
+   the mint band, not the old mono capitals of .fintech-dashboard-main thead th
+   (app/globals.css). Every dashboard table, Jade or not. */
+.jd.fintech-dashboard-shell .fintech-dashboard-main thead th {
+  color: var(--jd-sub);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+/* ── Transfer tabs: New payment / Scheduled (components/transfer/TransferTabs) ──
+   A Jade segmented control. On a new payment it sits at the right of the
+   step bar; on Scheduled, above the page. */
+.jd .jd-seg ul {
+  display: inline-flex; gap: 2px; padding: 2px;
+  border: 1.5px solid rgba(12, 47, 55, .22); border-radius: 13px; background: rgba(255, 255, 255, .7);
+}
+.jd .jd-seg-btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 44px; padding: 0 14px; border: 2px solid transparent; border-radius: 11px;
+  font-size: 14px; font-weight: 800; color: var(--jd-ink); white-space: nowrap;
+  transition: background-color .12s ease, border-color .12s ease;
+}
+.jd .jd-seg-btn:hover { background: #fff; }
+.jd .jd-seg-btn[aria-current="page"] { border-color: var(--jd-ink); background: #fff; box-shadow: -2px 2px 0 var(--jd-ink); }
+.jd .jd-seg-btn:focus-visible { outline: 2px solid var(--jd-teal); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .jd .jd-seg-btn { transition: none; } }
+
+/* ── Transfer and Batch flows (.jd-flow): the step fits the screen ─────
+   On a laptop screen (1366×768, 1440×900) the title, the step bar and the
+   step itself sit in one screen without scrolling, unless the step is
+   genuinely long. Only spacing tightens; type stays at 12px and up and every
+   control keeps its 44px. */
+@media (min-width: 1024px) {
+  .jd .jd-flow > :not(:last-child) { margin-block-end: 16px; }
+  .jd .jd-flow .dash-title { font-size: clamp(30px, 2.6vw, 40px); }
+  .jd .jd-flow .dash-title.mt-2 { margin-top: 4px; }
+  .jd .jd-flow .dash-page-desc.max-w-xl { max-width: 48rem; }
+  .jd .jd-flow .dash-page-desc.mt-2 { margin-top: 4px; }
+  .jd .jd-flow-card { padding: 18px 22px 20px; }
+  .jd .jd-flow .jd-stepper { padding: 10px 16px 12px; }
+  .jd .jd-flow .jd-steps.mt-4 { margin-top: 8px; }
+  .jd .jd-flow .jd-steps::before { top: 18px; }
+  .jd .jd-flow .jd-steps-dot { width: 38px; height: 38px; }
+  .jd .jd-flow .jd-steps-item small { margin-top: 4px; }
+  .jd .jd-flow-body.mt-6 { margin-top: 18px; }
+}
+@media (min-width: 1024px) and (max-height: 940px) {
+  .jd .jd-flow > :not(:last-child) { margin-block-end: 12px; }
+  .jd .jd-flow .dash-title { font-size: 32px; }
+  .jd .jd-flow-card { padding: 14px 20px 16px; }
+  .jd .jd-flow .jd-stepper { padding: 8px 14px 10px; }
+  .jd .jd-flow .jd-steps-dot { width: 34px; height: 34px; font-size: 13px; }
+  .jd .jd-flow .jd-steps::before { top: 16px; }
+  .jd .jd-flow-body.mt-6 { margin-top: 14px; }
+  /* The step's own rhythm (space-y-5 and space-y-6 stacks) closes up a little. */
+  .jd .jd-flow-body :is(.space-y-5, .space-y-6) > :not(:last-child) { margin-block-end: 14px; }
+  .jd .jd-flow-body .space-y-8 > :not(:last-child) { margin-block-end: 20px; }
+  /* Batch's file drop zone (components/batch/StepUpload) is shorter; it is still one big target. */
+  .jd .jd-flow-body label[class~="min-h-[160px]"] { min-height: 112px; padding: 14px; }
+}
+@media (min-width: 1024px) and (max-height: 800px) {
+  .jd .jd-flow .dash-title { font-size: 28px; }
+  .jd .jd-flow .dash-page-desc { font-size: 15px !important; }
+}
+
+/* Secondary words inside white cards, darker (Sky, 20 Dec 2026): the .jade
+   names (app/globals.css) read 5.8:1 and 4.9:1 on white; inside the frame
+   they read 7.4:1 and 6.1:1. --ink-faint still draws the dashed "later"
+   rings and field edges, which only needed 3:1. */
+.jd .jade, .jd.fintech-dashboard-shell { --ink-body: #3f5a60; --ink-faint: #4b676d; }

@@ -323,7 +323,7 @@ export async function quoteHeldConversion(
   const sold = amountInMinor - unsoldMinor;
   const valueLossBps = Number(sold > out ? ((sold - out) * 10_000n + sold - 1n) / sold : 0n);
   if (valueLossBps > HELD_CONVERSION_MAX_LOSS_BPS) {
-    return heldRefuse(409, 'too_thin', `Selling that much ${HELD_NAME[asset]} now would lose ${(valueLossBps / 100).toFixed(2)}% of its value, more than the ${HELD_CONVERSION_MAX_LOSS_BPS / 100}% Splash allows. Try a smaller amount or later.`);
+    return heldRefuse(409, 'too_thin', `Selling that much ${HELD_NAME[asset]} now would lose ${(valueLossBps / 100).toFixed(2)}% of its value, more than the ${HELD_CONVERSION_MAX_LOSS_BPS / 100}% Splashz allows. Try a smaller amount or later.`);
   }
   const floor = (sold * BigInt(10_000 - HELD_CONVERSION_MAX_LOSS_BPS)) / 10_000n;
   const withSlippage = (out * BigInt(10_000 - slippageBps)) / 10_000n;

@@ -278,7 +278,7 @@ test('a fee that rose since the owner saw it, a recipient who changed or left th
   let t = await ready();
   await t.clock(FIRST);
   await runScheduledPayments(runner(t, { depsFor: async () => t.sdeps('acme', { splashFee: async ({ kind, principalMinor }) => ({ feeMinor: feeFor(principalMinor, kind) + 1n, feesOn: true }) }) }));
-  await handedBack(t, 'fee_changed', /Splash’s fee/);
+  await handedBack(t, 'fee_changed', /Splashz’s fee/);
 
   // A recipient changed address.
   t = await ready();

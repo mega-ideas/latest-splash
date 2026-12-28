@@ -108,7 +108,7 @@ export default function WalletActivity({
         <span className="font-mono text-[12px] text-[#326273]/90">{shortAddress(address)}</span>
       </div>
       <p className="mt-0.5 text-[12px] leading-5 text-[#326273]/90">
-        USDC in and out of {splash ? 'your Splash wallet' : 'this wallet'}, read from Sui mainnet.
+        USDC in and out of {splash ? 'your Splashz wallet' : 'this wallet'}, read from Sui mainnet.
       </p>
 
       {busy === 'first' && movements.length === 0 ? (
@@ -147,7 +147,7 @@ export default function WalletActivity({
                     <span>
                       {when(m.timestamp)}
                       {!m.success ? ' · failed on chain' : ''}
-                      {m.feeMinor ? ` · includes ${formatUsdc(BigInt(m.feeMinor))} Splash fee` : ''}
+                      {m.feeMinor ? ` · includes ${formatUsdc(BigInt(m.feeMinor))} Splashz fee` : ''}
                     </span>
                     <a href={m.explorerUrl} target="_blank" rel="noreferrer" className="inline-flex shrink-0 items-center gap-1 font-semibold text-[var(--info)] hover:underline">
                       Suiscan <ExternalLink className="h-3 w-3" aria-hidden />

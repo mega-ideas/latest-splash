@@ -201,7 +201,7 @@ export async function controlsEvidenceFor(deps: EvidenceDeps, ref: string, gener
   const intentId = row?.intentId ?? described?.intentId ?? null;
   const paidTo = row?.depositAddress ?? described?.recipient ?? '';
   const amountMinor = row ? row.amountMinor.toString() : described?.amountMinor ?? '0';
-  if (!row && !described) gaps.push('The signing request does not describe a payment Splash can read.');
+  if (!row && !described) gaps.push('The signing request does not describe a payment Splashz can read.');
   const digest = row?.suiDigest ?? request?.executedDigest ?? null;
 
   const { kyb, lifecycle } = await latestKyb(deps.db, deps.orgId);

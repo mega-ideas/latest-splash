@@ -17,6 +17,10 @@ export const dynamic = 'force-dynamic';
  *   POST /api/wallet/funding/intents           the top-up (Idempotency-Key)
  *   GET  /api/wallet/funding/intents/:id       its status
  *   POST /api/wallet/funding/deposits          record an arrival by digest
+ * IDRX on Base is changed to USDC in the business's own wallet first:
+ *   POST /api/wallet/funding/idrx              its price and the swap to send
+ * MYRC on Arbitrum is changed the same way:
+ *   POST /api/wallet/funding/myrc              its price and the swap to send
  */
 export async function GET(request: Request) {
   const gate = await fundingRoute(request);

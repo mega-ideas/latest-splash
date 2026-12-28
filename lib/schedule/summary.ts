@@ -147,11 +147,11 @@ export function automaticSummary(input: SummaryInput): AutomaticSummary {
     const notes: string[] = [];
     if (total > daily) {
       reasons.push('over_daily');
-      notes.push(`One run moves ${usdc(total)} with Splash’s fee, more than the daily limit of ${usdc(daily)}, so each run would come to you for approval.`);
+      notes.push(`One run moves ${usdc(total)} with Splashz’s fee, more than the daily limit of ${usdc(daily)}, so each run would come to you for approval.`);
     }
     if (total > monthly) {
       reasons.push('over_monthly');
-      notes.push(`One run moves ${usdc(total)} with Splash’s fee, more than the monthly limit of ${usdc(monthly)}, so each run would come to you for approval.`);
+      notes.push(`One run moves ${usdc(total)} with Splashz’s fee, more than the monthly limit of ${usdc(monthly)}, so each run would come to you for approval.`);
     }
     if (runs === 0 && s.nextDueMs !== null) {
       reasons.push('after_end');
@@ -178,14 +178,14 @@ export function automaticSummary(input: SummaryInput): AutomaticSummary {
         ? ` ${plural(unpaidSchedules, 'schedule', 'schedules')} would come to you for approval instead of being paid automatically (marked below).`
         : '';
     const what = unpaidSchedules > 0 ? `up to ${plural(count, 'payment', 'payments')}` : count === 1 ? 'this payment' : `these ${count} payments`;
-    headline = `Splash will pay ${what} ${when}, up to ${per} each, ${dates}.${back} ${tail}`;
+    headline = `Splashz will pay ${what} ${when}, up to ${per} each, ${dates}.${back} ${tail}`;
   }
 
   const recipients = [...new Set(payments.map((p) => p.name))];
   const graceText = graceWords(graceMinutes);
   const lines = [
     headline,
-    ...schedules.map((s) => `${s.name}: ${s.cadenceText}. ${plural(s.runs, 'run', 'runs')} before the allowance ends, ${plural(s.paymentCount, 'payment', 'payments')} each run, ${usdc(BigInt(s.runTotalMinor))} a run with Splash’s fee.${s.notes.length ? ` ${s.notes.join(' ')}` : ''}`),
+    ...schedules.map((s) => `${s.name}: ${s.cadenceText}. ${plural(s.runs, 'run', 'runs')} before the allowance ends, ${plural(s.paymentCount, 'payment', 'payments')} each run, ${usdc(BigInt(s.runTotalMinor))} a run with Splashz’s fee.${s.notes.length ? ` ${s.notes.join(' ')}` : ''}`),
     ...payments.map((p) => `${p.name}: ${usdc(BigInt(p.amountMinor))}${p.reference ? `, reference ${p.reference}` : ''}${p.notes.length ? `. ${p.notes.join(' ')}` : ''}`),
     `The most for one payment: ${per}.`,
     `The most in a day: ${usdc(daily)}. The most in a month: ${usdc(monthly)}.`,

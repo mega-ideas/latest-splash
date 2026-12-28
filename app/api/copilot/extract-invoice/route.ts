@@ -102,7 +102,7 @@ export async function POST(request: Request) {
       ? 'SWEEP_ACCOUNT via PDAX - recipient has no stored-balance enablement.'
       : custodyPhaseEnabled()
       ? directPayout
-      : `${directPayout} Phase 0 pays out only: sweep and stored-balance delivery need a money-broking licence Splash does not hold yet.`,
+      : `${directPayout} Phase 0 pays out only: sweep and stored-balance delivery need a money-broking licence Splashz does not hold yet.`,
     // What the parser actually returned. It was floored at 0.96, so a
     // heuristic read at 0.2 was shown as 96% confident.
     confidence: extraction.confidence,

@@ -43,7 +43,7 @@ test('the onboarding intent picker offers Treasury as open, in the business wall
   assert.doesNotMatch(text, /register interest/i, 'choosing Treasury is a choice, not a waiting list');
   assert.doesNotMatch(text, /roadmap/, 'no card is marked as a roadmap item');
   assert.doesNotMatch(text, /[—–]/, 'no em or en dash in the copy');
-  assert.match(text, /own Splash Wallet/, 'says where the USDY sits');
+  assert.match(text, /own Splashz Wallet/, 'says where the USDY sits');
   assert.match(text, /not Shariah-compliant/, 'labels USDY not Shariah');
   assert.doesNotMatch(text, /#B4690E|#D9A441\]\/10/, 'no orange roadmap chip');
 });
@@ -51,7 +51,7 @@ test('the onboarding intent picker offers Treasury as open, in the business wall
 test('the Treasury card holds whether or not this server has a swap route, and says the yield is not promised', async () => {
   const text = await source('components/onboarding/IntentPicker.tsx');
   assert.doesNotMatch(text, /\bredeem it\b|Swap idle USDC for USDY/, 'no promise of a swap production refuses');
-  assert.match(text, /Hold idle USDC as USDY in your own Splash Wallet/, 'present tense, true with the route off');
+  assert.match(text, /Hold idle USDC as USDY in your own Splashz Wallet/, 'present tense, true with the route off');
   assert.match(text, /variable and not promised/, 'the yield caveat the page and Zeke carry');
 });
 
@@ -66,7 +66,7 @@ test('the intent page has no em or en dash and no licence in what it renders', a
   const text = await source('app/onboarding/intent/page.tsx');
   assert.doesNotMatch(text, /[—–]/, 'no em or en dash');
   assert.doesNotMatch(text, /licen[cs]|Coming soon|testnet/i, 'no licence, no "coming soon", no testnet');
-  assert.match(text, /How will you use Splash\?/);
+  assert.match(text, /How will you use Splashz\?/);
 });
 
 async function run(message, env = {}) {
@@ -127,7 +127,7 @@ test('with no swap route the redemption answer never describes a working swap fi
 
   const on = await run('How long to redeem USDY?', { TREASURY_WALLET_SWAPS: 'true', NODE_ENV: 'development' });
   assert.match(on, /Redeeming USDY is a swap back to USDC on Sui/, 'with a route, says how a redemption works');
-  assert.match(on, /no Splash fee/i, 'no Splash fee on a swap (A1)');
+  assert.match(on, /no Splashz fee/i, 'no Splash fee on a swap (A1)');
   assert.doesNotMatch(on, /not switched on/, 'and does not say it is off');
   assert.match(on, /not Shariah-compliant/);
 });

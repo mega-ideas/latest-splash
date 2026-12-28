@@ -63,7 +63,7 @@ export function conversionSummary(plan: HeldConversionPlan, symbol: string) {
       `About ${six(q.estimatedOutMinor)} USDC at the price when this was asked.`,
       `DeepBook trading fee about ${six(q.feeMinor)} ${symbol}, taken in ${symbol}.`,
       ...(q.unsoldMinor > 0n ? [`About ${six(q.unsoldMinor)} ${symbol} is too small to sell and stays in the wallet.`] : []),
-      'Network fee on Sui: paid by Splash. Splash charges nothing to convert.',
+      'Network fee on Sui: paid by Splashz. Splashz charges nothing to convert.',
     ],
   };
 }

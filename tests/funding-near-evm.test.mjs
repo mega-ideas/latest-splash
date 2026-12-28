@@ -26,6 +26,8 @@ import { openNearDeposit, nearOrigins, routeCostMinor } from '../lib/server/fund
 import { ERC20_TRANSFER_TOPIC, originReaderFromEnv } from '../lib/server/funding-near-origin.ts';
 import { parseRate } from '../lib/money.ts';
 import { addFundingSource, createFundingIntent, listWalletDeposits, quoteFunding, recordDeposit, verifyWalletSource, walletSourceChallenge } from '../lib/server/wallet-funding.ts';
+import { takenSuiHeldStables } from '../lib/funding/sui-stablecoins.ts';
+import { TRY_CIRCLE_CHAINS, TRY_MORE_COINS, TRY_NETWORKS } from '../lib/landing/try-it.ts';
 
 const WALLET = `0x${'a'.repeat(64)}`;
 const NOW = new Date('2026-12-20T10:00:00.000Z');
@@ -38,7 +40,7 @@ const TX = `0x${'ab'.repeat(32)}`;
 const hex = (bytes) => Buffer.from(bytes).toString('hex');
 
 test('the lane takes Arbitrum USDC and USDT0 and Robinhood Chain USDG as stablecoins, and USDe nowhere', () => {
-  assert.deepEqual(ONE_CLICK_ORIGINS.filter((o) => o.kind === 'stable').map((o) => `${o.token}@${o.chain}`), ['USDT@TRON', 'USDC@SOLANA', 'USDT@SOLANA', 'USDC@ARBITRUM', 'USDT@ARBITRUM', 'USDG@ROBINHOOD', 'USDT@BSC', 'USDC@BSC']);
+  assert.deepEqual(ONE_CLICK_ORIGINS.filter((o) => o.kind === 'stable').map((o) => `${o.token}@${o.chain}`), ['USDT@TRON', 'USDC@SOLANA', 'USDT@SOLANA', 'USDC@ARBITRUM', 'USDT@ARBITRUM', 'USDG@ROBINHOOD', 'USDT@BSC', 'USDC@BSC', 'USDC@BASE']);
   assert.equal('HOOD_USDE' in ONE_CLICK_ASSETS, false);
   assert.equal(ONE_CLICK_ORIGINS.some((o) => /usde/i.test(o.token)), false);
   assert.equal(oneClickOriginOf('arbitrum', 'usdc'), 'ARB_USDC');
@@ -50,9 +52,9 @@ test('the lane takes Arbitrum USDC and USDT0 and Robinhood Chain USDG as stablec
   assert.equal(ONE_CLICK_ASSETS.ARB_USDT0.assetId, 'nep141:arb-0xfd086bc7cd5c481dcc9c85ebe478a1c0b69fcbb9.omft.near');
   assert.equal(ONE_CLICK_ASSETS.HOOD_USDG.assetId, 'nep141:hood-0x5fc5360d0400a0fd4f2af552add042d716f1d168.omft.near');
   // BNB Chain's ids start nep141:bnb- (and end .omdep.near), though the route names the chain bsc.
-  for (const o of ONE_CLICK_ORIGINS) assert.ok(ONE_CLICK_ASSETS[o.id].assetId.startsWith(`nep141:${{ TRON: 'tron', SOLANA: 'sol', ARBITRUM: 'arb', ROBINHOOD: 'hood', BSC: 'bnb', ETHEREUM: 'eth' }[o.chain]}`), o.id);
+  for (const o of ONE_CLICK_ORIGINS) assert.ok(ONE_CLICK_ASSETS[o.id].assetId.startsWith(`nep141:${{ TRON: 'tron', SOLANA: 'sol', ARBITRUM: 'arb', ROBINHOOD: 'hood', BSC: 'bnb', ETHEREUM: 'eth', BASE: 'base' }[o.chain]}`), o.id);
   // Refused: USDe, USDG where the route does not carry it, and chains not in the lane.
-  for (const [chain, token] of [['ROBINHOOD', 'USDe'], ['ARBITRUM', 'USDE'], ['SOLANA', 'USDG'], ['ARBITRUM', 'USDG'], ['BASE', 'USDC'], ['ROBINHOOD', 'USDC'], ['HOOD', 'USDG']]) {
+  for (const [chain, token] of [['ROBINHOOD', 'USDe'], ['ARBITRUM', 'USDE'], ['SOLANA', 'USDG'], ['ARBITRUM', 'USDG'], ['BASE', 'USDT'], ['BASE', 'IDRX'], ['OPTIMISM', 'USDC'], ['ROBINHOOD', 'USDC'], ['HOOD', 'USDG']]) {
     assert.equal(oneClickOriginOf(chain, token), null, `${token} on ${chain}`);
   }
 });
@@ -354,11 +356,15 @@ test('a refund wallet on OFAC\'s list is refused before an address is made', asy
 test('a coin or chain outside the lane is refused at the price; Robinhood Chain USDG reaches the route on its public node', async () => {
   const w = await world();
   const ask = { channel: 'swap', route: 'near_intents', amountIn: '1000000000', refundTo: CHECKSUMMED };
-  for (const [sourceChain, fromToken] of [['ROBINHOOD', 'USDe'], ['ARBITRUM', 'DOGE'], ['SOLANA', 'USDG'], ['BASE', 'USDC']]) {
+  for (const [sourceChain, fromToken] of [['ROBINHOOD', 'USDe'], ['ARBITRUM', 'DOGE'], ['SOLANA', 'USDG'], ['BASE', 'IDRX']]) {
     const q = await quoteFunding(w.deps, { ...ask, sourceChain, fromToken });
     assert.equal(q.ok, false, `${fromToken} on ${sourceChain}`);
     assert.equal(q.code, 'bad_request');
   }
+  // USDC on Base is in the lane, and refused all the same while its own switch is off: the route is never asked.
+  const base = await quoteFunding({ ...w.deps, nearRoute: { quote: async () => assert.fail('the route was asked'), status: async () => null } }, { ...ask, sourceChain: 'BASE', fromToken: 'USDC' });
+  assert.equal(base.ok, false);
+  assert.match(base.error, /not taken on this server/);
   // Memecoins are not taken: a payer swaps them to TRX or SOL first.
   for (const [sourceChain, fromToken] of [['ROBINHOOD', 'PONS'], ['ROBINHOOD', 'CASHCAT']]) {
     const q = await quoteFunding(w.deps, { ...ask, sourceChain, fromToken });
@@ -389,4 +395,17 @@ test('nothing is quoted before KYB is ACTIVE, and every top-up must carry its so
   const route = fs.readFileSync(new URL('../app/api/wallet/funding/intents/route.ts', import.meta.url), 'utf8');
   assert.match(route, /if \(input\.declaration === null \|\| input\.declaration === undefined\) return refusal\(400, [^)]*'declaration_required'\);\r?\n\s*const result = await createFundingIntent/);
   assert.match(route, /const locked = await requireFundingChannel\(f, input\.channel\);\r?\n\s*if \(locked\) return locked;/);
+});
+
+test('the landing offers exactly the coins and networks the lane takes', () => {
+  assert.deepEqual(TRY_NETWORKS.USDC, ['Sui', 'Solana', 'Arbitrum', 'Ethereum', 'Base']);
+  assert.deepEqual(TRY_NETWORKS.USDT, ['Tron', 'Solana', 'Arbitrum']);
+  // USDG by NEAR Intents on Robinhood Chain only; the Sui-issued coins the wallet keeps, on Sui only (AUSD is paused, so not shown).
+  assert.deepEqual(TRY_MORE_COINS.map((c) => [c.id, c.networks, c.kept]), [['USDG', ['Robinhood Chain'], false], ['suiUSDe', ['Sui'], true], ['FDUSD', ['Sui'], true], ['USDB', ['Sui'], true]]);
+  const kept = new Set(takenSuiHeldStables().map((c) => `${c.symbol}@Sui`));
+  const offered = new Set(ONE_CLICK_ORIGINS.map((o) => `${o.token}@${o.chainLabel}`));
+  const circle = new Set(TRY_CIRCLE_CHAINS.map((c) => c.label));
+  for (const [coin, nets] of Object.entries(TRY_NETWORKS)) {
+    for (const n of nets) if (!(coin === 'USDC' && (n === 'Sui' || circle.has(n)))) assert.ok(offered.has(`${coin}@${n}`) || kept.has(`${coin}@${n}`), `${coin} on ${n}`);
+  }
 });

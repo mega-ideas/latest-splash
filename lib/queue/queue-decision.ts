@@ -113,7 +113,7 @@ export function interpretSubmitResponse(status: number, body: Body, decision: Qu
     return {
       kind: 'unreachable',
       message:
-        'Splash could not be reached, so it is not known whether your decision was recorded. ' +
+        'Splashz could not be reached, so it is not known whether your decision was recorded. ' +
         'Reload the queue to check before trying again.',
     };
   }
@@ -151,7 +151,7 @@ export function interpretSubmitResponse(status: number, body: Body, decision: Qu
     // A success with no execution record is not a payment that went.
     return {
       kind: 'approved-not-sent',
-      message: 'Approved, but Splash did not report the payment as sent. Check the transfers list before acting on it.',
+      message: 'Approved, but Splashz did not report the payment as sent. Check the transfers list before acting on it.',
     };
   }
 

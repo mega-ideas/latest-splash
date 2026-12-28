@@ -54,14 +54,14 @@ test('Home on a phone is its own layout: balance first, what needs a signature, 
   assert.match(page, /usePhone\(\)/);
   assert.match(page, /<PhoneHome\b/);
   const home = read('components/home/PhoneHome.tsx');
-  assert.match(home, /Splash Wallet/);
+  assert.match(home, /Splashz Wallet/);
   assert.match(home, /Needs your signature/);
   assert.match(home, /href="\/dashboard\/approve"/);
   for (const label of ['Pay someone', 'Add funds', 'Batch payout', 'Ask Zeke']) assert.match(home, new RegExp(label), label);
   assert.match(home, /Recent payments/);
   assert.match(home, /Sent this month/);
   assert.match(home, /Needs approval/);
-  assert.ok(home.indexOf('Splash Wallet') < home.indexOf('Needs your signature'), 'the balance comes first');
+  assert.ok(home.indexOf('Splashz Wallet') < home.indexOf('Needs your signature'), 'the balance comes first');
   assert.ok(home.indexOf('Needs your signature') < home.indexOf('Recent payments'), 'what waits for the person comes before history');
 });
 

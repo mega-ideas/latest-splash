@@ -75,7 +75,7 @@ export default function SetupWallet({ onChanged }: { onChanged: () => void }) {
       <div className="grid gap-5 lg:grid-cols-[1.2fr_1fr]">
         <div className="space-y-4">
           <p className="text-sm leading-6 text-[#1F4452]">
-            Your business wallet holds your USDC. It is a shared wallet: your owners sign with their own passkeys, so no one person can move the money alone and Splash holds no key to it.
+            Your business wallet holds your USDC. It is a shared wallet: your owners sign with their own passkeys, so no one person can move the money alone and Splashz holds no key to it.
           </p>
           <ul className="space-y-2" aria-label="Owners">
             {b.owners.map((o) => (

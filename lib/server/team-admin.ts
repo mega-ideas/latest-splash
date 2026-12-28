@@ -191,7 +191,7 @@ export function addTeamMember(
     if (manager === 'finance_lead' && role === 'admin') return OWNER_ONLY('give someone the owner role');
     const email = typeof input.email === 'string' ? input.email.trim().toLowerCase() : '';
     // One answer for no account, an unverified one and a person already in another business: it does not say which.
-    const cannot = fail(409, 'cannot_add', 'That email could not be added. The person needs a verified Splash account, and it cannot belong to another business. Check the address, or ask them to sign up and verify their email.');
+    const cannot = fail(409, 'cannot_add', 'That email could not be added. The person needs a verified Splashz account, and it cannot belong to another business. Check the address, or ask them to sign up and verify their email.');
     if (!email || email.length > 254 || !email.includes('@')) return cannot;
 
     const [account] = await tx.select({ id: users.id, verified: users.emailVerifiedAt }).from(users).where(eq(users.email, email)).limit(1);
@@ -547,7 +547,7 @@ export async function listTeamActivity(db: DrizzleDb, orgId: string, limit = 50)
   if (ids.length > 0) {
     for (const u of (await db.select({ id: users.id, name: users.name }).from(users).where(inArray(users.id, ids))) as Array<{ id: string; name: string }>) names.set(u.id, u.name);
   }
-  const nameOf = (id: string | null): string | null => (id === null ? null : id.startsWith('operator:') ? 'Splash support' : id.startsWith('system:') ? 'Splash' : names.get(id) ?? 'A former member');
+  const nameOf = (id: string | null): string | null => (id === null ? null : id.startsWith('operator:') ? 'Splashz support' : id.startsWith('system:') ? 'Splashz' : names.get(id) ?? 'A former member');
   // A person who left has two lines (their request approved, and the removal it caused); the sentence for the first says both.
   const shown = (rows as Array<{ action: string; detail: unknown }>).filter((r) => !(r.action === 'member_removed' && (r.detail as { reason?: unknown } | null)?.reason === 'left'));
   return (shown as typeof rows)

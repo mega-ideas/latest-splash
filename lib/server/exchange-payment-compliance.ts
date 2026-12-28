@@ -189,7 +189,7 @@ export async function travelRuleForPayment(
   const p = await walletPayment(deps, input.requestId);
   if (!p.ok) return p;
   const screening = await latestScreening(deps.db, deps.orgId, 'SUI', p.recipient);
-  if (screening?.verdict === 'BLOCK' || (await stickyBlock(deps.db, deps.orgId, 'SUI', p.recipient))) return refuse(403, 'screening_blocked', 'This address was refused by screening. Splash will not pay it.');
+  if (screening?.verdict === 'BLOCK' || (await stickyBlock(deps.db, deps.orgId, 'SUI', p.recipient))) return refuse(403, 'screening_blocked', 'This address was refused by screening. Splashz will not pay it.');
   // Only a provider's answer here counts: never the sandbox's in production.
   if (!screening || !rowIsProviderAnswer(screening, deps.env)) return refuse(409, 'not_screened', 'Screen the recipient address first.');
   if (screening.verdict !== 'CLEAR') return refuse(409, 'screening_review', 'A person reviews this address before it is paid.');

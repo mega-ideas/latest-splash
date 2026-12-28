@@ -18,7 +18,7 @@ export async function POST(request: Request) {
   const gate = await walletSession(request);
   if (gate.response) return gate.response;
   const { orgId, authority } = gate.session;
-  if (authority.role !== 'OWNER') return NextResponse.json({ error: 'Only an owner can ask Splash to verify the business account.' }, { status: 403, headers: NO_STORE });
+  if (authority.role !== 'OWNER') return NextResponse.json({ error: 'Only an owner can ask Splashz to verify the business account.' }, { status: 403, headers: NO_STORE });
   const message = 'Too many wallet requests. Try again shortly.';
   const limited =
     (await enforceRateLimit({ rule: RATE_LIMITS.walletRequestUser, key: authority.userId, message })) ??
@@ -27,7 +27,7 @@ export async function POST(request: Request) {
   const live = await liveAccountOpening();
   if (!live.ok) {
     console.warn(`[account-opening] org ${orgId}: ${live.error}`);
-    return NextResponse.json({ error: 'Your account is open on Sui. Splash still has to mark it verified; try again shortly.' }, { status: 503, headers: NO_STORE });
+    return NextResponse.json({ error: 'Your account is open on Sui. Splashz still has to mark it verified; try again shortly.' }, { status: 503, headers: NO_STORE });
   }
   try {
     return asResponse(await verifyOpenedAccount(live.deps, { orgId }));

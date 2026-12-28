@@ -24,10 +24,12 @@
  *                    constants (fee_config KIND_COUNT, address_registry
  *                    derive_kind), and on Sui this payment is the business
  *                    wallet paying the quote's own Sui deposit address, not
- *                    through CCTP. So it settles, and is priced, as a
- *                    declared WALLET, from the same FeeConfig as any other
- *                    wallet payment. A deposit address the registry holds as
- *                    a business wallet or a partner address is refused rather
+ *                    through CCTP. A plain address is declared WALLET or
+ *                    EXCHANGE, and this one is EXCHANGE, the kind priced for
+ *                    money that leaves Sui: a WALLET pays only for the proof
+ *                    (Sky, 26 Dec 2026; it was WALLET while both cost the
+ *                    same). A deposit address the registry holds as a
+ *                    business wallet or a partner address is refused rather
  *                    than priced as another kind (decision A, 22 Dec 2026).
  *
  * An address is never classified without the registry's answer
@@ -48,6 +50,9 @@ export type PaymentDestination =
   | { readonly type: 'near_intents_bsc'; readonly address: string; readonly token: 'USDT' | 'USDC' };
 
 export type DestinationType = PaymentDestination['type'];
+
+/** What a payment through NEAR Intents is declared as on Sui: the kind of a plain address that is priced for money leaving Sui. */
+export const LEAVES_SUI_KIND = FEE_KIND.EXCHANGE;
 
 /** What Splash's address registry holds for an address. */
 export type RegistryClass = { readonly isBusinessWallet: boolean; readonly isPartnerAddress: boolean };
@@ -80,8 +85,8 @@ export function normalizeBscAddress(value: unknown): string | null {
  * is required for an address destination and ignored otherwise. For
  * `near_intents_bsc` it is what the registry holds for the quote's Sui
  * deposit address, the address the Sui payment actually pays: absent before
- * the route has made one (a preview), and then the kind is WALLET by the
- * rule above; present, it must classify as a plain WALLET or this throws.
+ * the route has made one (a preview), and then the kind is EXCHANGE by the
+ * rule above; present, it must classify as a plain address or this throws.
  */
 export function destinationKind(destination: PaymentDestination, registry?: RegistryClass): FeeKind {
   switch (destination.type) {
@@ -91,13 +96,13 @@ export function destinationKind(destination: PaymentDestination, registry?: Regi
       return settlementKind({ declared: FEE_KIND.CROSS_CHAIN, viaCctp: true, recipientIsBusinessWallet: false, recipientIsPartnerAddress: false });
     case 'near_intents_bsc': {
       const kind = settlementKind({
-        declared: FEE_KIND.WALLET,
+        declared: LEAVES_SUI_KIND,
         viaCctp: false,
         recipientIsBusinessWallet: registry?.isBusinessWallet ?? false,
         recipientIsPartnerAddress: registry?.isPartnerAddress ?? false,
       });
       // A business wallet would settle as a free Splash-business payment: never what a route's deposit address is.
-      if (kind !== FEE_KIND.WALLET) throw new FeeKindMismatchError("a BNB Chain payout pays the route's own Sui deposit address, which Splash's registry holds as a business wallet; it is not paid");
+      if (kind !== LEAVES_SUI_KIND) throw new FeeKindMismatchError("a BNB Chain payout pays the route's own Sui deposit address, which Splash's registry holds as a business wallet; it is not paid");
       return kind;
     }
     default: {
@@ -143,7 +148,7 @@ export function destinationLabel(type: DestinationType): string {
     case 'exchange':
       return 'an exchange';
     case 'splash_business':
-      return 'a Splash business';
+      return 'a Splashz business';
     case 'near_intents_bsc':
       return 'a supplier on BNB Chain';
     default:

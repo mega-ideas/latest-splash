@@ -96,7 +96,7 @@ export default function FundReferralPanel({ label, canAnswer }: { label: string;
       <div className="border-b border-[#326273]/8 px-5 py-3">
         <h2 id="fund-title" className="text-sm font-semibold text-[#1F4452]">A fund for sophisticated investors</h2>
         <p className="mt-0.5 max-w-2xl text-[13px] leading-5 text-[#326273]">
-          {capitalise(name)} offers a fund to businesses that are sophisticated investors. Splash refers eligible businesses; it does not sell or advise on the fund, and the fund manager makes its own checks.
+          {capitalise(name)} offers a fund to businesses that are sophisticated investors. Splashz refers eligible businesses; it does not sell or advise on the fund, and the fund manager makes its own checks.
         </p>
       </div>
 

@@ -16,7 +16,7 @@ export type RecipientKind = 'bank' | 'splash_business' | 'exchange' | 'self_cust
 
 export const RECIPIENT_KINDS: ReadonlyArray<{ id: RecipientKind; label: string; blurb: string }> = [
   { id: 'bank', label: 'Bank account', blurb: 'A supplier’s account, paid in local currency. The bank confirms the holder’s name before it is saved.' },
-  { id: 'splash_business', label: 'Splash business', blurb: 'A business with its own Splash Wallet. Found by registered name; paying it costs nothing.' },
+  { id: 'splash_business', label: 'Splashz business', blurb: 'A business with its own Splashz Wallet. Found by registered name; paying it costs nothing.' },
   { id: 'exchange', label: 'Exchange account', blurb: 'A deposit address at an exchange, on Sui.' },
   { id: 'self_custody', label: 'Self-custody wallet', blurb: 'A wallet the supplier holds. Paid once they prove it is theirs.' },
   { id: 'cross_chain', label: 'Another chain', blurb: 'USDC on Ethereum, Base, Arbitrum, Solana and others, delivered over CCTP.' },
@@ -193,7 +193,7 @@ function businessEntries(transfers: PaidPayee[]): Entry[] {
       masked: '',
       address: '',
       country: latest.payeeCountry ?? '',
-      state: { step: 'ready' as const, tone: 'ok' as const, label: 'On Splash', detail: 'Found by its registered name in Payments. Paying it costs nothing.' },
+      state: { step: 'ready' as const, tone: 'ok' as const, label: 'On Splashz', detail: 'Found by its registered name in Payments. Paying it costs nothing.' },
       searchText: latest.payeeName.toLowerCase(),
       facts: { proven: true, approved: true, savedByYou: false, payable: true, hasEmail: false },
     }));

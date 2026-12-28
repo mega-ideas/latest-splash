@@ -57,7 +57,7 @@ export default function StepReceipts({ batchId, onNew }: { batchId: string; onNe
         {[
           ['Payments', String(batch.rowCount)],
           ['Sent to recipients', usdc(batch.totalSentMinor)],
-          ['Splash fees', usdc(batch.totalFeeMinor)],
+          ['Splashz fees', usdc(batch.totalFeeMinor)],
           ['Left your wallet', usdc(batch.totalDebitMinor)],
         ].map(([label, value]) => (
           <div key={label} className="rounded-xl border border-[#326273]/15 bg-white p-3">

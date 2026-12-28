@@ -3319,6 +3319,8 @@ export const bscPayouts = pgTable('bsc_payouts', {
   intentId: text('intent_id').notNull(),
   amountMinor: bigint('amount_minor', { mode: 'bigint' }).notNull(),
   maxFeeMinor: bigint('max_fee_minor', { mode: 'bigint' }).notNull(),
+  /** The kind Splash's fee is charged as, and the kind signed: 2 (outside Sui), or 1 on payouts prepared before 26 Dec 2026. */
+  feeKind: integer('fee_kind').notNull().default(2),
   /** The quote's deposit address, on Sui. */
   depositAddress: text('deposit_address').notNull(),
   amountOutUnits: text('amount_out_units').notNull(),

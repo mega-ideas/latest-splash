@@ -94,7 +94,7 @@ const WITHDRAWAL: Record<string, { label: string; tone: Tone; group: Group }> = 
   cancelled: { label: 'Cancelled', tone: 'bad', group: 'not_paid' },
 };
 
-const WALLET_KIND: Record<string, string> = { splash_business: 'Splash business', SELF_CUSTODY: 'Self-custody wallet', EXCHANGE: 'Exchange account', CROSS_CHAIN: 'Another chain', wallet: 'Wallet' };
+const WALLET_KIND: Record<string, string> = { splash_business: 'Splashz business', SELF_CUSTODY: 'Self-custody wallet', EXCHANGE: 'Exchange account', CROSS_CHAIN: 'Another chain', wallet: 'Wallet' };
 
 const UNKNOWN = { label: 'Status not known', tone: 'wait' as Tone, group: 'in_progress' as Group };
 
