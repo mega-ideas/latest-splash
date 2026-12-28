@@ -167,14 +167,15 @@ test('the transaction itself is read: a good description around another transact
   assert.match(coinCallProblem(IDRX, { ...call, chainId: 8453 }, want), /another coin/);
 });
 
-test('MYRC has a cap of its own, tighter than IDRX\'s: over it there is no price', () => {
-  assert.deepEqual([MYRC_MAX_VALUE_LOSS_BPS, MYRC.maxValueLossBps, IDRX_MAX_VALUE_LOSS_BPS, IDRX.maxValueLossBps], [100, 100, 150, 150]);
+test('Li.Fi\'s own figures are held to the same 2.5% as the real loss, never to less: over it there is no price', () => {
+  assert.deepEqual([MYRC_MAX_VALUE_LOSS_BPS, MYRC.maxValueLossBps, IDRX_MAX_VALUE_LOSS_BPS, IDRX.maxValueLossBps], [250, 250, 150, 150]);
+  assert.ok(MYRC.maxValueLossBps >= MYRC.fair.maxLossBps, 'the second check never refuses what the rule allows');
   const usd = (a, b) => (q) => { q.estimate.fromAmountUSD = a; q.estimate.toAmountUSD = b; };
-  assert.equal(parseCoinQuote(MYRC, answer(usd('200', '198')), asked).valueLostBps, 100);
+  assert.equal(parseCoinQuote(MYRC, answer(usd('200', '195')), asked).valueLostBps, 250);
   // 1.84% against Bank Negara's rate, so only this second check refuses these.
-  refusedWith('thin_market', usd('200', '197.999999'));
-  // 1.10%: the share the live answer for 50,000 MYRC lost on 2026-12-27 ($11,839.6050 in, $11,709.1675 out), at this size.
-  refusedWith('thin_market', usd('236.7921', '234.1834'));
+  refusedWith('thin_market', usd('200', '194.999999'));
+  // The live answer for 1,000 MYRC on 2026-12-29: 1.47% by their figures, 1.98% in truth. The 1% this cap once was refused it.
+  assert.equal(parseCoinQuote(MYRC, answer(usd('238.9371', '235.4300')), asked).valueLostBps, 147);
   // Their figure for the USDC cannot be more than the USDC itself.
   refusedWith('thin_market', usd('250', '250'));
   for (const [a, b] of [[undefined, '236'], ['237', undefined], ['0', '236'], ['NaN', '236'], [236.7, 235.9]]) refusedWith('no_price', usd(a, b));
@@ -439,7 +440,7 @@ test('a hostile or broken answer never reaches the browser, and a size that lose
       [liFi(to('transactionRequest.chainId', 8453)), 502, 'answer_refused'],
       [liFi(to('action.toToken.address', USDC_E)), 502, 'answer_refused'],
       [liFi(withWord(3, THIEF)), 502, 'answer_refused'],
-      [liFi(to('estimate.toAmountUSD', '234')), 409, 'thin_market'],
+      [liFi(to('estimate.toAmountUSD', '230')), 409, 'thin_market'],
       [liFi(to('estimate.fromAmountUSD', undefined)), 409, 'no_price'],
       [liFi(() => {}, { status: 404 }), 409, 'no_market'],
       [liFi(() => {}, { status: 429 }), 503, 'price_busy'],
@@ -453,7 +454,7 @@ test('a hostile or broken answer never reaches the browser, and a size that lose
       assert.match(got.error, /[Tt]ry (again|a smaller)/);
       assert.doesNotMatch(got.error, /0x|undefined|IDRX|Base|[–—]/);
     }
-    assert.equal((await ask(liFi(to('estimate.toAmountUSD', '234')))).error, 'Changing this much MYRC now would lose more than 1% of its value. Try a smaller amount, or try again later.');
+    assert.equal((await ask(liFi(to('estimate.toAmountUSD', '230')))).error, 'Changing this much MYRC now would lose more than 2.5% of its value. Try a smaller amount, or try again later.');
     assert.equal((await ask(liFi(() => {}, { status: 404 }))).error, 'Nobody is trading this much MYRC for USDC on Arbitrum right now. Try a smaller amount.');
     assert.ok(said.some((s) => /Li\.Fi price for MYRC was refused/.test(s)));
     assert.equal(said.some((s) => s.toLowerCase().includes(wallet.address)), false, 'no address in the log');

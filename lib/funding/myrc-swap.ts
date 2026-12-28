@@ -30,17 +30,18 @@ export const MYRC_ADDRESS = '0x3eD03E95DD894235090B3d4A49E0C3239EDcE59e';
 export const MYRC_MAX_FAIR_LOSS_BPS = 250;
 
 /**
- * The second check: 1%, tighter than IDRX's 1.5%. Lost by Li.Fi's own dollar figures on
- * 2026-12-27: 0.34% at 100 MYRC, 0.35% at 1,000, 0.41% at 5,000, 0.63% at
- * 20,000 and 1.10% at 50,000, which is refused. Li.Fi's fee is 0.25% of that;
- * what grows with the size is the thin pool.
+ * The second check: the same 2.5%, by Li.Fi's own dollar figures. It is never
+ * tighter than the first, because Li.Fi's price for a MYRC wanders between the
+ * pool's and the ringgit's, and the same change then seems to lose more or less.
+ * On 2026-12-27 it was $0.2368 (a ringgit was $0.2404) and 1,000 MYRC lost 0.35%
+ * by it. On 2026-12-29 it was $0.2389 and every size, from 1 MYRC, lost 1.45%,
+ * while the real loss had only gone from 1.84% to 1.98%. The 1% this cap was at
+ * first refused all of them.
  *
- * It cannot be the only one. Li.Fi prices a MYRC from that same pool, not from
- * the ringgit: $0.2368, when a ringgit was worth $0.2404. So about 1.5% is
- * already gone before it starts to count. IDRX has no such gap: Li.Fi's price
- * for it was within 0.1% of the rupiah (18,416 against 18,429).
+ * It still stops what the first cannot see: a MYRC worth more than a ringgit in
+ * the market, changed for much less than that.
  */
-export const MYRC_MAX_VALUE_LOSS_BPS = 100;
+export const MYRC_MAX_VALUE_LOSS_BPS = MYRC_MAX_FAIR_LOSS_BPS;
 
 export const MYRC: SwapCoin = {
   id: 'myrc',
