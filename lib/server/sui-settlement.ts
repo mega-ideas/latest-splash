@@ -400,11 +400,17 @@ const ABORT_CODES: Record<number, string> = {
   54: 'E_ROTATION_PENDING — a wallet rotation is already waiting. Cancel it before proposing another.',
   55: 'E_NOT_THE_FOUNDER — only the founding owner nominates the account business wallet.',
   56: 'E_NOMINATION_MISMATCH — the wallet registering is not the one the founder nominated, or its single-signer status is not what the founder chose.',
-  57: 'E_SIGNER_NOT_AN_OWNER — a wallet member is not an owner of this account. Add the person as an owner first; the signers are the business own people.',
+  57: 'E_SIGNER_NOT_AN_OWNER — a wallet member is neither an owner of this account nor one of its backup keys. Add the person as an owner, or the key as a backup key, first.',
   58: 'E_WALLET_MUST_UNFREEZE — this account has a business wallet, so only the wallet (the owners quorum) can lift an owner freeze.',
   59: 'E_OWNER_IS_A_SIGNER — this owner is a member of the business wallet, or of the wallet a pending rotation names. Rotate them out of the wallet first, then remove them as an owner.',
   60: 'E_APPROVERS_CLOSED (earlier v2 testnet package only) — the legacy approver set was closed for an account with a business wallet. v2 core has no approver set: the wallet signature is the approval, and staff pay under spending rules.',
   61: 'E_WRONG_VERSION — this business account was moved to a newer Splash contract version. The app is calling the old one; refresh and try again.',
+  62: 'E_BACKUP_SIGNS_ALONE — this backup key could approve a payment by itself. Give it less weight than the wallet asks for.',
+  63: 'E_OWNERS_NEED_A_BACKUP — the owners in this wallet could not pay without a backup key. Give the owners enough weight to pay without it.',
+  64: 'E_BACKUP_IS_INSIDER — one key cannot be both a backup key and an owner, or a backup key and the recovery party. Use a different key.',
+  65: 'E_ALREADY_A_BACKUP — that key is already a backup key on this account.',
+  66: 'E_NOT_A_BACKUP — that key is not a backup key on this account, so there is nothing to remove.',
+  67: 'E_BACKUP_IS_A_SIGNER — this backup key is in the business wallet, or in a wallet change that is waiting. Take it out of the wallet first, then remove it.',
 
   // ── compliance_config: v2 registries (24-hour additions) ─────────────────
   357: 'E_ASSET_NOT_ACCEPTED — the payment asset is not on the accepted-asset registry. Native USDC is the one payment asset; anything else is refused, and a removed asset stops intents already open.',

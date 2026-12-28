@@ -20,6 +20,7 @@ import { Secp256r1Keypair } from '@mysten/sui/keypairs/secp256r1';
 import { MultiSigPublicKey } from '@mysten/sui/multisig';
 import { fromHex, toHex } from '@mysten/sui/utils';
 import { toZkLoginPublicIdentifier } from '@mysten/sui/zklogin';
+import { blake2b } from '@noble/hashes/blake2.js';
 
 const PHASE0_PASSKEYS = [
   '0355969b344645e48573e045cdbf4cbb0adb4369d411962cfc8a6ae3c33b8acf16',
@@ -91,5 +92,38 @@ export function multisigVectors() {
       { key: k.zklogin, weight: 1 },
       { key: p1, weight: 1 },
     ], 3),
+    // One owner pays alone. Their recovery words and the holder's key together do too; neither does by itself.
+    vector('one_owner_with_words_and_a_holder', [
+      { key: p1, weight: 2 },
+      { key: k.ed25519, weight: 1 },
+      { key: k.secp256r1, weight: 1 },
+    ], 2),
+    // Two owners pay together, or one of them with the holder. The holder and both owners' words can too.
+    vector('two_owners_with_words_and_a_holder', [
+      { key: p1, weight: 2 },
+      { key: p2, weight: 2 },
+      { key: k.secp256r1, weight: 2 },
+      { key: k.ed25519, weight: 1 },
+      { key: k.secp256k1, weight: 1 },
+    ], 4),
   ];
+}
+
+/**
+ * A post-quantum (ML-DSA-65) member. The pinned SDK does not build these keys, so the addresses come from Sui's own rule
+ * (crates/sui-types/src/base_types.rs): blake2b256(0x03 || threshold u16 LE || flag || key || weight, for each member).
+ */
+export function postQuantumVectors() {
+  const { passkeys: [p1] } = memberKeys();
+  const key = new Uint8Array(1953).fill(0xab);
+  key[0] = 0x07;
+  const hash = (bytes) => `0x${toHex(blake2b(bytes, { dkLen: 32 }))}`;
+  const multisig = (threshold, members) =>
+    hash(Uint8Array.from([0x03, threshold & 0xff, threshold >> 8, ...members.flatMap(([bytes, weight]) => [...bytes, weight])]));
+  return {
+    signer: hash(key),
+    pair: multisig(2, [[p1.toSuiBytes(), 1], [key, 1]]),
+    /** The same rule over keys the SDK does build, to hold the rule itself to the SDK. */
+    ruleFor: (threshold, members) => multisig(threshold, members),
+  };
 }

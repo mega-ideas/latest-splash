@@ -34,6 +34,13 @@
 ///     charged on every payout whichever path releases it.
 ///   * the business wallet (v2, D1): the owners' multisig, whose signature
 ///     pays and which funds the spending rules.
+///   * `backup_signers` — keys the owners put aside for the day a passkey is
+///     lost: an owner's own recovery words, or a key held by the company's
+///     lawyer, CFO or custodian. Adding one is the owners' choice; an account
+///     starts with none. A backup key is a member of the wallet and nothing
+///     else: it is not an owner, so it cannot freeze, approve a payment or
+///     change who is on the account. It can never pay alone, and the owners
+///     never need it to pay (`assert_signers`).
 ///
 /// v2 has no per-person approver set. The legacy path it served
 /// (`payment_intent::confirm_with_approval`) is not published to mainnet
@@ -134,8 +141,8 @@ const E_NOT_THE_FOUNDER: u64 = 55;
 /// The wallet registering does not match the nomination: a different
 /// address, or a different single-signer choice.
 const E_NOMINATION_MISMATCH: u64 = 56;
-/// A wallet member is not an owner of the account. The signers are the
-/// business's own people (D1).
+/// A wallet member is neither an owner of the account nor a backup key the
+/// owners named. The signers are the business's own people (D1).
 const E_SIGNER_NOT_AN_OWNER: u64 = 57;
 /// Once a wallet is registered, only the wallet can lift an owner freeze.
 const E_WALLET_MUST_UNFREEZE: u64 = 58;
@@ -145,6 +152,23 @@ const E_OWNER_IS_A_SIGNER: u64 = 59;
 
 /// This object was migrated past the code being called (see `VERSION`).
 const E_WRONG_VERSION: u64 = 61;
+
+// ─── Backup keys (62-block) ────────────────────────────────────────────────
+/// One backup key could meet the wallet's threshold by itself.
+const E_BACKUP_SIGNS_ALONE: u64 = 62;
+/// The owners in the wallet could not meet its threshold without a backup
+/// key, so whoever holds that key could hold the business's money hostage.
+const E_OWNERS_NEED_A_BACKUP: u64 = 63;
+/// The address is a backup key, and a backup key is never also an owner or
+/// the recovery party.
+const E_BACKUP_IS_INSIDER: u64 = 64;
+/// The address is already a backup key.
+const E_ALREADY_A_BACKUP: u64 = 65;
+/// The address is not a backup key.
+const E_NOT_A_BACKUP: u64 = 66;
+/// This backup key is a member of the business wallet, or of the wallet a
+/// pending rotation names. Rotate it out of the wallet first.
+const E_BACKUP_IS_A_SIGNER: u64 = 67;
 
 /// The code version this account was written by. Every function that changes
 /// it, or decides who may act on it, checks it equals `VERSION`. Upgrades are
@@ -159,6 +183,10 @@ const VERSION: u64 = 1;
 /// cliff and an object-size risk. Sixteen owners is well past any real
 /// finance team.
 const MAX_MEMBERS: u64 = 16;
+
+/// Backup keys an account may name. A Sui multisig has ten members at most
+/// and at least one of them is an owner, so more could never all sign.
+const MAX_BACKUP_SIGNERS: u64 = 9;
 
 /// Recovery is announced 72 hours before it can execute. The delay is a
 /// DETECTION window: it is worthless if nobody watches, which is why
@@ -346,6 +374,10 @@ public struct BusinessAccount has key {
     /// rules copy it, so rotating A → B → A brings back A's address but none
     /// of A's old rules.
     wallet_epoch: u64,
+    /// Keys that may be members of the wallet without being owners. Added and
+    /// removed under the owner rules (`assert_membership_authority`). Empty
+    /// until an owner adds one.
+    backup_signers: VecSet<address>,
     /// Named by the founder before the wallet registers, so neither a
     /// stranger's multisig nor a single co-owner can claim the account.
     nominated_wallet: Option<Nomination>,
@@ -383,7 +415,7 @@ public struct AuthorityChanged has copy, drop {
     /// `b"add_owner"`, `b"remove_owner"`, `b"freeze"`, `b"unfreeze"`,
     /// `b"admin_freeze"`, `b"admin_unfreeze"`, `b"recovery_party"`,
     /// `b"recovered"`, `b"verification_revoked"`, `b"register_wallet"`,
-    /// `b"rotate_wallet"`.
+    /// `b"rotate_wallet"`, `b"add_backup_signer"`, `b"remove_backup_signer"`.
     change: vector<u8>,
     subject: address,
     by: address,
@@ -540,6 +572,7 @@ public fun submit_application(
         wallet_signers: vector[],
         single_signer: false,
         wallet_epoch: 0,
+        backup_signers: vec_set::empty(),
         nominated_wallet: option::none(),
         pending_wallet: option::none(),
         version: VERSION,
@@ -668,6 +701,8 @@ public fun add_owner(account: &mut BusinessAccount, who: address, ctx: &TxContex
     // An address that is already the nominated recovery party cannot also be
     // an owner; see `set_recovery_party`.
     assert!(!is_recovery_party(account, who), E_RECOVERY_IS_INSIDER);
+    // Nor can a backup key: the wallet's rules count the two separately.
+    assert!(!account.backup_signers.contains(&who), E_BACKUP_IS_INSIDER);
 
     account.owners.insert(who);
     bump(account, b"add_owner", who, ctx);
@@ -704,8 +739,8 @@ public fun remove_owner(account: &mut BusinessAccount, who: address, ctx: &TxCon
     // path back except the recovery party, and `recovery_party` is optional.
     assert!(account.owners.length() > 1, E_LAST_OWNER);
     assert!(by_wallet || who != account.owner || tx_context::sender(ctx) == account.owner, E_NOT_AN_OWNER);
-    // v2: every member of the business wallet is an owner, always, the
-    // founder included. Someone leaving is rotated out of the wallet first
+    // v2: every member of the business wallet is an owner or a backup key,
+    // always, the founder included. Someone leaving is rotated out of the wallet first
     // (rotate_wallet, then confirm_wallet_rotation), and removed as an owner
     // after.
     assert!(!account.wallet_signers.contains(&who), E_OWNER_IS_A_SIGNER);
@@ -716,6 +751,50 @@ public fun remove_owner(account: &mut BusinessAccount, who: address, ctx: &TxCon
 
     account.owners.remove(&who);
     bump(account, b"remove_owner", who, ctx);
+}
+
+// ─── Backup keys ───────────────────────────────────────────────────────────
+
+/// Name a key that may be a member of the business wallet without being an
+/// owner: an owner's recovery words, or a key the company's lawyer, CFO or
+/// custodian holds. Any owner before the business wallet registers, the
+/// wallet after (`assert_membership_authority`).
+///
+/// Naming a key puts it in no wallet. The founder's nomination, or a rotation
+/// the wallet signs, does that, and both check what a backup key may weigh
+/// (`assert_signers`).
+///
+/// A backup key is an outsider with one job, so the same address is never
+/// also an owner or the recovery party. Otherwise the holder could name
+/// themselves an owner after the notice period and be both halves of a check
+/// that is meant to take two people.
+public fun add_backup_signer(account: &mut BusinessAccount, who: address, ctx: &TxContext) {
+    assert_version(account);
+    assert_membership_authority(account, ctx);
+    assert!(who != @0x0, E_INVALID_ADDRESS);
+    assert!(!account.owners.contains(&who) && !is_recovery_party(account, who), E_BACKUP_IS_INSIDER);
+    assert!(!account.backup_signers.contains(&who), E_ALREADY_A_BACKUP);
+    assert!(account.backup_signers.length() < MAX_BACKUP_SIGNERS, E_TOO_MANY_MEMBERS);
+
+    account.backup_signers.insert(who);
+    bump(account, b"add_backup_signer", who, ctx);
+}
+
+/// Take a backup key off the account. The same authority as adding one. A key
+/// that is still a member of the wallet, or of a rotation waiting to be
+/// confirmed, is rotated out first, as an owner is.
+public fun remove_backup_signer(account: &mut BusinessAccount, who: address, ctx: &TxContext) {
+    assert_version(account);
+    assert_membership_authority(account, ctx);
+    assert!(account.backup_signers.contains(&who), E_NOT_A_BACKUP);
+    assert!(!account.wallet_signers.contains(&who), E_BACKUP_IS_A_SIGNER);
+    assert!(
+        account.pending_wallet.is_none() || !account.pending_wallet.borrow().signers.contains(&who),
+        E_BACKUP_IS_A_SIGNER,
+    );
+
+    account.backup_signers.remove(&who);
+    bump(account, b"remove_backup_signer", who, ctx);
 }
 
 // ─── Freeze ────────────────────────────────────────────────────────────────
@@ -831,6 +910,7 @@ public fun set_recovery_party(account: &mut BusinessAccount, who: address, ctx: 
     assert_membership_authority(account, ctx);
     assert!(who != @0x0, E_INVALID_ADDRESS);
     assert!(!account.owners.contains(&who), E_RECOVERY_IS_INSIDER);
+    assert!(!account.backup_signers.contains(&who), E_BACKUP_IS_INSIDER);
     if (account.pending_recovery.is_some()) {
         let _ = account.pending_recovery.extract();
         event::emit(RecoveryCancelled {
@@ -861,6 +941,7 @@ public fun request_recovery(
     // 2026, item 7): it would be owner and outside rescuer at once, the
     // insider `set_recovery_party` and `add_owner` refuse.
     assert!(new_owner != tx_context::sender(ctx), E_RECOVERY_IS_INSIDER);
+    assert!(!account.backup_signers.contains(&new_owner), E_BACKUP_IS_INSIDER);
 
     let now = clock::timestamp_ms(clock);
     let effective_at_ms = now + RECOVERY_DELAY_MS;
@@ -936,6 +1017,8 @@ public fun execute_recovery(account: &mut BusinessAccount, clock: &Clock, ctx: &
     // a rescuer who can force that on an account that did not need rescuing
     // holds a 72-hour delayed denial-of-service.
     assert!(!account.owners.contains(&new_owner), E_ALREADY_A_MEMBER);
+    // Checked again: it may have been named a backup key during the notice.
+    assert!(!account.backup_signers.contains(&new_owner), E_BACKUP_IS_INSIDER);
 
     let _ = account.pending_recovery.extract();
     account.owners.insert(new_owner);
@@ -945,7 +1028,8 @@ public fun execute_recovery(account: &mut BusinessAccount, clock: &Clock, ctx: &
 
 // ─── The business wallet (v2, D1) ──────────────────────────────────────────
 //
-// The wallet is a Sui native multisig of the owners' passkeys. These functions
+// The wallet is a Sui native multisig of the owners' passkeys, and of any
+// backup keys the owners chose to add (`backup_signers`). These functions
 // record WHICH multisig it is, and the only party that can write that record
 // is the multisig itself: every write below asserts that the transaction's
 // sender is the address the members derive, so it carries the protocol's proof
@@ -990,8 +1074,10 @@ public fun nominate_wallet(
 ///
 /// Three further rules. The wallet must be the one the founder nominated,
 /// with the single-signer choice the founder made. Every member must be an
-/// owner of the account, so the signers are the business's own people (D1)
-/// and no key the business does not know can be slipped in. And a wallet one
+/// owner of the account or a backup key the owners named, so the signers are
+/// the business's own people (D1) and no key the business does not know can
+/// be slipped in, and a backup key may neither pay alone nor be needed to pay
+/// (`assert_signers`). And a wallet one
 /// member can sign for alone must say so itself: `single_signer_ack`. That
 /// status comes from `multisig::is_single_signer`, from the weights, not from
 /// `threshold < 2`: weights `[2, 1, 1]` under threshold 2 are a one-person
@@ -1022,7 +1108,7 @@ public fun register_wallet(
     assert!(single_signer == nomination.single_signer, E_NOMINATION_MISMATCH);
     assert!(!single_signer || single_signer_ack, E_SINGLE_SIGNER_NOT_ACKNOWLEDGED);
     let signers = multisig::signer_addresses(&keys);
-    assert_signers_are_owners(account, &signers);
+    assert_signers(account, &signers, &weights, threshold);
 
     let signer_count = signers.length();
     account.wallet = option::some(sender);
@@ -1055,7 +1141,7 @@ public fun register_wallet(
 ///
 /// The members are validated against Sui's own multisig rules here, since the
 /// new wallet has not signed anything yet, and every new member must be an
-/// owner, as at registration.
+/// owner or a backup key, under the rules registration applies.
 ///
 /// Allowed while the OWNERS have frozen the account: replacing a compromised
 /// signer is exactly what a freeze buys time for. Under an owner freeze the
@@ -1080,7 +1166,7 @@ public fun rotate_wallet(
     let single_signer = multisig::is_single_signer(&weights, threshold);
     assert!(!single_signer || single_signer_ack, E_SINGLE_SIGNER_NOT_ACKNOWLEDGED);
     let signers = multisig::signer_addresses(&keys);
-    assert_signers_are_owners(account, &signers);
+    assert_signers(account, &signers, &weights, threshold);
 
     let signer_count = signers.length();
     account.pending_wallet = option::some(PendingWallet {
@@ -1119,8 +1205,13 @@ public fun confirm_wallet_rotation(account: &mut BusinessAccount, registry: &mut
 
     let old_wallet = *account.wallet.borrow();
     let PendingWallet { wallet, threshold, signers, single_signer } = account.pending_wallet.extract();
-    // Checked again: an owner removed since the proposal must not become a signer.
-    assert_signers_are_owners(account, &signers);
+    // Checked again: a key taken off the account since the proposal must not
+    // become a signer. The weights need no second look. They are part of the
+    // address that just signed, and a pending member can change neither from
+    // owner to backup nor back: `remove_owner` and `remove_backup_signer`
+    // refuse one, and `add_owner` and `add_backup_signer` refuse an address
+    // that is already the other.
+    assert_signers_are_known(account, &signers);
     leave_network(account, registry);
     account.wallet = option::some(wallet);
     account.wallet_threshold = threshold;
@@ -1182,10 +1273,46 @@ public fun assert_wallet(account: &BusinessAccount, ctx: &TxContext): address {
     wallet
 }
 
-fun assert_signers_are_owners(account: &BusinessAccount, signers: &vector<address>) {
+/// Who may be a member of a business wallet, and what each may weigh.
+///
+///   1. Every member is an owner or a backup key the owners named.
+///   2. No backup key meets the threshold alone. Whoever finds or is lent one
+///      cannot move a cent with it.
+///   3. The owners in the wallet meet the threshold between them, without any
+///      backup key. The holder of one can help, and can never hold the
+///      business's money hostage by refusing.
+///
+/// Two backup keys together may meet the threshold, and that is the point of
+/// having them: an owner who lost their passkey signs with their own recovery
+/// words and the holder signs with theirs. The chain cannot tell which key is
+/// whose, so it cannot stop two OUTSIDE holders whose weights add up. The
+/// owners choose the weights and sign for them, and the dashboard proposes
+/// only wallets in which outside holders cannot reach the threshold together.
+///
+/// Weights sum to at most 2,550 (`multisig::assert_valid`), which u16 holds.
+fun assert_signers(account: &BusinessAccount, signers: &vector<address>, weights: &vector<u8>, threshold: u16) {
+    assert_signers_are_known(account, signers);
+    let mut owners_weight: u16 = 0;
     let mut i = 0;
     while (i < signers.length()) {
-        assert!(account.owners.contains(&signers[i]), E_SIGNER_NOT_AN_OWNER);
+        let weight = weights[i] as u16;
+        if (account.backup_signers.contains(&signers[i])) {
+            assert!(weight < threshold, E_BACKUP_SIGNS_ALONE);
+        } else {
+            owners_weight = owners_weight + weight;
+        };
+        i = i + 1;
+    };
+    assert!(owners_weight >= threshold, E_OWNERS_NEED_A_BACKUP);
+}
+
+fun assert_signers_are_known(account: &BusinessAccount, signers: &vector<address>) {
+    let mut i = 0;
+    while (i < signers.length()) {
+        assert!(
+            account.owners.contains(&signers[i]) || account.backup_signers.contains(&signers[i]),
+            E_SIGNER_NOT_AN_OWNER,
+        );
         i = i + 1;
     };
 }
@@ -1508,6 +1635,11 @@ public fun wallet_signers(account: &BusinessAccount): vector<address> { account.
 public fun is_wallet_signer(account: &BusinessAccount, who: address): bool {
     account.wallet_signers.contains(&who)
 }
+public fun backup_signers(account: &BusinessAccount): vector<address> { *account.backup_signers.keys() }
+public fun is_backup_signer(account: &BusinessAccount, who: address): bool {
+    account.backup_signers.contains(&who)
+}
+public fun max_backup_signers(): u64 { MAX_BACKUP_SIGNERS }
 public fun is_single_signer_wallet(account: &BusinessAccount): bool { account.single_signer }
 public fun wallet_epoch(account: &BusinessAccount): u64 { account.wallet_epoch }
 public fun nominated_wallet(account: &BusinessAccount): Option<address> {

@@ -20,7 +20,7 @@ import { Secp256r1PublicKey } from '@mysten/sui/keypairs/secp256r1';
 import { MultiSigPublicKey } from '@mysten/sui/multisig';
 import { toHex } from '@mysten/sui/utils';
 
-import { memberKeys, multisigVectors } from './fixtures/multisig-vectors.mjs';
+import { memberKeys, multisigVectors, postQuantumVectors } from './fixtures/multisig-vectors.mjs';
 
 const MOVE_TESTS = new URL('../move/splash_core/tests/multisig_tests.move', import.meta.url);
 
@@ -75,6 +75,17 @@ test('one P-256 key under two schemes is one member: the SDK refuses it, and so 
   const at = move.indexOf('fun one_p256_key_as_secp256r1_and_as_a_passkey_is_refused()');
   assert.ok(at > 0, 'no Move test refuses one P-256 key under two schemes');
   assert.match(move.slice(0, at), /#\[expected_failure\(abort_code = multisig::E_DUPLICATE_MEMBER\)\]\s*$/);
+});
+
+test('a post-quantum member gets the address Sui derives for it', async () => {
+  const move = await readFile(MOVE_TESTS, 'utf8');
+  const { signer, pair, ruleFor } = postQuantumVectors();
+  // The rule, applied to keys the SDK can build, gives the SDK's address: so it is the right rule for the key it cannot.
+  const [p1, p2] = memberKeys().passkeys;
+  const sdk = MultiSigPublicKey.fromPublicKeys({ threshold: 2, publicKeys: [{ publicKey: p1, weight: 1 }, { publicKey: p2, weight: 1 }] });
+  assert.equal(ruleFor(2, [[p1.toSuiBytes(), 1], [p2.toSuiBytes(), 1]]), sdk.toSuiAddress());
+  assert.ok(move.includes(`const POST_QUANTUM_SIGNER: address = @0x${full(signer)};`));
+  assert.ok(move.includes(`const PASSKEY_AND_POST_QUANTUM_2_OF_2: address = @0x${full(pair)};`));
 });
 
 test('each Move vector test passes the weights and threshold the SDK used', async () => {

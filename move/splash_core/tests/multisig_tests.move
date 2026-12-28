@@ -44,6 +44,21 @@ const PASSKEY_1_OF_1: address = @0x542f90eeed1c3562b33c4d81d7daf9571b91497acea2c
 const WEIGHTED_SINGLE_SIGNER_2_1_1: address = @0xe461c942f4635e04fd72371ab24ff27c8eda59582f7a0f054cf2c14f2ad1d350;
 /// every_scheme_3_of_5
 const EVERY_SCHEME_3_OF_5: address = @0x2b62fd91a32ce61aabd6e5e7443ec1b221d3350ae983a1b56de65c30ae62bc0d;
+/// one_owner_with_words_and_a_holder
+const ONE_OWNER_WITH_WORDS_AND_A_HOLDER: address = @0x5dd77b1265f7a88332883647da1d51605824e54e8168209de1887a85e5a830fc;
+/// two_owners_with_words_and_a_holder
+const TWO_OWNERS_WITH_WORDS_AND_A_HOLDER: address = @0xdb90c86ef8298847e2df33b508fba4dd770ae680b476409aff7a05ed25c4a61a;
+
+// ─── Post-quantum (ML-DSA-65) ──────────────────────────────────────────────
+//
+// `tests/multisig-vectors.test.mjs` computes both from Sui's own rule
+// (`SuiAddress::from(&MultiSigPublicKey)`), since the SDK this repository
+// pins does not build these keys yet. The key is 1,952 bytes of 0xAB.
+
+/// post_quantum_signer
+const POST_QUANTUM_SIGNER: address = @0xdb1630aa25ea34a0b148d3bc7ae3ff19d4740d54623febce95d9057ad4b3e2cb;
+/// passkey_and_post_quantum_2_of_2
+const PASSKEY_AND_POST_QUANTUM_2_OF_2: address = @0x3fb317b9798af6c94a887e8d0de2816f8d13980803ba6afa9f96a02a1dbf71a7;
 
 // ─── The SDK's addresses ───────────────────────────────────────────────────
 
@@ -253,7 +268,7 @@ fun a_multisig_member_flag_is_refused() {
 #[expected_failure(abort_code = multisig::E_UNKNOWN_SCHEME)]
 fun an_unknown_flag_is_refused() {
     let mut key = PASSKEY_1;
-    *&mut key[0] = 0x07;
+    *&mut key[0] = 0x09;
     multisig::derive_address(&vector[key], &vector[1], 1);
 }
 
@@ -294,6 +309,54 @@ fun a_zklogin_with_no_issuer_is_refused() {
 #[expected_failure(abort_code = multisig::E_BAD_KEY_LENGTH)]
 fun an_empty_key_is_refused() {
     multisig::signer_address(&vector[]);
+}
+
+#[test]
+fun one_owner_with_words_and_a_holder() {
+    let keys = vector[PASSKEY_1, ED25519, SECP256R1];
+    assert_eq!(multisig::derive_address(&keys, &vector[2, 1, 1], 2), ONE_OWNER_WITH_WORDS_AND_A_HOLDER);
+}
+
+#[test]
+fun two_owners_with_words_and_a_holder() {
+    let keys = vector[PASSKEY_1, PASSKEY_2, SECP256R1, ED25519, SECP256K1];
+    assert_eq!(multisig::derive_address(&keys, &vector[2, 2, 2, 1, 1], 4), TWO_OWNERS_WITH_WORDS_AND_A_HOLDER);
+}
+
+/// A key of ML-DSA-65's size: the flag, then `len` bytes of 0xAB.
+fun post_quantum_key(len: u64): vector<u8> {
+    let mut key = vector[0x07];
+    len.do!(|_| key.push_back(0xAB));
+    key
+}
+
+#[test]
+fun a_post_quantum_key_is_a_member_like_any_other() {
+    let key = post_quantum_key(1952);
+    assert_eq!(multisig::signer_address(&key), POST_QUANTUM_SIGNER);
+    assert_eq!(
+        multisig::derive_address(&vector[PASSKEY_1, key], &vector[1, 1], 2),
+        PASSKEY_AND_POST_QUANTUM_2_OF_2,
+    );
+}
+
+#[test]
+#[expected_failure(abort_code = multisig::E_BAD_KEY_LENGTH)]
+fun a_short_post_quantum_key_is_refused() {
+    multisig::signer_address(&post_quantum_key(1951));
+}
+
+#[test]
+#[expected_failure(abort_code = multisig::E_BAD_KEY_LENGTH)]
+fun a_long_post_quantum_key_is_refused() {
+    multisig::signer_address(&post_quantum_key(1953));
+}
+
+#[test]
+#[expected_failure(abort_code = multisig::E_DUPLICATE_MEMBER)]
+fun one_post_quantum_key_twice_is_refused() {
+    let key = post_quantum_key(1952);
+    multisig::derive_address(&vector[key, key], &vector[1, 1], 2);
 }
 
 #[test]
