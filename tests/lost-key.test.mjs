@@ -102,7 +102,9 @@ test('one owner alone: the spare and the backup key together put the new key in'
   const spare = await w.makeKey('spare');
   const backup = await w.makeKey('holder');
   assert.equal((await w.createWallet()).ok, true);
-  assert.equal((await lostKeyPage(w.deps, ME)).you, 'replaceable');
+  const start = await lostKeyPage(w.deps, ME);
+  assert.equal(start.you, 'replaceable');
+  assert.match(start.email, /^[^@\s]+@[^@\s]+$/, 'the new key is named with the reader’s email');
   const { id } = await report(w);
   await staffYes(w, id);
   const yes = await w.signed(backup, (answer) => approveLostKey(w.deps, { ...ME, id, answer, backupKeyId: backup.id }));

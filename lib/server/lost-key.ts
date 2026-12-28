@@ -113,6 +113,8 @@ export type LostKeyPage = {
   change: { id: string; purpose: 'rotate_wallet' | 'confirm_wallet_rotation' | 'rotation_transfer' } | null;
   /** The site a new key is made for. */
   rpId: string;
+  /** The reader's own email: a new key is named with it. */
+  email: string;
   /** The reader's last request, when it ended. */
   last: { status: 'done' | 'refused' | 'cancelled'; at: string } | null;
 };
@@ -136,6 +138,7 @@ export async function lostKeyPage(deps: Pick<LostKeyDeps, 'db' | 'ctx' | 'now' |
   const holder = holderId ? [...keys.values()].find((k) => k.kind === 'holder') ?? null : null;
   const names = new Map<string, string>();
   for (const id of new Set([...rows.map((r) => r.userId), ...others.map((o) => o.userId), ...rows.flatMap((r) => (r.approvedBy && !isBackupSigner(r.approvedBy) ? [r.approvedBy] : []))])) names.set(id, await nameOf(db, id));
+  const [reader] = await db.select({ email: users.email }).from(users).where(eq(users.id, input.userId)).limit(1);
   const [ended] = await db
     .select()
     .from(lostKeyRequests)
@@ -160,6 +163,7 @@ export async function lostKeyPage(deps: Pick<LostKeyDeps, 'db' | 'ctx' | 'now' |
     holder: holder ? { id: holder.id, name: holder.holderName ?? 'the person who keeps it', role: holderRoleWords(holder.holderRole) } : null,
     change: step && (rows.some((r) => r.status === 'changing') || step.purpose === 'rotation_transfer') ? { id: step.id, purpose: step.purpose as (typeof CHANGE_STEPS)[number] } : null,
     rpId: deps.rpId,
+    email: reader?.email ?? '',
     last: ended ? { status: ended.status as 'done' | 'refused' | 'cancelled', at: ended.updatedAt.toISOString() } : null,
   };
 }
