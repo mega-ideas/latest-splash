@@ -117,6 +117,27 @@ test('saving a wallet needs the owner’s own passkey, and nothing is kept befor
   assert.equal(w.ownerNotices[0].path, '/dashboard/wallet#saved-wallets');
 });
 
+test('saving a wallet asks the database for nothing outside its own transaction while that is open', async () => {
+  // The live readers go to the database through the pool. Asked from inside the transaction, they wait for a second
+  // connection while the first is held: for ever where there is one, and under load where there are ten.
+  const w = await savedWorld();
+  const fromThePool = async (answer) => { await w.db.select({ id: schema.organizations.id }).from(schema.organizations).limit(1); return answer; };
+  const deps = { ...w.saved() };
+  const { readWallet } = deps;
+  Object.assign(deps, { companyName: () => fromThePool('Acme Sdn Bhd'), earlierWallets: () => fromThePool([]), readWallet: async () => fromThePool(await readWallet()) });
+  const input = { userId: 'u-founder', chain: 'SUI', address: w.newKey().toSuiAddress(), label: 'Treasury' };
+  const asked = await addSavedWallet(deps, { ...input, answer: null });
+  const { signature } = await w.keys.founder.keypair.signPersonalMessage(new TextEncoder().encode(asked.approval.message));
+  let timer;
+  const saved = await Promise.race([
+    addSavedWallet(deps, { ...input, answer: { id: asked.approval.id, signature } }),
+    new Promise((resolve) => { timer = setTimeout(() => resolve('it waited for itself'), 10_000); }),
+  ]);
+  clearTimeout(timer);
+  assert.notEqual(saved, 'it waited for itself');
+  assert.deepEqual([saved.ok, saved.created], [true, true]);
+});
+
 test('a confirmation counts once and for ten minutes', async () => {
   const w = await savedWorld();
   const saved = await w.saveSui();

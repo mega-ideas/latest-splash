@@ -185,14 +185,19 @@ export async function addSavedWallet(
   const s = await deps.kyt.screen({ chain, address: id.address, direction: 'deposit' }).then((answer) => asProviderAnswer(answer, deps.env)).catch(() => null);
   if (s?.verdict === 'BLOCK') return refuse(403, 'wallet_blocked', 'Screening refused that wallet, so it cannot be saved.');
 
+  // Read now, not inside: these ask the database through the pool, and inside the transaction that would wait for a
+  // second connection while the first is held. For ever where there is one (the local database), and under load live.
+  const company = await deps.companyName();
+  const earlier = (await deps.earlierWallets?.()) ?? [];
   const made = await inTransaction(deps.db, async (tx: DrizzleDb) => {
+    const inside = { ...deps, db: tx, companyName: async () => company, earlierWallets: async () => earlier, readWallet: async () => wallet };
     await lockSavedWallets(tx, deps.orgId);
     // What another tab or another owner saved meanwhile counts too.
     const now = await standing(tx);
     if (now) return { ok: true as const, row: now, created: false };
-    const late = await refuseAddress(deps, tx, chain, id.address, wallet);
+    const late = await refuseAddress(inside, tx, chain, id.address, wallet);
     if (late) return late;
-    const added = await addFundingSource({ ...deps, db: tx }, input.userId, { kind: 'wallet', chain, address: id.address, label: input.label });
+    const added = await addFundingSource(inside, input.userId, { kind: 'wallet', chain, address: id.address, label: input.label });
     if (!added.ok) return added;
     const row = moneyOut && added.created ? await store.askMoneyOutAtAdd(tx, { orgId: deps.orgId, id: added.source.id, userId: input.userId, now: deps.now() }) : await store.getSource(tx, deps.orgId, added.source.id);
     if (!row) return refuse(409, 'changed', 'This wallet changed while it was being saved. Look again.');
