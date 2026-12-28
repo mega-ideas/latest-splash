@@ -32,7 +32,7 @@ now runs once at boot.
   "threshold": 2,
   "packageId": "0x…64 hex…",
   "policyObjectId": "0x…64 hex…",
-  "approveTarget": "0x…::allowlist::seal_approve",
+  "approveTarget": "0x…::record_access::seal_approve",
   "servers": [
     { "objectId": "0x…64 hex…", "aggregatorUrl": "https://…", "weight": 1 }
   ]
@@ -41,7 +41,12 @@ now runs once at boot.
 
 - `mode`: `decentralized` (every server needs an `aggregatorUrl`) or `independent`.
 - `threshold` must be satisfiable by the sum of `weight`s.
-- `approveTarget` is optional; it defaults to `<packageId>::allowlist::seal_approve`.
+- `packageId` is the published `move/splash_record_access`, first and only
+  version. `policyObjectId` is the `AccessPolicy` it shared when it was
+  published. Every record's key id starts with that object's id, so **neither
+  can change once a real payment has been sealed**: an old record is opened
+  only through the package it was sealed under.
+- `approveTarget` is optional; it defaults to `<packageId>::record_access::seal_approve`.
 - Aggregator URLs must be `https://` (or `localhost`). Object IDs are `0x` + 64 hex.
 
 ## One source of truth

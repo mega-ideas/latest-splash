@@ -57,7 +57,7 @@ test('it installs the official Sui release for the tag the packages are built wi
   assert.ok(tag, 'the workflow pins SUI_TAG');
   assert.equal(tag, 'mainnet-v1.86.1');
   // The tag every package names as the CLI it is built and tested with.
-  for (const pkg of ['splash_core', 'splash_spend', 'splash_upgrade_delay']) {
+  for (const pkg of ['splash_core', 'splash_record_access', 'splash_spend', 'splash_upgrade_delay']) {
     assert.match(read(`move/${pkg}/Move.toml`), new RegExp(`Sui CLI ${tag.replace(/\./g, '\\.')}`), `move/${pkg}/Move.toml names ${tag}`);
   }
   const sha = /\n\s+SUI_SHA256:\s*([0-9a-f]+)\s*\n/.exec(yaml)?.[1];
@@ -76,7 +76,7 @@ test('it installs the official Sui release for the tag the packages are built wi
 
 test('it builds and tests every Move package under move/', () => {
   const all = steps(read(WORKFLOW));
-  assert.deepEqual(PACKAGES, ['splash_core', 'splash_custody', 'splash_meter', 'splash_spend', 'splash_upgrade_delay']);
+  assert.deepEqual(PACKAGES, ['splash_core', 'splash_custody', 'splash_meter', 'splash_record_access', 'splash_spend', 'splash_upgrade_delay']);
   for (const pkg of PACKAGES) {
     const here = all.filter((s) => s.dir === `move/${pkg}`);
     assert.ok(here.some((s) => /\bsui move build\b/.test(s.run)), `sui move build runs in move/${pkg}`);

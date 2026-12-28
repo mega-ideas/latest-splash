@@ -182,6 +182,8 @@ const RECIPIENT_FROM_ENV = recipientFromEnv ? normalizeSuiAddress(recipientFromE
 // the wrapper records.
 const SPEND_PACKAGE = objectIdFromEnv('SPLASH_SPEND_PACKAGE_ID', { required: false });
 const DELAY_PACKAGE = objectIdFromEnv('SPLASH_UPGRADE_DELAY_PACKAGE_ID', { required: false });
+const RECORD_ACCESS_PACKAGE = objectIdFromEnv('SPLASH_RECORD_ACCESS_PACKAGE_ID', { required: false });
+const RECORD_GRANT_CAP = objectIdFromEnv('SPLASH_RECORD_GRANT_CAP_ID', { required: false });
 const UPGRADE_WRAPPER = objectIdFromEnv('SPLASH_UPGRADE_WRAPPER_ID', { required: false });
 const governanceFromEnv = env('SPLASH_GOVERNANCE_ADDRESS');
 if (governanceFromEnv && !isValidSuiAddress(normalizeSuiAddress(governanceFromEnv))) {
@@ -508,6 +510,24 @@ async function checkEndState() {
       envKey: 'SPLASH_UPGRADE_DELAY_PACKAGE_ID',
       packageId: DELAY_PACKAGE,
     }),
+    // Whoever could upgrade this one could open every sealed record without a log.
+    await checkImmutablePackage(client, {
+      label: 'record_access immutable',
+      envKey: 'SPLASH_RECORD_ACCESS_PACKAGE_ID',
+      packageId: RECORD_ACCESS_PACKAGE,
+    }),
+    await checkCapHolder(client, {
+      check: 'GrantCap holder',
+      envKey: 'SPLASH_RECORD_GRANT_CAP_ID',
+      capId: RECORD_GRANT_CAP,
+      capType: 'record_access::GrantCap',
+      corePackageId: RECORD_ACCESS_PACKAGE,
+      holder: GOVERNANCE,
+      holderKey: 'SPLASH_GOVERNANCE_ADDRESS',
+      holderName: 'the governance multisig',
+      power: 'it could let an auditor open any sealed payment record',
+      operator: OPERATOR,
+    }),
     ...(await checkUpgradeWrapper(client, {
       wrapperId: UPGRADE_WRAPPER,
       delayPackageId: DELAY_PACKAGE,
@@ -545,7 +565,7 @@ async function checkEndState() {
   // Audit 21 Dec 2026, L3: what was published is the reviewed commit, byte
   // for byte (scripts/audited-bytecode.mjs). SKIP until SPLASH_AUDITED_COMMIT
   // is set.
-  const ids = { 'move/splash_core': PACKAGE, 'move/splash_spend': SPEND_PACKAGE, 'move/splash_upgrade_delay': DELAY_PACKAGE };
+  const ids = { 'move/splash_core': PACKAGE, 'move/splash_spend': SPEND_PACKAGE, 'move/splash_upgrade_delay': DELAY_PACKAGE, 'move/splash_record_access': RECORD_ACCESS_PACKAGE };
   for (const p of AUDITED_PACKAGES) {
     records.push(
       await checkAuditedBytecode({

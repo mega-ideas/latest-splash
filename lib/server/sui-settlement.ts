@@ -552,6 +552,16 @@ const ABORT_CODES: Record<number, string> = {
   1404: 'E_WRONG_VERSION — the address registry was moved to a newer Splash contract version. Use the current one.',
   1405: 'E_ALREADY_AN_EXCHANGE_ADDRESS — that address is already listed as an exchange deposit address.',
   1406: 'E_NOT_AN_EXCHANGE_ADDRESS — that address is not listed as an exchange deposit address, so there is nothing to remove.',
+  // splash_record_access (who may open a sealed payment record)
+  1500: 'E_BAD_RECORD_ID — that is not the id of a record sealed under this policy. Copy the key id saved with the payment.',
+  1501: 'E_BAD_DURATION — access lasts more than zero and at most seven days.',
+  1502: 'E_BAD_REASON_HASH — a reason is needed, given as its 32-byte SHA-256 hash.',
+  1503: 'E_BAD_AUDITOR — the zero address cannot be an auditor.',
+  1504: 'E_NOT_THE_AUDITOR — this access was given to another address, so this one cannot use it.',
+  1505: 'E_GRANT_ENDED — the time for this access has run out. It takes a new grant, signed by two people.',
+  1506: 'E_GRANT_CANCELLED — this access was cancelled.',
+  1507: 'E_WRONG_RECORD — this access is for another record. Each record needs its own.',
+  1508: 'E_NOT_OPEN — the record has not been opened with a reason, or its ten minutes are over. Open it again and give the reason.',
 };
 
 /**
@@ -572,6 +582,8 @@ const OUR_MODULES = new Set([
   'peg_monitor',
   'receipt_v2',
   'spend_window',
+  // splash_record_access
+  'record_access',
   // splash_custody and splash_meter (off the mainnet path, still explained)
   'delegation',
   'dual_treasury',

@@ -152,10 +152,10 @@ test('publishedEntry reads one network\'s section and nothing past it', () => {
   assert.equal(publishedEntry('[published.testnet]\nversion = 1\n', 'testnet'), null);
 });
 
-test('the three packages D11 publishes are all checked, core by SPLASH_CORE_PACKAGE_ID or its legacy alias', async () => {
-  assert.deepEqual(AUDITED_PACKAGES.map((p) => p.packagePath), ['move/splash_core', 'move/splash_spend', 'move/splash_upgrade_delay']);
+test('the four packages of the ceremony are all checked, core by SPLASH_CORE_PACKAGE_ID or its legacy alias', async () => {
+  assert.deepEqual(AUDITED_PACKAGES.map((p) => p.packagePath), ['move/splash_core', 'move/splash_spend', 'move/splash_upgrade_delay', 'move/splash_record_access']);
   const records = await checkAuditedPackages({ SPLASH_PACKAGE_ID: PKG }, world().deps);
-  assert.deepEqual(records.map((r) => r.status), ['SKIP', 'SKIP', 'SKIP'], 'no commit, so nothing passes');
+  assert.deepEqual(records.map((r) => r.status), ['SKIP', 'SKIP', 'SKIP', 'SKIP'], 'no commit, so nothing passes');
   assert.match(records[0].detail, /SPLASH_AUDITED_COMMIT/, 'core found through the legacy alias');
   assert.match(records[1].detail, /set SPLASH_SPEND_PACKAGE_ID/);
 });
