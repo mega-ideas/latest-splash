@@ -3,7 +3,7 @@
 import { useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Activity, ClipboardCheck, Database, Gauge, HandCoins, Headphones, Inbox, KeyRound, LayoutDashboard, ListChecks, LockKeyholeOpen, Settings2, UserRoundCheck, UsersRound } from 'lucide-react';
+import { Activity, ClipboardCheck, Database, Gauge, HandCoins, Headphones, Inbox, KeyRound, LayoutDashboard, ListChecks, LockKeyholeOpen, Settings2, ShieldQuestionMark, UserRoundCheck, UsersRound } from 'lucide-react';
 
 import { adminConsolePath } from '@/lib/admin-routing';
 
@@ -25,6 +25,7 @@ const navGroups = [
       { label: 'KYB Review', href: '/admin/kyb', icon: ClipboardCheck },
       { label: 'Profile requests', href: '/admin/profile-requests', icon: UserRoundCheck },
       { label: 'Lost keys', href: '/admin/lost-keys', icon: LockKeyholeOpen },
+      { label: 'Lost codes', href: '/admin/lost-codes', icon: ShieldQuestionMark },
       { label: 'Support', href: '/admin/support', icon: Headphones },
       { label: 'Access requests', href: '/admin/access-requests', icon: Inbox },
       { label: 'Workspace access', href: '/admin/memberships', icon: KeyRound },

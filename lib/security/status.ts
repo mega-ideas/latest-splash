@@ -32,6 +32,8 @@ export type SecurityFacts = {
     openAlerts: number | null;
     /** Owners of this business who said their key is lost, and it is not settled. Null for a person who is not shown them. */
     lostKeys: number | null;
+    /** People of this business who asked Splashz for new sign-in codes, still going on. Null for a person who is not shown them. */
+    codeResets: number | null;
   };
   me: {
     passkey: { set: boolean; backup: PasskeyBackup | null };
@@ -117,6 +119,7 @@ function watchLines(f: SecurityFacts): WatchLine[] {
   const unknown = f.watch.unknownSends;
   const alerts = f.watch.openAlerts ?? 0;
   const lost = f.watch.lostKeys ?? 0;
+  const resets = f.watch.codeResets ?? 0;
   return [
     {
       id: 'payments',
@@ -185,6 +188,17 @@ function watchLines(f: SecurityFacts): WatchLine[] {
             id: 'lost_key',
             title: 'A lost key',
             detail: `${lost === 1 ? 'An owner says their key is' : `${lost} owners say their keys are`} lost. Open Lost or changed key under Settings, Security, and stop it if you do not know about it.`,
+            state: 'alert' as WatchState,
+            at: null,
+          },
+        ]
+      : []),
+    ...(resets > 0
+      ? [
+          {
+            id: 'lost_codes',
+            title: 'New sign-in codes were asked for',
+            detail: `${resets === 1 ? 'One person in your business says' : `${resets} people in your business say`} they lost every device, and asked us for new codes. We told you who by email. If they did not ask, write to Support and we stop it.`,
             state: 'alert' as WatchState,
             at: null,
           },

@@ -366,6 +366,11 @@ export const TEAM_ACTIONS = [
   'lost_key_new_key',
   'lost_key_replaced',
   'lost_key_cancelled',
+  'code_reset_asked',
+  'code_reset_checked',
+  'code_reset_refused',
+  'code_reset_stopped',
+  'code_reset_done',
 ] as const;
 
 /** One trail line in plain words: who did what to whom. */
@@ -453,6 +458,16 @@ export function activitySummary(e: { action: string; detail: unknown; actorName:
       return `${who}’s new key is in the wallet. The lost one is out.`;
     case 'lost_key_cancelled':
       return e.actorName === who ? `${who} found their key and took the request back.` : `${e.actorName} stopped ${who}’s request for a new key.`;
+    case 'code_reset_asked':
+      return `${e.actorName} lost every device they sign in with and asked for new sign-in codes.`;
+    case 'code_reset_checked':
+      return `Splashz made sure it was really ${who} who asked for new sign-in codes.`;
+    case 'code_reset_refused':
+      return `Splashz closed ${who}’s request for new sign-in codes. Nothing changed.`;
+    case 'code_reset_stopped':
+      return `${who} stopped the request for new sign-in codes.`;
+    case 'code_reset_done':
+      return `${e.actorName} set up new sign-in codes. The old ones stopped.`;
     default:
       return `${e.actorName} changed the team.`;
   }

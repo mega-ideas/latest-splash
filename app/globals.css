@@ -5178,6 +5178,17 @@ body {
 .iso-auth-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .iso-auth-other { margin-top: 14px; justify-items: center; }
 .iso-auth-other > .iso-auth-oauth { width: 100%; }
+.iso-auth-field textarea { width: 100%; min-height: 104px; resize: vertical; border: 1.5px solid var(--auth-line); border-radius: 13px; padding: 14px 16px; color: var(--ink-text); background: #FFFFFF; box-shadow: -3px 3px 0 #E3F2EE; font: inherit; font-size: 16px; line-height: 1.5; outline: none; transition: border-color .15s ease, box-shadow .15s ease; }
+.iso-auth-field textarea::placeholder { color: var(--ink-faint); opacity: 1; }
+.iso-auth-field textarea:focus { border-color: var(--mint-jade); box-shadow: var(--auth-ring); }
+/* Asking for new codes (components/auth/AskForCodes.tsx). */
+.iso-auth-steps { display: grid; gap: 6px; margin: 0; padding: 0 0 0 22px; list-style: decimal; font-size: 15px; line-height: 1.5; color: var(--ink-body); }
+.iso-auth-steps li::marker { font-weight: 800; color: var(--ink-text); }
+.iso-auth-where a { font-weight: 700; color: var(--ink-text); text-decoration: underline; text-underline-offset: 3px; }
+.iso-auth-number { display: grid; gap: 4px; margin: 0; padding: 18px 20px; border: 1.5px solid var(--ink-text); border-radius: 13px; background: #FFFFFF; box-shadow: -3px 3px 0 #E3F2EE; }
+.iso-auth-number span { font-size: 15px; font-weight: 700; color: var(--ink-body); }
+.iso-auth-number strong { font-size: 34px; line-height: 1.15; font-weight: 900; letter-spacing: .02em; font-variant-numeric: tabular-nums; color: var(--ink-text); }
+.iso-auth-number .iso-auth-when { font-size: 22px; line-height: 1.3; letter-spacing: 0; }
 .iso-auth-plain { min-height: 44px; font-size: 15px; line-height: 1.4; font-weight: 700; color: var(--ink-text); text-decoration: underline; text-underline-offset: 3px; }
 
 .iso-auth-switch {

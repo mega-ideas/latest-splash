@@ -206,7 +206,7 @@ IDRX or MYRC when the change would lose more than 2.5%.
 - [ ] Every migration, in order, on the new database: `npm run db:migrate:run`.
       Merge first, then migrate: a database that already has 0104 may skip 0099
       and 0100. **Migrate before you deploy:** every page checks the session against
-      the tables of 0114, so nobody can sign in without them.
+      the tables of 0114 and 0115, so nobody can sign in without them.
 - [ ] One restore drill (`docs/W1-BACKUPS.md`).
 - [ ] Timers. Each call needs `Authorization: Bearer <CRON_SECRET>`:
 
@@ -405,8 +405,10 @@ It is built. The code and the rules are in `docs/v2/backup-and-lost-keys.md` and
   every owner is signed out once** and sets codes up, so tell them the day before.
 - [ ] Somebody looks at the **Lost keys** page every day, as with the KYB page. They call
       the person on a number we already have, never one from the request.
-- [ ] Not built yet: a way for staff to turn codes off for a person who has lost every
-      device, the passkey and the recovery codes. Until then that person cannot get in.
+- [ ] Somebody looks at the **Lost codes** page every day too. It is for a person who lost
+      every device, the passkey and the recovery codes. Call them on a number we already
+      have, and type the request number they read from their screen. They set new codes 24
+      hours later, in the same browser. Staff can turn no codes off and see none.
 
 ## 11. The first customer, end to end
 

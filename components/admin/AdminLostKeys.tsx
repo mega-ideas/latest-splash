@@ -1,19 +1,14 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { BadgeCheck, CircleAlert, Clock3, Inbox, Loader2, RefreshCcw, XCircle } from 'lucide-react';
+import { BadgeCheck, CircleAlert, Clock3, Inbox, RefreshCcw, XCircle } from 'lucide-react';
 
 import AdminPageHead from '@/components/admin/AdminPageHead';
-import { DECLINE_REASON_MIN, REASON_MAX } from '@/lib/limits/rules';
+import IdentityDecision, { Fact, howWords } from '@/components/admin/IdentityDecision';
 import { stampWords } from '@/lib/schedule/rules';
 import type { LostKeyStaffWire } from '@/lib/server/lost-key';
-import { CHECK_METHODS } from '@/lib/wallet/lost-key-words';
 
 type Queue = { open: LostKeyStaffWire[]; closed: LostKeyStaffWire[] };
-type Choice = 'approve' | 'refuse';
-
-const FOCUS = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--jd-teal)]';
-const FIELD = 'mt-1.5 w-full rounded-lg border border-[var(--jd-sub)] bg-white px-3 py-2 text-base leading-6 text-[var(--jd-ink)] focus:border-[var(--jd-teal)] focus:outline-none focus:ring-2 focus:ring-[var(--jd-shadow)] sm:text-sm';
 
 /**
  * Owners who told us they lost the key they sign with. Staff do one thing: make
@@ -116,12 +111,6 @@ export default function AdminLostKeys({ initial, allowed, problem }: { initial: 
   );
 }
 
-/** "video_call: what I saw" as staff read it. */
-function howWords(how: string): string {
-  const method = CHECK_METHODS.find((m) => how.startsWith(`${m.code}: `));
-  return method ? `${method.label}. ${how.slice(method.code.length + 2)}` : how;
-}
-
 const STATE: Record<LostKeyStaffWire['status'], [string, string, typeof Clock3]> = {
   checking: ['bg-[var(--gold-tint)] text-[var(--gold-ink)]', 'Waiting for you', Clock3],
   approving: ['bg-[var(--pending-bg)] text-[var(--ink)]', 'Waiting for another owner or the backup key', Clock3],
@@ -143,35 +132,7 @@ function State({ status }: { status: LostKeyStaffWire['status'] }) {
 }
 
 function RequestCard({ r, onDecided }: { r: LostKeyStaffWire; onDecided: (words: string | null) => Promise<void> }) {
-  const [choice, setChoice] = useState<Choice | null>(null);
-  const [method, setMethod] = useState('');
-  const [reason, setReason] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [here, setHere] = useState<string | null>(null);
   const name = `lost-${r.id}`;
-  const short = reason.replace(/\s+/g, ' ').trim().length < DECLINE_REASON_MIN;
-  const choices: Choice[] = r.status === 'checking' ? ['approve', 'refuse'] : ['refuse'];
-
-  async function send() {
-    if (!choice) return;
-    setBusy(true);
-    setHere(null);
-    try {
-      const response = await fetch(`/api/admin/lost-keys/${encodeURIComponent(r.id)}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: choice, method: method || null, reason }),
-      });
-      const body = (await response.json().catch(() => ({}))) as { error?: string };
-      if (!response.ok) setHere(body.error ?? 'The decision was not saved. Nothing was changed.');
-      await onDecided(!response.ok ? null : choice === 'approve' ? `Saved. Another owner of ${r.org.name}, or their backup key, has to say yes now.` : `Closed. The key of ${r.who.name} is as it was before, and the owners were told.`);
-    } catch {
-      setHere('Could not reach Splashz. Refresh the list to see where this stands.');
-    } finally {
-      setBusy(false);
-    }
-  }
-
   return (
     <article className="overflow-hidden dash-surface" aria-labelledby={name}>
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--jd-line)] bg-[var(--jd-mint-bg)] px-5 py-3">
@@ -204,54 +165,17 @@ function RequestCard({ r, onDecided }: { r: LostKeyStaffWire; onDecided: (words:
         )}
       </div>
 
-      <div className="space-y-3 border-t border-[var(--jd-line)] px-5 py-4">
-        <div role="group" aria-label={`Decision for ${r.who.name}`} className="flex flex-wrap gap-2">
-          {choices.map((value) => (
-            <button key={value} type="button" aria-pressed={choice === value} onClick={() => setChoice(choice === value ? null : value)} className={`min-h-11 rounded-lg border px-4 text-[13px] font-bold ${FOCUS} ${choice === value ? 'border-[var(--jd-teal)] bg-[var(--jd-teal-deep)] text-white' : 'border-[var(--jd-line)] bg-white text-[var(--jd-ink)] hover:bg-[var(--jd-mint-bg)]'}`}>
-              {value === 'approve' ? 'It is them' : r.status === 'checking' ? 'I am not sure' : 'Stop this request'}
-            </button>
-          ))}
-        </div>
-        {choice ? (
-          <>
-            {choice === 'approve' ? (
-              <div>
-                <label htmlFor={`${name}-method`} className="text-[13px] font-bold text-[var(--jd-ink)]">How did you make sure?</label>
-                <select id={`${name}-method`} value={method} onChange={(e) => setMethod(e.target.value)} className={`${FIELD} min-h-11`}>
-                  <option value="">Choose one</option>
-                  {CHECK_METHODS.map((m) => <option key={m.code} value={m.code}>{m.label}</option>)}
-                </select>
-              </div>
-            ) : null}
-            <div>
-              <label htmlFor={`${name}-reason`} className="text-[13px] font-bold text-[var(--jd-ink)]">{choice === 'approve' ? 'What did you see?' : 'What did not fit?'}</label>
-              <textarea id={`${name}-reason`} aria-describedby={`${name}-help`} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={REASON_MAX} className={`${FIELD} min-h-24`} />
-              <p id={`${name}-help`} className="mt-1 text-[13px] text-[var(--jd-sub)]">At least {DECLINE_REASON_MIN} characters. Kept on record with your login. The business never sees it.</p>
-            </div>
-            <div className="flex justify-end">
-              <button type="button" disabled={busy || short || (choice === 'approve' && !method)} onClick={() => void send()} className={`dash-btn ja-btn-sm ${choice === 'approve' ? '' : 'ja-btn-danger'}`}>
-                {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}
-                {choice === 'approve' ? 'Save: it is them' : 'Close the request'}
-              </button>
-            </div>
-          </>
-        ) : null}
-        {here ? (
-          <p role="alert" className="flex items-start gap-2 rounded-lg bg-[var(--error-bg)] px-3 py-2 text-[13px] font-semibold text-[var(--error)]">
-            <CircleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>{here}</span>
-          </p>
-        ) : null}
-      </div>
+      <IdentityDecision
+        name={name}
+        who={r.who.name}
+        url={`/api/admin/lost-keys/${encodeURIComponent(r.id)}`}
+        undecided={r.status === 'checking'}
+        words={{
+          approve: `Saved. Another owner of ${r.org.name}, or their backup key, has to say yes now.`,
+          refuse: `Closed. The key of ${r.who.name} is as it was before, and the owners were told.`,
+        }}
+        onDecided={onDecided}
+      />
     </article>
-  );
-}
-
-function Fact({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div>
-      <dt className="font-bold text-[var(--jd-sub)]">{label}</dt>
-      <dd className="mt-0.5">{children}</dd>
-    </div>
   );
 }

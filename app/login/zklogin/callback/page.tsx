@@ -50,7 +50,7 @@ export default function ZkLoginCallbackPage() {
   /** Google or Microsoft was right, and this device still needs a code. */
   const [ways, setWays] = useState<CodeWays | null>(null);
   /** An owner without codes: they are set up before anything opens. */
-  const [setUp, setSetUp] = useState(false);
+  const [setUp, setSetUp] = useState<null | 'first' | 'again'>(null);
   // The address and the stored record can be read once. In development React
   // runs an effect twice, and the second run would find both empty and report
   // a sign-in that was going through as incomplete.
@@ -122,7 +122,7 @@ export default function ZkLoginCallbackPage() {
             accepted: pending.accepted === true,
           }),
         });
-        const body = (await res.json().catch(() => ({}))) as { error?: string; code?: string; passwordRemoved?: boolean; next?: string; ways?: CodeWays };
+        const body = (await res.json().catch(() => ({}))) as { error?: string; code?: string; passwordRemoved?: boolean; next?: string; again?: boolean; ways?: CodeWays };
 
         if (!res.ok) {
           setFailure({ message: body.error ?? 'Sign-in could not be verified.', code: body.code });
@@ -134,7 +134,7 @@ export default function ZkLoginCallbackPage() {
         }
 
         if (body.next === 'set_codes') {
-          setSetUp(true);
+          setSetUp(body.again ? 'again' : 'first');
           return;
         }
         if (body.next === 'code') {
@@ -187,7 +187,7 @@ export default function ZkLoginCallbackPage() {
     );
   }
 
-  if (setUp) return <SetCodesStep onDone={() => router.replace('/welcome')} onRestart={() => router.replace('/login')} />;
+  if (setUp) return <SetCodesStep again={setUp === 'again'} onDone={() => router.replace('/welcome')} onRestart={() => router.replace('/login')} />;
   if (ways) return <CodeStep ways={ways} onDone={() => router.replace('/welcome')} onRestart={() => router.replace('/login')} />;
 
   return <SplashLoading label="Verifying your sign-in" />;

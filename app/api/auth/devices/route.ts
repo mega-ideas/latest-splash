@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { resolveAuthorityForSession, UnauthorizedError } from '@/lib/auth/authority';
 import type { CustomerSession } from '@/lib/auth/customer-session';
 import { requireCustomerRequest, setCustomerSessionCookie } from '@/lib/server/customer-auth';
+import { stopCodeReset } from '@/lib/server/code-resets';
 import { readJsonBody } from '@/lib/server/http';
 import { RATE_LIMITS, enforceRateLimit } from '@/lib/server/rate-limit';
 import { codesCard, confirmCodeApp, newRecoveryCodes, removeDevice, showCode, startCodeApp, turnCodesOff, type Me, type SecondThing } from '@/lib/server/sign-in-codes';
@@ -19,6 +20,7 @@ const body = z.discriminatedUnion('action', [
   z.object({ action: z.literal('confirm'), code: z.string().min(6).max(12) }).strict(),
   z.object({ action: z.literal('show_code') }).strict(),
   z.object({ action: z.literal('remove'), id: z.string().max(80) }).strict(),
+  z.object({ action: z.literal('stop_reset') }).strict(),
   z.object({ action: z.literal('new_recovery'), ...second }).strict(),
   z.object({ action: z.literal('off'), ...second }).strict(),
 ]);
@@ -84,6 +86,10 @@ export async function POST(request: Request) {
     const out = await removeDevice(deps, me, input.id);
     if (!out.ok) return refused(out);
     await tellPerson(me.email, out.notice);
+    return ok();
+  }
+  if (input.action === 'stop_reset') {
+    if (await stopCodeReset(db, me.userId, deps.now)) await tellPerson(me.email, { subject: 'The request for new sign-in codes was stopped', text: 'You stopped it on the Security page, so your codes are as they were.\n\nIf you did not make that request, somebody can sign in as you. Set a new password now.' });
     return ok();
   }
   const thing = given(input);

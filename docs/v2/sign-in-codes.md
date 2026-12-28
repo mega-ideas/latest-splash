@@ -29,17 +29,39 @@ It protects the sign-in only. A payment is still signed with a passkey, and a co
 - Trust ends after 90 days without use, and does not come back when codes are turned off and on again.
 - A new device, a removed device, and codes turned on or off are sent to the person by email.
 
+## When everything is lost (`lib/server/code-resets.ts`)
+
+Talking a help desk into it is the usual way into an account with codes. So staff cannot turn codes off, see one or set
+one. They can only let the person set new ones, and not alone:
+
+1. **Asked for at sign-in**, after the right password or Google, on the screen that wants a code. An email or a call to
+   Support starts nothing. The person, the other owners of the business and our staff are told at once.
+2. **Staff call the person** on a number we already have, look at their ID, and type the **request number** the person
+   reads from their own screen. It has eight digits, so nobody takes it for a sign-in code. Staff are not shown it, and
+   five wrong ones close the door. Nobody may decide about their own account.
+3. **24 hours pass.** Signing in with a code or on a trusted device stops the request. So does a new password, "Stop the
+   request" on the Security page, or staff.
+4. **In the browser that asked**, with the password again, the person sets new codes, within seven days. The old code app,
+   recovery codes and devices end in the same moment, not before. Codes are never off.
+
+It touches no passkey and no money. Somebody whose key is gone too goes on to Lost or changed key after this
+(`docs/v2/backup-and-lost-keys.md`). The times are in `lib/auth/code-reset-words.ts`.
+
+The table is `drizzle/0115_new_codes_when_all_are_lost.sql`.
+
+What is left: somebody who has the password **and** the browser **and** passes the video call as the owner gets in a day
+later, if nobody reads the messages. Money still needs the passkey.
+
 ## Before it can be used
 
-- **The database first.** `drizzle/0114_codes_and_trusted_devices.sql` has to be applied before this code runs: every
-  session is checked against the new tables.
+- **The database first.** `drizzle/0114_codes_and_trusted_devices.sql` and `drizzle/0115_new_codes_when_all_are_lost.sql`
+  have to be applied before this code runs: every session is checked against the new tables.
 - **`KYB_DOCUMENT_KEY`** also protects the code apps' secrets. Without it the feature is not offered, and owners are not
   asked, because they could not finish. The launch settings (`LAUNCH_SCOPE=stablecoin`) refuse to start without the key. If
   the key is lost, the code apps stop working. Passkeys and recovery codes still do.
 - **Every owner is signed out once** when this goes live, and sets codes up at the next sign-in. Tell them first.
-- **Staff cannot turn codes off for somebody yet.** A person with no device, no passkey and no recovery code writes to
-  Support, or another owner gives their new account its place back.
+- **Somebody looks at the Lost codes page every day**, as with Lost keys.
 
 ## Tests
 
-`tests/sign-in-codes.test.mjs`.
+`tests/sign-in-codes.test.mjs` and `tests/code-resets.test.mjs`.
