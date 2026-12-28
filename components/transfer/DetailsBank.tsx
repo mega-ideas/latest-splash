@@ -46,7 +46,7 @@ export default function DetailsBank({ flow, patch, ctx, beneficiaries, reload }:
     <div className="space-y-5">
       {beneficiaries.length > 0 ? (
         <fieldset>
-          <legend className="text-[13px] font-semibold text-[#1F4452]">Saved supplier accounts</legend>
+          <legend className="text-[13px] font-semibold text-[var(--jd-text)]">Saved supplier accounts</legend>
           <div className="mt-2 grid gap-2 sm:grid-cols-2">
             {beneficiaries.map((b) => {
               const on = chosenId === b.id;
@@ -56,14 +56,14 @@ export default function DetailsBank({ flow, patch, ctx, beneficiaries, reload }:
                   type="button"
                   aria-pressed={on}
                   onClick={() => choose(b)}
-                  className={`flex min-h-[64px] items-center gap-3 rounded-xl border p-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0d6370] ${on ? 'border-[#0d6370] bg-[#f4f8fa] shadow-[inset_3px_0_0_#0d6370]' : 'border-[#326273]/20 bg-white hover:border-[#0d6370]/60'}`}
+                  className="jd-pay-card bg-transparent flex min-h-[64px] w-full items-center gap-3 p-3 text-left"
                 >
-                  <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${on ? 'bg-[#0d6370] text-white' : 'bg-[#eef4f5] text-[#145d6a]'}`}>
+                  <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${on ? 'bg-[var(--jd-teal)] text-white' : 'bg-[var(--jd-mint-bg)] text-[var(--jd-teal)]'}`}>
                     {on ? <Check className="h-4 w-4" aria-hidden="true" /> : <Landmark className="h-4 w-4" aria-hidden="true" />}
                   </span>
                   <span className="min-w-0">
-                    <span className="block truncate text-sm font-bold text-[#0c3e48]">{b.holderName}</span>
-                    <span className="block truncate text-[13px] text-[#326273]">{b.country} · {b.currency} · {b.bankCode} ••{b.last4}</span>
+                    <span className="block truncate text-sm font-bold text-[var(--jd-ink)]">{b.holderName}</span>
+                    <span className="block truncate text-[13px] text-[var(--jd-sub)]">{b.country} · {b.currency} · {b.bankCode} ••{b.last4}</span>
                   </span>
                 </button>
               );
@@ -78,7 +78,7 @@ export default function DetailsBank({ flow, patch, ctx, beneficiaries, reload }:
       ) : null}
 
       {adding && !owner ? (
-        <p className="rounded-xl border border-[#326273]/15 bg-white p-4 text-sm text-[#1F4452]">
+        <p className="rounded-xl border border-[var(--jd-sub)]/15 bg-white p-4 text-sm text-[var(--jd-text)]">
           Only an owner can add a supplier&rsquo;s bank account. Ask an owner to add it in Recipients, then come back to pay it.
         </p>
       ) : null}
@@ -90,15 +90,15 @@ export default function DetailsBank({ flow, patch, ctx, beneficiaries, reload }:
             e.preventDefault();
             void save();
           }}
-          className="space-y-5 rounded-2xl border border-[#326273]/15 bg-white p-4 sm:p-5"
+          className="space-y-5 rounded-2xl border border-[var(--jd-sub)]/15 bg-white p-4 sm:p-5"
         >
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h3 className="text-base font-extrabold text-[#0c3e48]">Add a supplier&rsquo;s bank account</h3>
+            <h3 className="text-base font-extrabold text-[var(--jd-ink)]">Add a supplier&rsquo;s bank account</h3>
             {access === 'live' ? (
               <button
                 type="button"
                 onClick={() => setSheet(true)}
-                className="inline-flex h-11 items-center gap-2 rounded-xl border border-[#0d6370]/40 bg-[#f4f8fa] px-4 text-sm font-bold text-[#0d6370] transition-colors hover:border-[#0d6370] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0d6370]"
+                className="inline-flex h-11 items-center gap-2 rounded-xl border border-[var(--jd-teal)]/40 bg-[var(--jd-mint-bg)] px-4 text-sm font-bold text-[var(--jd-teal)] transition-colors hover:border-[var(--jd-teal)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--jd-teal)]"
               >
                 <CircleHelp className="h-4 w-4" aria-hidden="true" />
                 What&rsquo;s needed for {form.country}
@@ -107,7 +107,7 @@ export default function DetailsBank({ flow, patch, ctx, beneficiaries, reload }:
           </div>
 
           <div>
-            <span className="text-[13px] font-semibold text-[#1F4452]">Country of the bank</span>
+            <span className="text-[13px] font-semibold text-[var(--jd-text)]">Country of the bank</span>
             <div role="radiogroup" aria-label="Country of the bank" className="mt-1.5 grid grid-cols-2 gap-2 sm:grid-cols-3">
               {BANK_COUNTRIES.map((c) => {
                 const on = form.country === c.country;
@@ -118,10 +118,10 @@ export default function DetailsBank({ flow, patch, ctx, beneficiaries, reload }:
                     role="radio"
                     aria-checked={on}
                     onClick={() => set('country', c.country)}
-                    className={`flex h-14 flex-col justify-center rounded-xl border px-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0d6370] ${on ? 'border-[#0c3e48] bg-[#0c3e48] text-white' : 'border-[#326273]/20 bg-white text-[#1F4452] hover:border-[#0d6370]/60'}`}
+                    className={`flex h-14 flex-col justify-center rounded-xl border px-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--jd-teal)] ${on ? 'border-[var(--jd-ink)] bg-[var(--jd-ink)] text-white' : 'border-[var(--jd-sub)]/40 bg-white text-[var(--jd-text)] hover:border-[var(--jd-ink)]'}`}
                   >
                     <span className="text-sm font-bold">{c.name}</span>
-                    <span className={`text-[12px] font-semibold ${on ? 'text-[#bfe6ee]' : 'text-[#326273]'}`}>{c.currency}{c.access === 'pilot' ? ' · Pilot access' : ''}</span>
+                    <span className={`text-[13px] font-semibold ${on ? 'text-[var(--jd-mint-bg)]' : 'text-[var(--jd-sub)]'}`}>{c.currency}{c.access === 'pilot' ? ' · Pilot access' : ''}</span>
                   </button>
                 );
               })}
@@ -133,7 +133,7 @@ export default function DetailsBank({ flow, patch, ctx, beneficiaries, reload }:
           ) : (
             <>
               <div className="flex flex-wrap items-center gap-3">
-                <span className="text-[13px] font-semibold text-[#1F4452]">Paying a</span>
+                <span className="text-[13px] font-semibold text-[var(--jd-text)]">Paying a</span>
                 <Segmented label="Business or person" value={form.holder} onChange={(v) => set('holder', v)} options={[{ value: 'business', label: 'Business' }, { value: 'person', label: 'Person' }]} />
               </div>
               <div className="grid gap-4 sm:grid-cols-2">
@@ -173,7 +173,7 @@ export default function DetailsBank({ flow, patch, ctx, beneficiaries, reload }:
                 <PrimaryButton type="submit" disabled={busy}>{busy ? 'Checking with the bank…' : 'Check and save account'}</PrimaryButton>
                 {beneficiaries.length > 0 ? <QuietButton type="button" onClick={() => setAdding(false)}>Cancel</QuietButton> : null}
               </div>
-              <p className="text-[13px] leading-5 text-[#326273]">The bank&rsquo;s own name for the account must match the name you gave. The account number is stored encrypted, and only its last four digits are shown after it is saved.</p>
+              <p className="text-[13px] leading-5 text-[var(--jd-sub)]">The bank&rsquo;s own name for the account must match the name you gave. The account number is stored encrypted, and only its last four digits are shown after it is saved.</p>
             </>
           )}
         </form>

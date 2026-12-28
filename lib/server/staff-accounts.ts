@@ -231,6 +231,6 @@ export async function staffPage(db: DrizzleDb, me: StaffMember, now = new Date()
     shared: me.id === null,
     setUp: await staffSetUp(db),
     people: rows.filter((r) => (LIVE as readonly string[]).includes(r.status)).map(wire),
-    events: events.map((e) => ({ id: e.id, action: e.action, by: who(e.actor), about: e.staffId ? nameOf.get(`staff:${e.staffId}`) ?? null : null, at: e.createdAt.toISOString() })),
+    events: events.map((e) => ({ id: e.id, action: e.action, by: who(e.actor), about: e.staffId ? nameOf.get(`staff:${e.staffId}`) ?? null : (e.detail as { business?: string } | null)?.business ?? null, at: e.createdAt.toISOString() })),
   };
 }

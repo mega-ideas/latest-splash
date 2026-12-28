@@ -1,10 +1,12 @@
 import { NextResponse } from 'next/server';
 
+import { refuseUnlessCompanyApproved } from '@/lib/server/company-gate';
 import { readJsonBody } from '@/lib/server/http';
 import { requireTermsAccepted } from '@/lib/server/onboarding';
 import { requestAllowance, revokeAllowance } from '@/lib/server/scheduled-payments';
 import { scheduleRoute } from '@/lib/server/scheduled-payments-deps';
 import { asResponse, limitWalletRequests, NO_STORE } from '@/lib/server/wallet-route';
+import { refuseOutsideLaunchScope } from '@/lib/server/launch-scope';
 
 export const dynamic = 'force-dynamic';
 
@@ -29,8 +31,12 @@ export const dynamic = 'force-dynamic';
 export async function POST(request: Request) {
   const gate = await scheduleRoute(request);
   if (gate.response) return gate.response;
+  const closed = refuseOutsideLaunchScope();
+  if (closed) return closed;
   const termsGate = await requireTermsAccepted(gate.route.orgId);
   if (termsGate) return termsGate;
+  const unchecked = await refuseUnlessCompanyApproved(gate.route.orgId);
+  if (unchecked) return unchecked;
   const limited = await limitWalletRequests(gate.route);
   if (limited) return limited;
   const body = await readJsonBody(request);

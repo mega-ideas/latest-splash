@@ -8,6 +8,7 @@ import { QuietButton } from '@/components/transfer/ui';
 import { Note, Pill } from '@/components/wallet/parts';
 import { INVITE_EMAIL_WORDS } from '@/lib/team/invitation-email';
 import { PLAIN_DATE, ROLE_NAME, type InvitationWire } from '@/lib/team/view';
+import '@/styles/jade-team.css';
 
 /**
  * The invitations that are still open: who they went to, the role, who sent
@@ -44,14 +45,14 @@ export default function OpenInvitations({ invitations, onChanged }: { invitation
   }
 
   return (
-    <section aria-labelledby="team-invitations" className="space-y-2">
-      <h3 id="team-invitations" className="text-[13px] font-extrabold text-[#0c3e48]">Open invitations ({invitations.length})</h3>
+    <section aria-labelledby="team-invitations" className="jd-tm space-y-2">
+      <h3 id="team-invitations" className="text-[15px] font-extrabold jd-tm-ink">Open invitations ({invitations.length})</h3>
       <ul className="space-y-2" aria-label="Open invitations">
         {invitations.map((i) => (
-          <li key={i.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl bg-[#F6F0ED] px-3 py-2.5 text-sm text-[#1F4452]">
+          <li key={i.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl jd-tm-tile px-3 py-2.5 text-[15px] jd-tm-text">
             <span className="min-w-0 flex-1 basis-48">
               <span className="block break-all font-semibold">{i.email}</span>
-              <span className="block text-[13px] text-[#326273]">
+              <span className="block text-[15px] jd-tm-sub">
                 Invited by {i.invitedByName}. Ends <LocalTime value={i.expiresAt} format="date" options={PLAIN_DATE} />.
               </span>
             </span>
@@ -66,7 +67,7 @@ export default function OpenInvitations({ invitations, onChanged }: { invitation
                   {busy === i.id ? 'Withdrawing…' : 'Withdraw'}
                 </QuietButton>
               ) : (
-                <span className="text-[13px] text-[#326273]">An owner withdraws this one.</span>
+                <span className="text-[15px] jd-tm-sub">An owner withdraws this one.</span>
               )}
             </span>
           </li>
@@ -86,26 +87,26 @@ function EmailState({ i, sending, anyBusy, onSend }: { i: InvitationWire; sendin
   const d = i.delivery;
   if (d.state === 'sent') {
     return (
-      <span className="block text-[13px] text-[#326273]">
+      <span className="block text-[15px] jd-tm-sub">
         {d.message}
         {d.sentAt ? <> on <LocalTime value={d.sentAt} format="date" options={PLAIN_DATE} /></> : null}.
       </span>
     );
   }
-  if (d.state === 'sending') return <span className="block text-[13px] text-[#326273]">{d.message}</span>;
+  if (d.state === 'sending') return <span className="block text-[15px] jd-tm-sub">{d.message}</span>;
   return (
     <span className="flex flex-wrap items-center gap-x-3 gap-y-2">
       {d.state === 'not_sent' ? (
-        <span className="text-[13px] text-[#326273]">{d.message}</span>
+        <span className="text-[15px] jd-tm-sub">{d.message}</span>
       ) : (
-        <span role="alert" className="min-w-0 flex-1 basis-64 rounded-lg border border-[var(--error)]/30 bg-[var(--error-bg)] px-3 py-2 text-[13px] font-medium leading-5 text-[var(--error)]">{d.message}</span>
+        <span role="alert" className="min-w-0 flex-1 basis-64 rounded-lg border border-[var(--error)]/30 bg-[var(--error-bg)] px-3 py-2 text-[15px] font-medium leading-6 text-[var(--error)]">{d.message}</span>
       )}
       {d.canResend ? (
         <QuietButton type="button" disabled={anyBusy} onClick={onSend} aria-label={`${INVITE_EMAIL_WORDS.resend} to ${i.email}`}>
           {sending ? 'Sending…' : INVITE_EMAIL_WORDS.resend}
         </QuietButton>
       ) : (
-        <span className="text-[13px] text-[#326273]">An owner can send the email.</span>
+        <span className="text-[15px] jd-tm-sub">An owner can send the email.</span>
       )}
     </span>
   );

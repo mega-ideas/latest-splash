@@ -96,25 +96,29 @@ export default function StuckPaymentsLane({ items }: { items: StuckPaymentItem[]
   const count = items.length;
 
   return (
-    <section aria-labelledby="stuck-payments-title" className="overflow-hidden rounded-lg border border-[var(--warn)]/45 bg-white/85">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#326273]/10 px-4 py-3">
-        <div className="flex items-center gap-2">
-          <CircleHelp className="h-4 w-4 text-[var(--warn)]" aria-hidden="true" />
-          <h2 id="stuck-payments-title" className="text-sm font-bold text-[#1F4452]">
-            Outcome unknown
-          </h2>
-          {count > 0 && (
-            <span className="rounded-md border border-[var(--warn)]/50 bg-[var(--warn-bg)] px-2 py-0.5 text-[12px] font-bold tabular-nums text-[#1F4452]">
-              {count} {count === 1 ? 'payment' : 'payments'}
-            </span>
-          )}
+    <section aria-labelledby="stuck-payments-title" className="jd-aq-card is-warn bg-white/85">
+      <div className="jd-aq-head">
+        <div className="jd-aq-head-title">
+          <span className="jd-aq-icon is-warn" aria-hidden="true">
+            <CircleHelp className="h-[18px] w-[18px]" />
+          </span>
+          <div className="min-w-0">
+            <h2 id="stuck-payments-title" className="jd-aq-h2">
+              Outcome unknown
+            </h2>
+            <p className="jd-aq-lead">
+              Approved and sent for payment, but no result came back. Record what happened.
+            </p>
+          </div>
         </div>
-        <p className="text-[13px] font-medium text-[#326273]/90">
-          Approved and sent for payment, but no result came back. Record what happened.
-        </p>
+        {count > 0 && (
+          <span className="jd-aq-pill is-wait">
+            {count} {count === 1 ? 'payment' : 'payments'}
+          </span>
+        )}
       </div>
 
-      <div aria-live="polite" className="divide-y divide-[#326273]/10">
+      <div aria-live="polite" className="jd-aq-rows">
         {items.map((item) => {
           const outcome = results[item.id]?.result;
           const working = busy === item.id;
@@ -122,22 +126,22 @@ export default function StuckPaymentsLane({ items }: { items: StuckPaymentItem[]
           const settledByRecords = recordsShowNotSent(item.evidence);
           const noteId = `${item.id}-finding`;
           return (
-            <div key={item.id} className="flex flex-col gap-3 px-4 py-4">
+            <div key={item.id} className="jd-aq-line flex flex-col gap-3">
               <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-1">
                 <div className="min-w-0">
-                  <strong className="block text-sm text-[#1F4452]">{proposalTitle(item.kind)}</strong>
+                  <strong className="jd-aq-who block">{proposalTitle(item.kind)}</strong>
                   {/* Free text (an x402 one quotes the seller): a detail, never the headline. */}
-                  <p className="mt-1 line-clamp-2 text-[13px] font-medium text-[#326273]/90">{item.recommendation}</p>
-                  <p className="mt-1 text-[13px] font-medium text-[#326273]/90">
+                  <p className="jd-aq-what mt-1 line-clamp-2">{item.recommendation}</p>
+                  <p className="jd-aq-meta mt-1">
                     {item.id} · {kindLabel(item.kind)} · {item.waitingLabel}
                   </p>
                 </div>
-                <span className="money text-sm font-medium text-[#1F4452]">{item.amountLabel}</span>
+                <span className="jd-aq-money">{item.amountLabel}</span>
               </div>
 
-              <div id={noteId} className="rounded-md border-l-4 border-[var(--warn)] bg-[var(--warn-bg)] px-3 py-2">
-                <p className="text-[12px] font-bold text-[#1F4452]">What the records show</p>
-                <p className="mt-0.5 text-[13px] font-medium leading-relaxed text-[#1F4452]">
+              <div id={noteId} className="jd-aq-finding border-[var(--warn)] bg-[var(--warn-bg)]">
+                <p className="text-[#1F4452]">What the records show</p>
+                <p className="mt-0.5 text-[#1F4452]">
                   {findingText(item.evidence, utcTime)}
                   {item.checkHint && (
                     <>
@@ -156,7 +160,7 @@ export default function StuckPaymentsLane({ items }: { items: StuckPaymentItem[]
 
               <div className="flex flex-col gap-2 md:flex-row md:items-end md:justify-end">
                 {item.outcomes.includes('SENT') && (
-                  <label className="flex flex-col gap-1 text-[12px] font-bold text-[#326273]/90 md:mr-auto">
+                  <label className="jd-aq-label md:mr-auto">
                     Reference, if it was sent (optional)
                     <input
                       type="text"
@@ -170,7 +174,7 @@ export default function StuckPaymentsLane({ items }: { items: StuckPaymentItem[]
                       }}
                       disabled={locked}
                       placeholder="Transfer or run ID"
-                      className="h-11 w-full rounded-md border border-[#326273]/70 bg-white px-3 text-[13px] font-medium text-[#1F4452] placeholder:text-[#326273]/90 focus-ring disabled:opacity-45 md:w-60"
+                      className="jd-aq-input h-11 w-full bg-white disabled:opacity-45 md:w-60"
                     />
                   </label>
                 )}
@@ -181,7 +185,7 @@ export default function StuckPaymentsLane({ items }: { items: StuckPaymentItem[]
                     onClick={() => void record(item, 'NOT_SENT')}
                     disabled={locked}
                     aria-describedby={[noteId, item.blockedReason ? `${item.id}-blocked` : null].filter(Boolean).join(' ')}
-                    className="inline-flex h-11 w-full items-center justify-center gap-1.5 rounded-md bg-[#1F4452] px-4 text-[13px] font-bold text-white transition hover:bg-[#326273] focus-ring disabled:cursor-not-allowed disabled:opacity-45 md:w-auto"
+                    className="jd-aq-btn is-primary h-11 w-full md:w-auto"
                   >
                     {working && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
                     Close as not sent
@@ -194,7 +198,7 @@ export default function StuckPaymentsLane({ items }: { items: StuckPaymentItem[]
                       onClick={() => void record(item, choice)}
                       disabled={locked}
                       aria-describedby={[noteId, item.blockedReason ? `${item.id}-blocked` : null].filter(Boolean).join(' ')}
-                      className="inline-flex h-11 w-full items-center justify-center gap-1.5 rounded-md border border-[#326273]/30 bg-white px-4 text-[13px] font-bold text-[#1F4452] transition hover:border-[#326273]/60 hover:bg-[#326273]/[0.04] focus-ring disabled:cursor-not-allowed disabled:opacity-45 md:w-auto"
+                      className="jd-aq-btn h-11 w-full md:w-auto"
                     >
                       {working && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
                       {choice === 'SENT' ? 'It was sent' : "It wasn't sent"}
@@ -218,15 +222,15 @@ export default function StuckPaymentsLane({ items }: { items: StuckPaymentItem[]
         })}
 
         {settled.map(({ item, result }) => (
-          <div key={`recorded-${item.id}`} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+          <div key={`recorded-${item.id}`} className="jd-aq-line flex flex-wrap items-center justify-between gap-3">
             <div className="min-w-0">
-              <strong className="block truncate text-sm text-[#1F4452]">{proposalTitle(item.kind)}</strong>
+              <strong className="jd-aq-who block truncate">{proposalTitle(item.kind)}</strong>
               <p className="mt-0.5 truncate text-[13px] font-medium text-[#326273]/90">
                 {item.id} · {item.amountLabel}
               </p>
             </div>
             <span
-              className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-[13px] font-medium ${
+              className={`jd-aq-status ${
                 result.kind === 'recorded' && result.outcome === 'SENT'
                   ? 'border-[var(--ok)] bg-[var(--ok-bg)] text-[#1F4452]'
                   : 'border-[#326273]/25 bg-white text-[#1F4452]'

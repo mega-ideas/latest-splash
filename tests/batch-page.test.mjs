@@ -24,8 +24,11 @@ test('the page is the five-step stepper, with the old desk and the settlement-en
   assert.match(page, /<BatchFlow \/>/);
   const flow = read('components/batch/BatchFlow.tsx');
   for (const label of ['Upload', 'Review rows', 'Approve', 'Send', 'Receipts']) assert.match(flow, new RegExp(`'${label}'`), label);
-  assert.match(flow, /aria-current=\{active \? 'step' : undefined\}/);
-  assert.match(flow, /Step \{step\} of 5/, 'the phone shows which step it is on');
+  // The Jade step bar is shared with Transfer (components/dashboard/JadeStepper.tsx).
+  assert.match(flow, /<JadeStepper steps=\{STEPS\} step=\{step\}[^>]*\/>/);
+  const stepper = read('components/dashboard/JadeStepper.tsx');
+  assert.match(stepper, /aria-current=\{active \? 'step' : undefined\}/);
+  assert.match(stepper, /Step \{step\} of \{steps\.length\}/, 'the phone shows which step it is on');
   assert.doesNotMatch(everything, /SettlementEngineFlow/);
   assert.doesNotMatch(code(everything), /totp|TOTP|authenticator|ApprovalFlow|WhatsApp style/i, 'the owners’ passkeys approve a batch, not a code typed in');
   assert.doesNotMatch(code(everything), /\/api\/batches\/authorize/, 'the old custody batch route is not used');
@@ -49,7 +52,11 @@ test('the upload step takes a file, pasted rows or a blank row, and says who may
   assert.match(upload, /Download a sample sheet/);
   assert.match(upload, /Up to \{BATCH_MAX_PAYMENTS\} payments/);
   assert.match(upload, /A recipient you saved and Splashz has screened/);
-  assert.match(upload, /one at a time from/);
+  // Every recipient type may be in a batch (Sky, 20 Dec 2026): an exchange or a bank account is paid on its own, bank once bank payouts open.
+  assert.match(upload, /paid on its own when the batch starts/);
+  assert.match(upload, /Q1 2027/);
+  assert.match(upload, /USDC on another chain is shown in the review but cannot be paid yet/);
+  assert.doesNotMatch(upload, /Not a bank account, an exchange account/, 'the old exclusion is gone');
   assert.doesNotMatch(upload, /name,address,country/, 'the old sheet with a country and a bank reference is gone');
   // The sheet is read by the server (lib/batch/ingest.ts), not in the browser: the page only sends it.
   assert.match(upload, /sendSheet</);
@@ -69,6 +76,17 @@ test('the review step shows each row on its own, with its screening, its recipie
   assert.match(review, /aria-label=\{`Remove row \$\{i \+ 1\}`\}/);
   assert.match(review, /Check the rows/);
   assert.match(review, /FEES_OFF_NOTICE/);
+  // Each cleared row says where it is paid; a type that is not open yet shows its status word; bank rows carry Transfer's declaration.
+  assert.match(review, /In the batch transaction/);
+  assert.match(review, /Paid on its own/);
+  assert.match(review, /result\.opens \?/);
+  assert.match(review, /PURPOSE_OPTIONS/);
+  assert.match(review, /SOURCE_OPTIONS/);
+  assert.match(review, /banks === 0 \|\| Boolean\(confirmed\.purposeCode && confirmed\.sourceOfFunds\)/, 'no approval without the declaration when a bank row is in the batch');
+  const approveSrc = read('components/batch/StepApprove.tsx');
+  assert.match(approveSrc, /filter\(\(r\) => r\.rail !== 'single'\)/, 'the owners’ transaction is checked against its own rows only');
+  assert.match(approveSrc, /<SingleRows batch=\{batch\} \/>/, 'each row paid on its own shows where it stands');
+  assert.match(read('components/batch/StepReceipts.tsx'), /batch\.separate/);
   // Fees are the server's, from the schedule: the page types no rate.
   assert.doesNotMatch(code(review), /\b\d+(\.\d+)?\s?(%|bps)/i);
   assert.doesNotMatch(code(review), /buildFeeQuote|usePublishedFees|parseFloat/, 'the page prices nothing itself');

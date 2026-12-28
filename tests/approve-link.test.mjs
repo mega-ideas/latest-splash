@@ -233,7 +233,8 @@ test('a signed-out visit to the link goes to sign in and back, and only through 
   assert.match(layout, /RETURN_HEADER/);
   const login = await read('app/login/page.tsx');
   assert.match(login, /safeApproveReturn\(/);
-  assert.match(login, /router\.push\(returnTo \?\? '\/dashboard'\)/);
+  // /welcome sends a new business to Account setup and everyone else to Home.
+  assert.match(login, /router\.push\(returnTo \?\? '\/welcome'\)/);
   // zkLogin keeps landing on Home (Sky's decision).
   const zk = await read('components/auth/ZkLoginButton.tsx');
   assert.doesNotMatch(zk, /safeApproveReturn|next=/);

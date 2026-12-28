@@ -27,7 +27,9 @@
  *      this payout is held for review and alerted; a node that does not
  *      answer is read again, never paid. A route that does not deliver by
  *      Splash's deadline is "Delayed, we are checking" and alerted; its
- *      refund counts only once the business's Sui wallet shows it.
+ *      refund counts only once the business's Sui wallet shows it. The same
+ *      poll runs for one business while its payouts page is open
+ *      (followBscPayouts, app/api/wallet/payouts/bsc-status).
  *
  * Every payout keeps a Travel Rule record (lib/compliance/travel-rule.ts),
  * and its sealed receipt is anchored on Sui by the payment itself
@@ -36,7 +38,7 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 
 import { normalizeStructTag, normalizeSuiAddress } from '@mysten/sui/utils';
-import { and, asc, desc, eq, gte, inArray, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, isNull, lte, or, sql } from 'drizzle-orm';
 
 import { travelRuleSnapshot, type OriginatorRecord } from '../compliance/travel-rule.ts';
 import type { KytProvider } from '../compliance/kyt.ts';
@@ -804,15 +806,37 @@ export type BscPollDeps = {
   readSuiTransaction: (digest: string) => Promise<SuiTxReading | null>;
   usdcType: string;
   alert: (alert: BscPayoutAlert) => Promise<void>;
+  /** Asked by an open page, seconds after the route's answer: a refund Sui does not show yet is only early. The cron alerts if it stays unseen. */
+  watching?: boolean;
 };
 
-async function alertOnce(deps: BscPollDeps, row: BscPayoutRow, reason: BscPayoutAlert['reason'], detail: string, deliveryTxHash: string | null = null): Promise<void> {
-  const now = deps.now();
-  const [claimed] = await deps.db.update(bscPayouts).set({ alertedAt: now }).where(and(eq(bscPayouts.id, row.id), sql`${bscPayouts.alertedAt} is null`)).returning({ id: bscPayouts.id });
-  if (!claimed) return;
+async function sendAlert(deps: BscPollDeps, row: BscPayoutRow, reason: BscPayoutAlert['reason'], detail: string, deliveryTxHash: string | null = null): Promise<void> {
   await deps.alert({ kind: 'bsc_payout_review', severity: reason === 'delivery_mismatch' ? 'critical' : 'warning', orgId: row.orgId, payoutId: row.id, intentId: row.intentId, reason, detail, suiDigest: row.suiDigest, deliveryTxHash }).catch((error: unknown) => {
     console.error('[bsc-payouts] alert delivery failed:', error instanceof Error ? error.message : error);
   });
+}
+
+/**
+ * For what every poll finds again: each thing is said once per payout, and
+ * never silences a different one ("late" does not silence "the swap failed").
+ * What was said is kept in the payout's events; its row is locked while that
+ * is read, so the cron and an open page cannot both say it.
+ */
+async function alertOnce(deps: BscPollDeps, row: BscPayoutRow, reason: BscPayoutAlert['reason'], detail: string): Promise<void> {
+  const now = deps.now();
+  const first = await deps.db.transaction(async (tx) => {
+    await tx.select({ id: bscPayouts.id }).from(bscPayouts).where(eq(bscPayouts.id, row.id)).for('update');
+    const [said] = await tx
+      .select({ id: bscPayoutEvents.id })
+      .from(bscPayoutEvents)
+      .where(and(eq(bscPayoutEvents.orgId, row.orgId), eq(bscPayoutEvents.payoutId, row.id), eq(bscPayoutEvents.action, 'alerted'), sql`${bscPayoutEvents.detail}->>'reason' = ${reason}`, sql`${bscPayoutEvents.detail}->>'detail' = ${detail}`))
+      .limit(1);
+    if (said) return false;
+    await event(tx, { orgId: row.orgId, payoutId: row.id, actor: 'system', action: 'alerted', detail: { reason, detail }, at: now });
+    await tx.update(bscPayouts).set({ alertedAt: now }).where(eq(bscPayouts.id, row.id));
+    return true;
+  });
+  if (first) await sendAlert(deps, row, reason, detail);
 }
 
 async function move(deps: BscPollDeps, row: BscPayoutRow, to: BscPayoutStatus, set: Partial<typeof bscPayouts.$inferInsert>, action: string, detail: Record<string, unknown>): Promise<BscPayoutRow | null> {
@@ -890,8 +914,9 @@ export async function pollBscPayout(deps: BscPollDeps, row: BscPayoutRow): Promi
         return paid ? 'paid' : (row.status as BscPayoutStatus);
       }
       if (reading.state === 'mismatch') {
-        const held = await move(deps, row, 'under_review', { deliveryTxHash: reading.txHash, reviewReason: reading.reason }, 'delivery_mismatch', { deliveryTxHash: reading.txHash, reason: reading.reason });
-        if (held) await alertOnce(deps, held, 'delivery_mismatch', reading.reason, reading.txHash);
+        const held = await move(deps, row, 'under_review', { deliveryTxHash: reading.txHash, reviewReason: reading.reason, alertedAt: now }, 'delivery_mismatch', { deliveryTxHash: reading.txHash, reason: reading.reason });
+        // Only one poll can make that move, and no poll reads the payout after it: always sent, whatever was alerted before.
+        if (held) await sendAlert(deps, held, 'delivery_mismatch', reading.reason, reading.txHash);
         return held ? 'under_review' : (row.status as BscPayoutStatus);
       }
     }
@@ -907,7 +932,7 @@ export async function pollBscPayout(deps: BscPollDeps, row: BscPayoutRow): Promi
       if (done.ok) return 'refunded';
     }
     if (row.status !== 'delayed') await move(deps, row, 'delayed', {}, 'refund_unseen', { routeStatus: 'REFUNDED' });
-    await alertOnce(deps, { ...row, status: 'delayed' }, 'refund_unseen', "NEAR Intents reports a refund, and the business's Sui wallet does not show it yet.");
+    if (!deps.watching) await alertOnce(deps, { ...row, status: 'delayed' }, 'refund_unseen', "NEAR Intents reports a refund, and the business's Sui wallet does not show it yet.");
     return 'delayed';
   }
 
@@ -919,9 +944,12 @@ export async function pollBscPayout(deps: BscPollDeps, row: BscPayoutRow): Promi
   return row.status as BscPayoutStatus;
 }
 
+/** One never asked about comes first: Postgres puts an empty date last unless it is told. */
+const LONGEST_UNASKED = sql`${bscPayouts.routeCheckedAt} asc nulls first`;
+
 /** Every payout after its Sui payment, oldest first. For the cron. */
 export async function pollBscPayouts(deps: BscPollDeps, limit = 50): Promise<{ checked: number; paid: number; review: number; delayed: number; refunded: number }> {
-  const rows = await deps.db.select().from(bscPayouts).where(inArray(bscPayouts.status, POLLED)).orderBy(asc(bscPayouts.routeCheckedAt), asc(bscPayouts.createdAt)).limit(limit);
+  const rows = await deps.db.select().from(bscPayouts).where(inArray(bscPayouts.status, POLLED)).orderBy(LONGEST_UNASKED, asc(bscPayouts.createdAt)).limit(limit);
   const out = { checked: 0, paid: 0, review: 0, delayed: 0, refunded: 0 };
   for (const row of rows) {
     out.checked += 1;
@@ -936,4 +964,32 @@ export async function pollBscPayouts(deps: BscPollDeps, limit = 50): Promise<{ c
     }
   }
   return out;
+}
+
+/** An open page asks every few seconds; one payout is asked of the route no more often than this, however many pages are open. */
+const FOLLOW_GAP_MS = 5_000;
+const FOLLOW_AT_ONCE = 5;
+
+/**
+ * The poll for ONE business, for a page that is open on its payouts. Each
+ * payout is taken first, in one update on when it was last asked, so two pages
+ * (or a page and the cron) do not ask twice in the same moment.
+ */
+export async function followBscPayouts(deps: BscPollDeps, orgId: string): Promise<{ checked: number }> {
+  const now = deps.now();
+  const due = or(isNull(bscPayouts.routeCheckedAt), lte(bscPayouts.routeCheckedAt, new Date(now.getTime() - FOLLOW_GAP_MS)));
+  const mine = and(eq(bscPayouts.orgId, orgId), inArray(bscPayouts.status, POLLED), due);
+  const waiting = await deps.db.select({ id: bscPayouts.id }).from(bscPayouts).where(mine).orderBy(LONGEST_UNASKED, desc(bscPayouts.createdAt)).limit(FOLLOW_AT_ONCE);
+  const checked = await Promise.all(waiting.map(async ({ id }) => {
+    const [row] = await deps.db.update(bscPayouts).set({ routeCheckedAt: now }).where(and(eq(bscPayouts.id, id), mine)).returning();
+    if (!row) return 0;
+    try {
+      await pollBscPayout({ ...deps, watching: true }, row);
+    } catch (error) {
+      // The page still gets the list as it stands; the cron reads this one again.
+      console.error(`[bsc-payouts] ${row.id} was not checked: ${error instanceof Error ? error.message : String(error)}`);
+    }
+    return 1;
+  }));
+  return { checked: checked.reduce<number>((sum, n) => sum + n, 0) };
 }

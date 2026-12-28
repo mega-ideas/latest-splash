@@ -20,7 +20,7 @@ import { NON_TEXT, SMALLEST_PX, WORDS, auditPages, contrast, hex, over, paintsOf
  * to the same rules.
  */
 
-const RESULT = auditPages({ entries: ['app/queue/page.tsx'] });
+const RESULT = auditPages({ entries: ['app/queue/page.tsx'], css: ['app/globals.css', 'styles/jade-dashboard.css', 'styles/jade-home.css', 'styles/jade-invoices.css', 'styles/jade-zeke.css', 'styles/jade-treasury.css', 'styles/jade-recipients.css', 'styles/jade-history.css', 'styles/jade-settings.css', 'styles/jade-security.css', 'styles/jade-support.css', 'styles/jade-approvals.css'] });
 const report = (lines) => `\n  ${lines.join('\n  ')}\n`;
 const failures = (pattern) => RESULT.findings.filter((line) => pattern.test(line));
 
@@ -49,11 +49,14 @@ test('the measurements match WCAG on colours whose ratios are known', () => {
 
 test('the check finds every surface the queue paints, through conditions, lookups and where components render', (t) => {
   const white = [255, 255, 255];
-  // The page is bg-[#F6F0ED], which app/globals.css lifts 15% towards white.
-  const page = over([246, 240, 237, 0.85], white);
+  // /queue now sits in the dashboard frame (app/queue/layout.tsx), on the
+  // Jade canvas (#dcefe9). Audited alone, the page is measured on the app's
+  // page gradient instead, whose top stop is darker than the canvas, so a word
+  // that passes here passes on the canvas too.
+  const page = [236, 227, 222];
   const wash = over([50, 98, 115, 0.03], page);
   const expected = {
-    'the page (bg-[#F6F0ED], lifted)': page,
+    'the page (the top of the page gradient)': page,
     'the lanes (white/85)': over([...white, 0.85], page),
     'the board and code card (white/80)': over([...white, 0.8], page),
     'decided just now (white/70)': over([...white, 0.7], page),
@@ -63,7 +66,8 @@ test('the check finds every surface the queue paints, through conditions, lookup
     'a MEDIUM risk chip or the finding note (--warn-bg)': [251, 239, 221],
     'a LOW risk chip or a sent chip (--ok-bg)': [228, 241, 237],
     'a HIGH risk chip or a refusal (--error-bg)': [249, 231, 227],
-    'a primary button (bg-[#1F4452], lifted)': over([31, 68, 82, 0.85], white),
+    // The Jade primary button (styles/jade-approvals.css .jd-aq-btn.is-primary).
+    'a primary button (.jd-aq-btn.is-primary, #0f4650)': [15, 70, 80],
   };
   for (const [label, colour] of Object.entries(expected)) {
     assert.ok(RESULT.surfacesSeen.has(hex(colour)), `${label} ${hex(colour)} was not found`);

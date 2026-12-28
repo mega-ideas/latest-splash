@@ -123,11 +123,11 @@ test('the export is a plain table an accountant can open, quoted, with no formul
   const list = buildHistory({ transfers: [transfer({ payeeName: '=HYPERLINK("http://x","y")', reference: 'a, "b"\nc' })], batches: [batch()], withdrawals: [], earlier: [] });
   const csv = historyCsv(list);
   const [header, ...rows] = csv.split('\r\n');
-  assert.equal(header, 'Date,Type,Payee,Reference,Amount sent (USDC),Status,Receipt');
+  assert.equal(header, 'Date,Type,In or out,Payee,Reference,Amount,Coin,Status,Receipt');
   assert.equal(rows.length, 2);
   assert.match(csv, /"'=HYPERLINK\(""http:\/\/x"",""y""\)"/, 'a cell that starts like a formula is made text');
   assert.match(csv, /"a, ""b""\nc"/);
-  assert.match(csv, /2026-10-22,Batch,October suppliers,,4000\.00,Paid,\/dashboard\/history\/batch\/wb_1/);
+  assert.match(csv, /2026-10-22,Batch,Out,October suppliers,,4000\.00,USDC,Paid,\/dashboard\/history\/batch\/wb_1/);
   assert.doesNotMatch(header, /[Ff]ee/, 'a fee is on each receipt, as the chain charged it; the list only knows the most it could be');
 });
 
@@ -182,4 +182,19 @@ test('no coral, Demo, Coming soon, testnet, grid, unsigned partner name or licen
     assert.doesNotMatch(body, /\b(Hata|Fiuu|PDAX|DurianPay|Halliday|Stripe|TransFi|Bridge|Elliptic|Chainalysis|Sumsub)\b/, name);
     assert.deepEqual(copyViolations(name, text), [], name);
   }
+});
+
+test('money in is listed beside money out, filtered by direction, and never counted as sent', () => {
+  const deposit = (over = {}) => ({ id: 'wd_1', digest: 'd', asset: 'USDC', amountMinor: '250000000', status: 'cleared', originChain: null, arrivedAt: '2026-10-20T08:00:00.000Z', ...over });
+  const list = buildHistory({ transfers: [transfer()], batches: [], withdrawals: [], earlier: [], deposits: [deposit(), deposit({ id: 'wd_2', status: 'held', originChain: 'base' })] });
+  assert.equal(list.filter((e) => e.direction === 'in').length, 2);
+  assert.deepEqual(filterHistory(list, { group: 'all', query: '', direction: 'in' }).map((e) => e.status.label).sort(), ['Held for a check', 'Received']);
+  assert.equal(filterHistory(list, { group: 'all', query: '', direction: 'out' }).length, 1);
+  assert.equal(filterHistory(list, { group: 'all', query: '' }).length, 3);
+  // Sent this month counts money out only.
+  const now = new Date('2026-10-28T00:00:00Z');
+  assert.equal(summaryOf(list, now).sentThisMonthMinor, summaryOf(list.filter((e) => e.direction === 'out'), now).sentThisMonthMinor);
+  const [header, ...rows] = historyCsv(filterHistory(list, { group: 'paid', query: '', direction: 'in' })).split('\r\n');
+  assert.equal(header.split(',')[2], 'In or out');
+  assert.deepEqual(rows, ['2026-10-20,Money in,In,Money in,,250.00,USDC,Received,']);
 });

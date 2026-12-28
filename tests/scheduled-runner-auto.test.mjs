@@ -411,6 +411,33 @@ test('a payment the network refuses fails the run in words; the ones already pai
   assert.ok(t.notices.some((n) => n.kind === 'failed' && n.reason === run.reason));
 });
 
+test('USDC that is still in coins: the run stops with one plain sentence, said once, and between two payments it stops the rest', async () => {
+  let t = await ready();
+  await t.clock(FIRST);
+  t.w.balances.set(t.wallet.address, { coinMinor: U(100_000), addressBalanceMinor: 0n });
+  // As the live wiring reads it: coins and the address balance together.
+  const both = { depsFor: async () => t.sdeps('acme', { walletBalance: async () => U(100_000) }) };
+  await runScheduledPayments(runner(t, both));
+  const [asked] = await runs(t);
+  assert.equal(t.spent(), 0, 'nothing was paid automatically');
+  assert.equal(t.signed.length, 0, 'the scheduled payer signed nothing');
+  assert.equal(asked.status, 'failed', 'a batch spends the address balance only too, so it could not be put to the owners either');
+  assert.equal(asked.reasonCode, 'usdc_in_coins');
+  assert.equal(asked.reason, 'Some of your USDC still has to be moved into your payment balance. The next single payment an owner signs does that by itself.');
+  assert.ok(t.notices.some((n) => n.kind === 'failed' && n.reason === asked.reason), 'the owners are told, in the same words');
+
+  t = await ready();
+  await t.clock(FIRST);
+  const readUsdc = t.w.ctx.readUsdc;
+  t.w.ctx.readUsdc = async (address) => (t.spent() === 0 ? readUsdc(address) : { coinMinor: U(100_000), addressBalanceMinor: U(20) });
+  await runScheduledPayments(runner(t));
+  const [run] = await runs(t);
+  assert.equal(t.spent(), 1);
+  assert.equal(run.status, 'failed');
+  assert.match(run.reason, /1 of 2 payments went out/);
+  assert.match(run.reason, /The next single payment above 20\.00 USDC an owner signs does that by itself\. This payment was not sent\./);
+});
+
 test('an answer that never came is read back from the chain by its digest and never sent again', async () => {
   const t = await ready();
   await t.clock(FIRST);
@@ -586,4 +613,33 @@ test('the wallet short of USDC aside, every automatic payment reaches only an ad
   assert.ok(t.w.spends.length > 0);
   assert.ok(t.w.spends.every((s) => verified.has(s.recipient)), 'every recipient paid was on the owners’ list');
   assert.ok(!t.w.spends.some((s) => s.recipient === WALLET_C));
+});
+
+test('money on hold is never paid out by itself: the run is handed back, and a hold that comes between two payments stops the rest', async () => {
+  let t = await ready();
+  t.w.ctx.heldUsdc = async (_wallet, balance) => balance - U(1_000);
+  await t.clock(FIRST);
+  await runScheduledPayments(runner(t));
+  assert.equal(t.spent(), 0, 'nothing was paid automatically');
+  assert.equal(t.signed.length, 0, 'the scheduled payer signed nothing');
+  const [stopped] = await runs(t);
+  assert.notEqual(stopped.status, 'paid');
+  assert.match(stopped.reason, /on hold/);
+
+  t = await ready();
+  let held = 0n;
+  t.w.ctx.heldUsdc = async (_wallet, balance) => (held === 0n ? 0n : balance);
+  await t.clock(FIRST);
+  const sign = t.payer.sign;
+  t.payer.sign = async (bytes) => {
+    const signature = await sign(bytes);
+    held = 1n;
+    return signature;
+  };
+  await runScheduledPayments(runner(t));
+  const [run] = await runs(t);
+  assert.equal(t.spent(), 1);
+  assert.equal(run.status, 'failed');
+  assert.match(run.reason, /1 of 2 payments went out/);
+  assert.match(run.reason, /on hold/);
 });

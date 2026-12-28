@@ -38,8 +38,8 @@ export default function QueueExamples({ pending, lanes }: { pending: QueueItem[]
   const total = all.reduce((sum, lane) => sum + lane.items.length, 0);
 
   return (
-    <details className="group rounded-lg border border-dashed border-[#326273]/30 bg-[#326273]/[0.03]">
-      <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 rounded-lg px-4 py-3 focus-ring [&::-webkit-details-marker]:hidden">
+    <details className="jd-aq-examples group bg-[#326273]/[0.03]">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 focus-ring [&::-webkit-details-marker]:hidden">
         <span className="min-w-0">
           <span className="block text-sm font-bold text-[#1F4452]">Examples (not your payments)</span>
           <span className="mt-0.5 block text-[13px] font-medium text-[#326273]">
@@ -54,7 +54,7 @@ export default function QueueExamples({ pending, lanes }: { pending: QueueItem[]
           const meta = laneMeta[lane.key];
           const Icon = meta.icon;
           return (
-            <li key={lane.key} className="flex min-w-0 flex-col rounded-lg border border-[#326273]/14 bg-white/60 p-3">
+            <li key={lane.key} className="jd-aq-example flex min-w-0 flex-col bg-white/60 p-3">
               <div className="flex items-center justify-between gap-2">
                 <span className="flex min-w-0 items-center gap-1.5">
                   <Icon className={`h-4 w-4 shrink-0 ${meta.tone}`} aria-hidden="true" />

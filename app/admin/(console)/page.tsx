@@ -6,6 +6,8 @@ import { ArrowRight } from 'lucide-react';
 import AdminPageHead, { AdminFigures } from '@/components/admin/AdminPageHead';
 import { adminConsolePath } from '@/lib/admin-routing';
 import { faucetUrl, suiVisionAccountUrl } from '@/lib/explorer';
+import { listCompanyChecks } from '@/lib/server/company-check';
+import { liveCompanyCheck } from '@/lib/server/company-check-deps';
 import { listKybCasesForStaff } from '@/lib/server/kyb';
 import { listSupportTicketsForStaff } from '@/lib/server/support';
 import { getOperatorWalletInfo } from '@/lib/server/sui-settlement';
@@ -16,9 +18,17 @@ export default async function AdminOverviewPage() {
   const headerStore = await headers();
   const hostname = headerStore.get('host');
   const kybCases = await listKybCasesForStaff();
+  const check = await liveCompanyCheck();
+  const companyCases = check ? (await listCompanyChecks(check.db)).filter((item) => item.status === 'submitted') : [];
   const tickets = await listSupportTicketsForStaff();
   const wallet = await getOperatorWalletInfo().catch(() => null);
-  const pendingKyb = kybCases.filter((item) => item.state === 'SUBMITTED' || item.state === 'IN_REVIEW' || item.state === 'NEEDS_INFORMATION');
+  // Our own company check first, then the identity provider's queue.
+  const pendingKyb = [
+    ...companyCases.map((item) => ({ id: item.id, name: item.companyName, detail: item.country, state: 'Sent, waiting for you' })),
+    ...kybCases
+      .filter((item) => item.state === 'SUBMITTED' || item.state === 'IN_REVIEW' || item.state === 'NEEDS_INFORMATION')
+      .map((item) => ({ id: item.id, name: item.businessName, detail: item.registrationNumber, state: words(item.state) })),
+  ];
   const openTickets = tickets.filter((ticket) => ticket.status === 'OPEN' || ticket.status === 'IN_REVIEW');
   const complaints = tickets.filter((ticket) => ticket.type === 'complaint' && ticket.status !== 'CLOSED');
 
@@ -26,7 +36,7 @@ export default async function AdminOverviewPage() {
     <div className="space-y-6">
       <AdminPageHead
         title="Overview"
-        aside={<AdminFigures items={[{ label: 'KYB waiting', value: pendingKyb.length }, { label: 'Open tickets', value: openTickets.length }, { label: 'Complaints', value: complaints.length }]} />}
+        aside={<AdminFigures items={[{ label: 'Companies waiting', value: pendingKyb.length }, { label: 'Open tickets', value: openTickets.length }, { label: 'Complaints', value: complaints.length }]} />}
       >
         What is waiting for a person right now.
       </AdminPageHead>
@@ -34,7 +44,7 @@ export default async function AdminOverviewPage() {
       <section className="grid items-start gap-6 lg:grid-cols-2">
         <Queue title="Businesses to check" href={adminConsolePath('/kyb', hostname)} link="Open KYB review" count={pendingKyb.length} empty="No business is waiting for its check.">
           {pendingKyb.slice(0, 5).map((item) => (
-            <Waiting key={item.id} name={item.businessName} detail={item.registrationNumber} state={words(item.state)} />
+            <Waiting key={item.id} name={item.name} detail={item.detail} state={item.state} />
           ))}
         </Queue>
         <Queue title="Customer messages" href={adminConsolePath('/support', hostname)} link="Open support" count={openTickets.length} empty="No customer is waiting for a reply.">

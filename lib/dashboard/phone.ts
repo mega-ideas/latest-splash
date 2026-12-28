@@ -16,7 +16,7 @@ export type PhoneTab = { key: PhoneTabKey; label: string; href: string; icon: Ph
 
 export const PHONE_TABS: readonly PhoneTab[] = [
   { key: 'home', label: 'Home', href: '/dashboard', icon: 'home' },
-  { key: 'transfer', label: 'Transfer', href: '/dashboard/transfer', icon: 'transfer' },
+  { key: 'transfer', label: 'Payments', href: '/dashboard/transfer', icon: 'transfer' },
   { key: 'approve', label: 'Approve', href: '/dashboard/approve', icon: 'approve' },
   { key: 'wallet', label: 'Wallet', href: '/dashboard/wallet', icon: 'wallet' },
   { key: 'zeke', label: 'Zeke', href: '/dashboard/zeke', icon: 'zeke' },

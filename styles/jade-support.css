@@ -1,0 +1,102 @@
+/* ─────────────────────────────────────────────────────────────────────
+   Jade support page (app/dashboard/customer-service, the sidebar's
+   Support link). The handoff has no Support board, so the page is set
+   in the Settings language (design/Dashboard-Settings): the same header,
+   white cards, segmented choice, 50px fields and gold primary button.
+   Scoped under .jd .jd-sp; tokens and primitives from jade-dashboard.css.
+   ───────────────────────────────────────────────────────────────────── */
+
+.jd .jd-sp {
+  --jd-sp-field-edge: #6b8288;
+  --jd-sp-tabs: #eef5f3;
+  --jd-sp-tile: #f7fbfa;
+  --jd-sp-staff: #e9f6f1;
+  --jd-sp-link: #0b6b56;
+}
+
+.jd .jd-sp-head .dash-title { font-size: 40px; line-height: 1; }
+.jd .jd-sp-head .dash-page-desc { margin-top: 8px; font-size: 15px !important; font-weight: 500; color: var(--jd-text) !important; }
+
+.jd .jd-sp-grid { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+@media (max-width: 1100px) { .jd .jd-sp-grid { grid-template-columns: minmax(0, 1fr); } }
+
+.jd .jd-sp-card { display: flex; flex-direction: column; gap: 16px; min-width: 0; padding: 22px 24px; }
+@media (max-width: 640px) { .jd .jd-sp-card { padding: 16px; } }
+
+.jd .jd-sp-h2 { font-size: 24px; line-height: 1.15; font-weight: 900; letter-spacing: -.025em; color: var(--jd-ink); overflow-wrap: anywhere; }
+.jd .jd-sp-h2.is-small { font-size: 18px; letter-spacing: -.01em; }
+.jd .jd-sp-sub { font-size: 14px; line-height: 1.5; color: var(--jd-sub); }
+.jd .jd-sp-row { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.jd .jd-sp-ref { font-size: 13px; color: var(--jd-sub); }
+.jd .jd-sp-mono { font-family: var(--font-mono), ui-monospace, monospace; font-weight: 700; color: var(--jd-ink); overflow-wrap: anywhere; }
+
+/* What it is about: the segmented choice of the Settings tabs. */
+.jd .jd-sp-seg {
+  display: flex; flex-wrap: wrap; gap: 4px; padding: 4px;
+  border: 1px solid rgba(12, 62, 72, .1); border-radius: 14px; background: var(--jd-sp-tabs);
+}
+.jd .jd-sp-seg-btn {
+  display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px;
+  border: 2px solid transparent; border-radius: 11px; background: transparent; cursor: pointer;
+  font-size: 14px; font-weight: 800; color: var(--jd-ink); white-space: nowrap;
+  transition: background-color .15s ease, border-color .15s ease;
+}
+.jd .jd-sp-seg-btn:hover { background: rgba(255, 255, 255, .75); }
+.jd .jd-sp-seg-btn[aria-pressed="true"] { border-color: var(--jd-ink); background: #fff; }
+.jd .jd-sp-seg-btn:focus-visible { outline: 3px solid var(--jd-teal); outline-offset: 2px; }
+
+/* Fields: the design's 50px field, with an edge that reads at 3:1. */
+.jd .jd-sp-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+@media (max-width: 640px) { .jd .jd-sp-two { grid-template-columns: minmax(0, 1fr); } }
+.jd .jd-sp-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.jd .jd-sp-field > span { font-size: 14px; font-weight: 800; color: var(--jd-ink); }
+.jd .jd-sp-input {
+  display: block; width: 100%; box-sizing: border-box; height: 50px; padding: 0 14px;
+  border: 1.5px solid var(--jd-sp-field-edge); border-radius: 13px; background: #fff;
+  box-shadow: -3px 3px 0 #e3f2ee;
+  font-size: 15px; color: var(--jd-ink); outline: none;
+}
+.jd .jd-sp-input::placeholder { color: #5b6d71; opacity: 1; }
+.jd .jd-sp-input:focus { border-color: var(--jd-ink); box-shadow: -3px 3px 0 var(--jd-shadow), 0 0 0 3px rgba(21, 85, 97, .18); }
+.jd .jd-sp-area { height: auto; min-height: 110px; padding: 12px 14px; line-height: 1.5; resize: vertical; }
+
+.jd .jd-sp-actions {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+  padding-top: 14px; border-top: 1px solid rgba(12, 47, 55, .1);
+}
+.jd .jd-sp-actions .jd-sp-sub { flex: 1 1 260px; }
+.jd .jd-sp-actions-end { display: inline-flex; flex-wrap: wrap; gap: 10px; }
+.jd .jd-sp-btn { display: inline-flex; align-items: center; gap: 8px; min-height: 46px; padding: 0 18px; font-size: 15px; font-weight: 800; white-space: nowrap; }
+.jd .jd-sp-btn:disabled { cursor: not-allowed; opacity: .6; }
+
+/* The thread: your messages and Splash's, one after the other. */
+.jd .jd-sp-thread { display: flex; flex-direction: column; gap: 10px; }
+.jd .jd-sp-thread li { padding: 12px 14px; border: 1.5px solid rgba(12, 47, 55, .12); border-radius: 12px; background: var(--jd-sp-tile); }
+.jd .jd-sp-thread li.is-staff { border-color: rgba(9, 113, 90, .3); background: var(--jd-sp-staff); }
+.jd .jd-sp-who { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; font-size: 13px; font-weight: 800; color: var(--jd-ink); }
+.jd .jd-sp-who span { font-weight: 500; color: var(--jd-sub); }
+.jd .jd-sp-msg { margin-top: 6px; font-size: 14px; line-height: 1.55; color: var(--jd-text); white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* Other ways to reach us. */
+.jd .jd-sp-mail {
+  display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 14px;
+  border: 1.5px solid rgba(12, 47, 55, .14); border-radius: 12px; background: var(--jd-sp-tile);
+  font-size: 14px; font-weight: 800; color: var(--jd-sp-link); text-decoration: underline; text-underline-offset: 3px;
+}
+.jd .jd-sp-mail svg { flex: none; color: var(--jd-mint-ink); }
+.jd .jd-sp-mail:focus-visible { outline: 3px solid var(--jd-teal); outline-offset: 2px; }
+
+.jd .jd-sp-faq { display: flex; flex-direction: column; gap: 8px; }
+.jd .jd-sp-faq details { border: 1.5px solid rgba(12, 47, 55, .12); border-radius: 12px; background: #fff; }
+.jd .jd-sp-faq summary {
+  display: flex; align-items: center; min-height: 46px; padding: 8px 14px; cursor: pointer; list-style: none;
+  font-size: 14px; font-weight: 800; color: var(--jd-ink);
+}
+.jd .jd-sp-faq summary::-webkit-details-marker { display: none; }
+.jd .jd-sp-faq summary:focus-visible { outline: 3px solid var(--jd-teal); outline-offset: 2px; border-radius: 12px; }
+.jd .jd-sp-faq details[open] { background: var(--jd-sp-tile); }
+.jd .jd-sp-faq details p { padding: 0 14px 12px; font-size: 14px; line-height: 1.5; color: var(--jd-text); }
+
+@media (prefers-reduced-motion: reduce) {
+  .jd .jd-sp-seg-btn { transition: none; }
+}

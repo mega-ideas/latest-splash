@@ -133,6 +133,12 @@ export type HomeSummary = {
     unreadable: number;
     /** Start of the month counted, UTC. */
     since: string;
+    /**
+     * The same USDC total split by the UTC day it settled, one entry per day
+     * from the 1st to today (USDC minor units, decimal strings). It adds up
+     * to usdcMinor, so the bars under the figure cannot disagree with it.
+     */
+    daily: string[];
   };
   needsApproval: ApprovalSummary;
   recent: HomePaymentRow[];
@@ -259,6 +265,11 @@ export function buildHomeSummary(input: {
   let payments = 0;
   let notCounted = 0;
   let unreadable = 0;
+  const daily: bigint[] = Array.from({ length: now.getUTCDate() }, () => 0n);
+  const addToDay = (at: number, minor: bigint) => {
+    const day = new Date(at).getUTCDate() - 1;
+    if (day >= 0 && day < daily.length) daily[day] += minor;
+  };
   for (const t of input.transfers) {
     if (t.demo || !SETTLED_TRANSFER_STATES.has(t.state)) continue;
     const at = settledAtMs(t);
@@ -273,6 +284,7 @@ export function buildHomeSummary(input: {
       continue;
     }
     sent += amount.minor;
+    addToDay(at, amount.minor);
     payments += 1;
   }
   for (const p of input.walletPayments) {
@@ -280,6 +292,7 @@ export function buildHomeSummary(input: {
     const at = Date.parse(iso(p.confirmedAt) ?? iso(p.createdAt) ?? '');
     if (!(at >= sinceMs && at <= nowMs)) continue;
     sent += toBigInt(p.principalMinor);
+    addToDay(at, toBigInt(p.principalMinor));
     payments += 1;
   }
 
@@ -322,7 +335,7 @@ export function buildHomeSummary(input: {
     ...input.walletPayments.filter(isWalletPayment).map((p): HomePaymentRow => ({
       id: p.id,
       recipient: p.recipientName ?? shortAddress(p.recipientAddress),
-      type: p.kind === 'X402' ? 'Paid API' : 'Wallet',
+      type: p.kind === 'X402' ? 'Paid API' : 'Wallet on Sui',
       amount: `${formatUsdcMinor(p.principalMinor)} USDC`,
       status: walletStatus(p.status),
       createdAt: iso(p.createdAt) ?? String(p.createdAt),
@@ -333,7 +346,7 @@ export function buildHomeSummary(input: {
 
   return {
     generatedAt: now.toISOString(),
-    sentThisMonth: { usdcMinor: sent.toString(), payments, notCounted, unreadable, since: since.toISOString() },
+    sentThisMonth: { usdcMinor: sent.toString(), payments, notCounted, unreadable, since: since.toISOString(), daily: daily.map(String) },
     needsApproval,
     recent: rows,
   };

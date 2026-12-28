@@ -19,7 +19,9 @@
  *   payFromWalletTx            create_for_wallet<T> -> redeem_funds<T> ->
  *                              confirm_from_business_wallet_balance<T> (max_fee,
  *                              FeeConfig, Registry; A1 §2.6) -> audit_anchor::anchor
- *                              -> delete_finalized, in one PTB the owners sign once
+ *                              -> delete_finalized, in one PTB the owners sign once.
+ *                              When the address balance is short, the wallet's
+ *                              USDC coins are gathered first (gatherUsdc)
  *   payOpenIntentFromWalletTx  the owners pay an intent a staff member opened
  *                              and shared
  *
@@ -39,6 +41,8 @@
  */
 import { Transaction } from '@mysten/sui/transactions';
 import { normalizeStructTag, normalizeSuiAddress } from '@mysten/sui/utils';
+
+import { MAX_GATHERED_COINS } from '@/lib/wallet/wallet-tx-describe';
 
 export type SharedRef = { objectId: string; initialSharedVersion: string | number };
 
@@ -239,6 +243,17 @@ export function cancelWalletRotationTx(
   return build(tx);
 }
 
+/** An owner's stop on the account (sender: that owner), or lifting it (sender: the wallet, or any owner before there is one). */
+export function accountFreezeTx(
+  chain: V2Chain,
+  input: { sender: string; account: SharedRef; change: 'freeze_account' | 'unfreeze_account'; gas: SponsoredGas },
+): Promise<Uint8Array> {
+  const tx = new Transaction();
+  tx.moveCall({ target: fn(chain, `business_account::${input.change}`), arguments: [shared(tx, input.account, true)] });
+  applyGas(tx, input.sender, input.gas);
+  return build(tx);
+}
+
 /** Owner membership, wallet-only once a wallet is registered. Sender: the wallet. */
 export function walletMembershipTx(
   chain: V2Chain,
@@ -291,17 +306,56 @@ function paymentChecks(p: Pick<WalletPayment, 'amountMinor' | 'maxFeeMinor' | 's
   if (p.contentHash.length === 0 || p.walrusBlobId.length === 0) throw new V2BuildError('the receipt needs its audit bundle', 'no_audit_bundle');
 }
 
+/** Where a wallet's USDC is, as the caller read it: its coin objects, and its address balance. */
+export type UsdcSources = { coins: Array<OwnedCoinRef & { balanceMinor: bigint }>; addressBalanceMinor: bigint };
+
+/**
+ * Exactly `needMinor` of the wallet's own USDC, as one balance, and what to do
+ * with the rest. The one place coins are gathered: a payment and a transfer
+ * out both use it.
+ *
+ * The address balance gives it when it holds enough, and there is no rest.
+ * Otherwise the wallet's USDC coin objects are gathered with it (a top-up from
+ * an ordinary Sui wallet arrives as a coin) and exactly `needMinor` is split
+ * off. `keepRest`, called once the money has been used, puts what is left into
+ * the wallet's own address balance; when nothing is left the empty rest is
+ * destroyed, which fails on chain if it is not empty.
+ */
+function gatherUsdc(tx: Transaction, T: string, input: UsdcSources & { wallet: string; needMinor: bigint }) {
+  const redeem = (amount: bigint) =>
+    tx.moveCall({ target: '0x2::balance::redeem_funds', typeArguments: [T], arguments: [tx.withdrawal({ amount, type: T })] })[0];
+  if (input.addressBalanceMinor >= input.needMinor) return { funds: redeem(input.needMinor), keepRest: () => undefined };
+  const inCoins = input.coins.reduce((sum, c) => sum + c.balanceMinor, 0n);
+  const short = input.needMinor > inCoins ? input.needMinor - inCoins : 0n;
+  if (short > (input.addressBalanceMinor > 0n ? input.addressBalanceMinor : 0n)) throw new V2BuildError('the wallet does not hold enough USDC for this', 'insufficient_balance');
+  if (input.coins.length > MAX_GATHERED_COINS) throw new V2BuildError(`one transaction gathers at most ${MAX_GATHERED_COINS} coins`, 'too_many_coins');
+  const [first, ...rest] = input.coins.map((c) => tx.objectRef({ objectId: c.objectId, version: c.version, digest: c.digest }));
+  if (rest.length > 0) tx.mergeCoins(first, rest);
+  const [balance] = tx.moveCall({ target: '0x2::coin::into_balance', typeArguments: [T], arguments: [first] });
+  if (short > 0n) tx.moveCall({ target: '0x2::balance::join', typeArguments: [T], arguments: [balance, redeem(short)] });
+  const [funds] = tx.moveCall({ target: '0x2::balance::split', typeArguments: [T], arguments: [balance, tx.pure.u64(input.needMinor)] });
+  const keepRest = () => {
+    if (inCoins + short === input.needMinor) tx.moveCall({ target: '0x2::balance::destroy_zero', typeArguments: [T], arguments: [balance] });
+    else tx.moveCall({ target: '0x2::balance::send_funds', typeArguments: [T], arguments: [balance, tx.pure.address(normalizeSuiAddress(input.wallet))] });
+  };
+  return { funds, keepRest };
+}
+
 /**
  * Open, pay and anchor an intent from the business wallet in one PTB.
  *
  * The wallet withdraws exactly principal + max_fee from its own address
  * balance; the chain sends the principal to the recipient, the fee to
  * FeeConfig's recipient, and any unused fee back to the wallet (A1 §2.6).
+ *
+ * With `from`, an address balance that is short of that is made up from the
+ * wallet's USDC coins in the same transaction (gatherUsdc); when it is enough,
+ * the bytes are the same as without it.
  */
-export function payFromWalletTx(chain: V2Chain, p: WalletPayment): Promise<Uint8Array> {
+export function payFromWalletTx(chain: V2Chain, p: WalletPayment, from?: UsdcSources): Promise<Uint8Array> {
   paymentChecks(p);
   const tx = new Transaction();
-  addWalletPayment(tx, chain, p, sharedRefs(tx));
+  addWalletPayment(tx, chain, p, sharedRefs(tx), from ? { ...from, wallet: p.wallet } : undefined);
   applyGas(tx, p.wallet, p.gas);
   return build(tx);
 }
@@ -320,16 +374,17 @@ function sharedRefs(tx: Transaction) {
   };
 }
 
-/** The commands of one payment: withdraw, open, pay, anchor, delete. Shared by one payment and a batch. */
-function addWalletPayment(tx: Transaction, chain: V2Chain, p: Omit<WalletPayment, 'gas' | 'wallet'>, ref: ReturnType<typeof sharedRefs>) {
+/**
+ * The commands of one payment: withdraw, open, pay, anchor, delete. Shared by
+ * one payment and a batch. Only a single payment names `from`, and only then
+ * may the withdrawal be made up from the wallet's coins.
+ */
+function addWalletPayment(tx: Transaction, chain: V2Chain, p: Omit<WalletPayment, 'gas' | 'wallet'>, ref: ReturnType<typeof sharedRefs>, from?: UsdcSources & { wallet: string }) {
   const T = normalizeStructTag(chain.usdcType);
   const account = ref(p.account, true);
   const clock = tx.object.clock();
-  const [funds] = tx.moveCall({
-    target: '0x2::balance::redeem_funds',
-    typeArguments: [T],
-    arguments: [tx.withdrawal({ amount: p.amountMinor + p.maxFeeMinor, type: T })],
-  });
+  const needMinor = p.amountMinor + p.maxFeeMinor;
+  const { funds, keepRest } = gatherUsdc(tx, T, from ? { ...from, needMinor } : { wallet: '', coins: [], addressBalanceMinor: needMinor, needMinor });
   const [intent] = tx.moveCall({
     target: fn(chain, 'payment_intent::create_for_wallet'),
     typeArguments: [T],
@@ -369,6 +424,7 @@ function addWalletPayment(tx: Transaction, chain: V2Chain, p: Omit<WalletPayment
     arguments: [receipt, tx.pure.vector('u8', Array.from(p.contentHash)), tx.pure.vector('u8', Array.from(p.walrusBlobId)), clock],
   });
   tx.moveCall({ target: fn(chain, 'payment_intent::delete_finalized'), arguments: [intent] });
+  keepRest();
 }
 
 /**
@@ -578,6 +634,37 @@ export function memberToWalletTransferTx(input: {
       },
     });
   }
+  return build(tx);
+}
+
+/**
+ * An exact amount of the business wallet's own USDC to one address (saved
+ * wallets, 0106: a withdrawal to the business's own saved wallet, or a held
+ * deposit going back to where it came from). Sponsored gas.
+ *
+ * The address balance pays it when it holds enough; otherwise the wallet's
+ * USDC coins are gathered with it, exactly `amountMinor` is sent, and what is
+ * left goes to the wallet's own address balance (gatherUsdc).
+ */
+export function walletTransferOutTx(input: {
+  wallet: string;
+  recipient: string;
+  usdcType: string;
+  amountMinor: bigint;
+  coins: Array<OwnedCoinRef & { balanceMinor: bigint }>;
+  addressBalanceMinor: bigint;
+  sponsor: SponsoredGas;
+}): Promise<Uint8Array> {
+  if (input.amountMinor <= 0n) throw new V2BuildError('the amount must be above zero', 'bad_amount');
+  const wallet = normalizeSuiAddress(input.wallet);
+  const recipient = normalizeSuiAddress(input.recipient);
+  if (wallet === recipient) throw new V2BuildError('this is the business wallet itself', 'same_wallet');
+  const T = normalizeStructTag(input.usdcType);
+  const tx = new Transaction();
+  const { funds, keepRest } = gatherUsdc(tx, T, { wallet, needMinor: input.amountMinor, coins: input.coins, addressBalanceMinor: input.addressBalanceMinor });
+  tx.moveCall({ target: '0x2::balance::send_funds', typeArguments: [T], arguments: [funds, tx.pure.address(recipient)] });
+  keepRest();
+  applyGas(tx, wallet, input.sponsor);
   return build(tx);
 }
 

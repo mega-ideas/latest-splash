@@ -32,7 +32,7 @@ function pagesUnder(dir) {
 }
 
 const PAGES = pagesUnder('app/dashboard');
-const RESULT = auditPages({ entries: PAGES, layouts: ['app/dashboard/layout.tsx'] });
+const RESULT = auditPages({ entries: PAGES, layouts: ['app/dashboard/layout.tsx'], css: ['app/globals.css', 'styles/jade-dashboard.css', 'styles/jade-home.css', 'styles/jade-invoices.css', 'styles/jade-zeke.css', 'styles/jade-treasury.css', 'styles/jade-recipients.css', 'styles/jade-history.css', 'styles/jade-settings.css', 'styles/jade-security.css', 'styles/jade-support.css', 'styles/jade-approvals.css', 'styles/jade-approve.css', 'styles/jade-profile.css', 'styles/jade-team.css'] });
 const report = (lines) => `\n  ${lines.join('\n  ')}\n`;
 const failures = (pattern) => RESULT.findings.filter((line) => pattern.test(line));
 
@@ -63,14 +63,15 @@ test('the check finds the dashboard’s surfaces: the gradient page and the glow
     'the page, top of its gradient': stops.top,
     'the page, middle': stops.middle,
     'the page, bottom': stops.bottom,
-    // .fintech-dashboard-shell::before, fixed to the window: its glow's brightest point over the page.
-    'the page under its fixed glow, at the bottom of the gradient': over([92, 158, 173, 0.08], stops.bottom),
-    // .fintech-dashboard-sidebar's own glow, at its brightest over the top of the rail.
-    'the sidebar rail under its glow': over([159, 207, 199, 0.1], [36, 85, 99]),
+    // The Jade frame (styles/jade-dashboard.css) hides the old fixed glow
+    // (.fintech-dashboard-shell::before) and paints its own canvas and rail.
+    'the Jade canvas': [213, 229, 232],
+    'the Jade sidebar rail': [21, 85, 97],
     // Buttons, avatars, the mobile header: not the sidebar, whose own background wins.
     'an ink element (bg-[#1F4452], lifted towards white)': over([31, 68, 82, 0.85], white),
-    'a .dash-surface card on the page': over([255, 253, 249, 0.93], stops.top),
-    'a field in the dashboard (the field rule)': over([255, 253, 247, 0.92], over([255, 253, 249, 0.93], stops.top)),
+    // Jade cards are plain white (.jd .dash-surface), with the field rule over them.
+    'a .dash-surface card on the page': white,
+    'a field in the dashboard (the field rule)': over([255, 253, 247, 0.92], white),
   };
   for (const [label, colour] of Object.entries(expected)) {
     assert.ok(RESULT.surfacesSeen.has(hex(colour)), `${label} ${hex(colour)} was not found`);

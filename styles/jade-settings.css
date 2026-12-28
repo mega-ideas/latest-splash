@@ -1,0 +1,233 @@
+/* ─────────────────────────────────────────────────────────────────────
+   Jade settings page (handoff 19 Dec 2026, design/Dashboard-Settings)
+
+   One card of tabs: Team and roles, Spending rules, Limits, Security,
+   Notifications, Zeke. Scoped under .jd .jd-st; the frame's tokens and
+   primitives (.dash-block, .dash-btn, .jd-pill) come from
+   jade-dashboard.css. The sections inside a tab are the shared wallet
+   cards (components/wallet/parts.tsx Card); inside the panel they lose
+   their own frame and read as one page, divided by a hairline.
+
+   Type scale (the readability pass, 20 Dec 2026): section title 24px,
+   sub-section 18px, body 15px at 1.55, labels and table cells 15px,
+   secondary meta (emails, table heads, footnotes) 14px, nothing under 13px.
+   Paragraphs stop at 70ch. Every word is var(--jd-ink), --jd-text or
+   --jd-sub on white (6:1 or more); fine print folds under "More about this".
+   ───────────────────────────────────────────────────────────────────── */
+
+.jd .jd-st {
+  --jd-st-head: #f3f9f7;
+  --jd-st-tabs: #eef5f3;
+  --jd-st-tile: #f7fbfa;
+  --jd-st-field-edge: #6b8288;
+  --jd-st-link: #0b6b56;
+}
+
+/* ── Page header ───────────────────────────────────────────────────── */
+
+.jd .jd-st-head .dash-kicker { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; }
+.jd .jd-st-head .dash-title { font-size: 40px; line-height: 1; }
+.jd .jd-st-head .dash-page-desc { margin-top: 8px; font-size: 15px !important; font-weight: 500; color: var(--jd-text) !important; }
+
+/* ── The card and its tabs ─────────────────────────────────────────── */
+
+.jd .jd-st-card { display: flex; flex-direction: column; gap: 18px; min-width: 0; padding: 22px 24px; }
+@media (max-width: 640px) { .jd .jd-st-card { padding: 16px; } }
+
+.jd .jd-st-tabs {
+  display: flex; flex-wrap: nowrap; gap: 4px; padding: 4px; overflow-x: auto;
+  border: 1px solid rgba(12, 62, 72, .1); border-radius: 14px; background: var(--jd-st-tabs);
+  scrollbar-width: none;
+}
+.jd .jd-st-tabs::-webkit-scrollbar { display: none; }
+.jd .jd-st-tab {
+  flex: none; display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px;
+  border: 2px solid transparent; border-radius: 11px; background: transparent;
+  font-size: 15px; font-weight: 800; color: var(--jd-ink); white-space: nowrap; cursor: pointer;
+  transition: background-color .15s ease, border-color .15s ease;
+}
+.jd .jd-st-tab:hover { background: rgba(255, 255, 255, .75); }
+.jd .jd-st-tab[aria-selected="true"] { border-color: var(--jd-ink); background: #fff; }
+.jd .jd-st-tab:focus-visible { outline: 3px solid var(--jd-teal); outline-offset: 2px; }
+
+/* ── The panel: the shared cards read as sections of one page ─────── */
+
+.jd .jd-st-panel { display: flex; flex-direction: column; gap: 0; }
+.jd .jd-st-panel .dash-surface {
+  border: 0 !important; border-radius: 0 !important; box-shadow: none !important;
+  padding: 0 !important; background: transparent;
+}
+.jd .jd-st-panel .dash-surface .dash-surface { padding: 0 !important; }
+.jd .jd-st-panel > * + *,
+.jd .jd-st-panel .jd-st-stack > * + * { margin-top: 22px; padding-top: 22px; border-top: 1px solid rgba(12, 47, 55, .1); }
+.jd .jd-st-panel .jd-st-stack > div:empty { display: none; }
+
+/* Each section's own title is the panel's heading: the design's 26px display line. */
+.jd .jd-st-panel section > div:first-child > h2,
+.jd .jd-st-panel .jd-st-zeke > h2 {
+  font-size: 24px; line-height: 1.15; font-weight: 900; letter-spacing: -.025em; color: var(--jd-ink);
+}
+.jd .jd-st-panel section section > div:first-child > h2 { font-size: 18px; letter-spacing: -.01em; }
+
+.jd .jd-st-sub { max-width: 70ch; font-size: 15px; line-height: 1.55; color: var(--jd-text); }
+.jd .jd-st-sub a,
+.jd .jd-st-foot a { font-weight: 700; color: var(--jd-st-link); text-decoration: underline; text-underline-offset: 3px; }
+.jd .jd-st-foot { display: flex; align-items: center; gap: 8px; font-size: 14px; line-height: 1.5; font-weight: 600; color: var(--jd-sub); }
+.jd .jd-st-foot svg { flex: none; color: var(--jd-mint-ink); }
+.jd .jd-st-muted { color: var(--jd-sub); }
+
+.jd .jd-st-notice {
+  padding: 12px 14px; border: 1px solid rgba(9, 113, 90, .3); border-radius: 12px;
+  background: var(--jd-mint-bg); font-size: 15px; font-weight: 700; color: var(--jd-ink);
+}
+.jd .jd-st-approval { padding: 16px; border: 1.5px solid var(--jd-line); border-radius: 14px; background: #fff; }
+.jd .jd-st-approval h3 { font-size: 18px; font-weight: 800; color: var(--jd-ink); }
+
+.jd .jd-st-save,
+.jd .jd-st-cta { display: inline-flex; align-items: center; gap: 8px; min-height: 46px; padding: 0 18px; font-size: 15px; font-weight: 800; white-space: nowrap; }
+
+/* ── Tables ────────────────────────────────────────────────────────── */
+
+.jd .jd-st-table-wrap { overflow-x: auto; border-radius: 12px; }
+.jd .jd-st-table { width: 100%; border-collapse: collapse; }
+.jd .jd-st-table thead tr { background: var(--jd-st-head); }
+.jd .jd-st-table thead th {
+  padding: 12px 16px; font-family: inherit; font-size: 14px; font-weight: 700; letter-spacing: 0;
+  text-transform: none; color: var(--jd-text); text-align: left; white-space: nowrap;
+}
+.jd .jd-st-table tbody th,
+.jd .jd-st-table tbody td {
+  padding: 14px 16px; border-top: 1px solid rgba(12, 47, 55, .1);
+  font-size: 15px; line-height: 1.5; color: var(--jd-ink); text-align: left; vertical-align: middle;
+}
+.jd .jd-st-table tbody th { font-weight: 500; }
+.jd .jd-st-table td.is-end { text-align: right; white-space: nowrap; }
+.jd .jd-st-table .jd-pill { white-space: normal; line-height: 1.35; }
+.jd .jd-st-table .jd-pill::before { flex: none; }
+
+.jd .jd-st-person { display: flex; align-items: center; gap: 12px; min-width: 200px; }
+.jd .jd-st-ini {
+  display: inline-flex; flex: none; align-items: center; justify-content: center;
+  width: 32px; height: 32px; border-radius: 50%; background: var(--jd-mint-bg);
+  font-size: 14px; font-weight: 900; color: var(--jd-ink);
+}
+.jd .jd-st-email { display: block; font-size: 14px; line-height: 1.5; font-weight: 400; color: var(--jd-sub); overflow-wrap: anywhere; }
+.jd .jd-st-pills { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+.jd .jd-st-can { min-width: 220px; max-width: 46ch; line-height: 1.55; color: var(--jd-text) !important; }
+
+/* A text action: underlined, bold, and a 44px target. */
+.jd .jd-st-link {
+  display: inline-flex; align-items: center; min-height: 44px; padding: 0 4px;
+  border: 0; background: none; cursor: pointer;
+  font-size: 15px; font-weight: 800; color: var(--jd-st-link);
+  text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 2px;
+}
+.jd .jd-st-link:hover { color: var(--jd-ink); }
+.jd .jd-st-link:focus-visible { outline: 3px solid var(--jd-teal); outline-offset: 2px; border-radius: 6px; }
+
+/* ── What each role can do ─────────────────────────────────────────── */
+
+.jd .jd-st-roles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 1100px) { .jd .jd-st-roles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .jd .jd-st-roles { grid-template-columns: minmax(0, 1fr); } }
+.jd .jd-st-roles li {
+  display: flex; flex-direction: column; gap: 6px; padding: 14px 16px;
+  border: 1.5px solid rgba(12, 47, 55, .12); border-radius: 12px; background: var(--jd-st-tile);
+}
+.jd .jd-st-roles b { font-size: 15px; font-weight: 800; color: var(--jd-ink); }
+.jd .jd-st-roles span { font-size: 15px; line-height: 1.55; color: var(--jd-text); }
+
+/* ── Number fields (your payment limits) ───────────────────────────── */
+
+.jd .jd-st-num {
+  display: block; padding: 12px 14px;
+  border: 1.5px solid var(--jd-st-field-edge); border-radius: 13px; background: #fff;
+  box-shadow: -3px 3px 0 #e3f2ee;
+}
+.jd .jd-st-num:focus-within { border-color: var(--jd-ink); box-shadow: -3px 3px 0 var(--jd-shadow), 0 0 0 3px rgba(21, 85, 97, .18); }
+.jd .jd-st-num.is-disabled { border-style: dashed; cursor: not-allowed; }
+.jd .jd-st-num-label { font-size: 15px; font-weight: 700; color: var(--jd-text); }
+.jd .jd-st-num input { font-family: var(--font-mono), ui-monospace, monospace; color: var(--jd-ink); }
+.jd .jd-st-num-unit { font-size: 14px; font-weight: 800; color: var(--jd-text); }
+.jd .jd-st-num-note { display: flex; align-items: flex-start; gap: 6px; margin-top: 8px; font-size: 14px; font-weight: 600; line-height: 1.5; color: var(--jd-sub); }
+
+/* ── Switch ────────────────────────────────────────────────────────── */
+
+.jd .jd-st-switch {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 44px; min-height: 44px; padding: 0; border: 0; background: none; cursor: pointer;
+}
+.jd .jd-st-switch[aria-disabled="true"] { cursor: not-allowed; }
+.jd .jd-st-switch-track {
+  display: block; width: 44px; height: 26px; padding: 3px; border-radius: 999px;
+  border: 1.5px solid var(--jd-st-field-edge); background: #e6eeec;
+  transition: background-color .15s ease, border-color .15s ease;
+}
+.jd .jd-st-switch-knob {
+  display: block; width: 17px; height: 17px; border-radius: 50%; background: #fff;
+  box-shadow: 0 1px 2px rgba(12, 47, 55, .35); transition: transform .15s ease;
+}
+.jd .jd-st-switch[aria-checked="true"] .jd-st-switch-track { border-color: var(--jd-mint-ink); background: var(--jd-mint-ink); }
+.jd .jd-st-switch[aria-checked="true"] .jd-st-switch-knob { transform: translateX(18px); }
+.jd .jd-st-switch:focus-visible { outline: 3px solid var(--jd-teal); outline-offset: 2px; border-radius: 999px; }
+
+/* ── Zeke ──────────────────────────────────────────────────────────── */
+
+.jd .jd-st-zeke { display: flex; flex-direction: column; gap: 12px; }
+.jd .jd-st-zeke .zk-table-wrap { border-radius: 12px; }
+
+/* ── "More about this": fine print folds under one line ──────────── */
+
+.jd .jd-st-more { max-width: 70ch; }
+.jd .jd-st-more > summary {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 4px; margin-left: -4px;
+  list-style: none; cursor: pointer; border-radius: 8px;
+  font-size: 15px; font-weight: 800; color: var(--jd-st-link);
+  text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 2px;
+}
+.jd .jd-st-more > summary::-webkit-details-marker { display: none; }
+.jd .jd-st-more > summary::before {
+  content: ""; width: 8px; height: 8px; flex: none; margin-right: 2px;
+  border-right: 2px solid currentColor; border-bottom: 2px solid currentColor;
+  transform: rotate(-45deg); transition: transform .15s ease;
+}
+.jd .jd-st-more[open] > summary::before { transform: rotate(45deg); }
+.jd .jd-st-more > summary:hover { color: var(--jd-ink); }
+.jd .jd-st-more > summary:focus-visible { outline: 3px solid var(--jd-teal); outline-offset: 2px; }
+.jd .jd-st-more > :not(summary) { margin-top: 8px; }
+.jd .jd-st-more > section { max-width: none; }
+.jd .jd-st-panel .jd-st-more:has(> section) { max-width: none; }
+
+/* ── The shared cards inside the panel (components/wallet, team, approvals)
+   keep their markup; here they get the same scale. Their 12-13px utility
+   sizes read as 14-15px, their lines open to 1.55, and a paragraph stops at
+   70ch. Unlayered, so it wins over the Tailwind utilities. ───────────── */
+
+.jd .jd-st-panel .text-\[13px\],
+.jd .jd-st-panel .text-\[15px\] { font-size: 15px; line-height: 1.55; }
+.jd .jd-st-panel .text-\[12px\],
+.jd .jd-st-panel .text-\[11px\],
+.jd .jd-st-panel .text-xs { font-size: 14px; line-height: 1.5; }
+.jd .jd-st-panel p.text-sm,
+.jd .jd-st-panel li.text-sm { font-size: 15px; line-height: 1.55; }
+.jd .jd-st-panel .jd-pill { font-size: 14px; }
+/* A sub-section's title sits a step above its 15px body: 17px. */
+.jd .jd-st-panel h3 { font-size: 17px; line-height: 1.3; }
+.jd .jd-st-panel p:not([class*="rounded"]):not([role="alert"]) { max-width: 70ch; }
+.jd .jd-st-panel .jd-st-foot { max-width: none; }
+/* Small uppercase mono labels were the old design: sentence case, ink. */
+.jd .jd-st-panel .font-mono.uppercase { font-family: inherit; text-transform: none; letter-spacing: 0; color: var(--jd-text); }
+/* A 30% ink edge on a field or a radio reads at 1.5:1: the field edge reads at 4:1. */
+.jd .jd-st-panel input:not([type="checkbox"]):not([type="radio"]),
+.jd .jd-st-panel select,
+.jd .jd-st-panel textarea { border-color: var(--jd-st-field-edge); }
+
+/* The WhatsApp approvals card is a div, not a section: its title takes the panel's heading size too. */
+.jd .jd-st-panel .jd-st-wa h2 { font-size: 24px; line-height: 1.15; font-weight: 900; letter-spacing: -.025em; color: var(--jd-ink); }
+
+@media (prefers-reduced-motion: reduce) {
+  .jd .jd-st-more > summary::before { transition: none; }
+  .jd .jd-st-tab,
+  .jd .jd-st-switch-track,
+  .jd .jd-st-switch-knob { transition: none; }
+}

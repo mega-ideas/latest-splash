@@ -1,9 +1,11 @@
 import { previewBscPayout } from '@/lib/server/bsc-payouts';
 import { bscPayoutDepsFor } from '@/lib/server/bsc-payouts-deps';
+import { refuseUnlessCompanyApproved } from '@/lib/server/company-gate';
 import { readJsonBody } from '@/lib/server/http';
 import { quotePartnerPayout } from '@/lib/server/partner-payouts';
 import { limitWalletRequests, requireWithdrawalRequester } from '@/lib/server/wallet-route';
 import { withdrawalResponse, withdrawalRoute } from '@/lib/server/withdrawals-deps';
+import { refuseOutsideLaunchScope } from '@/lib/server/launch-scope';
 
 export const dynamic = 'force-dynamic';
 
@@ -24,6 +26,10 @@ export async function POST(request: Request) {
   if (gate.response) return gate.response;
   const asker = requireWithdrawalRequester(gate.route);
   if (asker) return asker;
+  const unchecked = await refuseUnlessCompanyApproved(gate.route.orgId);
+  if (unchecked) return unchecked;
+  const closed = refuseOutsideLaunchScope();
+  if (closed) return closed;
   const limited = await limitWalletRequests(gate.route);
   if (limited) return limited;
   const body = await readJsonBody(request);

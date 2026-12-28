@@ -39,6 +39,11 @@ export function staffEventWords(e: Pick<StaffEventWire, 'action' | 'by' | 'about
     case 'password_set': return `${about} set a password`;
     case 'removed': return `${e.by} removed ${about}`;
     case 'shared_login_used': return 'Someone signed in with the shared login';
+    case 'company_approved': return `${e.by} approved the company check of ${about}`;
+    case 'company_rejected': return `${e.by} rejected the company check of ${about}`;
+    case 'company_more_needed': return `${e.by} asked ${about} for more`;
+    case 'business_paused': return `${e.by} paused ${about}`;
+    case 'business_unpaused': return `${e.by} unpaused ${about}`;
     default: return 'The staff list changed';
   }
 }

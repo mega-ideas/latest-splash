@@ -520,6 +520,22 @@ test('every Treasury route goes through the session front door: membership, org 
   }
 });
 
+test('the Treasury page: no custody gate, USDY labelled not Shariah, partners by role, stocks hidden unless flagged', async () => {
+  const page = await source('app/dashboard/treasury/page.tsx');
+  assert.match(page, /\/api\/treasury\/wallet/);
+  assert.doesNotMatch(page, /custody_not_licensed|custodyOn/);
+  // The risk statements the page shows live in one list the server also checks.
+  assert.match(page, /TREASURY_ACKS\.map\(\(a\) => a\.text\)/);
+  assert.match(await source('lib/payments/treasury-acknowledgements.ts'), /Not Shariah-compliant/);
+  assert.doesNotMatch(page, /Halogen|\bOndo\b/, 'partner names come from the server, by role unless signed');
+  assert.match(page, /flags\.tokenizedStocks &&/, 'tokenized stocks render only behind the flag');
+  assert.match(page, /flags\.fundReferral &&/, 'the fund section renders only behind its flag');
+  assert.doesNotMatch(page, /DAILY_BARS|SEED_HISTORY/, 'no seeded yield series');
+  assert.doesNotMatch(page, /Coming soon|\bDemo\b|\bDEMO\b|testnet|E39774|coral|licen[cs]e|non-custodial/i);
+  const { copyViolations } = await import('../scripts/copy-rules.mjs');
+  assert.deepEqual(copyViolations('app/dashboard/treasury/page.tsx', page), []);
+});
+
 test('Zeke names no licence for Treasury: it points to the wallet and the Treasury page', async () => {
   const { TREASURY_CUSTODY_REFUSAL } = await import('../lib/agent/zeke-lane-guard.ts');
   assert.doesNotMatch(TREASURY_CUSTODY_REFUSAL, /licen[cs]|Phase 2/i);

@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 
 import { resolveAuthorityForSession } from '@/lib/auth/authority';
 import { ComplianceProviderUnavailable, kybProviderFromEnv } from '@/lib/compliance/sumsub';
+import { companyCaseForProvider } from '@/lib/server/company-check';
+import { liveCompanyCheck } from '@/lib/server/company-check-deps';
 import { requireCustomerRequest } from '@/lib/server/customer-auth';
 import { readJsonBody } from '@/lib/server/http';
 import { attachSumsubApplicant, readKybCase } from '@/lib/server/kyb';
@@ -47,7 +49,9 @@ export async function POST(request: Request) {
   const kybCaseId = typeof body.kybCaseId === 'string' ? body.kybCaseId.trim() : '';
   if (!kybCaseId) return NextResponse.json({ error: 'KYB case ID is required' }, { status: 400, headers: NO_STORE });
 
-  const kybCase = await readKybCase(orgId, kybCaseId);
+  // Splashz's own company check is a case too; Sumsub is an extra look at it.
+  const own = kybCaseId.startsWith('cc_') ? await liveCompanyCheck() : null;
+  const kybCase = own ? await companyCaseForProvider(own.db, orgId, kybCaseId) : await readKybCase(orgId, kybCaseId);
   if (!kybCase) return NextResponse.json({ error: 'No such KYB case' }, { status: 404, headers: NO_STORE });
 
   try {
@@ -58,7 +62,7 @@ export async function POST(request: Request) {
       businessName: kybCase.businessName,
       registrationNumber: kybCase.registrationNumber,
     });
-    if (session.applicantId) await attachSumsubApplicant(kybCase.id, session.applicantId);
+    if (!own && session.applicantId) await attachSumsubApplicant(kybCase.id, session.applicantId);
     return NextResponse.json({ configured: true, ...session }, { headers: NO_STORE });
   } catch (error) {
     if (error instanceof ComplianceProviderUnavailable) {

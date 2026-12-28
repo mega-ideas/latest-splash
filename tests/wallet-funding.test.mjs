@@ -31,6 +31,7 @@ import { eq } from 'drizzle-orm';
 import { Ed25519Keypair } from '@mysten/sui/keypairs/ed25519';
 import { normalizeStructTag, normalizeSuiAddress, toBase58, toBase64, toHex } from '@mysten/sui/utils';
 
+import { savedWallet } from './helpers/saved-wallet.mjs';
 import { migratedDb } from './helpers/store-db.mjs';
 import { softPasskey } from './fixtures/soft-passkey.mjs';
 import * as schema from '../lib/db/schema.ts';
@@ -149,7 +150,8 @@ test('funds go to the wallet the chain names: never a Splash address, and none a
   const swap = await quoteFunding(w.deps('acme'), { channel: 'swap', route: 'lifi', sourceChain: 'ETHEREUM', fromToken: 'WETH', fromDecimals: 18, amountIn: '10000000000000000000' });
   assert.equal(swap.ok, true, JSON.stringify(swap));
   assert.equal(swap.quote.destination, ACME_WALLET);
-  const intent = await createFundingIntent(w.deps('acme'), { channel: 'wallet', amount: '25', userId: 'u', clientKey: 'k-dest-0001', destination: OPERATOR, wallet: OPERATOR });
+  const own = await savedWallet(w.db, { chain: 'SUI', address: clearAddr() });
+  const intent = await createFundingIntent(w.deps('acme'), { channel: 'wallet', amount: '25', userId: 'u', clientKey: 'k-dest-0001', sourceId: own.id, destination: OPERATOR, wallet: OPERATOR });
   assert.equal(intent.intent.destination, ACME_WALLET, 'a destination in the request is ignored');
 });
 
@@ -235,7 +237,8 @@ test("the peg guard reads exactly the coin's own DeepBook pool, and no reading i
 
 test('a fresh quote worse than the accepted one is refused and nothing is made', async () => {
   const w = await world();
-  const r = await createFundingIntent(w.deps('acme'), { channel: 'swap', route: 'lifi', sourceChain: 'ETHEREUM', fromToken: 'WETH', fromDecimals: 18, amountIn: '1000000000000000000', userId: 'u', clientKey: 'k-quote-0001', acceptedArrivesMinMinor: '999999999999' });
+  const evm = await savedWallet(w.db, { chain: 'EVM', address: `0x${'5e'.repeat(20)}` });
+  const r = await createFundingIntent(w.deps('acme'), { channel: 'swap', route: 'lifi', sourceChain: 'ETHEREUM', fromToken: 'WETH', fromDecimals: 18, amountIn: '1000000000000000000', userId: 'u', clientKey: 'k-quote-0001', sourceId: evm.id, acceptedArrivesMinMinor: '999999999999' });
   assert.equal(r.ok, false);
   assert.equal(r.code, 'quote_changed');
   assert.ok(r.quote, 'the new quote comes back to look at');
@@ -269,7 +272,10 @@ test('a top-up is idempotent by its client key, and the partner order by the int
 test('transfer step 3 tops up with the same call, naming the transfer', async () => {
   const w = await world();
   assert.equal((await createFundingIntent(w.deps('acme'), { channel: 'wallet', amount: '12', userId: 'u', clientKey: 'k-step3-0001', purpose: 'transfer_top_up' })).code, 'transfer_ref_required');
-  const r = await createFundingIntent(w.deps('acme'), { channel: 'wallet', amount: '12', userId: 'u', clientKey: 'k-step3-0002', purpose: 'transfer_top_up', transferRef: 'tr_123456' });
+  const step3 = { channel: 'wallet', amount: '12', userId: 'u', clientKey: 'k-step3-0002', purpose: 'transfer_top_up', transferRef: 'tr_123456' };
+  assert.equal((await createFundingIntent(w.deps('acme'), step3)).code, 'saved_wallet_required', 'the transfer page asks for a saved wallet like Add funds does');
+  const own = await savedWallet(w.db, { chain: 'SUI', address: clearAddr() });
+  const r = await createFundingIntent(w.deps('acme'), { ...step3, sourceId: own.id });
   assert.equal(r.ok, true);
   assert.equal(r.intent.purpose, 'transfer_top_up');
   assert.equal(r.intent.transferRef, 'tr_123456');
@@ -344,13 +350,20 @@ test('a sanctions hit is blocked for good; a review is held; no answer is held, 
 
 test('a digest is recorded once, whoever reports it and however often', async () => {
   const w = await world();
-  const intent = await createFundingIntent(w.deps('acme'), { channel: 'wallet', amount: '3', userId: 'u', clientKey: 'k-replay-001' });
-  const d = w.deliver({ amount: 3_000_000n });
+  const own = await savedWallet(w.db, { chain: 'SUI', address: clearAddr() });
+  const intent = await createFundingIntent(w.deps('acme'), { channel: 'wallet', amount: '3', userId: 'u', clientKey: 'k-replay-001', sourceId: own.id });
+  const d = w.deliver({ amount: 3_000_000n, sender: own.address });
   const results = await Promise.all([1, 2, 3].map(() => recordDeposit(w.deps('acme'), { digest: d, intentId: intent.intent.id })));
   assert.equal(results.filter((r) => r.deposits[0].created).length, 1);
   assert.equal(new Set(results.map((r) => r.deposits[0].id)).size, 1);
   assert.equal((await listWalletDeposits(w.deps('acme'))).length, 1);
-  assert.equal((await getFundingIntent(w.deps('acme'), intent.intent.id)).intent.status, 'arriving', 'it came, from no known source, so it is held: arriving, not arrived');
+  assert.equal((await getFundingIntent(w.deps('acme'), intent.intent.id)).intent.status, 'arrived');
+
+  // Money from a wallet nobody saved does not count for that top-up. It is kept once, on its own, held.
+  const stray = w.deliver({ amount: 3_000_000n });
+  for (let i = 0; i < 2; i++) assert.equal((await recordDeposit(w.deps('acme'), { digest: stray, intentId: intent.intent.id })).code, 'not_from_named_source');
+  const kept = (await listWalletDeposits(w.deps('acme'))).filter((x) => x.digest === stray);
+  assert.deepEqual(kept.map((x) => [x.status, x.intentId, x.holdReasons]), [['held', null, ['source_unknown']]]);
 });
 
 test('nothing arrives unless the chain says so: failed, unknown, other coins, other wallets', async () => {
@@ -370,7 +383,9 @@ test('nothing arrives unless the chain says so: failed, unknown, other coins, ot
 
 test("another business's top-ups, deposits and sources read as absent", async () => {
   const w = await world();
-  const intent = await createFundingIntent(w.deps('acme'), { channel: 'wallet', amount: '1', userId: 'u', clientKey: 'k-tenant-001' });
+  const own = await savedWallet(w.db, { chain: 'SUI', address: clearAddr() });
+  const intent = await createFundingIntent(w.deps('acme'), { channel: 'wallet', amount: '1', userId: 'u', clientKey: 'k-tenant-001', sourceId: own.id });
+  assert.equal(intent.ok, true, JSON.stringify(intent));
   const dep = await recordDeposit(w.deps('acme'), { digest: w.deliver({ sender: clearAddr() }) });
   const src = await addFundingSource(w.deps('acme'), 'u-owner', { kind: 'wallet', chain: 'SUI', address: clearAddr() });
   const north = w.deps('northwind');
@@ -503,7 +518,8 @@ test("a CCTP V2 mint is attributed to the burner Circle's own event names", asyn
 
   // The same event from any other package is not Circle's.
   const fake = { ...circle, packageId: `0x${'99'.repeat(32)}`, eventType: `0x${'99'.repeat(32)}::receive_message::MessageReceived` };
-  const intent = await createFundingIntent(w.deps('acme'), { channel: 'cctp', amount: '5', sourceChain: 'ETHEREUM', userId: 'u', clientKey: 'k-cctp-0001' });
+  const evm = await savedWallet(w.db, { chain: 'EVM', address: `0x${'5e'.repeat(20)}` });
+  const intent = await createFundingIntent(w.deps('acme'), { channel: 'cctp', amount: '5', sourceChain: 'ETHEREUM', userId: 'u', clientKey: 'k-cctp-0001', sourceId: evm.id });
   assert.equal((await recordDeposit(w.deps('acme'), { digest: w.deliver({ events: [fake] }), intentId: intent.intent.id })).code, 'not_a_cctp_mint');
   const plain = await recordDeposit(w.deps('acme'), { digest: w.deliver({ events: [fake] }) });
   assert.equal(plain.deposits[0].channel, 'wallet');
@@ -608,15 +624,16 @@ test('a swap delivery is held: naming a proven wallet does not clear money the c
   assert.equal((await recheckDeposit(w.deps('acme'), r.deposits[0].id)).deposit.status, 'held');
 });
 
-test('a CCTP mint reported against a plain wallet top-up is still read as a CCTP arrival', async () => {
+test('a CCTP mint reported against a plain wallet top-up is not that top-up, and is still read as a CCTP arrival', async () => {
   const w = await world();
-  const intent = await createFundingIntent(w.deps('acme'), { channel: 'wallet', amount: '5', userId: 'u', clientKey: 'k-cctpw-0001' });
+  const own = await savedWallet(w.db, { chain: 'SUI', address: clearAddr() });
+  const intent = await createFundingIntent(w.deps('acme'), { channel: 'wallet', amount: '5', userId: 'u', clientKey: 'k-cctpw-0001', sourceId: own.id });
   const body = burnMessage({ sender20: '0x2222222222222222222222222222222222222222', recipient: ACME_WALLET, amount: 5_000_000n });
   const circle = { packageId: CCTP_SUI_MESSAGE_TRANSMITTER.testnet, eventType: `${CCTP_SUI_MESSAGE_TRANSMITTER.testnet}::receive_message::MessageReceived`, json: { source_domain: 6, message_body: Array.from(body) } };
   const r = await recordDeposit(w.deps('acme'), { digest: w.deliver({ amount: 5_000_000n, events: [circle] }), intentId: intent.intent.id });
-  assert.equal(r.deposits[0].channel, 'cctp');
-  assert.equal(r.deposits[0].originChain, 'BASE');
-  assert.equal(r.deposits[0].originAddress, '0x2222222222222222222222222222222222222222');
+  assert.equal(r.code, 'not_from_named_source');
+  const [kept] = await listWalletDeposits(w.deps('acme'));
+  assert.deepEqual([kept.channel, kept.originChain, kept.originAddress, kept.status, kept.intentId], ['cctp', 'BASE', '0x2222222222222222222222222222222222222222', 'held', null]);
 });
 
 test('a payer other than the source the top-up named is held', async () => {
@@ -669,12 +686,13 @@ test('statuses never go backwards', () => {
 
 test('an intent lapses after a day, and money that still arrives is recorded', async () => {
   const w = await world();
-  const intent = await createFundingIntent(w.deps('acme'), { channel: 'wallet', amount: '2', userId: 'u', clientKey: 'k-lapse-0001' });
+  const own = await savedWallet(w.db, { chain: 'SUI', address: beefAddr() });
+  const intent = await createFundingIntent(w.deps('acme'), { channel: 'wallet', amount: '2', userId: 'u', clientKey: 'k-lapse-0001', sourceId: own.id });
   w.advance(25 * 60 * 60 * 1000);
   assert.equal((await getFundingIntent(w.deps('acme'), intent.intent.id)).intent.status, 'expired');
   assert.equal((await cancelFundingIntent(w.deps('acme'), intent.intent.id)).code, 'not_cancellable');
-  await recordDeposit(w.deps('acme'), { digest: w.deliver({ amount: 2_000_000n }), intentId: intent.intent.id });
-  assert.equal((await getFundingIntent(w.deps('acme'), intent.intent.id)).intent.status, 'arriving', 'recorded (from no known source, so held) after it lapsed');
+  await recordDeposit(w.deps('acme'), { digest: w.deliver({ amount: 2_000_000n, sender: own.address }), intentId: intent.intent.id });
+  assert.equal((await getFundingIntent(w.deps('acme'), intent.intent.id)).intent.status, 'arriving', 'recorded (its screening asks for a review, so held) after it lapsed');
 });
 
 /* ── Production fails closed ───────────────────────────────────────────── */

@@ -33,10 +33,8 @@ function Shell(props: { title: string; description: string; children?: ReactNode
       eyebrow="Confirm your email"
       title={props.title}
       description={props.description}
-      art="/isometric/payment-intent.svg"
-      artAlt="Isometric atomic payment intent"
-      visualTitle="One address, one owner"
-      visualCopy="Only the person who reads the mailbox can finish creating the account."
+      story="signup"
+      art="mail"
     >
       {props.children}
       <p className="iso-auth-switch">
@@ -61,8 +59,7 @@ function VerifyEmail() {
           <CheckCircle2 aria-hidden="true" />
           <h2>You can sign in now</h2>
           <p>
-            Use the password you just chose. An administrator still has to grant this account access to a workspace
-            before it can act on anything.
+            Use the password you just chose. Then tell us about your company. Money can move after we approve it.
           </p>
           <Link href="/login">
             Go to sign in <ArrowRight aria-hidden="true" />

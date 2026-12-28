@@ -2,14 +2,12 @@ import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { SealClient, SessionKey } from '@mysten/seal';
-import { Transaction } from '@mysten/sui/transactions';
+import { SealClient } from '@mysten/seal';
 import { fromHex, toHex } from '@mysten/sui/utils';
 
 import { getSealConfig } from '@/lib/server/seal-config';
 import { assertSealWritable } from '@/lib/server/seal-health';
 import { canUseDemoCrypto } from '@/lib/server/runtime-mode';
-import { getOperatorSigner } from '@/lib/server/operator-signer';
 import { suiClient } from '@/lib/sui';
 
 export type SealPolicy = {
@@ -129,7 +127,9 @@ export const liveSealAdapter: SealAdapter = {
   async encrypt(data, allowlist) {
     await assertSealWritable();
     const config = getSealConfig();
-    const sealId = toHex(new Uint8Array([...fromHex(config.policyObjectId), ...randomBytes(5)]));
+    // A key id of its own for every record: a grant opens exactly one (move/splash_record_access). The
+    // contract refuses fewer than 16 random bytes, so two records can never share a key.
+    const sealId = toHex(new Uint8Array([...fromHex(config.policyObjectId), ...randomBytes(16)]));
     const { encryptedObject } = await liveClient().encrypt({
       threshold: config.threshold,
       packageId: config.packageId,
@@ -151,35 +151,13 @@ export const liveSealAdapter: SealAdapter = {
     if (!policy || !sealIdFor(policyId)) return false;
     return policy.allowlist.includes(identity.trim().toLowerCase());
   },
-  async decrypt(ciphertext, policyId, identity) {
-    await assertSealWritable();
-    if (!(await this.canDecrypt(policyId, identity))) return null;
-    const sealId = sealIdFor(policyId);
-    if (!sealId) return null;
-    const config = getSealConfig();
-    const signer = await getOperatorSigner();
-    if (!signer) throw new NotConfiguredError('The operator signer (OPERATOR_KMS_KEY_ID, or OPERATOR_SUI_PRIVATE_KEY outside production) is required for live Seal decryption.');
-
-    const sessionKey = await SessionKey.create({
-      address: signer.toSuiAddress(),
-      packageId: config.packageId,
-      ttlMin: 10,
-      signer,
-      suiClient,
-    });
-    const tx = new Transaction();
-    tx.moveCall({
-      target: config.approveTarget as `${string}::${string}::${string}`,
-      arguments: [tx.pure.vector('u8', fromHex(sealId)), tx.object(config.policyObjectId)],
-    });
-    const txBytes = await tx.build({ client: suiClient, onlyTransactionKind: true });
-    const plaintext = await liveClient().decrypt({
-      data: Buffer.from(ciphertext, 'base64'),
-      sessionKey,
-      txBytes,
-      checkShareConsistency: true,
-    });
-    return new TextDecoder().decode(plaintext);
+  /**
+   * Splash's server opens nothing. The key servers answer only the auditor an unexpired grant names, after
+   * the auditor has logged a reason on Sui, and a grant takes two people (move/splash_record_access). The
+   * operator's key is no exception, so there is nothing to try here.
+   */
+  async decrypt() {
+    return null;
   },
 };
 

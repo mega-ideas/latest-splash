@@ -2,9 +2,11 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { Check, CircleHelp, Wallet } from 'lucide-react';
+import { CircleHelp, ReceiptText, ShieldCheck, Wallet } from 'lucide-react';
 
+import { useLaunchScope } from '@/components/dashboard/CustodyPhaseContext';
 import { usePhone } from '@/components/dashboard/Device';
+import JadeStepper from '@/components/dashboard/JadeStepper';
 import { useTeamAccess } from '@/components/team/useTeamAccess';
 import { walletActions } from '@/lib/team/view';
 import { formatUsdc } from '@/lib/fees/copy';
@@ -19,6 +21,8 @@ import StepDetails from './StepDetails';
 import StepReceipt from './StepReceipt';
 import StepReview from './StepReview';
 import StepWho from './StepWho';
+import TransferTabs from './TransferTabs';
+import { FlowState } from './ui';
 
 const STEPS = ['Who you’re paying', 'Recipient details', 'Amount and pay from', 'Review and approve', 'Receipt'] as const;
 
@@ -65,7 +69,7 @@ export default function TransferFlow() {
   const canAddFunds = walletActions(useTeamAccess()).addFunds;
   const [flow, setFlow] = useState<Flow>(BLANK);
   const [ctx, setCtx] = useState<Context | null>(null);
-  const [ctxState, setCtxState] = useState<'loading' | 'ok' | 'denied' | 'failed'>('loading');
+  const [ctxState, setCtxState] = useState<'loading' | 'ok' | 'signed_out' | 'denied' | 'failed'>('loading');
   const [balance, setBalance] = useState<Balance>({ state: 'loading' });
   const [recipients, setRecipients] = useState<SavedRecipient[]>([]);
   const [beneficiaries, setBeneficiaries] = useState<Beneficiary[]>([]);
@@ -74,6 +78,7 @@ export default function TransferFlow() {
   const [topUp, setTopUp] = useState<string | null>(null);
   const [how, setHow] = useState(false);
   const restored = useRef(false);
+  const usdcOnly = useLaunchScope() === 'stablecoin';
 
   const patch = useCallback((change: Partial<Flow>) => setFlow((f) => ({ ...f, ...change })), []);
   const go = useCallback((step: Flow['step']) => {
@@ -83,7 +88,8 @@ export default function TransferFlow() {
 
   const load = useCallback(async () => {
     const [c, r, b] = await Promise.all([call<Context>('/api/wallet/transfers/context'), call<SavedRecipient[]>('/api/recipients'), call<{ beneficiaries?: Beneficiary[] }>('/api/wallet/payouts')]);
-    if (c.status === 403 || c.status === 401) setCtxState('denied');
+    if (c.status === 401) setCtxState('signed_out');
+    else if (c.status === 403) setCtxState('denied');
     else if (!c.ok || !c.body) setCtxState('failed');
     else {
       setCtx(c.body);
@@ -119,7 +125,7 @@ export default function TransferFlow() {
     }
     let chosen: Chosen | null = null;
     let payeeType: Flow['payeeType'] = null;
-    if (draft.payee.kind === 'bank') {
+    if (draft.payee.kind === 'bank' && !usdcOnly) {
       const b = beneficiaries.find((x) => x.id === (draft.payee as { beneficiaryId: string }).beneficiaryId);
       if (b) {
         payeeType = 'bank';
@@ -128,7 +134,7 @@ export default function TransferFlow() {
     } else if (draft.payee.kind === 'splash_business') {
       payeeType = 'splash_business';
       chosen = { kind: 'splash_business', businessId: draft.payee.businessId, name: draft.payee.name, country: null };
-    } else {
+    } else if (draft.payee.kind === 'recipient') {
       const id = draft.payee.recipientId;
       const r = recipients.find((x) => x.id === id);
       const kind = r?.delivery?.deliveryKind;
@@ -143,7 +149,7 @@ export default function TransferFlow() {
     }
     setFlow({ step: 3, payeeType, chosen, amountText: draft.amountText, purposeCode: draft.purposeCode ?? '', sourceOfFunds: draft.sourceOfFunds ?? '', reference: draft.reference ?? '', intentKey: draft.intentKey });
     setTopUp(draft.topUp?.fundingIntentId ?? null);
-  }, [ctxState, ctx, beneficiaries, recipients]);
+  }, [ctxState, ctx, beneficiaries, recipients, usdcOnly]);
 
   useEffect(() => {
     if (!ctx || !restored.current || made) return;
@@ -182,7 +188,8 @@ export default function TransferFlow() {
   // A phone asks one question per screen (v2 brief 5.10). The state, the draft, the intent id and the Review step are this flow's own.
   if (phone) {
     return (
-      <>
+      <div className="jd-pay">
+        <TransferTabs view="new" className="mb-3" />
         <PhoneTransfer
           ctxState={ctxState}
           flow={flow}
@@ -203,96 +210,60 @@ export default function TransferFlow() {
           onHow={() => setHow(true)}
         />
         <HowItWorks open={how} onClose={() => setHow(false)} />
-      </>
+      </div>
     );
   }
 
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-4">
-      <header className="dash-reveal overflow-hidden rounded-2xl bg-[#0c3e48] text-white">
-        <div className="flex flex-col gap-5 p-5 md:flex-row md:items-start md:justify-between md:p-6">
-          <div className="min-w-0">
-            <span className="inline-flex rounded-md border border-white/25 px-2.5 py-1 font-mono text-[12px] font-bold uppercase tracking-[0.14em] text-white">New payment</span>
-            <h1 className="mt-3 text-3xl font-black tracking-tight md:text-4xl">Send a payment</h1>
-            <p className="mt-2 max-w-xl text-sm leading-6 text-white/85">Pick who you&rsquo;re paying, check the amount, get it approved, and keep the receipt.</p>
-          </div>
-          <div className="flex items-center justify-between gap-4 md:flex-col md:items-end">
-            <button
-              type="button"
-              onClick={() => setHow(true)}
-              className="inline-flex h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-xl border border-white/30 bg-white/10 px-4 text-sm font-semibold text-white transition-colors hover:bg-white/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-            >
-              <CircleHelp className="h-4 w-4" aria-hidden="true" />
-              How it works
-            </button>
-            <div className="flex items-center gap-3">
-              <div className="text-right">
-                <div className="font-mono text-[12px] uppercase tracking-[0.14em] text-white/80">Current step</div>
-                <div className="text-sm font-bold">{STEPS[step - 1]}</div>
-              </div>
-              <span className="rounded-lg bg-[#efc46f] px-2.5 py-1.5 font-mono text-[13px] font-bold text-[#0c3e48]">{step}/5</span>
-            </div>
-          </div>
+    <div className="jd-flow jd-pay mx-auto w-full max-w-7xl space-y-5">
+      <header className="dash-reveal flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div className="min-w-0">
+          <h1 className="dash-title">Payments</h1>
+          <p className="dash-page-desc mt-2 max-w-xl text-[15px] leading-6 text-[var(--jd-sub)]">Nothing leaves your wallet until it is approved.</p>
         </div>
-        <div className="h-1 bg-white/15" role="presentation"><div className="h-full bg-[#8fd7c7] transition-[width] motion-reduce:transition-none" style={{ width: `${step * 20}%` }} /></div>
+        <button type="button" onClick={() => setHow(true)} className="dash-btn dash-btn-ghost shrink-0 whitespace-nowrap">
+          <CircleHelp className="h-4 w-4" aria-hidden="true" />
+          How it works
+        </button>
       </header>
 
-      <nav aria-label="Steps" className="dash-surface overflow-hidden">
-        <ol className="grid grid-cols-5 sm:flex sm:flex-wrap">
-          {STEPS.map((label, i) => {
-            const n = i + 1;
-            const active = n === step;
-            const done = n < step;
-            return (
-              <li key={label} aria-current={active ? 'step' : undefined} className={`flex min-h-[56px] items-center justify-center gap-3 px-2 py-2 sm:flex-1 sm:justify-start sm:px-4 ${active ? 'bg-white shadow-[inset_0_-3px_0_#0d6370]' : ''}`}>
-                <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[13px] font-bold ${done ? 'bg-[#0d6370] text-white' : active ? 'bg-[#0c3e48] text-white' : 'bg-[#ede8e4] text-[#1F4452]'}`}>{done ? <Check className="h-4 w-4" aria-hidden="true" /> : n}</span>
-                <span className={`hidden text-sm sm:block ${active ? 'font-bold text-[#0c3e48]' : 'font-semibold text-[#1F4452]'}`}>{label}</span>
-              </li>
-            );
-          })}
-        </ol>
-        <p className="border-t border-[#326273]/10 px-4 py-2 text-sm font-bold text-[#0c3e48] sm:hidden">Step {step} of 5: {STEPS[step - 1]}</p>
-      </nav>
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <section className="dash-block jd-flow-card min-w-0 p-4 sm:p-6" aria-label={STEPS[step - 1]}>
+          {/* New payment and Scheduled sit at the right of the step bar, not beside How it works. */}
+          <JadeStepper steps={STEPS} step={step} complete={step === STEPS.length} aside={<TransferTabs view="new" />} />
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
-        <section className="dash-surface min-w-0 p-4 sm:p-6" aria-label={STEPS[step - 1]}>
-          {ctxState === 'loading' ? (
-            <p role="status" className="text-sm text-[#326273]">Loading…</p>
-          ) : ctxState === 'denied' ? (
-            <p role="alert" className="text-sm font-medium text-[var(--error)]">You do not have a place in a business here yet, so there is nothing to pay from.</p>
-          ) : ctxState === 'failed' ? (
-            <p role="alert" className="text-sm font-medium text-[var(--error)]">Splashz could not load your business just now. Nothing was sent. Try again in a moment.</p>
-          ) : (
-            <>
-              {step === 1 ? <StepWho {...shared} next={() => go(2)} back={() => undefined} /> : null}
-              {step === 2 ? <StepDetails {...shared} next={() => go(3)} back={() => go(1)} /> : null}
-              {step === 3 ? <StepAmount {...shared} topUpId={topUp} onTopUp={setTopUp} next={() => go(4)} back={() => go(2)} /> : null}
-              {step === 4 ? <StepReview {...shared} made={made} onMade={onMade} onExecuted={onExecuted} onRestart={restart} next={() => go(5)} back={() => go(3)} /> : null}
-              {step === 5 && receiptRef ? <StepReceipt refId={receiptRef} onNew={restart} /> : null}
-            </>
-          )}
+          <div className="jd-flow-body mt-6">
+            {ctxState !== 'ok' ? (
+              <FlowState state={ctxState} onRetry={() => void load()} />
+            ) : (
+              <>
+                {step === 1 ? <StepWho {...shared} next={() => go(2)} back={() => undefined} /> : null}
+                {step === 2 ? <StepDetails {...shared} next={() => go(3)} back={() => go(1)} /> : null}
+                {step === 3 ? <StepAmount {...shared} topUpId={topUp} onTopUp={setTopUp} next={() => go(4)} back={() => go(2)} /> : null}
+                {step === 4 ? <StepReview {...shared} made={made} onMade={onMade} onExecuted={onExecuted} onRestart={restart} next={() => go(5)} back={() => go(3)} /> : null}
+                {step === 5 && receiptRef ? <StepReceipt refId={receiptRef} onNew={restart} /> : null}
+              </>
+            )}
+          </div>
         </section>
 
-        <aside className="space-y-3" aria-label="This payment">
-          <div className="rounded-2xl bg-[#0c3e48] p-4 text-white">
-            <div className="font-mono text-[12px] font-bold uppercase tracking-[0.14em] text-white/80">This payment</div>
-            <div className="mt-2 text-xl font-extrabold">{flow.payeeType === 'bank' ? 'To a bank account' : flow.payeeType === 'splash_business' ? 'To a business on Splashz' : flow.payeeType === 'wallet' ? 'To a Sui wallet' : 'Not chosen yet'}</div>
-            {flow.chosen ? <div className="mt-1 truncate text-sm text-white/85">{flow.chosen.name}</div> : null}
-            <dl className="mt-3 grid grid-cols-2 gap-3 border-t border-white/15 pt-3 text-sm">
-              <div>
-                <dt className="font-mono text-[12px] uppercase tracking-[0.12em] text-white/75">You pay in</dt>
-                <dd className="font-bold">USDC</dd>
-              </div>
-              <div>
-                <dt className="font-mono text-[12px] uppercase tracking-[0.12em] text-white/75">Amount</dt>
-                <dd className="font-bold tabular-nums">{amount !== null ? `${formatUsdc(amount)} USDC` : 'Not set'}</dd>
-              </div>
+        <aside className="space-y-4 lg:self-start" aria-label="This payment">
+          <div className="dash-block jd-wallet-card p-5">
+            <div className="flex items-center gap-2 text-[15px] font-extrabold"><ReceiptText className="h-4 w-4" aria-hidden="true" />This payment</div>
+            <div className="mt-2 text-[34px] font-extrabold leading-tight tabular-nums">
+              {amount !== null ? formatUsdc(amount) : '0.00'} <span className="text-[15px] font-bold text-white/85">USDC</span>
+            </div>
+            <dl className="jd-summary mt-3 text-[15px]">
+              <div><dt>To</dt><dd className="truncate">{flow.chosen ? flow.chosen.name : 'Choose who'}</dd></div>
+              <div><dt>Type</dt><dd>{flow.payeeType === 'bank' ? 'Bank account' : flow.payeeType === 'splash_business' ? 'Business on Splashz' : flow.payeeType === 'wallet' ? 'Wallet' : '—'}</dd></div>
+              <div><dt>You pay in</dt><dd>USDC</dd></div>
             </dl>
+            <p className="mt-3 flex gap-2 text-[14px] text-white/90"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />The money stays in your wallet until it is approved.</p>
           </div>
           <div className="dash-block p-4">
-            <div className="flex items-center gap-2 font-mono text-[12px] font-bold uppercase tracking-[0.14em] text-[#145d6a]"><Wallet className="h-3.5 w-3.5" aria-hidden="true" />Splashz Wallet</div>
-            <div className="mt-1.5 text-2xl font-extrabold tabular-nums text-[#0c3e48]">{balance.state === 'ok' ? `${formatUsdc(balance.usdcMinor)} USDC` : balance.state === 'loading' ? '…' : 'Not available'}</div>
-            {canAddFunds ? <Link href="/dashboard/wallet#top-up" className="mt-1 inline-flex min-h-11 items-center text-sm font-semibold text-[#0d6370] underline underline-offset-2">Add funds</Link> : null}
+            <div className="dash-kicker flex items-center gap-2"><Wallet className="h-4 w-4" aria-hidden="true" />Splashz Wallet</div>
+            <div className="mt-1.5 text-2xl font-extrabold tabular-nums text-[var(--jd-ink)]">{balance.state === 'ok' ? `${formatUsdc(balance.usdcMinor)} USDC` : balance.state === 'loading' ? '…' : 'Not available'}</div>
+            {canAddFunds ? <Link href="/dashboard/wallet#top-up" className="mt-1 inline-flex min-h-11 items-center text-sm font-bold text-[var(--jd-mint-ink)] underline underline-offset-2">Add funds</Link> : null}
           </div>
         </aside>
       </div>

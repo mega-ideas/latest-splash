@@ -36,7 +36,7 @@ export default function ExchangeMessage({ signingId }: { signingId: string }) {
 
   if (!state) return null;
   return (
-    <div role="status" className={`space-y-2 rounded-2xl border p-4 text-sm leading-6 text-[#1F4452] ${state.state === 'sent' ? 'border-[#326273]/15 bg-white' : 'border-[var(--warn)] bg-[var(--warn-bg)]'}`}>
+    <div role="status" className={`space-y-2 rounded-2xl border p-4 text-sm leading-6 text-[var(--jd-text)] ${state.state === 'sent' ? 'border-[var(--jd-sub)]/15 bg-white' : 'border-[var(--warn)] bg-[var(--warn-bg)]'}`}>
       <p>{state.text}</p>
       {state.state === 'not_sent' ? (
         <QuietButton type="button" disabled={busy} onClick={() => void resend()}>{busy ? 'Sending…' : 'Send the message again'}</QuietButton>

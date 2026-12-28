@@ -1,6 +1,6 @@
 /**
- * History (v2 brief 5.9): every payment, batch and withdrawal of one business
- * as a receipt the person can open, in the words a person uses.
+ * History (v2 brief 5.9): every payment, batch and withdrawal of one business,
+ * and the money that arrived in its wallet, each as a row or a receipt the person can open, in the words a person uses.
  *
  * The lists come from the business's own routes (payments, batches,
  * withdrawals, and the earlier transfers of the first product); this only
@@ -28,9 +28,18 @@ export type WithdrawalRow = { id: string; status: string; destination: { label: 
 export type ScheduledRunRow = { id: string; scheduleName: string; status: RunStatus; mode: ScheduleMode; ranAs: ScheduleMode | null; fallback: boolean; reason: string | null; itemCount: number; totalMinor: string; dueAt: string; receiptPath: string | null; batchId: string | null; /** When the run's first automatic payment may go out, while its warning window is open. */ startsAt?: string | null; /** Is that window open by the SERVER's clock, and what time it was there. */ windowOpen?: boolean; serverNowMs?: number };
 export type EarlierRow = { id: string; recipientName: string; targetCurrency: string; targetAmount: string; sourceAmountUsd: string | number; state: string; createdAt: string };
 
+/** Money that arrived in the business wallet, as GET /api/wallet/funding/deposits answers it. */
+export type DepositRow = { id: string; digest: string; asset: string; amountMinor: string; status: string; originChain: string | null; arrivedAt: string | null; createdAt?: string };
+
+/** Which way the money went. */
+export type Direction = 'in' | 'out';
+
 export type HistoryEntry = {
   key: string;
-  kind: 'payment' | 'batch' | 'withdrawal' | 'earlier' | 'scheduled';
+  kind: 'payment' | 'batch' | 'withdrawal' | 'earlier' | 'scheduled' | 'deposit';
+  direction: Direction;
+  /** The coin of `amountMinor`: USDC unless another coin arrived. */
+  coin: string;
   title: string;
   detail: string;
   /** USDC minor units sent; null for an earlier transfer, which was in dollars. */
@@ -146,6 +155,8 @@ function transferEntry(t: TransferRow): HistoryEntry {
   return {
     key: `payment:${t.id}`,
     kind: 'payment',
+    direction: 'out',
+    coin: 'USDC',
     title: t.payeeName,
     detail: [WALLET_KIND[t.payeeKind] ?? 'Payment', t.payeeMasked, t.payeeCountry].filter(Boolean).join(' · '),
     amountMinor: t.amountMinor,
@@ -167,6 +178,8 @@ function batchEntry(b: BatchRow): HistoryEntry {
   return {
     key: `batch:${b.id}`,
     kind: 'batch',
+    direction: 'out',
+    coin: 'USDC',
     title: b.label?.trim() ? b.label.trim() : `Batch of ${b.rowCount} payments`,
     detail: `${b.rowCount} ${b.rowCount === 1 ? 'payment' : 'payments'} in one transaction`,
     amountMinor: b.totalMinor,
@@ -190,6 +203,8 @@ function withdrawalEntry(w: WithdrawalRow, restricted: boolean): HistoryEntry {
   return {
     key: `withdrawal:${w.id}`,
     kind: 'withdrawal',
+    direction: 'out',
+    coin: 'USDC',
     title: `Withdrawal to ${w.destination?.label ?? 'your bank'}`,
     detail: [w.destination ? `••${w.destination.last4}` : null, w.currency].filter(Boolean).join(' · '),
     amountMinor: w.amountMinor,
@@ -230,6 +245,8 @@ function scheduledEntry(r: ScheduledRunRow): HistoryEntry {
   return {
     key: `scheduled:${r.id}`,
     kind: 'scheduled',
+    direction: 'out',
+    coin: 'USDC',
     title: r.scheduleName,
     detail: `Scheduled · ${r.itemCount} ${r.itemCount === 1 ? 'payment' : 'payments'} · ${how}`,
     amountMinor: r.totalMinor,
@@ -248,6 +265,39 @@ function scheduledEntry(r: ScheduledRunRow): HistoryEntry {
   };
 }
 
+const DEPOSIT: Record<string, { label: string; tone: Tone; group: Group }> = {
+  cleared: { label: 'Received', tone: 'ok', group: 'paid' },
+  held: { label: 'Held for a check', tone: 'wait', group: 'in_progress' },
+  blocked: { label: 'Blocked', tone: 'bad', group: 'failed' },
+  returned: { label: 'Sent back', tone: 'bad', group: 'not_paid' },
+};
+
+const CHAIN_WORDS: Record<string, string> = { ethereum: 'Ethereum', base: 'Base', arbitrum: 'Arbitrum', solana: 'Solana', tron: 'Tron', near: 'NEAR', sui: 'Sui' };
+
+function depositEntry(d: DepositRow): HistoryEntry {
+  const s = DEPOSIT[d.status] ?? UNKNOWN;
+  const from = d.originChain ? (CHAIN_WORDS[d.originChain.toLowerCase()] ?? d.originChain) : 'Sui';
+  return {
+    key: `deposit:${d.id}`,
+    kind: 'deposit',
+    direction: 'in',
+    coin: d.asset,
+    title: 'Money in',
+    detail: `To your wallet · from ${from}`,
+    amountMinor: d.amountMinor,
+    // Every coin on the list has six decimal places (lib/funding/sui-stablecoins.ts).
+    amountText: `+${formatUsdc(BigInt(d.amountMinor))} ${d.asset}`,
+    reference: '',
+    group: s.group,
+    status: { label: s.label, tone: s.tone },
+    date: d.arrivedAt ?? d.createdAt ?? '',
+    href: null,
+    noReceipt: null,
+    explain: d.status === 'blocked' ? { why: 'This money did not pass the check on who sent it, so it cannot be spent.', next: 'Open Wallet to see it, and contact support before you do anything with it.' } : null,
+    mayChange: s.group === 'in_progress',
+  };
+}
+
 const EARLIER_PAID = new Set(['SETTLED', 'DISBURSED', 'CREDITED']);
 /** An earlier transfer has no state a person chose: it either completed, is moving, or broke (and was or is being refunded). */
 const EARLIER_FAILED = new Set(['FAILED', 'REFUNDED', 'REFUNDING']);
@@ -259,6 +309,8 @@ function earlierEntry(e: EarlierRow): HistoryEntry {
   return {
     key: `earlier:${e.id}`,
     kind: 'earlier',
+    direction: 'out',
+    coin: 'USDC',
     title: e.recipientName,
     detail: `Earlier transfer · ${e.targetCurrency} ${e.targetAmount}`,
     amountMinor: null,
@@ -275,17 +327,25 @@ function earlierEntry(e: EarlierRow): HistoryEntry {
   };
 }
 
-export function buildHistory(input: { transfers: TransferRow[]; batches: BatchRow[]; withdrawals: WithdrawalRow[]; earlier: EarlierRow[]; scheduled?: ScheduledRunRow[]; restricted?: boolean }): HistoryEntry[] {
+/**
+ * Newest first. Dates are ISO-8601 strings from the server, so character order is
+ * time order; localeCompare (locale-aware collation) cost a third of building the list.
+ */
+const newestFirst = (a: HistoryEntry, b: HistoryEntry): number => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0);
+
+export function buildHistory(input: { transfers: TransferRow[]; batches: BatchRow[]; withdrawals: WithdrawalRow[]; earlier: EarlierRow[]; scheduled?: ScheduledRunRow[]; deposits?: DepositRow[]; restricted?: boolean }): HistoryEntry[] {
   const restricted = input.restricted === true;
   // A scheduled run that was prepared for approval is one payment, shown once: as the run, not again as its batch.
   const scheduledBatches = new Set((input.scheduled ?? []).flatMap((r) => (r.batchId ? [r.batchId] : [])));
-  return [...input.transfers.map(transferEntry), ...input.batches.filter((b) => !scheduledBatches.has(b.id)).map(batchEntry), ...input.withdrawals.map((w) => withdrawalEntry(w, restricted)), ...input.earlier.map(earlierEntry), ...(input.scheduled ?? []).map(scheduledEntry)].sort((a, b) => b.date.localeCompare(a.date));
+  return [...input.transfers.map(transferEntry), ...input.batches.filter((b) => !scheduledBatches.has(b.id)).map(batchEntry), ...input.withdrawals.map((w) => withdrawalEntry(w, restricted)), ...input.earlier.map(earlierEntry), ...(input.scheduled ?? []).map(scheduledEntry), ...(input.deposits ?? []).map(depositEntry)].sort(newestFirst);
 }
 
 export type Source = 'payments' | 'batches' | 'withdrawals' | 'earlier';
 export type Lists = {
   /** Scheduled runs; absent on lists built before they existed, and then none. */
   scheduled?: ScheduledRunRow[];
+  /** Money in; absent on lists built before it was listed, and then none. */
+  deposits?: DepositRow[];
   transfers: TransferRow[];
   batches: BatchRow[];
   withdrawals: WithdrawalRow[];
@@ -368,16 +428,17 @@ export function failureNote(failed: Source[], missing: Source[] = []): string {
   return parts.join(' ');
 }
 
-export function filterHistory(entries: HistoryEntry[], input: { group: Group | 'all'; query: string }): HistoryEntry[] {
+export function filterHistory(entries: HistoryEntry[], input: { group: Group | 'all'; query: string; direction?: Direction | 'all' }): HistoryEntry[] {
   const q = input.query.trim().toLowerCase();
-  return entries.filter((e) => (input.group === 'all' || e.group === input.group) && (q === '' || [e.title, e.reference, e.detail, e.amountText].join(' ').toLowerCase().includes(q)));
+  const way = input.direction ?? 'all';
+  return entries.filter((e) => (way === 'all' || e.direction === way) && (input.group === 'all' || e.group === input.group) && (q === '' || [e.title, e.reference, e.detail, e.amountText].join(' ').toLowerCase().includes(q)));
 }
 
 /** What was sent this month is only what was paid, in USDC, in the calendar month (UTC) of `now`. */
 export function summaryOf(entries: HistoryEntry[], now: Date): { sentThisMonthMinor: string; inProgress: number; failed: number; notPaid: number; total: number } {
   const month = now.toISOString().slice(0, 7);
   let sent = 0n;
-  for (const e of entries) if (e.group === 'paid' && e.amountMinor !== null && e.date.slice(0, 7) === month) sent += BigInt(e.amountMinor);
+  for (const e of entries) if (e.direction === 'out' && e.group === 'paid' && e.amountMinor !== null && e.date.slice(0, 7) === month) sent += BigInt(e.amountMinor);
   return { sentThisMonthMinor: sent.toString(), inProgress: entries.filter((e) => e.group === 'in_progress').length, failed: entries.filter((e) => e.group === 'failed').length, notPaid: entries.filter((e) => e.group === 'not_paid').length, total: entries.length };
 }
 
@@ -397,7 +458,7 @@ export function statTones(summary: { inProgress: number; failed: number; notPaid
   };
 }
 
-const TYPE: Record<HistoryEntry['kind'], string> = { payment: 'Payment', batch: 'Batch', withdrawal: 'Withdrawal', earlier: 'Earlier transfer', scheduled: 'Scheduled payment' };
+const TYPE: Record<HistoryEntry['kind'], string> = { payment: 'Payment', batch: 'Batch', withdrawal: 'Withdrawal', earlier: 'Earlier transfer', scheduled: 'Scheduled payment', deposit: 'Money in' };
 
 /** A cell that starts like a formula is made text, so a spreadsheet never runs what a supplier typed. */
 function cell(value: string): string {
@@ -406,6 +467,6 @@ function cell(value: string): string {
 }
 
 export function historyCsv(entries: HistoryEntry[]): string {
-  const rows = entries.map((e) => [e.date.slice(0, 10), TYPE[e.kind], e.title, e.reference, e.amountMinor === null ? e.amountText : formatUsdc(BigInt(e.amountMinor)).replaceAll(',', ''), e.status.label, e.href ?? ''].map(cell).join(','));
-  return ['Date,Type,Payee,Reference,Amount sent (USDC),Status,Receipt', ...rows].join('\r\n');
+  const rows = entries.map((e) => [e.date.slice(0, 10), TYPE[e.kind], e.direction === 'in' ? 'In' : 'Out', e.title, e.reference, e.amountMinor === null ? e.amountText : formatUsdc(BigInt(e.amountMinor)).replaceAll(',', ''), e.amountMinor === null ? '' : e.coin, e.status.label, e.href ?? ''].map(cell).join(','));
+  return ['Date,Type,In or out,Payee,Reference,Amount,Coin,Status,Receipt', ...rows].join('\r\n');
 }

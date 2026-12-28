@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 
+import { refuseUnlessCompanyApproved } from '@/lib/server/company-gate';
 import { readJsonBody } from '@/lib/server/http';
 import { requireTermsAccepted } from '@/lib/server/onboarding';
 import { createTransfer, listTransfers, payeeFromBody } from '@/lib/server/wallet-transfers';
@@ -39,6 +40,8 @@ export async function POST(request: Request) {
   if (gate.response) return gate.response;
   const termsGate = await requireTermsAccepted(gate.route.orgId);
   if (termsGate) return termsGate;
+  const unchecked = await refuseUnlessCompanyApproved(gate.route.orgId);
+  if (unchecked) return unchecked;
   const limited = await limitWalletRequests(gate.route);
   if (limited) return limited;
   const body = await readJsonBody(request);

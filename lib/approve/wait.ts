@@ -112,6 +112,8 @@ export function waitedFor(ms: number): string {
 
 const WHAT: Record<string, string> = {
   open_business_account: 'opening the business account on Sui',
+  freeze_account: 'a stop on the business account',
+  unfreeze_account: 'lifting the stop on the business account',
   wallet_payment: 'a payment from the business wallet',
   wallet_batch: 'a batch of payments',
   withdrawal: 'a withdrawal to the business bank account',
@@ -124,6 +126,8 @@ const WHAT: Record<string, string> = {
   migration_transfer: 'a move of USDC into the business wallet',
   rotation_transfer: 'a move of USDC to the new business wallet',
   partner_test_deposit: 'a small test deposit',
+  own_wallet_withdrawal: 'a withdrawal to a saved wallet',
+  deposit_return: 'held money going back to where it came from',
   subscription: 'a change to the Splashz billing allowance',
 };
 

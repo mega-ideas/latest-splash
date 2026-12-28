@@ -1,12 +1,16 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
 
 import KybSettings from "@/components/KybSettings";
 import { getCustomerSession } from "@/lib/server/customer-auth";
 
 export const dynamic = "force-dynamic";
 
+/**
+ * The business check, inside the dashboard frame (app/settings/kyb/layout.tsx).
+ * The page title, the way back to Account setup and the form are all in
+ * KybSettings, a client component. Nothing moves before the check is ACTIVE:
+ * the money routes enforce that themselves (lib/server/company-gate.ts).
+ */
 export default async function KybPage() {
   const session = await getCustomerSession();
 
@@ -14,15 +18,5 @@ export default async function KybPage() {
     redirect("/login");
   }
 
-  return (
-    <main className="min-h-svh splash-page-bg px-6 py-8 text-[#326273]">
-      <div className="mx-auto w-full max-w-6xl space-y-8">
-        <Link href="/" className="inline-flex items-center gap-2 text-sm font-medium text-[#326273]/70 hover:text-[#326273]">
-          <ArrowLeft className="size-4" />
-          Back to landing
-        </Link>
-        <KybSettings />
-      </div>
-    </main>
-  );
+  return <KybSettings />;
 }

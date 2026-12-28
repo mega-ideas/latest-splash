@@ -10,7 +10,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 import { PHONE_MAX_WIDTH, PHONE_MEDIA_QUERY, isPhoneUserAgent, phoneHintFromHeaders, resolvePhone } from '../lib/device.ts';
-import { SIGNING_POLL_MS, badgeText, phoneTabCurrent, readWaiting, waitingForMe } from '../lib/dashboard/phone.ts';
+import { PHONE_TABS, SIGNING_POLL_MS, badgeText, phoneTabCurrent, readWaiting, waitingForMe } from '../lib/dashboard/phone.ts';
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 const headers = (map) => ({ get: (name) => map[name.toLowerCase()] ?? null });
@@ -42,6 +42,13 @@ test('the client asks the window, and the hint only stands in until it can', () 
   assert.equal(resolvePhone(false, null), false);
   assert.equal(resolvePhone(true, false), false, 'a phone turned sideways to a wide window gets the wide layout');
   assert.equal(resolvePhone(false, true), true, 'a desktop window narrowed to a phone gets the phone layout');
+});
+
+test('the phone has five tabs: Home, Payments, Approve, Wallet, Zeke, each with an icon and a word', () => {
+  assert.deepEqual(PHONE_TABS.map((t) => t.label), ['Home', 'Payments', 'Approve', 'Wallet', 'Zeke']);
+  assert.deepEqual(PHONE_TABS.map((t) => t.href), ['/dashboard', '/dashboard/transfer', '/dashboard/approve', '/dashboard/wallet', '/dashboard/zeke']);
+  assert.ok(PHONE_TABS.length <= 5, 'a bottom bar holds five at most');
+  for (const tab of PHONE_TABS) assert.ok(tab.icon && tab.label, tab.href);
 });
 
 test('the current tab is the page being shown: Home only on Home, the others by path segment', () => {

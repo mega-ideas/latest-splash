@@ -107,3 +107,37 @@ test('an approval of an out-of-scope payment is recorded, not carried out', asyn
   assert.match(outcome.detail, /not executed/);
   assert.match(outcome.detail, /USDC on Sui only/);
 });
+
+test('batch, scheduled, conversion, payout and x402 doors ask the scope before they read what was sent', async () => {
+  // Some resolve who is asking first, which needs a database, so the order is read from the source.
+  const { readFileSync } = await import('node:fs');
+  for (const path of ['wallet/batches', 'wallet/batches/review', 'wallet/batches/sheet', 'wallet/schedules', 'wallet/convert', 'wallet/payouts', 'wallet/payouts/quotes', 'x402/pay', 'x402/quote', 'x402/probe']) {
+    const source = readFileSync(new URL(`../app/api/${path}/route.ts`, import.meta.url), 'utf8');
+    const post = source.slice(source.indexOf('export async function POST'));
+    const guard = post.indexOf('refuseOutsideLaunchScope()');
+    const body = post.search(/readJsonBody\(|request\.(json|formData|arrayBuffer|text)\(/);
+    assert.ok(guard >= 0, `${path}: no guard`);
+    assert.ok(body < 0 || guard < body, `${path}: the body is read first`);
+  }
+});
+
+test('an exchange or another-chain recipient is closed in this scope, and says why', async () => {
+  const { refuseRecipientKindInScope } = await import('@/lib/server/launch-scope');
+  // In production: a development machine has a stand-in Travel Rule provider.
+  const stable = { LAUNCH_SCOPE: 'stablecoin', NODE_ENV: 'production' };
+  await refused(refuseRecipientKindInScope('CROSS_CHAIN', stable), 'cross chain');
+  await refused(refuseRecipientKindInScope('EXCHANGE', stable), 'exchange without a Travel Rule provider');
+  assert.equal(refuseRecipientKindInScope('SELF_CUSTODY', stable), null);
+  assert.equal(refuseRecipientKindInScope('EXCHANGE', {}), null, 'the full scope is as before');
+});
+
+test('the Send and Recipients screens offer only what this scope opens', async () => {
+  const { payeeCardsFor, walletPayeeKindsFor, PAYEE_CARDS, WALLET_PAYEE_KINDS } = await import('@/lib/transfer/payee');
+  const cards = payeeCardsFor('stablecoin', false);
+  assert.ok(!cards.some((c) => c.kind === 'bank'), 'no bank card');
+  assert.doesNotMatch(cards.map((c) => c.body).join(' '), /bank|exchange/i);
+  assert.deepEqual(walletPayeeKindsFor('stablecoin', false), ['self_custody']);
+  assert.deepEqual(walletPayeeKindsFor('stablecoin', true), ['exchange', 'self_custody']);
+  assert.equal(payeeCardsFor('full'), PAYEE_CARDS);
+  assert.equal(walletPayeeKindsFor('full'), WALLET_PAYEE_KINDS);
+});

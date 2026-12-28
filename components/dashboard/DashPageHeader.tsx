@@ -9,7 +9,8 @@ import { cn } from '@/lib/utils';
 gsap.registerPlugin(useGSAP);
 
 type DashPageHeaderProps = {
-  kicker: string;
+  /** Optional context line above the title, in ink. Never restate the title. */
+  kicker?: string;
   title: string;
   description?: ReactNode;
   actions?: ReactNode;
@@ -17,8 +18,10 @@ type DashPageHeaderProps = {
 };
 
 /**
- * Shared page header for every dashboard route: mono-gold kicker, extruded
- * display title, optional description and right-aligned actions.
+ * Shared page header for every dashboard route: the page name once, at most
+ * one short plain line under it, and right-aligned actions. A kicker is only
+ * for context the title lacks (the Wallet's network), and reads in ink: green
+ * text on the green canvas read as background.
  */
 export default function DashPageHeader({ kicker, title, description, actions, className }: DashPageHeaderProps) {
   const ref = useRef<HTMLElement>(null);
@@ -41,9 +44,9 @@ export default function DashPageHeader({ kicker, title, description, actions, cl
   return (
     <header ref={ref} className={cn('flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between', className)}>
       <div>
-        <span className="dash-kicker">{kicker}</span>
-        <h1 className="dash-title mt-2">{title}</h1>
-        {description && <p className="mt-1 max-w-2xl text-[13px] font-medium text-[#326273]">{description}</p>}
+        {kicker ? <span className="dash-kicker">{kicker}</span> : null}
+        <h1 className={cn('dash-title', kicker && 'mt-2')}>{title}</h1>
+        {description && <p className="dash-page-desc mt-1 max-w-2xl text-[13px] font-medium">{description}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </header>

@@ -1,4 +1,5 @@
 import { redirect } from 'next/navigation';
+import { Check } from 'lucide-react';
 
 import SetupStepper from '@/components/onboarding/SetupStepper';
 import { getCustomerSession } from '@/lib/server/customer-auth';
@@ -24,11 +25,14 @@ export default async function SetupPage() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-4xl px-4 py-8">
-      <p className="dash-kicker">Account setup</p>
-      <h1 className="dash-title mt-2">Set up your workspace</h1>
-      <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#326273]">
-        Four steps open payments for your business. Each one is done where it belongs, and this page keeps count.
+    <div className="jade mx-auto w-full max-w-6xl px-4 py-8">
+      <p className="flex items-center gap-2 text-[14px] font-bold text-[var(--ink-outline)]">
+        <Check aria-hidden="true" className="h-4 w-4 text-[var(--mint-jade-text)]" />
+        Getting started
+      </p>
+      <h1 className="dash-title mt-2">Account setup</h1>
+      <p className="mt-3 max-w-2xl text-[16px] leading-relaxed text-[var(--ink-sub)]">
+        Everything your business needs before money can move, and what helps after.
       </p>
 
       <div className="mt-8">
@@ -36,8 +40,8 @@ export default async function SetupPage() {
           <SetupStepper state={state} />
         ) : (
           <section className="dash-surface p-6" role="status">
-            <h2 className="text-lg font-bold text-[#1F4452]">Your setup could not be read just now</h2>
-            <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#326273]">
+            <h2 className="text-lg font-bold text-[var(--ink-outline)]">Your setup could not be read just now</h2>
+            <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[var(--ink-sub)]">
               Splashz could not reach your account&rsquo;s records, so it cannot show which steps are done. Nothing was changed. Reload the page in a moment; if it keeps happening, contact Splashz support.
             </p>
           </section>

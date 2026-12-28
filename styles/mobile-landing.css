@@ -17,7 +17,7 @@
   --mob-mint: #9fcfc7;
   --mob-gold: #efc46f;
   --mob-line: rgba(12, 62, 72, .16);
-  min-height: 100dvh;
+  min-height: calc(100dvh / var(--fit, 1));
   overflow-x: clip;
   color: var(--mob-ink);
   background: var(--mob-paper);

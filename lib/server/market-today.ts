@@ -16,6 +16,8 @@
  *                the payout partner's own quote for a reference amount, the
  *                same quote a payment gets (lib/server/landing-quote.ts). A
  *                sandbox partner's rate is never shown here, in any runtime.
+ *                Not on Home for now (Sky, 28 Dec 2026: stablecoins first);
+ *                Withdraw shows the bank rate instead. BANK_RATES_ON_HOME.
  *
  * Left out, because the app has no source for them: USD to MYR, SGD, THB and
  * VND (pilot routes with no partner quote), and a USDT price in dollars
@@ -53,6 +55,9 @@ export type MarketToday = { generatedAt: string; items: MarketItem[]; leftOut: s
 export const REFERENCE_USDC_MINOR = 1_000n * 1_000_000n;
 
 export const LEFT_OUT = ['USD to MYR, SGD, THB and VND: pilot routes, no partner quote to read', 'USDT in dollars: no dollar price on Sui without an oracle'];
+
+/** PHP and IDR on Home. Off while Splashz starts with stablecoins only. */
+export const BANK_RATES_ON_HOME = false;
 
 const TTL = { peg: 30_000, fx: 60_000, usdy: 5 * 60_000 } as const;
 
@@ -139,7 +144,8 @@ function fxItem(currency: QuotableCurrency, quote: { rate: string | null; sandbo
   return { ...base, state: 'ok', value: quote.rate, detail: 'The rate a payment to a bank would get now, after the partner\u2019s spread.', tone: 'plain', asOf: at };
 }
 
-export async function marketToday(deps: MarketDeps = liveMarketDeps()): Promise<MarketToday> {
+export async function marketToday(deps: MarketDeps = liveMarketDeps(), bankRates: boolean = BANK_RATES_ON_HOME): Promise<MarketToday> {
+  const routes = bankRates ? QUOTABLE_ROUTES : [];
   const now = deps.now();
   const nowMs = now.getTime();
   const at = now.toISOString();
@@ -147,14 +153,14 @@ export async function marketToday(deps: MarketDeps = liveMarketDeps()): Promise<
   const [peg, nav, ...fx] = await Promise.all([
     settle(cached('peg', TTL.peg, nowMs, async () => ({ ...(await deps.peg()), readAt: at }))),
     settle(cached('usdy', TTL.usdy, nowMs, deps.usdy)),
-    ...QUOTABLE_ROUTES.map((r) => settle(cached(`fx:${r.currency}`, TTL.fx, nowMs, async () => ({ ...(await deps.fx(r.currency)), readAt: at })))),
+    ...routes.map((r) => settle(cached(`fx:${r.currency}`, TTL.fx, nowMs, async () => ({ ...(await deps.fx(r.currency)), readAt: at })))),
   ]);
   return {
     generatedAt: at,
     items: [
       pegItem(peg, (peg as { readAt?: string } | null)?.readAt ?? at),
       usdyItem(nav),
-      ...QUOTABLE_ROUTES.map((r, i) => fxItem(r.currency, fx[i], deps.partnerLabel(r.currency), (fx[i] as { readAt?: string } | null)?.readAt ?? at)),
+      ...routes.map((r, i) => fxItem(r.currency, fx[i], deps.partnerLabel(r.currency), (fx[i] as { readAt?: string } | null)?.readAt ?? at)),
     ],
     leftOut: LEFT_OUT,
   };

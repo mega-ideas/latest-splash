@@ -51,7 +51,7 @@ export async function POST(request: Request) {
 
   try {
     const account = await completePasswordReset(db, { token: parsed.data.token, password: parsed.data.password });
-    console.info('[reset-password] password replaced', { email: account.email });
+    console.info('[reset-password] password replaced', { userId: account.userId });
     return NextResponse.json(
       { reset: true, email: account.email, next: 'Sign in with your new password.' },
       { headers: { 'Cache-Control': 'no-store' } },

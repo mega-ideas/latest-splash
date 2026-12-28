@@ -124,11 +124,16 @@ function defaultEndpoint(): string {
   return process.env.SUI_NETWORK === 'mainnet' ? 'https://graphql.mainnet.sui.io/graphql' : 'https://graphql.testnet.sui.io/graphql';
 }
 
-export function graphqlOperatorReader(fetcher: Fetcher = fetch, endpoint = defaultEndpoint()): OperatorTransactionReader {
+/** `whole`: throw, instead of answering with only the newest ones, when there are more than `maxPages` pages in the window. */
+export function graphqlOperatorReader(fetcher: Fetcher = fetch, endpoint = defaultEndpoint(), { maxPages = MAX_PAGES, whole = false } = {}): OperatorTransactionReader {
   return async (operator, sinceMs) => {
     const out: OperatorTransaction[] = [];
     let before: string | null = null;
-    for (let page = 0; page < MAX_PAGES; page += 1) {
+    for (let page = 0; ; page += 1) {
+      if (page === maxPages) {
+        if (whole) throw new Error(`there are more than ${maxPages * PAGE} transactions since the last look`);
+        break;
+      }
       const res = await fetcher(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },

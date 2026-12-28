@@ -162,7 +162,7 @@ export function notes(schedule: FeeSchedule, { feesOn = true }: { feesOn?: boole
               items: [
                 'Send on the network Splashz shows. Coins sent on the wrong network may not arrive.',
                 'Copy the address from Splashz, and check its first and last few characters.',
-                'From a new wallet or exchange, send a small amount first.',
+                'Send only from a wallet your business has saved. From a new one, send a small amount first.',
               ],
             },
           ],

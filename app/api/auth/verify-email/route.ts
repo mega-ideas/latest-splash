@@ -5,6 +5,7 @@ import { VerificationTokenError, completeEmailVerification } from '@/lib/auth/em
 import { clientIp } from '@/lib/auth/login-rate-limit';
 import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH, PasswordError } from '@/lib/auth/password';
 import { readJsonBody } from '@/lib/server/http';
+import { ensureOwnWorkspaceQuietly } from '@/lib/server/own-workspace';
 import { RATE_LIMITS, checkRateLimit, rateLimited, recordHit } from '@/lib/server/rate-limit';
 
 /**
@@ -56,12 +57,16 @@ export async function POST(request: Request) {
 
   try {
     const account = await completeEmailVerification(db, { token: parsed.data.token, password: parsed.data.password });
-    console.info('[verify-email] mailbox proven', { email: account.email });
+    console.info('[verify-email] mailbox proven', { userId: account.userId });
+    // Their own, new business, unless they already belong to one or are invited to one.
+    const own = await ensureOwnWorkspaceQuietly(db, account.email);
     return NextResponse.json(
       {
         verified: true,
         email: account.email,
-        next: 'Sign in with the password you just set. An administrator must still grant access to a workspace before this account can act.',
+        next: own
+          ? 'Sign in with the password you just set. Then tell us about your company so it can be checked.'
+          : 'Sign in with the password you just set.',
       },
       { headers: { 'Cache-Control': 'no-store' } },
     );

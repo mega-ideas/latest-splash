@@ -1,3 +1,4 @@
+import { refuseMoneySignature } from '@/lib/server/company-gate';
 import { readJsonBody } from '@/lib/server/http';
 import { RATE_LIMITS, enforceRateLimit } from '@/lib/server/rate-limit';
 import { asResponse, walletSigningRoute } from '@/lib/server/wallet-route';
@@ -16,6 +17,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const limited = await enforceRateLimit({ rule: RATE_LIMITS.stablecoinSubmitUser, key: gate.route.authority.userId });
   if (limited) return limited;
   const { id } = await params;
+  const unchecked = await refuseMoneySignature(gate.route.signing.db, gate.route.orgId, id);
+  if (unchecked) return unchecked;
   const body = await readJsonBody(request);
   const result = await submitPartialSignature(gate.route.signing, {
     orgId: gate.route.orgId,

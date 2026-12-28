@@ -14,7 +14,6 @@ import {
   stablecoinLimitsFor,
   STABLECOIN_WINDOW_MS,
   SUI_USDC_COIN_TYPE,
-  UNVERIFIED_STABLECOIN_CAP_MINOR,
 } from '../lib/payments/stablecoin-lane.ts';
 
 /**
@@ -87,41 +86,42 @@ test('below 1 USDC a wallet transfer is refused, and amounts are never silently 
   assert.throws(() => usdc('1.0000001'), /fraction digits/);
 });
 
-test('an unverified business may send exactly 5,000 USDC in 30 days, and not one micro-unit more', () => {
-  const prior = [{ principalMinor: usdc('4000'), atMs: NOW - 10 * DAY }];
-  const exact = checkStablecoinAllowance({ state: 'REGISTERED', principalMinor: usdc('1000'), prior, nowMs: NOW });
-  assert.equal(exact.ok, true);
-  assert.equal(exact.remainingMinor, usdc('1000'));
-
-  const over = checkStablecoinAllowance({ state: 'REGISTERED', principalMinor: usdc('1000') + 1n, prior, nowMs: NOW });
-  assert.equal(over.ok, false);
-  assert.match(over.reason, /up to 5000\.000000 USDC in any 30 days/);
-  assert.match(over.reason, /Finish verification/);
+test('a business that has not finished verification has no allowance at all', () => {
+  for (const state of ['REGISTERED', 'KYB_SUBMITTED', 'KYB_PROVIDER_APPROVED', 'KYB_ADMIN_APPROVED']) {
+    assert.equal(stablecoinLimitsFor(state), null, state);
+    const r = checkStablecoinAllowance({ state, principalMinor: 1n, prior: [], nowMs: NOW });
+    assert.equal(r.ok, false, `${state} may not send one micro-unit`);
+    assert.equal(r.windowCapMinor, 0n);
+    assert.match(r.reason, /Finish setting up your account/);
+  }
 });
 
 test('the window is rolling: the calendar-month reset trick does not work', () => {
-  // 5,000 sent late on the 30th of a month...
-  const prior = [{ principalMinor: UNVERIFIED_STABLECOIN_CAP_MINOR, atMs: NOW - 1 * DAY }];
+  const cap = stablecoinLimitsFor('ACTIVE').windowCapMinor;
+  // The whole allowance sent late on the 30th of a month...
+  const prior = [{ principalMinor: cap, atMs: NOW - 1 * DAY }];
   // ...and 1 more USDC the next day is refused, month boundary or not.
-  const r = checkStablecoinAllowance({ state: 'REGISTERED', principalMinor: usdc('1'), prior, nowMs: NOW });
+  const r = checkStablecoinAllowance({ state: 'ACTIVE', principalMinor: usdc('1'), prior, nowMs: NOW });
   assert.equal(r.ok, false);
   assert.equal(r.remainingMinor, 0n);
 });
 
 test('outflows older than the window stop counting — at the boundary exactly', () => {
-  const atBoundary = [{ principalMinor: UNVERIFIED_STABLECOIN_CAP_MINOR, atMs: NOW - STABLECOIN_WINDOW_MS }];
-  assert.equal(checkStablecoinAllowance({ state: 'REGISTERED', principalMinor: usdc('5000'), prior: atBoundary, nowMs: NOW }).ok, true);
+  const cap = stablecoinLimitsFor('ACTIVE').windowCapMinor;
+  const atBoundary = [{ principalMinor: cap, atMs: NOW - STABLECOIN_WINDOW_MS }];
+  assert.equal(checkStablecoinAllowance({ state: 'ACTIVE', principalMinor: usdc('5000'), prior: atBoundary, nowMs: NOW }).ok, true);
 
-  const justInside = [{ principalMinor: UNVERIFIED_STABLECOIN_CAP_MINOR, atMs: NOW - STABLECOIN_WINDOW_MS + 1 }];
-  assert.equal(checkStablecoinAllowance({ state: 'REGISTERED', principalMinor: usdc('1'), prior: justInside, nowMs: NOW }).ok, false);
+  const justInside = [{ principalMinor: cap, atMs: NOW - STABLECOIN_WINDOW_MS + 1 }];
+  assert.equal(checkStablecoinAllowance({ state: 'ACTIVE', principalMinor: usdc('1'), prior: justInside, nowMs: NOW }).ok, false);
 });
 
 test('the cap is shared: x402 payments and transfers draw from one allowance', () => {
+  const cap = stablecoinLimitsFor('ACTIVE').windowCapMinor;
   const prior = [
-    { principalMinor: usdc('4999.99'), atMs: NOW - 2 * DAY }, // a transfer
+    { principalMinor: cap - usdc('0.01'), atMs: NOW - 2 * DAY }, // transfers
     { principalMinor: usdc('0.01'), atMs: NOW - DAY }, // an x402 payment
   ];
-  const r = checkStablecoinAllowance({ state: 'KYB_SUBMITTED', principalMinor: usdc('0.01'), prior, nowMs: NOW });
+  const r = checkStablecoinAllowance({ state: 'ACTIVE', principalMinor: usdc('0.01'), prior, nowMs: NOW });
   assert.equal(r.ok, false, 'a cent over, counting the x402 cent');
 });
 

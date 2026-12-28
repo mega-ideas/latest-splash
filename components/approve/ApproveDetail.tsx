@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
-import { ArrowLeft, Loader2, RefreshCw, TriangleAlert } from 'lucide-react';
+import { ArrowLeft, RefreshCw, SearchX, TriangleAlert } from 'lucide-react';
 
 import RequestSummary from '@/components/approve/RequestSummary';
 import { usePhone } from '@/components/dashboard/Device';
@@ -12,11 +12,12 @@ import SignPanel, { type SignLabels } from '@/components/transfer/SignPanel';
 import { closeOutcomeText } from '@/lib/approve/facts';
 import { SIGNING_CHANGED_EVENT } from '@/lib/dashboard/phone';
 import { requestTitle } from '@/lib/wallet-page/labels';
+import '@/styles/jade-approve.css';
 
 type Request = SigningView & { purpose: string };
 
 /** Payments are worded as payments; every other request is a change to the wallet. */
-const PAYMENT_PURPOSES = new Set(['wallet_payment', 'wallet_batch', 'partner_payout', 'withdrawal', 'staff_rule_payment']);
+const PAYMENT_PURPOSES = new Set(['wallet_payment', 'wallet_batch', 'partner_payout', 'withdrawal', 'staff_rule_payment', 'near_bsc_payout', 'own_wallet_withdrawal', 'deposit_return']);
 const CHANGE_LABELS: SignLabels = {
   working: 'Sending your change',
   done: 'Signed and sent',
@@ -83,31 +84,37 @@ export default function ApproveDetail({ id }: { id: string }) {
   const barShown = phone && request !== null && request.you.mustSign && !request.you.signed && request.status === 'collecting';
 
   return (
-    <div className={`mx-auto w-full max-w-3xl space-y-4 ${barShown ? 'pb-36' : ''}`}>
-      <Link href="/dashboard/approve" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-[#0d6370] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0d6370]">
+    <div className={`jd-ap mx-auto w-full max-w-3xl space-y-5 ${barShown ? 'pb-36' : ''}`}>
+      <Link href="/dashboard/approve" className="jd-ap-back">
         <ArrowLeft className="h-4 w-4" aria-hidden="true" />
         Approve
       </Link>
 
       {state.loading && !request ? (
-        <p role="status" className="flex items-center gap-2 text-sm text-[#326273]"><Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />Opening the request…</p>
+        <div role="status" className="space-y-3">
+          <p className="jd-ap-loading">Opening the request…</p>
+          <div className="jd-ap-skel" aria-hidden="true" />
+        </div>
       ) : state.absent ? (
-        <div className="dash-surface p-5">
-          <h1 className="text-lg font-extrabold text-[#0c3e48]">This request is not here</h1>
-          <p className="mt-1 text-sm leading-6 text-[#326273]">It may have been signed, have expired or been withdrawn, or it is not one of your business&rsquo;s. Nothing was signed.</p>
+        <div className="jd-ap-card jd-ap-empty">
+          <span className="jd-ap-empty-icon" aria-hidden="true"><SearchX className="h-6 w-6" /></span>
+          <h1 className="jd-ap-empty-title">This request is not here</h1>
+          <p className="jd-ap-empty-text">It may have been signed, have expired or been withdrawn, or it is not one of your business&rsquo;s. Nothing was signed.</p>
+          <Link href="/dashboard/approve" className="jd-ap-btn mt-4">Back to Approve</Link>
         </div>
       ) : state.error || !request ? (
         <div className="space-y-3">
-          <p role="alert" className="flex items-start gap-2 rounded-xl border border-[var(--error)]/30 bg-[var(--error-bg)] p-3 text-sm font-medium text-[var(--error)]"><TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />{state.error}</p>
-          <button type="button" onClick={() => void load()} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-[#326273]/25 bg-white px-4 text-sm font-semibold text-[#1F4452] hover:border-[#0d6370]">
+          <h1 className="jd-ap-title is-small">This request did not open</h1>
+          <p role="alert" className="jd-ap-alert"><TriangleAlert className="h-4 w-4" aria-hidden="true" />{state.error}</p>
+          <button type="button" onClick={() => void load()} className="jd-ap-btn">
             <RefreshCw className="h-4 w-4" aria-hidden="true" />Try again
           </button>
         </div>
       ) : (
         <>
-          <h1 className="text-xl font-extrabold leading-snug text-[#0c3e48]">{requestTitle(request.purpose)}</h1>
+          <h1 className="jd-ap-title is-small">{requestTitle(request.purpose)}</h1>
           {outcome ? (
-            <p role="status" className="rounded-xl border border-[#326273]/15 bg-white p-4 text-sm font-semibold text-[#1F4452]">{outcome}</p>
+            <p role="status" className="jd-ap-note">{outcome}</p>
           ) : (
             <>
               {request.summaryText ? <RequestSummary text={request.summaryText} /> : null}
@@ -121,22 +128,22 @@ export default function ApproveDetail({ id }: { id: string }) {
               />
               {/* The person who asked can withdraw it even after they signed it; anyone else can decline only until they have signed. */}
               {request.status === 'collecting' && (requester || !request.you.signed) ? (
-                <section aria-label={requester ? 'Withdraw the request' : 'Decline the request'} className="rounded-2xl border border-[#326273]/15 bg-white p-4">
+                <section aria-label={requester ? 'Withdraw the request' : 'Decline the request'} className="jd-ap-card is-quiet is-pad">
                   {confirming ? (
-                    <div className="space-y-3">
-                      <p className="text-sm leading-6 text-[#1F4452]">
+                    <div className="jd-ap-confirm">
+                      <p className="jd-ap-text">
                         {requester ? 'Withdraw this request? Every signature on it is cleared and nothing is sent.' : 'Decline this request? It stays open for the other owners, and nothing is sent unless enough of them sign.'}
                       </p>
-                      {closeError ? <p role="alert" className="text-sm font-medium text-[var(--error)]">{closeError}</p> : null}
-                      <div className="flex flex-wrap gap-2">
-                        <button type="button" disabled={closing} onClick={() => void close()} className="inline-flex min-h-11 items-center justify-center rounded-xl bg-[var(--error)] px-5 text-sm font-bold text-white disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--error)]">
+                      {closeError ? <p role="alert" className="jd-ap-alert"><TriangleAlert className="h-4 w-4" aria-hidden="true" />{closeError}</p> : null}
+                      <div className="jd-ap-actions">
+                        <button type="button" disabled={closing} onClick={() => void close()} className="jd-ap-btn is-danger-solid">
                           {closing ? 'Working…' : requester ? 'Withdraw it' : 'Decline it'}
                         </button>
-                        <button type="button" onClick={() => setConfirming(false)} className="inline-flex min-h-11 items-center justify-center rounded-xl border border-[#326273]/25 bg-white px-4 text-sm font-semibold text-[#1F4452] hover:border-[#0d6370]">Keep it</button>
+                        <button type="button" autoFocus onClick={() => setConfirming(false)} className="jd-ap-btn">Keep it</button>
                       </div>
                     </div>
                   ) : (
-                    <button type="button" onClick={() => setConfirming(true)} className="inline-flex min-h-11 items-center text-sm font-bold text-[var(--error)] underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--error)]">
+                    <button type="button" onClick={() => setConfirming(true)} className="jd-ap-textbtn is-danger">
                       {requester ? 'Withdraw the request' : 'Decline this request'}
                     </button>
                   )}

@@ -3,12 +3,14 @@
 /**
  * Get paid (v2 brief 5.8): invoices the business sends, each with a pay link,
  * a status that only moves forward (lib/invoices/status.ts) and a receipt
- * once paid.
+ * once paid. Two modes on the Jade page: the list (Owed to you) and the
+ * create flow (CreateInvoiceDialog, inline). The hub's totals are drawn by
+ * HubStat, below.
  */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CheckCircle2, Copy, ExternalLink, FilePlus2, Loader2, ReceiptText, RefreshCw, Search, X } from 'lucide-react';
+import { CheckCircle2, Copy, ExternalLink, Loader2, ReceiptText, RefreshCw, Search, X, type LucideIcon } from 'lucide-react';
 import { toast } from 'sonner';
 
 import CreateInvoiceDialog from '@/components/invoices/CreateInvoiceDialog';
@@ -20,29 +22,55 @@ import { INVOICE_STATUS_LABEL, canMoveInvoice, invoiceOpen } from '@/lib/invoice
 import { totalsFigure } from '@/lib/invoices/totals-figure';
 import type { InvoiceRecord, InvoiceStatusV2 } from '@/lib/server/operations';
 import { cn } from '@/lib/utils';
+import { friendlyError } from '@/lib/ui/friendly-error';
+import LoadProblem from './LoadProblem';
 
-const STATUS_STYLE: Record<InvoiceStatusV2, string> = {
-  draft: 'bg-[#326273]/10 text-[#1f4452]',
-  sent: 'bg-[var(--info-bg)] text-[var(--info)]',
-  viewed: 'bg-[var(--info-bg)] text-[var(--info)]',
-  reported: 'bg-[var(--warn-bg)] text-[var(--warn-ink)]',
-  overdue: 'bg-[var(--error-bg)] text-[var(--error)]',
-  paid: 'bg-[var(--ok-bg)] text-[#1f4452]',
-  settled: 'bg-[#0c3e48] text-white',
+/** Jade status pills (styles/jade-dashboard.css). */
+const STATUS_PILL: Record<InvoiceStatusV2, string> = {
+  draft: 'jd-pill-off',
+  sent: 'jd-pill-info',
+  viewed: 'jd-pill-info',
+  reported: 'jd-pill-wait',
+  overdue: 'jd-pill-bad',
+  paid: 'jd-pill-ok',
+  settled: 'jd-pill-ok',
 };
 
-const FILTERS: Array<'all' | 'open' | InvoiceStatusV2> = ['all', 'open', 'reported', 'overdue', 'paid', 'settled'];
+const FILTERS: Array<'all' | 'open' | InvoiceStatusV2> = ['all', 'open', 'overdue', 'paid', 'reported', 'settled'];
 const FILTER_LABEL: Record<string, string> = { all: 'All', open: 'Open', reported: 'Payer says paid', overdue: 'Overdue', paid: 'Paid', settled: 'Settled' };
 
-async function fetchInvoices() {
-  const response = await fetch('/api/invoices', { cache: 'no-store' });
-  if (!response.ok) throw new Error('Invoices could not be loaded.');
+export async function fetchInvoices() {
+  const response = await fetch('/api/invoices', { cache: 'no-store' }).catch(() => null);
+  if (!response) throw Object.assign(new Error('Could not reach Splashz. Check your connection and try again.'), { status: 0 });
+  if (!response.ok) throw Object.assign(new Error(friendlyError('Invoices could not be loaded.', { status: response.status })), { status: response.status });
   return (await response.json()) as { invoices: InvoiceRecord[] };
 }
 
-function usdc(value: string | number): string {
+/** One quiet retry for a blip; none when the session is gone or the role may not read invoices. The page then shows the error and Try again. */
+export function retryInvoices(failures: number, error: unknown): boolean {
+  const status = (error as { status?: number } | null)?.status;
+  return failures < 1 && status !== 401 && status !== 403;
+}
+
+export function usdc(value: string | number): string {
   return Number(value || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
+
+/** Owed to you (every open invoice), how many are overdue, and what was paid this month. */
+export function invoiceTotals(invoices: InvoiceRecord[]) {
+  const month = new Date().toISOString().slice(0, 7);
+  const open = invoices.filter((i) => invoiceOpen(i.status));
+  const paidMonth = invoices.filter((i) => (i.status === 'paid' || i.status === 'settled') && (i.usdcPaidAt ?? i.updatedAt).slice(0, 7) === month);
+  return {
+    openAmount: open.reduce((s, i) => s + Number(i.amountUsd || 0), 0),
+    openCount: open.length,
+    overdue: invoices.filter((i) => i.status === 'overdue').length,
+    paidMonth: paidMonth.reduce((s, i) => s + Number(i.amountUsd || 0), 0),
+    paidMonthCount: paidMonth.length,
+  };
+}
+
+const NO_BUSINESS_WALLET = 'Invoices are paid into your business wallet, and your business does not have one yet. Set it up in Wallet, then share the link.';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -53,16 +81,61 @@ function dateLabel(iso?: string): string {
   return m ? `${Number(m[3])} ${MONTHS[Number(m[2]) - 1]} ${m[1]}` : iso;
 }
 
+/**
+ * One hub total. A figure never wraps and is never cut: it stays on one line
+ * and steps down in size by its length (lib/invoices/totals-figure.ts, and
+ * --len in styles/jade-invoices.css) until it fits its card.
+ */
+export function HubStat({ icon: Icon, label, value, sub, failed, onRetry }: { icon: LucideIcon; label: string; value: string | null; sub: string | null; failed: boolean; onRetry?: () => void }) {
+  const figure = value === null ? null : totalsFigure(value);
+  const [whole, cents] = figure ? figure.full.split('.') : ['', ''];
+  return (
+    <section className="jd-inv-stat" aria-label={label}>
+      <span className="jd-inv-stat-label"><Icon className="h-[15px] w-[15px]" aria-hidden="true" />{label}</span>
+      {figure ? (
+        <div className="jd-inv-stat-figure">
+          <p className={cn('dash-num jd-inv-stat-num whitespace-nowrap tabular-nums', figure.className)} title={figure.full} style={{ '--len': figure.display.length } as CSSProperties}>
+            {figure.display === figure.full
+              ? <>{whole}{cents !== undefined && <span className="jd-inv-cents">.{cents}</span>}</>
+              : <><span aria-hidden="true">{figure.display}</span><span className="sr-only">{figure.full}</span></>}
+          </p>
+          <span className="jd-inv-stat-unit">USDC</span>
+        </div>
+      ) : failed ? (
+        // A failed total is a quiet line, not a headline: the card says what happened and offers the way forward.
+        <div className="jd-inv-stat-off">
+          <p role="status">Could not be read just now.</p>
+          {onRetry ? (
+            <button type="button" onClick={onRetry} className="jd-inv-stat-retry">
+              <RefreshCw className="h-4 w-4" aria-hidden="true" />
+              Try again
+            </button>
+          ) : null}
+        </div>
+      ) : (
+        <p className="jd-inv-stat-num" style={{ '--len': 13 } as CSSProperties}>…</p>
+      )}
+      {figure || !failed ? <p className="jd-inv-stat-sub">{sub ?? 'Loading…'}</p> : null}
+    </section>
+  );
+}
 
-export default function GetPaid({ issuerName, onCounts }: { issuerName: string; onCounts?: (counts: { open: number }) => void }) {
+export default function GetPaid({ mode, issuerName, onCounts, onBack, onSeeAll }: {
+  mode: 'list' | 'create';
+  issuerName: string;
+  onCounts?: (counts: { open: number }) => void;
+  onBack?: () => void;
+  onSeeAll?: () => void;
+}) {
   const queryClient = useQueryClient();
   const documentsOpen = useLaunchScope() !== 'stablecoin';
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>('all');
-  const [createOpen, setCreateOpen] = useState(false);
   const [marking, setMarking] = useState<InvoiceRecord | null>(null);
   const [receipt, setReceipt] = useState<InvoiceRecord | null>(null);
-  const { data, isLoading, error } = useQuery({ queryKey: ['invoices'], queryFn: fetchInvoices });
+  // A new invoice is a new form, with its own create key.
+  const [round, setRound] = useState(0);
+  const { data, isLoading, error, refetch, isFetching } = useQuery({ queryKey: ['invoices'], queryFn: fetchInvoices, retry: retryInvoices });
   const invoices = useMemo(() => data?.invoices ?? [], [data?.invoices]);
 
   useEffect(() => {
@@ -75,17 +148,6 @@ export default function GetPaid({ issuerName, onCounts }: { issuerName: string; 
     const statusOk = filter === 'all' || (filter === 'open' ? invoiceOpen(invoice.status) : invoice.status === filter);
     return statusOk && (!q || invoice.payerOrgName?.toLowerCase().includes(q) || invoice.id.toLowerCase().includes(q) || invoice.memo?.toLowerCase().includes(q));
   }), [filter, invoices, search]);
-
-  const totals = useMemo(() => {
-    const month = new Date().toISOString().slice(0, 7);
-    const open = invoices.filter((i) => invoiceOpen(i.status));
-    return {
-      openAmount: open.reduce((s, i) => s + Number(i.amountUsd || 0), 0),
-      openCount: open.length,
-      overdue: invoices.filter((i) => i.status === 'overdue').length,
-      paidMonth: invoices.filter((i) => (i.status === 'paid' || i.status === 'settled') && (i.usdcPaidAt ?? i.updatedAt).slice(0, 7) === month).reduce((s, i) => s + Number(i.amountUsd || 0), 0),
-    };
-  }, [invoices]);
 
   const statusMutation = useMutation({
     mutationFn: async ({ id, status, paymentReference }: { id: string; status: InvoiceStatusV2; paymentReference?: string }) => {
@@ -111,7 +173,7 @@ export default function GetPaid({ issuerName, onCounts }: { issuerName: string; 
       return body;
     },
     onSuccess: (body) => {
-      if (body.status === 'NO_WALLET') toast.info('USDC payments arrive in your Splashz Wallet. Set up a passkey first, in Settings, Security.');
+      if (body.status === 'NO_WALLET') toast.info(NO_BUSINESS_WALLET);
       else if (body.status === 'UNAVAILABLE') toast.error(`Sui could not be read just now: ${body.reason ?? 'try again shortly'}`);
       else {
         const paid = body.paid?.length ?? 0;
@@ -123,147 +185,145 @@ export default function GetPaid({ issuerName, onCounts }: { issuerName: string; 
     onError: (e) => toast.error(e.message),
   });
 
+  // A pay link pays the business wallet. With none yet there is nothing to share, and the list says why.
+  const receive = useQuery({
+    queryKey: ['invoice-receive-wallet'],
+    queryFn: async () => {
+      const response = await fetch('/api/invoices?receive=1', { cache: 'no-store' });
+      if (!response.ok) return null;
+      const body = (await response.json().catch(() => ({}))) as { receiveWallet?: { ready: boolean; reason?: string } };
+      return body.receiveWallet ?? null;
+    },
+  });
+  const noWallet = receive.data?.ready === false && receive.data.reason === 'no_wallet';
+
   async function copyPayLink(invoice: InvoiceRecord) {
+    if (noWallet) {
+      toast.info(NO_BUSINESS_WALLET);
+      return;
+    }
     await navigator.clipboard.writeText(`${window.location.origin}/pay/${invoice.payLinkSlug}`);
     toast.success('Pay link copied');
     if (invoice.status === 'draft') statusMutation.mutate({ id: invoice.id, status: 'sent' });
   }
 
+  if (mode === 'create') {
+    return (
+      <CreateInvoiceDialog
+        key={round}
+        issuerName={issuerName || invoices[0]?.issuerOrg || ''}
+        documentsOpen={documentsOpen}
+        close={() => onBack?.()}
+        onSeeAll={() => onSeeAll?.()}
+        onNew={() => { setRound((r) => r + 1); window.scrollTo({ top: 0 }); }}
+        onCreated={() => void queryClient.invalidateQueries({ queryKey: ['invoices'] })}
+      />
+    );
+  }
+
   function actions(invoice: InvoiceRecord, compact = false) {
-    const btn = 'inline-flex min-h-11 items-center gap-1.5 rounded-lg px-3 text-[13px] font-semibold';
     return (
       <div className={cn('flex flex-wrap gap-2', !compact && 'justify-end')}>
         {invoiceOpen(invoice.status) && (
           <>
-            <button type="button" onClick={() => void copyPayLink(invoice)} className={cn(btn, 'border border-[#326273]/15 bg-white text-[#1f4452]')}><Copy className="h-3.5 w-3.5" aria-hidden="true" /> Pay link</button>
+            <button type="button" onClick={() => void copyPayLink(invoice)} className="jd-inv-act"><Copy className="h-3.5 w-3.5" aria-hidden="true" /> Pay link</button>
             {canMoveInvoice(invoice.status, 'paid') && (
-              <button type="button" onClick={() => setMarking(invoice)} className={cn(btn, 'border border-[#326273]/15 bg-white text-[#1f4452]')}><CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" /> Mark as paid</button>
+              <button type="button" onClick={() => setMarking(invoice)} className="jd-inv-act"><CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" /> Mark as paid</button>
             )}
           </>
         )}
         {invoice.status === 'paid' && (
-          <button type="button" onClick={() => statusMutation.mutate({ id: invoice.id, status: 'settled' })} className={cn(btn, 'bg-[#237284] text-white')}>Mark settled</button>
+          <button type="button" onClick={() => statusMutation.mutate({ id: invoice.id, status: 'settled' })} className="jd-inv-act is-dark">Mark settled</button>
         )}
         {(invoice.status === 'paid' || invoice.status === 'settled') && (
-          <button type="button" onClick={() => setReceipt(invoice)} className={cn(btn, 'border border-[#326273]/15 bg-white text-[#1f4452]')}><ReceiptText className="h-3.5 w-3.5" aria-hidden="true" /> Receipt</button>
+          <button type="button" onClick={() => setReceipt(invoice)} className="jd-inv-act"><ReceiptText className="h-3.5 w-3.5" aria-hidden="true" /> Receipt</button>
         )}
       </div>
     );
   }
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
-        {/* Up to lg, Open has the whole first row and the other two share the
-            next; from lg the three sit in one row, and the buttons join that
-            row from xl, so the tiles are never squeezed. A figure never wraps:
-            it steps down in size to fit (lib/invoices/totals-figure.ts). */}
-        <div className="dash-block grid grid-cols-2 p-0 lg:grid-cols-3 xl:min-w-0 xl:flex-1">
-          {[
-            { label: 'Open', value: `${usdc(totals.openAmount)}`, sub: `${totals.openCount} invoice${totals.openCount === 1 ? '' : 's'}`, tile: 'col-span-2 border-b lg:col-span-1 lg:border-b-0 lg:border-r' },
-            { label: 'Overdue', value: String(totals.overdue), sub: 'past due', tile: 'border-r' },
-            { label: 'Paid this month', value: usdc(totals.paidMonth), sub: 'USDC', tile: '' },
-          ].map((s) => {
-            const figure = totalsFigure(s.value);
-            return (
-              <div key={s.label} className={cn('min-w-0 border-[#326273]/10 px-3 py-3 sm:px-4', s.tile)}>
-                <p className="text-[12px] font-semibold text-[#326273]">{s.label}</p>
-                <p className={cn('dash-num mt-0.5 whitespace-nowrap font-mono font-semibold leading-tight tabular-nums text-[#0c3e48]', figure.className)} title={figure.full}>
-                  {figure.display === figure.full ? figure.full : <><span aria-hidden="true">{figure.display}</span><span className="sr-only">{figure.full}</span></>}
-                </p>
-                <p className="text-[12px] text-[#326273]">{s.sub}</p>
-              </div>
-            );
-          })}
+    <div className="space-y-4">
+      <h2 className="sr-only">Invoices you sent</h2>
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="jd-inv-chips" role="group" aria-label="Show">
+          {FILTERS.map((value) => (
+            <button key={value} type="button" aria-pressed={filter === value} onClick={() => setFilter(value)} className="jd-inv-chip">
+              {FILTER_LABEL[value]}
+            </button>
+          ))}
         </div>
-        <div className="flex shrink-0 flex-wrap gap-2">
-          <button type="button" onClick={() => usdcSync.mutate()} disabled={usdcSync.isPending} className="dash-btn dash-btn-ghost min-h-11 !text-[13px] disabled:opacity-60">
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="jd-inv-search">
+            <Search className="h-4 w-4 text-[var(--jd-sub)]" aria-hidden="true" />
+            <span className="sr-only">Search invoices</span>
+            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search by payer or note" className="w-full md:w-52" />
+          </label>
+          <button type="button" onClick={() => usdcSync.mutate()} disabled={usdcSync.isPending} className="dash-btn dash-btn-ghost disabled:opacity-60">
             {usdcSync.isPending ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <RefreshCw className="h-4 w-4" aria-hidden="true" />} Check USDC payments
           </button>
-          <button type="button" onClick={() => setCreateOpen(true)} className="dash-btn dash-btn-gold order-first min-h-11 sm:order-none"><FilePlus2 className="h-4 w-4" aria-hidden="true" /> Create invoice</button>
         </div>
       </div>
 
-      <section className="dash-surface overflow-hidden" aria-labelledby="sent-invoices-title">
-        <div className="flex flex-col gap-3 border-b border-[#326273]/10 p-4 md:flex-row md:items-center md:justify-between">
-          <h2 id="sent-invoices-title" className="sr-only">Invoices you sent</h2>
-          <div className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1 md:pb-0" role="group" aria-label="Show">
-            {FILTERS.map((value) => (
-              <button key={value} type="button" aria-pressed={filter === value} onClick={() => setFilter(value)} className={cn('min-h-11 shrink-0 rounded-full px-3 text-[13px] font-semibold', filter === value ? 'bg-[#0c3e48] text-white' : 'bg-[#326273]/8 text-[#1f4452]')}>
-                {FILTER_LABEL[value]}
-              </button>
-            ))}
-          </div>
-          <label className="flex min-h-11 items-center gap-2 rounded-xl border border-[#326273]/15 bg-white px-3">
-            <Search className="h-4 w-4 text-[#326273]" aria-hidden="true" />
-            <span className="sr-only">Search invoices</span>
-            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search by payer or note" className="w-full bg-transparent text-sm text-[#1f4452] outline-none placeholder:text-[#326273] md:w-56" />
-          </label>
-        </div>
+      {noWallet ? <p role="status" className="jd-inv-note is-wait text-[15px] leading-6">{NO_BUSINESS_WALLET}</p> : null}
 
-        {error ? (
-          <p role="alert" className="p-6 text-sm font-medium text-[var(--error)]">{(error as Error).message}</p>
-        ) : isLoading ? (
-          <div className="space-y-2 p-4" aria-hidden="true">{[0, 1, 2].map((i) => <div key={i} className="h-14 animate-pulse rounded-xl bg-[#326273]/8" />)}</div>
-        ) : filtered.length === 0 ? (
-          <div className="p-6 text-sm text-[#326273]">
-            {invoices.length === 0 ? (
-              <>
-                <p className="font-semibold text-[#1f4452]">No invoices yet.</p>
-                <p className="mt-1">Create one, and your payer gets a pay link to pay you in USDC on Sui.</p>
-              </>
-            ) : <p>No invoices match.</p>}
-          </div>
-        ) : (
-          <>
-            <table className="hidden w-full text-sm md:table">
-              <thead className="text-left text-[12px] font-semibold text-[#326273]">
-                <tr className="border-b border-[#326273]/10"><th className="px-4 py-2.5">Payer</th><th className="px-4 py-2.5 text-right">Amount</th><th className="px-4 py-2.5">Due</th><th className="px-4 py-2.5">Status</th><th className="px-4 py-2.5"><span className="sr-only">Actions</span></th></tr>
+      {error ? (
+        <LoadProblem message={(error as Error).message} onRetry={() => { if (!isFetching) void refetch(); }} className="py-2" />
+      ) : isLoading ? (
+        <div className="space-y-2" aria-hidden="true">{[0, 1, 2].map((i) => <div key={i} className="h-14 animate-pulse rounded-xl bg-[var(--jd-mint-bg)]" />)}</div>
+      ) : filtered.length === 0 ? (
+        <div className="py-4 text-[15px] text-[var(--jd-sub)]">
+          {invoices.length === 0 ? (
+            <>
+              <p className="font-bold text-[var(--jd-ink)]">No invoices yet.</p>
+              <p className="mt-1">Create one, and your payer gets a pay link to pay you in USDC on Sui.</p>
+            </>
+          ) : <p>No invoices match.</p>}
+        </div>
+      ) : (
+        <>
+          <div className="hidden overflow-x-auto md:block">
+            <table className="jd-table jd-inv-table">
+              <thead>
+                <tr><th>Invoice</th><th>Who</th><th className="text-right">Amount</th><th>Status</th><th>Due</th><th><span className="sr-only">Actions</span></th></tr>
               </thead>
               <tbody>
                 {filtered.map((invoice) => (
-                  <tr key={invoice.id} className="border-b border-[#326273]/6 last:border-0">
-                    <td className="px-4 py-3"><strong className="font-semibold text-[#1f4452]">{invoice.payerOrgName ?? 'Payer not named'}</strong><span className="mt-0.5 block max-w-[28ch] truncate text-[12px] text-[#326273]">{invoice.memo || invoice.id}</span></td>
-                    <td className="px-4 py-3 text-right"><span className="dash-num font-mono font-semibold text-[#0c3e48]">{usdc(invoice.amountUsd)}</span> <span className="text-[12px] text-[#326273]">USDC</span></td>
-                    <td className="px-4 py-3 text-[#1f4452]">{dateLabel(invoice.dueDate)}</td>
-                    <td className="px-4 py-3">
-                      <span className={cn('inline-block rounded-full px-2.5 py-1 text-[12px] font-semibold', STATUS_STYLE[invoice.status])}>{INVOICE_STATUS_LABEL[invoice.status]}</span>
-                      {invoice.usdcTxDigest && <span className="mt-1 block text-[12px] text-[#326273]">Paid in USDC on Sui</span>}
-                      {invoice.status === 'reported' && invoice.payerReportedReference && <span className="mt-1 block text-[12px] text-[#326273]">Their reference <span className="font-mono break-all">{invoice.payerReportedReference}</span></span>}
+                  <tr key={invoice.id}>
+                    <td><span className="jd-inv-num block max-w-[16ch] truncate text-[14px]" title={invoice.id}>{invoice.id}</span></td>
+                    <td><strong className="font-extrabold text-[var(--jd-ink)]">{invoice.payerOrgName ?? 'Payer not named'}</strong>{invoice.memo && <span className="mt-0.5 block max-w-[28ch] truncate text-[13px] text-[var(--jd-sub)]">{invoice.memo}</span>}</td>
+                    <td className="text-right"><span className="jd-inv-num dash-num">{usdc(invoice.amountUsd)} USDC</span></td>
+                    <td>
+                      <span className={cn('jd-pill', STATUS_PILL[invoice.status])}>{INVOICE_STATUS_LABEL[invoice.status]}</span>
+                      {invoice.usdcTxDigest && <span className="mt-1 block text-[13px] text-[var(--jd-sub)]">Paid in USDC on Sui</span>}
+                      {invoice.status === 'reported' && invoice.payerReportedReference && <span className="mt-1 block text-[13px] text-[var(--jd-sub)]">Their reference <span className="font-mono break-all">{invoice.payerReportedReference}</span></span>}
                     </td>
-                    <td className="px-4 py-3">{actions(invoice)}</td>
+                    <td className="whitespace-nowrap">{dateLabel(invoice.dueDate)}</td>
+                    <td>{actions(invoice)}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
-            <ul className="divide-y divide-[#326273]/8 md:hidden">
-              {filtered.map((invoice) => (
-                <li key={invoice.id} className="space-y-2 p-4">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <p className="truncate font-semibold text-[#1f4452]">{invoice.payerOrgName ?? 'Payer not named'}</p>
-                      <p className="text-[12px] text-[#326273]">Due {dateLabel(invoice.dueDate)}</p>
-                    </div>
-                    <p className="dash-num shrink-0 font-mono font-semibold text-[#0c3e48]">{usdc(invoice.amountUsd)} <span className="text-[12px] font-normal text-[#326273]">USDC</span></p>
+          </div>
+          <ul className="divide-y divide-[var(--jd-line)] md:hidden">
+            {filtered.map((invoice) => (
+              <li key={invoice.id} className="space-y-2 py-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="truncate font-extrabold text-[var(--jd-ink)]">{invoice.payerOrgName ?? 'Payer not named'}</p>
+                    <p className="text-[13px] text-[var(--jd-sub)]">Due {dateLabel(invoice.dueDate)}</p>
                   </div>
-                  <span className={cn('inline-block rounded-full px-2.5 py-1 text-[12px] font-semibold', STATUS_STYLE[invoice.status])}>{INVOICE_STATUS_LABEL[invoice.status]}</span>
-                  {invoice.status === 'reported' && invoice.payerReportedReference && <p className="text-[12px] text-[#326273]">Their reference <span className="font-mono break-all">{invoice.payerReportedReference}</span></p>}
-                  {actions(invoice, true)}
-                </li>
-              ))}
-            </ul>
-          </>
-        )}
-      </section>
-
-      {createOpen && (
-        <CreateInvoiceDialog
-          issuerName={issuerName || invoices[0]?.issuerOrg || ''}
-          documentsOpen={documentsOpen}
-          close={() => setCreateOpen(false)}
-          onCreated={() => void queryClient.invalidateQueries({ queryKey: ['invoices'] })}
-        />
+                  <p className="dash-num shrink-0 font-mono font-bold text-[var(--jd-ink)]">{usdc(invoice.amountUsd)} <span className="text-[12px] font-normal text-[var(--jd-sub)]">USDC</span></p>
+                </div>
+                <span className={cn('jd-pill', STATUS_PILL[invoice.status])}>{INVOICE_STATUS_LABEL[invoice.status]}</span>
+                {invoice.status === 'reported' && invoice.payerReportedReference && <p className="text-[13px] text-[var(--jd-sub)]">Their reference <span className="font-mono break-all">{invoice.payerReportedReference}</span></p>}
+                {actions(invoice, true)}
+              </li>
+            ))}
+          </ul>
+        </>
       )}
+
       {marking && (
         <MarkPaid
           invoice={marking}
@@ -287,13 +347,13 @@ function Sheet({ title, close, children }: { title: string; close: () => void; c
     return () => { document.removeEventListener('keydown', onKey); previous?.focus?.(); };
   }, [close]);
   // On document.body, so no stacking context in the page puts the floating
-  // Zeke button over the sheet's own button.
+  // Zeke button over the sheet's own button. It carries the .jd scope with it.
   return createPortal(
-    <div className="fixed inset-0 z-[60] flex items-end justify-center bg-[#0c3e48]/40 backdrop-blur-sm sm:items-center sm:p-4" onMouseDown={(e) => { if (e.target === e.currentTarget) close(); }}>
+    <div className="jd jd-inv-scrim fixed inset-0 z-[60] flex items-end justify-center backdrop-blur-sm sm:items-center sm:p-4" onMouseDown={(e) => { if (e.target === e.currentTarget) close(); }}>
       <div ref={ref} role="dialog" aria-modal="true" aria-label={title} className="dash-surface w-full max-w-md rounded-b-none p-5 sm:rounded-b-2xl">
         <div className="flex items-start justify-between gap-3">
-          <h2 className="text-lg font-bold text-[#0c3e48]">{title}</h2>
-          <button type="button" onClick={close} aria-label="Close" className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-transparent text-[#1f4452] hover:bg-[#326273]/10"><X className="h-5 w-5" aria-hidden="true" /></button>
+          <h2 className="text-xl font-black text-[var(--jd-ink)]">{title}</h2>
+          <button type="button" onClick={close} aria-label="Close" className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-transparent text-[var(--jd-ink)] hover:bg-[var(--jd-mint-bg)]"><X className="h-5 w-5" aria-hidden="true" /></button>
         </div>
         {children}
       </div>
@@ -311,19 +371,21 @@ function MarkPaid({ invoice, close, submit, busy }: { invoice: InvoiceRecord; cl
   return (
     <Sheet title="Mark as paid" close={close}>
       <form onSubmit={(e) => { e.preventDefault(); if (reference.trim().length >= 4) submit(reference.trim()); }} className="mt-3 space-y-3">
-        <p className="text-sm text-[#1f4452]">Mark it paid once the payment of <span className="dash-num font-mono">{usdc(invoice.amountUsd)}</span> USD has reached your account. Enter the reference your bank shows for it.</p>
+        <p className="text-[15px] text-[var(--jd-text)]">Mark it paid once the payment of <span className="dash-num font-mono">{usdc(invoice.amountUsd)}</span> USD has reached your account. Enter the reference your bank shows for it.</p>
         {invoice.payerReportedReference && (
-          <div className="rounded-xl bg-[var(--warn-bg)] p-3 text-[13px] text-[var(--warn-ink)]">
-            <p className="font-semibold">{payer} says they paid</p>
-            <p className="mt-1">Their reference: <span className="font-mono break-all">{invoice.payerReportedReference}</span>{invoice.payerReportedAt ? <>, reported <LocalTime value={invoice.payerReportedAt} format="date" locale="en-GB" options={{ day: 'numeric', month: 'short', year: 'numeric' }} /></> : null}. Find it on your statement before you mark it paid.</p>
+          <div className="jd-inv-note is-wait text-[14px]">
+            <div>
+              <p className="font-bold text-[var(--jd-ink)]">{payer} says they paid</p>
+              <p className="mt-1">Their reference: <span className="font-mono break-all">{invoice.payerReportedReference}</span>{invoice.payerReportedAt ? <>, reported <LocalTime value={invoice.payerReportedAt} format="date" locale="en-GB" options={{ day: 'numeric', month: 'short', year: 'numeric' }} /></> : null}. Find it on your statement before you mark it paid.</p>
+            </div>
           </div>
         )}
         <div>
-          <label htmlFor="mark-ref" className="text-[13px] font-semibold text-[#1f4452]">Reference on your statement<span className="text-[var(--error)]" aria-hidden="true">*</span></label>
-          <input id="mark-ref" value={reference} onChange={(e) => setReference(e.target.value)} minLength={4} maxLength={64} autoComplete="off" aria-describedby="mark-ref-help" className="mt-1 h-11 w-full rounded-lg border border-[#326273]/20 bg-white px-3 font-mono text-sm focus:border-[#145d6a] focus:outline-none focus:ring-2 focus:ring-[#5c9ead]/30" />
-          <p id="mark-ref-help" className="mt-1 text-[12px] text-[#326273]">4 to 64 characters, as your bank shows it. It cannot be changed once the invoice is paid.</p>
+          <label htmlFor="mark-ref" className="jd-inv-label">Reference on your statement<span className="jd-inv-req" aria-hidden="true">*</span></label>
+          <input id="mark-ref" value={reference} onChange={(e) => setReference(e.target.value)} minLength={4} maxLength={64} autoComplete="off" aria-describedby="mark-ref-help" className="jd-inv-input font-mono" />
+          <p id="mark-ref-help" className="jd-inv-hint">4 to 64 characters, as your bank shows it. It cannot be changed once the invoice is paid.</p>
         </div>
-        <button type="submit" disabled={busy || reference.trim().length < 4} className="dash-btn min-h-11 w-full disabled:opacity-50">Mark as paid</button>
+        <button type="submit" disabled={busy || reference.trim().length < 4} className="dash-btn w-full disabled:opacity-50">Mark as paid</button>
       </form>
     </Sheet>
   );
@@ -346,16 +408,16 @@ function InvoiceReceipt({ invoice, close }: { invoice: InvoiceRecord; close: () 
   ];
   return (
     <Sheet title="Receipt" close={close}>
-      <dl className="mt-3 divide-y divide-[#326273]/8 text-sm">
+      <dl className="jd-inv-rows mt-3">
         {rows.map(([k, v]) => (
-          <div key={k} className="flex justify-between gap-4 py-2"><dt className="text-[#326273]">{k}</dt><dd className="text-right font-medium text-[#1f4452]">{v}</dd></div>
+          <div key={k}><dt>{k}</dt><dd>{v}</dd></div>
         ))}
       </dl>
       <div className="mt-4 flex flex-wrap gap-2">
         {invoice.usdcTxDigest && (
-          <a href={suiScanTxUrlOn(STABLECOIN_NETWORK, invoice.usdcTxDigest)} target="_blank" rel="noreferrer" className="dash-btn dash-btn-ghost min-h-11 !text-[13px]">Verify on Sui <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" /></a>
+          <a href={suiScanTxUrlOn(STABLECOIN_NETWORK, invoice.usdcTxDigest)} target="_blank" rel="noreferrer" className="dash-btn dash-btn-ghost">Verify on Sui <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" /></a>
         )}
-        <button type="button" onClick={() => window.print()} className="dash-btn dash-btn-ghost min-h-11 !text-[13px]">Save as PDF</button>
+        <button type="button" onClick={() => window.print()} className="dash-btn dash-btn-ghost">Save as PDF</button>
       </div>
     </Sheet>
   );

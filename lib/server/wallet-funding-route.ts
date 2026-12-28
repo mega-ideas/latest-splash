@@ -13,6 +13,7 @@ import { kybGateEnabled, readOrgKybState } from '@/lib/compliance/org-kyb';
 import type { KybLifecycleState } from '@/lib/compliance/kyb-state';
 import { fundingChannelAccess } from '@/lib/funding/access';
 import type { FundingChannel } from '@/lib/funding/wallet-funding';
+import { refuseUnlessCompanyApproved } from '@/lib/server/company-gate';
 import { fundingDepsFor } from '@/lib/server/wallet-funding-deps';
 import type { FundingDeps } from '@/lib/server/wallet-funding';
 import { limitWalletRequests, NO_STORE, walletRoute, type WalletRoute } from '@/lib/server/wallet-route';
@@ -43,11 +44,11 @@ export function requireFundingOwner(f: FundingRoute, what: string): Response | n
  * May this business add money this way at its verification level
  * (lib/funding/access.ts)? Nothing is quoted or opened before verification.
  * It follows the money gate (FEATURE_KYB_GATE) like every other money route:
- * with the gate off nothing is locked. A state that cannot be read is treated
- * as not verified.
+ * with the gate off nothing is locked, except for a business staff paused. A
+ * state that cannot be read is treated as not verified.
  */
 export async function requireFundingChannel(f: FundingRoute, channel: FundingChannel): Promise<Response | null> {
-  if (!kybGateEnabled()) return null;
+  if (!kybGateEnabled()) return refuseUnlessCompanyApproved(f.route.orgId);
   let state: KybLifecycleState;
   try {
     state = await readOrgKybState(f.route.orgId);

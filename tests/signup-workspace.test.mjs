@@ -86,7 +86,10 @@ test('sign-in lands on Home, where Account setup leads to verification', async (
   // an onboarding step. The step is now in the nav: Account setup stays on
   // the rail, with its progress, until setup is complete (brief 5.1), and the
   // read-only banner links to verification.
-  assert.match(callback, /router\.replace\('\/dashboard'\)/);
+  // /welcome opens Home, or Account setup for somebody whose business is brand new.
+  assert.match(callback, /router\.replace\('\/welcome'\)/);
+  const welcome = await readFile(new URL('../app/welcome/page.tsx', import.meta.url), 'utf8');
+  assert.match(welcome, /redirect\(firstPage\(state\)\)/);
   assert.doesNotMatch(callback, /router\.replace\('\/settings\/kyb/);
   const shell = await readFile(new URL('../components/dashboard/DashboardShell.tsx', import.meta.url), 'utf8');
   assert.match(shell, /view\.setup \?/, 'the setup step is on the rail until it is done');

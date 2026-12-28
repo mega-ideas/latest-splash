@@ -399,6 +399,19 @@ test('a business that has not finished verification is refused at the quote, wha
   await client.close();
 });
 
+test('a quote made while verified is not sent once the business is not', async () => {
+  const { client, db, deps, chain } = await setup();
+  const q = await quote(deps, '1');
+  assert.equal(q.ok, true);
+  const { organizations } = await import('../lib/db/schema.ts');
+  await db.update(organizations).set({ kybLifecycle: 'SUSPENDED' });
+  const refused = await submit(deps, q);
+  assert.equal(refused.ok, false);
+  assert.equal(refused.code, 'business_not_verified');
+  assert.equal(chain.calls.execute, 0, 'nothing went on chain');
+  await client.close();
+});
+
 test('a build failure (no USDC, no gas) releases the reservation it made', async () => {
   const { client, db, deps, chain } = await setup({ chainOpts: { buildError: 'Insufficient balance of USDC' } });
   const r = await quote(deps, '4000');

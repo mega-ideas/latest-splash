@@ -35,7 +35,6 @@ import {
   FEE_CEILING_BPS,
   FEE_KIND_COUNT,
   FEE_MAX_TIERS,
-  LAUNCH_SCHEDULE,
   PLANNED_SCHEDULE,
   U64_MAX,
   feeUnderConfig,
@@ -406,8 +405,8 @@ let lastRead: { schedule: FeeSchedule; feesOn: boolean } | null = null;
 
 /**
  * The schedule copy renders from when it cannot await a read (Zeke's canned
- * answers): the last live FeeConfig this process read, else the launch
- * schedule. A quote never uses it.
+ * answers): the last live FeeConfig this process read, else the price list
+ * Splash launches with. A quote never uses it.
  */
 export function lastPublishedFeeSchedule(): FeeSchedule {
   return lastPublishedFees().schedule;
@@ -415,11 +414,11 @@ export function lastPublishedFeeSchedule(): FeeSchedule {
 
 /**
  * The schedule and whether the fees are on, for copy that cannot await a
- * read: the last live FeeConfig this process read, else the launch schedule
- * read as on, as `publishedFeeSchedule` reads it when it has no config.
+ * read: the last live FeeConfig this process read, else the price list Splash
+ * launches with, read as on, as `publishedFeeSchedule` reads it when it has no config.
  */
 export function lastPublishedFees(): { schedule: FeeSchedule; feesOn: boolean } {
-  if (!lastRead) return { schedule: LAUNCH_SCHEDULE, feesOn: true };
+  if (!lastRead) return { schedule: PLANNED_SCHEDULE, feesOn: true };
   return lastRead.feesOn ? lastRead : { schedule: PLANNED_SCHEDULE, feesOn: false };
 }
 
@@ -462,7 +461,7 @@ export async function currentSplashFee({
 
 // ─── What a quote and the copy compute under ────────────────────────────────
 
-/** Where a fee state came from: the live FeeConfig, or A1's launch schedule. */
+/** Where a fee state came from: the live FeeConfig, or the price list Splash launches with (PLANNED_SCHEDULE), read from the code. */
 export type FeeScheduleSource = 'fee-config' | 'launch-schedule';
 /** Where a published price list came from: a quote's sources, or the price
  *  list Splash switches on, shown while the live FeeConfig's fees are off. */
@@ -480,7 +479,7 @@ function onMainnet(env: NodeJS.ProcessEnv): boolean {
  * payment is built. Without it, on mainnet, it throws the same way, since a
  * mainnet payment is only ever quoted from the chain. Off mainnet, where the
  * v2 FeeConfig may not be published yet (the testnet still runs the v1
- * builders), it is the launch schedule with the fees on, and says so
+ * builders), it is the price list Splash launches with, fees on, and says so
  * (`source`), so a testnet quote shows what mainnet will charge.
  */
 export async function quoteFeeState(env: NodeJS.ProcessEnv = process.env): Promise<FeeState & { source: FeeScheduleSource; configVersion: number | null; discountsTableId: string | null; discountCount: bigint }> {
@@ -490,7 +489,7 @@ export async function quoteFeeState(env: NodeJS.ProcessEnv = process.env): Promi
     return { feesOn: cfg.feesOn, schedule: cfg.schedule, source: 'fee-config', configVersion: cfg.version, discountsTableId: cfg.discountsTableId, discountCount: cfg.discountCount };
   }
   if (onMainnet(env)) throw new FeeConfigUnavailableError(`${id.reason}; a mainnet quote is only ever read from the chain`);
-  return { feesOn: true, schedule: LAUNCH_SCHEDULE, source: 'launch-schedule', configVersion: null, discountsTableId: null, discountCount: 0n };
+  return { feesOn: true, schedule: PLANNED_SCHEDULE, source: 'launch-schedule', configVersion: null, discountsTableId: null, discountCount: 0n };
 }
 
 /**
@@ -514,8 +513,8 @@ export async function quoteDiscountBps(
  * on: the live FeeConfig's when it is configured, can be read and has its
  * fees on; while its fees are off, the price list Splash switches on
  * (PLANNED_SCHEDULE, source 'planned'), which the copy shows as the prices
- * that apply once fees start; else the launch schedule (the FeeConfig
- * default at publish). Never throws: a pricing
+ * that apply once fees start; else the same list, never the contract's older
+ * default, which is not a price Splash charges. Never throws: a pricing
  * line is not a payment, and the quote, which is, fails closed on its own.
  *
  * `feesOn` is the FeeConfig's (false until a fee recipient is applied), so a
@@ -526,25 +525,23 @@ export async function quoteDiscountBps(
 export async function publishedFeeSchedule(
   env: NodeJS.ProcessEnv = process.env,
 ): Promise<{ schedule: FeeSchedule; source: PublishedScheduleSource; feesOn: boolean }> {
-  if (!feeConfigIdFromEnv(env).ok) return { schedule: LAUNCH_SCHEDULE, source: 'launch-schedule', feesOn: true };
+  if (!feeConfigIdFromEnv(env).ok) return { schedule: PLANNED_SCHEDULE, source: 'launch-schedule', feesOn: true };
   try {
     const cfg = await getFeeConfig();
     if (!cfg.feesOn) return { schedule: PLANNED_SCHEDULE, source: 'planned', feesOn: false };
     return { schedule: cfg.schedule, source: 'fee-config', feesOn: true };
   } catch {
-    return { schedule: LAUNCH_SCHEDULE, source: 'launch-schedule', feesOn: true };
+    return { schedule: PLANNED_SCHEDULE, source: 'launch-schedule', feesOn: true };
   }
 }
 
 /**
  * The prices on the pages anyone can open (the home page and the notes): the
- * same as `publishedFeeSchedule`, but when the FeeConfig is not configured or
- * cannot be read, the price list Splash has approved and not the contract's
- * default, which is what a quote uses and was never the public price.
+ * same as `publishedFeeSchedule`, and a slow read never holds the page up.
  */
 export async function publicPrices(env: NodeJS.ProcessEnv = process.env): Promise<{ schedule: FeeSchedule; feesOn: boolean }> {
   const read = publishedFeeSchedule(env).then(({ schedule, source, feesOn }) => {
-    if (source === 'launch-schedule') return { schedule: PLANNED_SCHEDULE, feesOn };
+    if (source === 'launch-schedule') return { schedule, feesOn };
     shownPrices = { schedule, feesOn, at: Date.now() };
     return { schedule, feesOn };
   });

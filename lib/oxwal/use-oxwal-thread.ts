@@ -9,6 +9,7 @@ import { SHEET_COPY } from '@/lib/agent/sheet-copy';
 import { sendSheet, type SheetPayload } from '@/lib/batch/file';
 import { newBatchKey } from '@/lib/batch/key';
 import { recordPendingProposals } from '@/lib/oxwal-notify';
+import type { SupportDraft } from '@/lib/oxwal/support-draft';
 import { takeThreadHandoff } from '@/lib/oxwal/thread-handoff';
 import type { SheetCard } from '@/lib/server/zeke-batch-sheet';
 
@@ -53,6 +54,8 @@ export type OxwalThreadItem =
   | { kind: 'proposal'; id: string; proposal: ActionCardProposal }
   /** A USDC transfer Zeke prepared for the operator to review and send. */
   | { kind: 'handoff'; id: string; handoff: OxwalHandoff }
+  /** The page an answer is about, and a support ticket filled in to send. */
+  | { kind: 'help'; id: string; link?: { href: string; label: string }; support?: SupportDraft }
   /**
    * A payout sheet a person attached or pasted: read by the server, shown as a
    * table to check, and prepared in the wallet batch flow when the person says
@@ -95,6 +98,7 @@ type OxwalStreamEvent =
   | { type: 'warning'; warning: { code: string; message: string; ref?: string } }
   | { type: 'proposal'; proposal: ActionCardProposal }
   | { type: 'handoff'; handoff: OxwalHandoff }
+  | { type: 'help'; link?: { href: string; label: string }; support?: SupportDraft }
   | { type: 'done'; source: 'claude' | 'local' | 'scripted' };
 
 /**
@@ -268,12 +272,16 @@ export function useOxwalThread(options: UseOxwalThreadOptions = {}) {
           return;
         }
         if (!response.ok || !response.body) {
+          // Too long or too many this hour: say which, in the server's words.
+          const told = response.status === 413 || response.status === 429
+            ? ((await response.json().catch(() => null)) as { error?: string } | null)?.error
+            : undefined;
           setThread((current) => [
             ...current,
             {
               kind: 'notice',
               id: newId('notice'),
-              text: 'Zeke could not open a secure line just now. Nothing was prepared — try again.',
+              text: told ?? 'Zeke could not open a secure line just now. Nothing was prepared — try again.',
               retryPrompt: prompt,
             },
           ]);
@@ -359,6 +367,15 @@ export function useOxwalThread(options: UseOxwalThreadOptions = {}) {
               setThread((current) => [
                 ...current,
                 { kind: 'handoff', id: newId('handoff'), handoff: event.handoff },
+              ]);
+            }
+
+            if (event.type === 'help') {
+              // The answer first, then its card.
+              flushAssistant();
+              setThread((current) => [
+                ...current,
+                { kind: 'help', id: newId('help'), link: event.link, support: event.support },
               ]);
             }
 

@@ -119,7 +119,7 @@ export async function quoteCoinSwap(coin: SwapCoin, switchedOn: boolean, deps: C
   if (!wallet) return refuse(400, 'bad_wallet', coin.chain === 'ARBITRUM' ? 'That is not an Arbitrum wallet address.' : 'That is not a Base wallet address.');
   const source = await store.sourceByFingerprint(deps.db, deps.orgId, 'wallet', walletIdentity('EVM', wallet).fingerprint);
   if (!source || source.status !== 'verified') {
-    return refuse(409, 'wallet_not_proven', 'Prove this wallet is yours under Funding sources first. Money from a wallet you have not proven is held when it comes in.');
+    return refuse(409, 'wallet_not_proven', 'Save this wallet under Saved wallets and prove it is yours first. Money from a wallet you have not proven is held when it comes in.');
   }
   // Without the rate there would be no price to show, so Li.Fi is not asked either.
   const fairRate = coin.fair ? ((await deps.fairRate?.()) ?? null) : null;

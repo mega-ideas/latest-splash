@@ -20,13 +20,14 @@ import { secp256k1 } from '@noble/curves/secp256k1.js';
 import { keccak_256 } from '@noble/hashes/sha3.js';
 import { normalizeStructTag, normalizeSuiAddress } from '@mysten/sui/utils';
 
+import { savedWallet } from './helpers/saved-wallet.mjs';
 import { migratedDb } from './helpers/store-db.mjs';
 import * as schema from '../lib/db/schema.ts';
 import { kytProviderFromEnv } from '../lib/compliance/kyt.ts';
 import { SUI_CCTP_MAINNET } from '../lib/funding/cctp-sui-mint.ts';
 import { intentsAccountOfP256, p256KeyText, webauthnChallenge } from '../lib/funding/intents-account.ts';
 import { NearTxError } from '../lib/funding/near-tx.ts';
-import { revokePasskey } from '../lib/auth/passkey.ts';
+import { enrolPasskey, revokePasskey } from '../lib/auth/passkey.ts';
 import { ONE_CLICK_ASSETS, parseOneClickQuote } from '../lib/funding/near-intents.ts';
 import { verifyOneClickQuote } from '../lib/funding/near-intents-signature.ts';
 import { isReceivingMovePayload, readReceivingAddresses, reusableAddressesOfList } from '../lib/funding/receiving-account.ts';
@@ -36,6 +37,7 @@ import { originReaderFromEnv, settleNearDelivery } from '../lib/server/funding-n
 import { approveReceivingMove, openReceivingAccount, prepareReceivingMove, receivingFromEnv, receivingProof, receivingState } from '../lib/server/funding-receiving.ts';
 import { approveReceivingKeyChange, prepareReceivingKeyChange, requestReceivingKey } from '../lib/server/funding-receiving-keys.ts';
 import { parseRate } from '../lib/money.ts';
+import * as store from '../lib/server/wallet-funding-store.ts';
 import { addFundingSource, cancelFundingIntent, createFundingIntent, fundingOptions, listWalletDeposits, quoteFunding, recordDeposit, verifyWalletSource, walletSourceChallenge } from '../lib/server/wallet-funding.ts';
 
 const fixture = (name) => JSON.parse(fs.readFileSync(new URL(`./fixtures/${name}.json`, import.meta.url), 'utf8'));
@@ -106,10 +108,12 @@ const answer = (body, status = 200) => new Response(JSON.stringify(body), { stat
  * A business with one owner who has a passkey, and a model of NEAR Intents:
  * the route (sign-in, addresses, the move) and the contract's ledger.
  */
-async function world({ network = 'mainnet', payTo = PERMANENT_TRON, writeMove } = {}) {
+/** `payerSaved: false` leaves the paying wallet out of the business's saved wallets (0106): nothing it paid in can be moved. */
+async function world({ network = 'mainnet', payTo = PERMANENT_TRON, writeMove, payerSaved = true } = {}) {
   const { db } = await migratedDb();
   const owner = passkey();
   const payer = tronWallet();
+  const saved = payerSaved ? await savedWallet(db, { chain: 'TRON', address: payer.tron }) : null;
   await db.insert(schema.users).values([{ id: 'u', email: 'owner@acme.test', name: 'Owner', emailVerifiedAt: T0 }, { id: 'v', email: 'other@acme.test', name: 'Other', emailVerifiedAt: T0 }]);
   await db.insert(schema.passkeyCredentials).values({ id: 'pk_owner', userId: 'u', credentialId: 'cred-owner', publicKey: owner.compressed, suiAddress: normalizeSuiAddress('0xa1'), rpId: 'localhost' });
   // Two owners (role admin), as Sky described: u opens the account; v is the second owner.
@@ -196,7 +200,7 @@ async function world({ network = 'mainnet', payTo = PERMANENT_TRON, writeMove } 
     const challenge = await walletSourceChallenge(deps, added.source.id);
     return { verify: () => verifyWalletSource(deps, { userId: 'u', sourceId: added.source.id, challengeId: challenge.challenge.id, signature: payer.signMessage(challenge.challenge.message) }) };
   };
-  return { db, deps, owner, payer, seen, state, open, ask, start, addPayer };
+  return { db, deps, owner, payer, saved, seen, state, open, ask, start, addPayer };
 }
 
 test('the live route\'s own answers: a move is priced, signed, and written as one transfer', () => {
@@ -305,7 +309,8 @@ test('opening: the passkey proves the account, the route agrees, and only then a
   assert.equal(proof.ok, true, JSON.stringify(proof));
   assert.deepEqual(JSON.parse(proof.payload).intents, []);
   assert.equal(JSON.parse(proof.payload).signer_id, w.owner.accountId);
-  assert.equal(proof.credentialId, 'cred-owner');
+  // No passkey id: what is stored under that name is a Sui address, and a browser given it offers no passkey.
+  assert.deepEqual(Object.keys(proof).sort(), ['challenge', 'ok', 'payload', 'rpId']);
 
   // A message that carries an action is not a proof, whoever signed it.
   const withAction = JSON.stringify({ ...JSON.parse(proof.payload), intents: [{ intent: 'transfer', receiver_id: 'thief.near', tokens: { [TRON_USDT]: '1' } }] });
@@ -351,9 +356,16 @@ test('nothing is opened off mainnet', async () => {
   assert.equal(w.seen.authenticated.length, 0);
 });
 
-test('a move: named arrivals are read from Tron, the passkey approves exactly that move, and it clears only for a proven wallet', async () => {
-  const w = await world();
+test('a move: named arrivals are read from Tron, the passkey approves exactly that move, and only for a wallet saved and proven', async () => {
+  const w = await world({ payerSaved: false });
   await w.open();
+  // The payer is read from Tron. Until that wallet is saved and proven, nothing is priced, and the money stays where it is.
+  assert.equal((await quoteFunding(w.deps, w.ask)).code, 'saved_wallet_required');
+  assert.equal((await w.start()).code, 'saved_wallet_required');
+  const added = await w.addPayer();
+  assert.equal((await quoteFunding(w.deps, w.ask)).code, 'wallet_not_proven', 'saved, and not proven yet');
+  assert.equal(w.seen.quotes.length, 0, 'the route was not asked');
+  assert.equal((await added.verify()).ok, true);
   const q = await quoteFunding(w.deps, w.ask);
   assert.equal(q.ok, true, JSON.stringify(q));
   // The amount is what the named transaction paid. Nobody typed it.
@@ -401,23 +413,41 @@ test('a move: named arrivals are read from Tron, the passkey approves exactly th
   const during = await nearTopUpStatus(near, id);
   assert.deepEqual([during.stage, during.move.approved], ['converting', true]);
 
-  // The business has added the paying wallet, but not proven it yet.
-  const added = await w.addPayer();
-
   // Delivered on Sui. The route names no Tron transaction for money that came from an account: the named arrival is read instead.
   w.state.held = 0n;
   w.state.status = { status: 'SUCCESS', updatedAt: T0.toISOString(), swapDetails: { originChainTxHashes: [], destinationChainTxHashes: [{ hash: DIGEST }], amountOut: '997000000' } };
   const settled = await settleNearDelivery(w.deps, id, recordDeposit);
   assert.equal(settled.recorded, 1);
   assert.deepEqual([settled.origin.state, settled.origin.address], ['confirmed', w.payer.tron]);
-  let [deposit] = await listWalletDeposits(w.deps);
-  // The payer is known, but the business has not proven that wallet is its own: held.
-  assert.deepEqual([deposit.status, deposit.originChain, deposit.originAddress], ['held', 'TRON', w.payer.tron]);
-  assert.deepEqual(deposit.holdReasons, ['source_unverified']);
-  // Once the wallet is proven, the same deposit clears.
-  assert.equal((await added.verify()).ok, true);
-  [deposit] = await listWalletDeposits(w.deps);
-  assert.equal(deposit.status, 'cleared');
+  const [deposit] = await listWalletDeposits(w.deps);
+  assert.deepEqual([deposit.status, deposit.originChain, deposit.originAddress, deposit.holdReasons], ['cleared', 'TRON', w.payer.tron, []]);
+});
+
+test('a paying wallet removed after the price: the move is not written, not sent, and money already on its way is held', async () => {
+  const w = await world();
+  await w.open();
+  const made = await w.start();
+  assert.equal(made.ok, true, JSON.stringify(made));
+  const set = (status) => w.db.update(schema.fundingSources).set({ status }).where(eq(schema.fundingSources.id, w.saved.id));
+  await set('revoked');
+  assert.equal((await prepareReceivingMove(w.deps, 'u', made.intent.id)).code, 'saved_wallet_required');
+  assert.equal(w.seen.generated.length, 0);
+  // Removed between writing the move and approving it.
+  await set('verified');
+  const prepared = await prepareReceivingMove(w.deps, 'u', made.intent.id);
+  assert.equal(prepared.ok, true, JSON.stringify(prepared));
+  await set('revoked');
+  assert.equal((await approveReceivingMove(w.deps, 'u', made.intent.id, w.owner.assertion(prepared.sign.payload))).code, 'saved_wallet_required');
+  assert.equal(w.seen.submitted.length, 0);
+  // Removed after it was sent: it cannot be stopped, so what arrives is held.
+  await set('verified');
+  assert.equal((await approveReceivingMove(w.deps, 'u', made.intent.id, w.owner.assertion(prepared.sign.payload))).ok, true);
+  await set('revoked');
+  w.state.status = { status: 'SUCCESS', updatedAt: T0.toISOString(), swapDetails: { originChainTxHashes: [], destinationChainTxHashes: [{ hash: DIGEST }], amountOut: '997000000' } };
+  await settleNearDelivery(w.deps, made.intent.id, recordDeposit);
+  const [deposit] = await listWalletDeposits(w.deps);
+  assert.equal(deposit.status, 'held');
+  assert.ok(deposit.holdReasons.length > 0, JSON.stringify(deposit.holdReasons));
 });
 
 test('each arrival is moved once', async () => {
@@ -443,10 +473,11 @@ test('each arrival is moved once', async () => {
   const move = await third.start();
   const p = await prepareReceivingMove(third.deps, 'u', move.intent.id);
   await approveReceivingMove(third.deps, 'u', move.intent.id, third.owner.assertion(p.sign.payload));
-  third.state.status = { status: 'REFUNDED', updatedAt: T0.toISOString(), swapDetails: { refundedAmount: PAID.toString() } };
+  third.state.status = { status: 'REFUNDED', updatedAt: T0.toISOString(), swapDetails: { refundedAmount: PAID.toString(), refundReason: 'QUOTE_EXPIRED' } };
   const near = { db: third.db, orgId: 'acme', network: 'mainnet', now: third.deps.now, route: third.deps.nearRoute };
   const refunded = await nearTopUpStatus(near, move.intent.id);
-  assert.equal(refunded.stage, 'refunded');
+  assert.deepEqual([refunded.stage, refunded.refundCause], ['refunded', 'late']);
+  assert.match((await store.getIntent(third.db, 'acme', move.intent.id)).failure, /ran out before the move went through.*receiving account/);
   assert.equal((await quoteFunding(third.deps, third.ask)).ok, true);
 });
 
@@ -608,6 +639,22 @@ test('an owner who loses their passkey is added back by the other owner, the los
   assert.equal(w.state.held, heldBefore);
   assert.equal((await receivingState(w.deps, 'v')).account.accountId, w.owner.accountId);
   assert.equal((await receivingProof(w.deps, 'v')).ok, true, 'v signs with the new passkey');
+});
+
+test('an owner who removes their passkey and restores the same one can move the money again', async () => {
+  const w = await world();
+  await w.open();
+  await revokePasskey(w.db, 'pk_owner');
+  assert.equal((await receivingState(w.deps, 'u')).account.yours, false);
+  assert.equal((await receivingProof(w.deps, 'u')).code, 'passkey_required');
+  const back = await enrolPasskey(w.db, { userId: 'u', credentialId: 'cred-owner', publicKey: w.owner.compressed, rpId: 'localhost' });
+  assert.equal(back.id, 'pk_owner', 'the same row, so the account it opened still names it');
+  assert.equal((await receivingState(w.deps, 'u')).account.yours, true);
+  assert.deepEqual((await keyRows(w)).map((k) => [k.name, k.problem, k.signer]), [['Owner', null, true]]);
+  const made = await w.start();
+  const move = await prepareReceivingMove(w.deps, 'u', made.intent.id);
+  assert.equal(move.ok, true, JSON.stringify(move));
+  assert.deepEqual(Object.keys(move.sign).sort(), ['challenge', 'payload', 'rpId']);
 });
 
 test('an owner made an employee keeps a key that can move the money until it is removed; the last working key is never removed', async () => {

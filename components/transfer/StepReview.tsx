@@ -236,25 +236,25 @@ export default function StepReview({ flow, ctx, balance, reload, back, made, onM
   if (made) {
     return (
       <div className="space-y-5">
-        <h2 className="text-[22px] font-extrabold text-[#0c3e48]">{made.route === 'owners_sign' ? 'Approve the payment' : made.route === 'staff_rule' ? 'Sign your payment' : 'Sent to your owners'}</h2>
+        <h2 className="text-[22px] font-extrabold text-[var(--jd-ink)]">{made.route === 'owners_sign' ? 'Approve the payment' : made.route === 'staff_rule' ? 'Sign your payment' : 'Sent to your owners'}</h2>
         {/* A replayed send says which purpose the exchange was already told; the message state itself is shown by the signing panel, which reads it each time. */}
-        {made.exchange?.notice ? <p role="status" className="rounded-2xl border border-[var(--warn)] bg-[var(--warn-bg)] p-4 text-sm leading-6 text-[#1F4452]">{made.exchange.notice}</p> : null}
+        {made.exchange?.notice ? <p role="status" className="rounded-2xl border border-[var(--warn)] bg-[var(--warn-bg)] p-4 text-sm leading-6 text-[var(--jd-text)]">{made.exchange.notice}</p> : null}
         {made.signing ? (
           <SignPanel initial={made.signing} expected={made.expected} onExecuted={onExecuted} onRestart={onRestart} />
         ) : (
-          <div className="space-y-3 rounded-2xl border border-[#326273]/15 bg-white p-4 sm:p-5" role="status">
-            <p className="flex items-center gap-2 text-base font-extrabold text-[#0c3e48]"><ShieldCheck className="h-5 w-5 text-[#0d6370]" aria-hidden="true" />{made.route === 'asked_owners' ? 'Your owners have been asked' : 'Waiting for the owners'}</p>
+          <div className="space-y-3 rounded-2xl border border-[var(--jd-sub)]/15 bg-white p-4 sm:p-5" role="status">
+            <p className="flex items-center gap-2 text-base font-extrabold text-[var(--jd-ink)]"><ShieldCheck className="h-5 w-5 text-[var(--jd-teal)]" aria-hidden="true" />{made.route === 'asked_owners' ? 'Your owners have been asked' : 'Waiting for the owners'}</p>
             {made.plan && made.plan.lines.length > 0 ? (
               <div>
-                <p className="text-sm font-bold text-[#0c3e48]">Why it went to them</p>
-                <ul className="mt-1 list-disc space-y-1 pl-5 text-[13px] leading-5 text-[#1F4452]">
+                <p className="text-sm font-bold text-[var(--jd-ink)]">Why it went to them</p>
+                <ul className="mt-1 list-disc space-y-1 pl-5 text-[13px] leading-5 text-[var(--jd-text)]">
                   {made.plan.lines.map((line) => (
                     <li key={line}>{line}</li>
                   ))}
                 </ul>
               </div>
             ) : null}
-            <p className="text-sm leading-6 text-[#1F4452]">Nothing has left your wallet. An owner reviews the payment and signs it with the other owners; you are told in Splashz when it is paid. The receipt appears here and in History.</p>
+            <p className="text-sm leading-6 text-[var(--jd-text)]">Nothing has left your wallet. An owner reviews the payment and signs it with the other owners; you are told in Splashz when it is paid. The receipt appears here and in History.</p>
             <QuietButton type="button" onClick={onRestart}>Start another payment</QuietButton>
           </div>
         )}
@@ -277,19 +277,19 @@ export default function StepReview({ flow, ctx, balance, reload, back, made, onM
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-[22px] font-extrabold text-[#0c3e48]">Review and approve</h2>
-        <p className="mt-1 text-sm text-[#326273]">The amount, who is paid and the fee below are what {ruleRoute ? 'you sign' : 'the approvers sign'}. If anything changes, you are asked again.</p>
+        <h2 className="text-[22px] font-extrabold text-[var(--jd-ink)]">Is this payment right?</h2>
+        <p className="mt-1 text-sm text-[var(--jd-sub)]">The amount, who is paid and the fee below are what {ruleRoute ? 'you sign' : 'the approvers sign'}. If anything changes, you are asked again.</p>
       </div>
 
       {loading ? (
-        <p role="status" className="flex items-center gap-2 text-sm text-[#326273]"><Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />Getting the quote…</p>
+        <p role="status" className="flex items-center gap-2 text-sm text-[var(--jd-sub)]"><Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />Getting the quote…</p>
       ) : error || !quote ? (
         <div className="space-y-3">
           <p role="alert" className="flex items-start gap-2 rounded-xl border border-[var(--error)]/40 bg-[var(--error-bg)] p-4 text-sm font-medium text-[var(--error)]"><CircleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />{error}</p>
           <QuietButton type="button" onClick={() => void load()}><RefreshCw className="h-4 w-4" aria-hidden="true" />Try again</QuietButton>
         </div>
       ) : (
-        <dl className="divide-y divide-[#326273]/10 rounded-2xl border border-[#326273]/15 bg-white text-sm">
+        <dl className="divide-y divide-[var(--jd-sub)]/10 rounded-2xl border border-[var(--jd-sub)]/15 bg-white text-sm">
           <Row
             label="To"
             value={chosen?.name ?? ''}
@@ -297,8 +297,8 @@ export default function StepReview({ flow, ctx, balance, reload, back, made, onM
             extra={
               quote.payee ? (
                 <>
-                  <span className="mt-1 block break-all font-mono text-[13px] leading-5 text-[#0c3e48]" data-testid="payee-address">{groupAddress(quote.payee.address)}</span>
-                  {quote.payee.country ? <span className="block text-[13px] text-[#326273]">Country: {quote.payee.country}</span> : null}
+                  <span className="mt-1 block break-all font-mono text-[13px] leading-5 text-[var(--jd-ink)]" data-testid="payee-address">{groupAddress(quote.payee.address)}</span>
+                  {quote.payee.country ? <span className="block text-[13px] text-[var(--jd-sub)]">Country: {quote.payee.country}</span> : null}
                 </>
               ) : null
             }
@@ -312,7 +312,7 @@ export default function StepReview({ flow, ctx, balance, reload, back, made, onM
           <Row strong label="Leaves your wallet at most" value={`${formatUsdc(quote.totalDebitMinor)} USDC`} />
           {secondsLeft !== null ? (
             <div className="flex items-center justify-between gap-3 px-4 py-3 text-[13px]">
-              <span className="flex items-center gap-2 text-[#1F4452]"><Clock3 className="h-4 w-4" aria-hidden="true" />{lapsed ? 'This rate has lapsed.' : `Rate held for ${Math.floor(secondsLeft / 60)}:${String(secondsLeft % 60).padStart(2, '0')}`}</span>
+              <span className="flex items-center gap-2 text-[var(--jd-text)]"><Clock3 className="h-4 w-4" aria-hidden="true" />{lapsed ? 'This rate has lapsed.' : `Rate held for ${Math.floor(secondsLeft / 60)}:${String(secondsLeft % 60).padStart(2, '0')}`}</span>
               {lapsed ? <QuietButton type="button" className="h-11" onClick={() => void load()}><RefreshCw className="h-4 w-4" aria-hidden="true" />Get a new rate</QuietButton> : null}
             </div>
           ) : null}
@@ -320,8 +320,8 @@ export default function StepReview({ flow, ctx, balance, reload, back, made, onM
       )}
 
       {quote?.payee?.recentlyAdded ? (
-        <label className="flex items-start gap-3 rounded-xl border border-[var(--warn)] bg-[var(--warn-bg)] p-3.5 text-sm leading-6 text-[#1F4452]">
-          <input type="checkbox" checked={addressChecked} onChange={(e) => setAddressChecked(e.target.checked)} className="mt-1 h-5 w-5 shrink-0 accent-[#0d6370]" />
+        <label className="flex items-start gap-3 rounded-xl border border-[var(--warn)] bg-[var(--warn-bg)] p-3.5 text-sm leading-6 text-[var(--jd-text)]">
+          <input type="checkbox" checked={addressChecked} onChange={(e) => setAddressChecked(e.target.checked)} className="mt-1 h-5 w-5 shrink-0 accent-[var(--jd-teal)]" />
           <span>This address was saved in the last 24 hours. I have checked it with {chosen?.name ?? 'the recipient'}, letter for letter.</span>
         </label>
       ) : null}
@@ -331,27 +331,27 @@ export default function StepReview({ flow, ctx, balance, reload, back, made, onM
       ) : null}
 
       {plan ? (
-        <section aria-labelledby="who-approves" className="space-y-2 rounded-2xl border border-[#326273]/15 bg-[#f4f8fa] p-4">
-          <h3 id="who-approves" className="flex items-center gap-2 text-sm font-extrabold text-[#0c3e48]"><ShieldCheck className="h-4 w-4 text-[#0d6370]" aria-hidden="true" />Who approves</h3>
+        <section aria-labelledby="who-approves" className="space-y-2 rounded-2xl border border-[var(--jd-sub)]/15 bg-[var(--jd-mint-bg)] p-4">
+          <h3 id="who-approves" className="flex items-center gap-2 text-sm font-extrabold text-[var(--jd-ink)]"><ShieldCheck className="h-4 w-4 text-[var(--jd-teal)]" aria-hidden="true" />Who approves</h3>
           {plan.route === 'owners_sign' ? (
-            <p className="text-sm leading-6 text-[#1F4452]">Your owners approve this together. Each signs on their own device with their own passkey, and Splashz combines the signatures. Splashz has no key to your wallet.</p>
+            <p className="text-sm leading-6 text-[var(--jd-text)]">Your owners approve this together. Each signs on their own device with their own passkey, and Splashz combines the signatures. Splashz has no key to your wallet.</p>
           ) : plan.route === 'staff_rule' && askInstead === null ? (
             <>
-              <h4 className="text-sm font-bold text-[#145d6a]">Within your spending rule</h4>
-              <p className="text-sm leading-6 text-[#1F4452]">The amount, the recipient and the time all fit your rule, so you sign this yourself with your passkey. It is paid from your business wallet, and no one else has to approve it.</p>
-              {leftAfter !== null && leftAfter >= 0n ? <p className="text-[13px] leading-5 text-[#326273]">After this, your rule has {formatUsdc(leftAfter)} USDC left{ctx?.rule?.renewsAtMs ? ' until it renews' : ''}.</p> : null}
+              <h4 className="text-sm font-bold text-[var(--jd-teal)]">Within your spending rule</h4>
+              <p className="text-sm leading-6 text-[var(--jd-text)]">The amount, the recipient and the time all fit your rule, so you sign this yourself with your passkey. It is paid from your business wallet, and no one else has to approve it.</p>
+              {leftAfter !== null && leftAfter >= 0n ? <p className="text-[13px] leading-5 text-[var(--jd-sub)]">After this, your rule has {formatUsdc(leftAfter)} USDC left{ctx?.rule?.renewsAtMs ? ' until it renews' : ''}.</p> : null}
             </>
           ) : plan.route === 'ask_owners' || askInstead !== null ? (
             <>
-              <p className="text-sm leading-6 text-[#1F4452]">Your owners approve this payment. Nothing leaves your wallet until they do.</p>
-              <ul className="list-disc space-y-1 pl-5 text-[13px] leading-5 text-[#1F4452]">
+              <p className="text-sm leading-6 text-[var(--jd-text)]">Your owners approve this payment. Nothing leaves your wallet until they do.</p>
+              <ul className="list-disc space-y-1 pl-5 text-[13px] leading-5 text-[var(--jd-text)]">
                 {(askInstead !== null ? [askInstead] : reasonLines).map((line) => (
                   <li key={line}>{line}</li>
                 ))}
               </ul>
             </>
           ) : (
-            <p className="text-sm leading-6 text-[#1F4452]">{plan.reasons[0] ? APPROVAL_REASON_TEXT[plan.reasons[0]] : 'You cannot make this payment.'}</p>
+            <p className="text-sm leading-6 text-[var(--jd-text)]">{plan.reasons[0] ? APPROVAL_REASON_TEXT[plan.reasons[0]] : 'You cannot make this payment.'}</p>
           )}
         </section>
       ) : null}
@@ -369,7 +369,7 @@ export default function StepReview({ flow, ctx, balance, reload, back, made, onM
 
       {sendError ? <p role="alert" className="flex items-start gap-2 text-sm font-medium text-[var(--error)]"><CircleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />{sendError}</p> : null}
 
-      <div className={stickyActions ? undefined : 'flex flex-col-reverse gap-2 border-t border-[#326273]/10 pt-4 sm:flex-row sm:items-center sm:justify-between'}>
+      <div className={stickyActions ? undefined : 'flex flex-col-reverse gap-2 border-t border-[var(--jd-sub)]/10 pt-4 sm:flex-row sm:items-center sm:justify-between'}>
         {stickyActions ? (
           // On a phone the actions are the one bar at the foot, and the tab bar steps aside for it.
           <PhoneBar>
@@ -386,10 +386,10 @@ export default function StepReview({ flow, ctx, balance, reload, back, made, onM
 function Row({ label, value, sub, strong, extra }: { label: string; value: string; sub?: string; strong?: boolean; extra?: React.ReactNode }) {
   return (
     <div className="flex flex-col gap-0.5 px-4 py-3 sm:flex-row sm:items-baseline sm:justify-between sm:gap-6">
-      <dt className="text-[#326273]">{label}</dt>
+      <dt className="text-[var(--jd-sub)]">{label}</dt>
       <dd className="min-w-0 sm:text-right">
-        <span className={`block break-words font-mono tabular-nums ${strong ? 'text-lg font-extrabold' : 'font-bold'} text-[#0c3e48]`}>{value}</span>
-        {sub ? <span className="block text-[13px] text-[#326273]">{sub}</span> : null}
+        <span className={`block break-words font-mono tabular-nums ${strong ? 'text-lg font-extrabold' : 'font-bold'} text-[var(--jd-ink)]`}>{value}</span>
+        {sub ? <span className="block text-[13px] text-[var(--jd-sub)]">{sub}</span> : null}
         {extra}
       </dd>
     </div>

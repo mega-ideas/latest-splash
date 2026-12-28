@@ -3,6 +3,8 @@ import { NextResponse } from 'next/server';
 import { requireCustomerRequest } from '@/lib/server/customer-auth';
 import { readJsonBody } from '@/lib/server/http';
 import { createReceiptShare } from '@/lib/server/receipt-share';
+import { requireSessionAccount } from '@/lib/server/session-account';
+import { withWorkspaceName } from '@/lib/server/workspace-name';
 
 export const dynamic = 'force-dynamic';
 
@@ -11,6 +13,8 @@ export const dynamic = 'force-dynamic';
 export async function POST(request: Request) {
   const auth = await requireCustomerRequest(request);
   if (auth.response) return auth.response;
+  const accountCheck = await requireSessionAccount(auth.session);
+  if (accountCheck.response) return accountCheck.response;
 
   const body = (await readJsonBody(request).catch(() => null)) as {
     transferIntentId?: string;
@@ -23,11 +27,12 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'transferIntentId is required.' }, { status: 400 });
   }
 
-  const token = createReceiptShare(transferIntentId, {
+  const approver = await withWorkspaceName(auth.session);
+  const token = await createReceiptShare(accountCheck.account.orgId, transferIntentId, {
     fee: body?.fee,
     reference: body?.reference,
     issuedAt: body?.issuedAt,
-    approvedBy: auth.session ? `${auth.session.name} · ${auth.session.organization}` : undefined,
+    approvedBy: `${approver.name} · ${approver.organization}`,
   });
   if (!token) {
     return NextResponse.json({ error: 'Transfer not found.' }, { status: 404 });

@@ -15,7 +15,7 @@ import { DEFAULT_COPILOT_MODEL, copilotModel } from '../lib/ai/model.ts';
  */
 
 test('the default is a real model id, and the lowest-cost one', () => {
-  assert.equal(DEFAULT_COPILOT_MODEL, 'claude-haiku-4-5-20251001');
+  assert.equal(DEFAULT_COPILOT_MODEL, 'claude-haiku-5-5');
   // The shape that broke it: a version that was never published.
   assert.doesNotMatch(DEFAULT_COPILOT_MODEL, /sonnet-4-6/);
 });

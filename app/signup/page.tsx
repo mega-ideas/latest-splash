@@ -57,11 +57,11 @@ export default function SignUpPage() {
     <IsometricAuthShell
       eyebrow="Open a business account"
       title="Build your payment desk."
-      description="Create your workspace, then complete KYB to activate global settlement."
-      art="/isometric/splash-finance.svg"
-      artAlt="Splashz Finance isometric typography"
-      visualTitle="One operating layer"
-      visualCopy="Move USD, settle globally, and retain every proof."
+      description={sent
+        ? 'One step left: confirm the address, then pass a quick business check to start paying.'
+        : 'Create your workspace, then pass a quick business check to start paying.'}
+      story="signup"
+      art={sent ? 'mail' : 'port'}
     >
       {sent ? (
         <section className="iso-auth-success">
@@ -92,7 +92,7 @@ export default function SignUpPage() {
           </label>
 
           <label className="iso-auth-field" htmlFor="signup-region">
-            <span>Primary market</span>
+            <span>Main market</span>
             <div>
               <Globe2 aria-hidden="true" />
               <select id="signup-region" value={region} onChange={(event) => setRegion(event.target.value)}>
@@ -151,12 +151,12 @@ export default function SignUpPage() {
 
         <div className="iso-password-strength" aria-label={`Password strength ${strength} of 3`}>
           {[1, 2, 3].map((level) => <span className={strength >= level ? 'is-active' : ''} key={level} />)}
-          <small>{strength === 3 ? 'Meets the policy' : 'Use 12+ characters with a letter and a number'}</small>
+          <small>{strength === 3 ? 'Strong enough.' : 'Use 12+ characters with a letter and a number.'}</small>
         </div>
 
         <label className="iso-auth-consent">
           <input type="checkbox" checked={accepted} onChange={(event) => setAccepted(event.target.checked)} />
-          <span>I agree to the Splashz terms and confirm I am authorized to register this business.</span>
+          <span>I agree to the Splashz <Link href="/terms-of-service" target="_blank" rel="noopener">terms</Link> and confirm I am allowed to register this business.</span>
         </label>
 
         {error ? <p className="iso-auth-error" role="alert">{error}</p> : null}
@@ -170,12 +170,14 @@ export default function SignUpPage() {
 
       {!sent ? <ZkLoginButton page="signup" onError={setError} /> : null}
 
-      <div className="iso-auth-next">
-        <strong>What happens next?</strong>
-        <span>1. Confirm your email</span>
-        <span>2. Complete KYB</span>
-        <span>3. Activate corridors</span>
-      </div>
+      {!sent ? (
+        <div className="iso-auth-next">
+          <strong>What happens next?</strong>
+          <span><b>1</b> Confirm your email</span>
+          <span><b>2</b> Pass a business check</span>
+          <span><b>3</b> Start paying</span>
+        </div>
+      ) : null}
 
       <p className="iso-auth-switch">
         Already have an account? <Link href="/login">Sign in</Link>

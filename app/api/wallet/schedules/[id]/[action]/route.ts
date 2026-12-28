@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 
+import { refuseUnlessCompanyApproved } from '@/lib/server/company-gate';
 import { readJsonBody } from '@/lib/server/http';
+import { refuseOutsideLaunchScope } from '@/lib/server/launch-scope';
 import { resumeSchedule, skipRun, stopSchedule } from '@/lib/server/scheduled-payments';
 import { scheduleRoute } from '@/lib/server/scheduled-payments-deps';
 import { asResponse, NO_STORE } from '@/lib/server/wallet-route';
@@ -28,6 +30,13 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     const body = await readJsonBody(request);
     const result = await skipRun(gate.deps, gate.actor, id, typeof body.runId === 'string' && body.runId ? { runId: body.runId } : {});
     return result.ok ? NextResponse.json({ run: result.run }, { headers: NO_STORE }) : asResponse(result);
+  }
+  // Skip and stop only take away, so they stay open; resuming starts payments again.
+  if (action === 'resume') {
+    const closed = refuseOutsideLaunchScope();
+    if (closed) return closed;
+    const unchecked = await refuseUnlessCompanyApproved(gate.route.orgId);
+    if (unchecked) return unchecked;
   }
   if (action === 'stop' || action === 'resume') {
     const result = action === 'stop' ? await stopSchedule(gate.deps, gate.actor, id) : await resumeSchedule(gate.deps, gate.actor, id);

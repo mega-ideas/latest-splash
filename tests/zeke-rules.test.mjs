@@ -497,7 +497,7 @@ test('an uploaded sheet goes to the sheet reader on the server, never into the m
   const widget = readFileSync(new URL('../components/FloatingCopilot.tsx', import.meta.url), 'utf8');
   // The composer hands a file, or pasted rows, to onSheet and returns before onSubmit.
   // The pasted text stays in the box until the sheet has been read, and the box is emptied only when it was.
-  assert.match(composer, /if \(onSheet && looksLikeSheet\(value\)\) \{[\s\S]*?onSheet\(pastedSheet\(pasted\)\)[\s\S]*?onChange\(''\)[\s\S]*?return;/);
+  assert.match(composer, /if \(sheets && onSheet && looksLikeSheet\(value\)\) \{[\s\S]*?onSheet\(pastedSheet\(pasted\)\)[\s\S]*?onChange\(''\)[\s\S]*?return;/);
   assert.doesNotMatch(composer, /onSheet\(pastedSheet\(value\)\);\s*onChange\(''\)/);
   assert.match(composer, /if \(onSheet\) onSheet\(payload\)/);
   // The widget shows the sheet in its own thread: it does not prompt Zeke with it and keeps no rows in browser storage.

@@ -257,7 +257,8 @@ test('the Zeke page has the larger composer with "Zeke can see", starter cards a
   assert.match(page, /useZekeDesk\(/);
   // In a conversation, the reply composer and a way to start over.
   assert.match(page, /variant="reply"/);
-  assert.match(page, /New conversation/);
+  // The Jade desk calls it "New chat"; the phone header keeps "New".
+  assert.match(page, /New chat|New conversation/);
   assert.match(page, /resetThread/);
 
   const composer = await source('components/oxwal/OxWalComposer.tsx');
@@ -270,13 +271,24 @@ test('the Zeke page has the larger composer with "Zeke can see", starter cards a
 test('the Zeke page’s side column: remembers, can do, approvals, what MemWal stores and quick links', async () => {
   const page = await source('app/dashboard/zeke/page.tsx');
   const cards = await source('components/oxwal/ZekeDeskCards.tsx');
-  for (const name of ['<MemWalBehaviorCard', '<ZekeCanDo', '<ZekeApprovals', '<MemWalStores', '<ZekeQuickLinks']) {
+  const phone = await source('components/oxwal/ZekePhone.tsx');
+  // Desktop (Jade design): remembers, can do and the country rules beside the
+  // desk; what MemWal stores sits under the memory view; the approval queue is
+  // one link away in the chats panel.
+  for (const name of ['<MemWalBehaviorCard', '<ZekeCanDo', '<ZekeRulesCard', '<MemWalStores']) {
     assert.match(page, new RegExp(name));
+  }
+  assert.match(page, /href="\/queue"[\s\S]{0,200}Open approvals/);
+  // A phone folds every card, approvals and quick links included.
+  for (const name of ['<MemWalBehaviorCard', '<ZekeCanDo', '<ZekeApprovals', '<MemWalStores', '<ZekeQuickLinks']) {
+    assert.match(phone, new RegExp(name));
   }
   assert.match(cards, /What \{assistantName\} can do/);
   assert.match(cards, /Approve or send money/);
   assert.match(cards, /Never/);
-  assert.match(cards, /What MemWal stores/);
+  // The store keeps its internal name in code; people read plain words (19 Dec 2026).
+  assert.match(cards, /What gets saved/);
+  assert.doesNotMatch(cards, />What MemWal stores</);
   assert.match(cards, /Never stored/);
   assert.match(cards, /href="\/queue"/);
   assert.match(cards, /Open approvals/);
@@ -296,8 +308,15 @@ test('Zeke’s identity accents are teal; gold stays for actions and coral is go
     assert.doesNotMatch(text, /#9A4A2D/i, `${file} uses the old coral ink`);
   }
   const page = await source('app/dashboard/zeke/page.tsx');
-  assert.match(page, /\{assistantName\} online/,'the name can be changed; the chip follows it');
-  assert.match(page, /bg-\[#0d6370\]/, 'the online chip is teal');
+  // The Jade page title is the configured name; "Your AI assistant" is in the line under it, in ink
+  // (Sky, 20 Dec 2026: no green kicker on the green canvas), so a rename cannot drop the AI label.
+  assert.match(page, /<h1 className="zk-title">\{assistantName\}<\/h1>/, 'the name can be changed; the title follows it');
+  assert.match(page, /<p className="zk-desc">Your AI assistant/);
+  assert.doesNotMatch(page, /className="zk-kicker"/);
+  const css = await readFile(new URL('../styles/jade-zeke.css', import.meta.url), 'utf8');
+  assert.match(css, /\.jd \.zk-desc \{[^}]*color: var\(--jd-text\)/, 'the line reads in ink');
+  assert.match(css, /\.jd \.zk-mark \{[^}]*background: var\(--jd-teal\)/, 'the assistant mark in the thread is teal');
+  assert.doesNotMatch(css, /E39774|coral/i, 'the Zeke sheet uses no coral');
 });
 
 // ── /queue ──────────────────────────────────────────────────────────────────

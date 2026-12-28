@@ -90,7 +90,7 @@ test('a batch prepared for a scheduled run is shown once, as the run', () => {
   const other = { ...batch, id: 'wbt_2', label: 'Payroll' };
   const entries = buildHistory({ ...none, batches: [batch, other], scheduled: [run()] });
   assert.deepEqual(entries.map((e) => e.key).sort(), ['batch:wbt_2', 'scheduled:psr_1']);
-  assert.match(historyCsv(entries), /Scheduled payment,Monthly suppliers/);
+  assert.match(historyCsv(entries), /Scheduled payment,Out,Monthly suppliers/);
 });
 
 test('a run that ended unpaid never says it was approved or paid, and a failed one points at the tab, not at "no payment"', () => {
@@ -108,10 +108,11 @@ test('without scheduled runs History is as it was', () => {
 });
 
 const read = (f) => readFileSync(f, 'utf8');
-const ui = ['components/schedule/ScheduledPayments.tsx', 'components/schedule/ScheduleForm.tsx', 'components/schedule/AutomaticPanel.tsx', 'components/schedule/ScheduledReceipt.tsx', 'components/transfer/TransferHome.tsx'];
+const ui = ['components/schedule/ScheduledPayments.tsx', 'components/schedule/ScheduleForm.tsx', 'components/schedule/AutomaticPanel.tsx', 'components/schedule/ScheduledReceipt.tsx', 'components/transfer/TransferHome.tsx', 'components/transfer/TransferTabs.tsx'];
 
 test('the Scheduled tab is a link in the address, reached from Transfer, and notices open the run they are about', () => {
-  const home = read('components/transfer/TransferHome.tsx');
+  // The tabs moved into their own file when they went onto the step bar (Sky, 20 Dec 2026).
+  const home = read('components/transfer/TransferHome.tsx') + read('components/transfer/TransferTabs.tsx');
   assert.match(home, /view=scheduled/);
   assert.match(home, /aria-current/);
   assert.match(read('app/dashboard/transfer/page.tsx'), /TransferHome/);

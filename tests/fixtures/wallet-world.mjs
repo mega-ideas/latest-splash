@@ -22,7 +22,7 @@
  * Nothing reaches a network, and nothing is signed for any network.
  */
 import { Ed25519Keypair } from '@mysten/sui/keypairs/ed25519';
-import { TransactionDataBuilder } from '@mysten/sui/transactions';
+import { Transaction, TransactionDataBuilder } from '@mysten/sui/transactions';
 import { normalizeSuiAddress, toBase58 } from '@mysten/sui/utils';
 
 import { migratedDb } from '../helpers/store-db.mjs';
@@ -76,6 +76,8 @@ export function modelChain({ founder, simulateOk = true }) {
     intents: new Map(),
     landed: new Map(),
     epoch: 900n,
+    frozen: false,
+    adminFrozen: false,
   };
   const executed = [];
   const simulated = [];
@@ -85,6 +87,11 @@ export function modelChain({ founder, simulateOk = true }) {
     try {
       return describeWalletTransaction(bytes, expect);
     } catch (error) {
+      if (error.code === 'coins_unchecked') {
+        // The chain knows whose coins they are; here, the sender's own are the owned objects the bytes name.
+        const owned = Transaction.from(bytes).getData().inputs.flatMap((i) => (i.Object?.ImmOrOwnedObject ? [i.Object.ImmOrOwnedObject.objectId] : []));
+        return describeWalletTransaction(bytes, { ...expect, usdcCoins: owned });
+      }
       if (error.code !== 'open_intent_unchecked' && error.code !== 'wrong_object') throw error;
       for (const i of state.intents.values()) {
         try {
@@ -145,8 +152,19 @@ export function modelChain({ founder, simulateOk = true }) {
           if (d.sender !== s.wallet || !s.pending) return abort('E_NOT_THE_WALLET');
           s.pending = null;
           break;
+        case 'freeze_account':
+          if (!s.owners.has(d.sender)) return abort('E_NOT_AN_OWNER');
+          if (s.frozen) return abort('E_FROZEN');
+          s.frozen = true;
+          break;
+        case 'unfreeze_account':
+          if (s.wallet ? d.sender !== s.wallet : !s.owners.has(d.sender)) return abort('E_WALLET_MUST_UNFREEZE');
+          if (!s.frozen) return abort('E_NOT_FROZEN');
+          s.frozen = false;
+          break;
         case 'pay_intent':
           if (d.sender !== s.wallet) return abort('E_NOT_THE_WALLET');
+          if (s.frozen || s.adminFrozen) return abort('E_FROZEN');
           if (a.intent) {
             const i = s.intents.get(a.intent.intentId);
             if (!i || i.status !== 0) return abort('E_INTENT_NOT_PENDING');
@@ -161,7 +179,7 @@ export function modelChain({ founder, simulateOk = true }) {
   }
 
   const commit = (next) => {
-    for (const k of ['owner', 'owners', 'wallet', 'nominated', 'pending', 'intents']) state[k] = next[k];
+    for (const k of ['owner', 'owners', 'wallet', 'nominated', 'pending', 'intents', 'frozen']) state[k] = next[k];
   };
 
   const chain = {
@@ -200,6 +218,8 @@ export function modelChain({ founder, simulateOk = true }) {
       wallet: state.wallet,
       pendingWallet: state.pending?.wallet ?? null,
       nominatedWallet: state.nominated?.wallet ?? null,
+      frozen: state.frozen,
+      adminFrozen: state.adminFrozen,
     }),
     readIntent: async (id) => state.intents.get(normalizeSuiAddress(id)) ?? null,
   };
@@ -246,7 +266,8 @@ export async function world({ simulateOk = true, sponsor: withSponsor = true, sp
     account: { objectId: ACCOUNT, initialSharedVersion: 9 },
     readAccount: model.readAccount,
     readIntent: model.readIntent,
-    readUsdc: async (address) => balances.get(normalizeSuiAddress(address)) ?? { coinMinor: 0n, addressBalanceMinor: 0n },
+    // A payment is refused when the money is not there, so a business wallet no test gave a balance to is well funded.
+    readUsdc: async (address) => balances.get(normalizeSuiAddress(address)) ?? { coinMinor: 0n, addressBalanceMinor: normalizeSuiAddress(address) === model.state.wallet ? 1_000_000_000_000n : 0n },
     gasless: () => true,
     validity: async () => ({ epoch: 900n, chain: CHAIN_ID, nonce: nonce++ }),
   };

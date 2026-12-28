@@ -162,6 +162,8 @@ test('the route: owner only, rate-limited, an idempotency key, KYB ACTIVE fail-c
   // Only the address balance is sold, and never what is held.
   assert.match(src, /balance\.addressBalance/);
   assert.match(src, /heldUsdcMinor\(/);
+  const ui = await readFile(new URL('../components/wallet/HoldingsCard.tsx', import.meta.url), 'utf8');
+  assert.match(ui, /Convert: no route yet/);
 });
 
 test('fee lines: every cost of a top-up, from the quote only; the network fee in words', () => {

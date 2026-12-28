@@ -44,7 +44,7 @@ test('a missing server setting is a sentence for the customer, and never the nam
 });
 
 test('the refusals that are the customer’s own are passed on in their words', () => {
-  const own = { ok: false, status: 409, error: 'this business has no on-chain account yet, so it cannot have a business wallet' };
+  const own = { ok: false, status: 409, error: 'this business has not opened its account on Sui yet, so it cannot have a business wallet; an owner opens it on the Wallet page' };
   assert.deepEqual(customerRefusal(own), { status: own.status, error: own.error });
   assert.equal(customerRefusal({ ok: false, status: 502, error: 'the chain did not answer' }).status, 502);
   assert.doesNotMatch(customerRefusal({ ok: false, status: 502, error: 'RPC https://fullnode.mainnet.sui.io:443 refused the connection' }).error, /https?:|sui\.io/i);
@@ -85,12 +85,12 @@ test('the Settings page reads the team once and hands it to the card, and does n
 
 /* A phone ------------------------------------------------------------------------ */
 
-test('the Settings columns can shrink to the screen, so a long word cannot push a card past the edge', () => {
+test('the Settings panel can shrink to the screen, so a long word cannot push a card past the edge', () => {
   const page = code(read('components/settings/SettingsPage.tsx'));
-  assert.match(page, /grid-cols-\[minmax\(0,1fr\)\]/);
-  assert.match(page, /xl:grid-cols-\[minmax\(0,1\.35fr\)_minmax\(0,1fr\)\]/);
-  assert.match(page, /<div className="min-w-0 space-y-5">/);
-  assert.match(page, /<aside className="min-w-0 space-y-5">/);
+  assert.match(page, /role="tabpanel"[^>]*className="jd-st-panel min-w-0"/);
+  const css = read('styles/jade-settings.css');
+  assert.match(css, /\.jd-st-tabs \{[^}]*overflow-x: auto/, 'the tabs scroll sideways on a phone rather than push the card wider');
+  assert.match(css, /\.jd-st-table-wrap \{[^}]*overflow-x: auto/, 'a wide table scrolls inside its card');
 });
 
 test('a number in the operating controls is not cut off, and the approvals card has the title every other card has', () => {

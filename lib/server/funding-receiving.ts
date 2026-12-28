@@ -47,6 +47,7 @@ import { NEAR_ROUTE_ID, NEAR_ROUTE_LABEL, NearRouteUnavailable, confirmedLanes, 
 import type { OriginTransfer } from './funding-near-origin.ts';
 import { passkeyOf, receivingKeys, recordOpeningKey, signerFor, type Passkey } from './funding-receiving-keys.ts';
 import { intentsRelayFromEnv, type IntentsRelay } from './near-relay.ts';
+import { needSavedWallet } from './saved-wallet-lookup.ts';
 import * as store from './wallet-funding-store.ts';
 import type { FundingDeps, FundingQuote, QuoteInput, Refusal } from './wallet-funding.ts';
 
@@ -253,7 +254,7 @@ export async function receivingProof(deps: FundingDeps, userId: string) {
   } catch (error) {
     return refusalOf(error);
   }
-  return { ok: true as const, payload, challenge: webauthnChallenge(payload), credentialId: passkey.credential.credentialId, rpId: passkey.rpId };
+  return { ok: true as const, payload, challenge: webauthnChallenge(payload), rpId: passkey.rpId };
 }
 
 async function permanentAddresses(route: ReceivingRoute, session: string, accountId: string): Promise<unknown[] | null> {
@@ -341,6 +342,18 @@ export async function openReceivingAccount(deps: FundingDeps, userId: string, in
 
 // ─── Move: the price ─────────────────────────────────────────────────────
 
+/**
+ * Saved wallets only: money in the receiving account moves on to the Splashz
+ * wallet only when the wallet that paid it in is one the business saved and
+ * proved. Asked when it is priced, when the move is written and when it is
+ * sent. Until then the money stays where it is, in the business's own account.
+ */
+async function payerNotSaved(deps: FundingDeps, chain: string, payer: unknown): Promise<Refusal | null> {
+  const saved = await needSavedWallet(deps.db, deps.orgId, chain, typeof payer === 'string' ? payer : null);
+  if (saved.ok) return null;
+  return refuse(saved.status, saved.code, 'This money came from a wallet you have not saved and proven. Save the wallet that sent it, sign its message, then move the money. It stays in your receiving account until then.');
+}
+
 function arrivalIds(value: unknown): string[] | null {
   if (!Array.isArray(value) || value.length === 0 || value.length > MAX_MOVE_ARRIVALS) return null;
   const ids = value.map((v) => (typeof v === 'string' ? v.trim() : ''));
@@ -370,6 +383,8 @@ export async function receivingMoveQuote(deps: FundingDeps, wallet: string, inpu
   const reading = await deps.originReader({ origin: origin.id, depositAddress: address, txIds });
   if (reading.state === 'pending') return refuse(409, 'arrival_not_final', `That transaction is not final on ${origin.chainLabel} yet. Try again in a minute.`);
   if (reading.state !== 'confirmed') return refuse(400, 'arrival_not_found', `Those transactions do not show one wallet paying ${origin.label} to your receiving address.`);
+  const unsaved = await payerNotSaved(deps, origin.chain, reading.address);
+  if (unsaved) return unsaved;
   const now = deps.now();
   try {
     const [held] = await deps.receiving.ledger.balances(account.accountId, [ONE_CLICK_ASSETS[origin.id].assetId]);
@@ -471,7 +486,7 @@ export async function claimOriginTransfers(deps: Pick<FundingDeps, 'db' | 'orgId
 
 // ─── Move: approve ───────────────────────────────────────────────────────
 
-type MoveDetail = { route?: string; source?: string; origin?: string; accountId?: string; slippageBps?: number };
+type MoveDetail = { route?: string; source?: string; origin?: string; accountId?: string; slippageBps?: number; payer?: string };
 /** sentAt is written BEFORE the approval is sent: if the answer is lost, the move still counts as sent and keeps its arrivals. */
 type StoredMove = { payload: string; sentAt?: string | null; intentHash?: string | null; approvedAt?: string | null };
 /** `deadline` is when Splash stops sending the move; `routeDeadline` is the route's own, which the message it wrote carries (closesAt). */
@@ -489,10 +504,10 @@ async function moveOf(deps: FundingDeps, userId: string, intentId: string) {
   if (!signer.ok) return signer;
   const { passkey } = signer;
   const instructions = (row.instructions as { deposit?: StoredDeposit; move?: StoredMove } | null) ?? {};
-  return { ok: true as const, row, origin, account, passkey, deposit: instructions.deposit ?? null, move: instructions.move ?? null, slippageBps: Number.isInteger(detail.slippageBps) ? Number(detail.slippageBps) : 50 };
+  return { ok: true as const, row, origin, account, passkey, deposit: instructions.deposit ?? null, move: instructions.move ?? null, payer: detail.payer ?? null, slippageBps: Number.isInteger(detail.slippageBps) ? Number(detail.slippageBps) : 50 };
 }
 
-const signRequest = (payload: string, passkey: Passkey) => ({ payload, challenge: webauthnChallenge(payload), credentialId: passkey.credential.credentialId, rpId: passkey.rpId });
+const signRequest = (payload: string, passkey: Passkey) => ({ payload, challenge: webauthnChallenge(payload), rpId: passkey.rpId });
 
 /** A move sent after Splash's own deadline would be refunded, not converted, however long the route's message stays signable. */
 const moveInTime = (deposit: StoredDeposit, now: Date) => new Date(deposit.deadline).getTime() > now.getTime();
@@ -510,6 +525,8 @@ export async function prepareReceivingMove(deps: FundingDeps, userId: string, in
   const now = deps.now();
   if (found.move?.approvedAt) return refuse(409, 'already_approved', 'This move was already approved. It is on its way.');
   if (row.status !== 'awaiting_funds') return refuse(409, 'not_open', 'This move is no longer waiting for approval.');
+  const unsaved = await payerNotSaved(deps, origin.chain, found.payer);
+  if (unsaved) return unsaved;
   if (found.move && found.deposit) {
     if (moveInTime(found.deposit, now) && isReceivingMovePayload(found.move.payload, { accountId: account.accountId, depositAccount: found.deposit.address, origin: origin.id, amountIn: row.amountMinor, notAfter: new Date(found.deposit.routeDeadline ?? found.deposit.deadline), now })) {
       return { ok: true as const, intentId: row.id, sign: signRequest(found.move.payload, passkey), prepared: false };
@@ -585,6 +602,8 @@ export async function approveReceivingMove(deps: FundingDeps, userId: string, in
   if (!move || !deposit) return refuse(409, 'not_prepared', 'This move has not been prepared yet.');
   if (move.approvedAt) return { ok: true as const, intentId: row.id, approved: true, intentHash: move.intentHash ?? null, again: true };
   if (row.status !== 'awaiting_funds') return refuse(409, 'not_open', 'This move is no longer waiting for approval.');
+  const unsaved = await payerNotSaved(deps, origin.chain, found.payer);
+  if (unsaved) return unsaved;
   if (!moveInTime(deposit, now) || !isReceivingMovePayload(move.payload, { accountId: account.accountId, depositAccount: deposit.address, origin: origin.id, amountIn: row.amountMinor, notAfter: new Date(deposit.routeDeadline ?? deposit.deadline), now })) {
     return refuse(409, 'move_closed', 'This move ran out of time before it was approved. Start it again.');
   }

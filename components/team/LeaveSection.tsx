@@ -6,6 +6,7 @@ import { call, errorText } from '@/components/transfer/api';
 import { QuietButton } from '@/components/transfer/ui';
 import { Note } from '@/components/wallet/parts';
 import type { LeaveStatusWire } from '@/lib/team/view';
+import '@/styles/jade-team.css';
 
 /**
  * Leaving the business, from the person's own settings. They ask; an owner
@@ -30,8 +31,8 @@ export default function LeaveSection({ leave, onChanged }: { leave: LeaveStatusW
   }
 
   return (
-    <section aria-labelledby="team-leave" className="space-y-2 border-t border-[#326273]/12 pt-4">
-      <h3 id="team-leave" className="text-[13px] font-extrabold text-[#0c3e48]">Leave this business</h3>
+    <section aria-labelledby="team-leave" className="jd-tm space-y-2 border-t jd-tm-edge pt-4">
+      <h3 id="team-leave" className="text-[15px] font-extrabold jd-tm-ink">Leave this business</h3>
       {/* Where the request stands changes under the person; a screen reader is told when it does. */}
       <div role="status" className="space-y-2">
       {leave.state === 'pending' ? (

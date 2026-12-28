@@ -1,26 +1,33 @@
 'use client';
 
+import { useLaunchScope } from '@/components/dashboard/CustodyPhaseContext';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  AlertTriangle,
   ArrowRight,
   Bot,
-  CircleCheck,
+  Check,
+  Clock,
   Layers,
   Send,
   ShieldCheck,
   Wallet,
+  Plus,
 } from 'lucide-react';
+import Image from 'next/image';
 import Link from 'next/link';
 
 import LocalTime from '@/components/LocalTime';
-import StatusBadge, { type Status } from '@/components/StatusBadge';
+import type { Status } from '@/components/StatusBadge';
 import DashPageHeader from '@/components/dashboard/DashPageHeader';
 import { usePhone } from '@/components/dashboard/Device';
 import PhoneHome from '@/components/home/PhoneHome';
 import { Figure, FigureError, FigureSkeleton, PaymentPill } from '@/components/home/parts';
+import MarketToday, { type MarketItem, type MarketRead } from '@/components/home/MarketToday';
+import TreasurySummary, { type TreasuryOverview, type TreasuryRead } from '@/components/home/TreasurySummary';
 import WalletBody from '@/components/home/WalletBody';
+import NextUp from '@/components/home/NextUp';
 import { readWallet, type WalletState } from '@/components/home/wallet-state';
+import { homeNext } from '@/lib/dashboard/home-next';
 import { waitingForMe } from '@/lib/dashboard/phone';
 import {
   approvalNote,
@@ -32,15 +39,17 @@ import {
 import { cn } from '@/lib/utils';
 
 /*
- * Home (v2 brief 5.2): the first screen after sign-in, laid out as the board
- * (docs/design/v2-previews/boards/Main.dc.html): Splash Wallet, Needs
- * approval and Sent this month over Recent payments, with quick actions.
+ * Home (v2 brief 5.2), laid out as the Jade handoff (19 Dec 2026,
+ * Dashboard-Home): Splash Wallet, Needs approval and Sent this month over
+ * Recent payments and Treasury, with quick actions and Zeke's drafts beside.
  *
  * Every figure is read. The settlement-engine container, the roadmap cards,
  * the corridor table of model volumes and test success, "Settlement SLA
  * 400ms", the sine-wave FX ticker, a hard-coded "Batch TOTP authorization ·
  * 12 transfers" and the treasury projection were all deleted: none of them
  * came from this business's records. A figure that cannot be read says so.
+ * Treasury is the business wallet's own USDC and USDY (GET
+ * /api/treasury/wallet), never the retired custodial ledger.
  */
 
 /** KYB lifecycle, in the words a customer needs rather than the enum. */
@@ -54,11 +63,67 @@ const KYB_COPY: Record<string, { value: string; status: Status }> = {
 };
 
 const QUICK_ACTIONS = [
-  { href: '/dashboard/transfer', label: 'Pay someone', help: 'A bank account, a business on Splashz or a wallet', icon: Send },
+  { href: '/dashboard/transfer', label: 'Pay someone', help: 'A business on Splashz, a wallet or a bank account', icon: Send },
   { href: '/dashboard/batch', label: 'Batch payout', help: 'Pay many suppliers from one sheet', icon: Layers },
   { href: '/dashboard/wallet', label: 'Open Wallet', help: 'Balances and your wallet address', icon: Wallet },
   { href: '/dashboard/zeke', label: 'Ask Zeke', help: 'Draft a payment or find a receipt', icon: Bot },
 ] as const;
+
+/** The USDC-only launch opens no batch payout and pays no bank account, so Home offers and names neither. */
+const USDC_ACTIONS = QUICK_ACTIONS.filter((a) => a.href !== '/dashboard/batch').map((a) =>
+  a.href === '/dashboard/transfer' ? { ...a, help: 'A business on Splashz or a wallet' } : a,
+);
+
+/** Two letters for a payee's circle: "Kinabalu Trading Co." is KT. */
+function initialsOf(name: string) {
+  return (
+    name
+      .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((w) => w[0]?.toUpperCase())
+      .join('') || '·'
+  );
+}
+
+/** The page header's badge: verified only once the KYB gate says the business is clear. */
+function KybPill({ status }: { status: 'pending' | 'verified' }) {
+  return (
+    <span className={cn('jd-home-kyb', status === 'verified' ? 'is-verified' : 'is-pending')}>
+      <span className="jd-home-kyb-mark" aria-hidden="true">
+        {status === 'verified' ? <Check size={11} strokeWidth={3.4} /> : null}
+      </span>
+      {status === 'verified' ? 'Verified business' : 'Not verified yet'}
+    </span>
+  );
+}
+
+/**
+ * One bar per UTC day of this month so far, from the server's per-day totals
+ * (lib/dashboard/home.ts), today's in green. They add up to the figure above.
+ */
+function SentBars({ daily }: { daily: readonly string[] }) {
+  const values = daily.map((d) => (/^\d+$/.test(d) ? BigInt(d) : 0n));
+  const max = values.reduce((m, v) => (v > m ? v : m), 0n);
+  if (max === 0n) return null;
+  const busiest = values.indexOf(max) + 1;
+  return (
+    <div
+      role="img"
+      aria-label={`Sent each day this month (UTC), ${values.length} ${values.length === 1 ? 'day' : 'days'}. The most was ${formatUsdcMinor(max)} USDC, on day ${busiest}.`}
+      className={cn('jd-home-bars', values.length > 16 && 'is-dense')}
+    >
+      {values.map((v, i) => (
+        <span
+          key={i}
+          className={cn(i === values.length - 1 && 'is-today', v === 0n && 'is-zero')}
+          style={{ height: v === 0n ? undefined : `${Math.max(8, Number((v * 100n) / max))}%` }}
+        />
+      ))}
+    </div>
+  );
+}
 
 export default function DashboardHome() {
   const [summary, setSummary] = useState<HomeSummary | null>(null);
@@ -68,7 +133,12 @@ export default function DashboardHome() {
   const [workspace, setWorkspace] = useState<string | null>(null);
   // Wallet requests waiting for this person's passkey: null until read, and when it could not be read.
   const [waiting, setWaiting] = useState<number | null>(null);
+  const [treasury, setTreasury] = useState<TreasuryRead>({ kind: 'loading' });
+  const [market, setMarket] = useState<MarketRead>({ status: 'loading' });
+  // What Zeke prepared that waits for a decision (GET /api/oxwal/desk): null until read, or when it could not be.
+  const [zekeDrafts, setZekeDrafts] = useState<number | null>(null);
   const phone = usePhone();
+  const usdcOnly = useLaunchScope() === 'stablecoin';
   // The clock the expiry note counts down from. Read when the summary lands,
   // and once a minute after, so "expires in 3 min" does not go stale.
   const [nowMs, setNowMs] = useState<number | null>(null);
@@ -90,11 +160,51 @@ export default function DashboardHome() {
     setWallet(await readWallet());
   }, []);
 
+  // The treasury in the business's own wallet. A refusal for this membership
+  // is said as such; anything else that fails can be retried.
+  const loadTreasury = useCallback(async () => {
+    setTreasury({ kind: 'loading' });
+    try {
+      const res = await fetch('/api/treasury/wallet', { cache: 'no-store' });
+      if (res.status === 403) {
+        setTreasury({ kind: 'no_access' });
+        return;
+      }
+      if (!res.ok) throw new Error(String(res.status));
+      setTreasury({ kind: 'ok', overview: (await res.json()) as TreasuryOverview });
+    } catch {
+      setTreasury({ kind: 'error' });
+    }
+  }, []);
+
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch on mount; state is set when it answers
     void loadSummary();
     void loadWallet();
   }, [loadSummary, loadWallet]);
+
+  // Market today: prices from sources Splash already reads, each with its
+  // source and time (lib/server/market-today.ts). Desktop only, like Treasury.
+  const loadMarket = useCallback(async () => {
+    setMarket({ status: 'loading' });
+    try {
+      const res = await fetch('/api/market/today', { cache: 'no-store' });
+      if (!res.ok) throw new Error(String(res.status));
+      const body = (await res.json()) as { items?: MarketItem[]; generatedAt?: string };
+      if (!Array.isArray(body.items) || typeof body.generatedAt !== 'string') throw new Error('bad body');
+      setMarket({ status: 'ready', items: body.items, generatedAt: body.generatedAt });
+    } catch {
+      setMarket({ status: 'error' });
+    }
+  }, []);
+
+  useEffect(() => {
+    if (phone) return;
+    if (usdcOnly) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch on mount; state is set when it answers
+    void loadTreasury();
+    void loadMarket();
+  }, [phone, usdcOnly, loadTreasury, loadMarket]);
 
   useEffect(() => {
     const id = window.setInterval(() => setNowMs(Date.now()), 60_000);
@@ -136,6 +246,17 @@ export default function DashboardHome() {
     return () => { active = false; };
   }, []);
 
+  useEffect(() => {
+    let active = true;
+    void fetch('/api/oxwal/desk', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { known?: boolean; drafts?: unknown } | null) => {
+        if (active && d?.known && typeof d.drafts === 'number') setZekeDrafts(d.drafts);
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, []);
+
   const note = summary && nowMs !== null ? approvalNote(summary.needsApproval, nowMs) : null;
   const ownNote = summary ? ownRequestsNote(summary.needsApproval) : null;
 
@@ -152,6 +273,8 @@ export default function DashboardHome() {
 
   const kybCopy = kyb ? KYB_COPY[kyb.state] ?? { value: kyb.state, status: 'pending' as Status } : null;
 
+  const next = homeNext({ kybBlocked: kyb ? kyb.blocked : null, waiting, wallet, payments: summary ? summary.recent.length : null });
+
   // A phone has its own Home (v2 brief 5.10): the same reads, arranged for a thumb.
   if (phone) {
     return (
@@ -166,36 +289,35 @@ export default function DashboardHome() {
         kyb={kyb && kybCopy ? { blocked: kyb.blocked, text: kybCopy.value } : null}
         approvalNote={note ? { text: note.text, warn: note.warn } : null}
         ownNote={ownNote}
+        next={next}
       />
     );
   }
 
   return (
-    <div className="space-y-5">
+    <div className="jd-home">
       <DashPageHeader
-        kicker="Operating desk"
+        className="jd-home-head"
         title="Home"
         description={
-          <>
-            {workspace ?? 'Your workspace'}
-            {summary ? (
-              <>
-                {' · Updated '}
-                <LocalTime value={summary.generatedAt} format="time" locale="en-GB" options={{ hour: '2-digit', minute: '2-digit' }} />
-              </>
-            ) : null}
-          </>
+          summary ? (
+            <>
+              {'Figures as of '}
+              <LocalTime value={summary.generatedAt} format="time" locale="en-GB" options={{ hour: '2-digit', minute: '2-digit' }} />
+            </>
+          ) : undefined
         }
-        actions={<StatusBadge status={kyb ? (kyb.blocked ? 'pending' : 'verified') : 'pending'} />}
+        // No badge until /api/kyb/state answers: an unread state is not 'not verified' (the sidebar reads the same gate).
+        actions={kyb ? <KybPill status={kyb.blocked ? 'pending' : 'verified'} /> : null}
       />
 
       {kyb?.blocked && kybCopy ? (
-        <div className="dash-surface flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between" role="status">
+        <div className="dash-block jd-home-slab jd-home-kyb-note" role="status">
           <div className="flex items-start gap-3">
-            <ShieldCheck size={18} className="mt-0.5 shrink-0 text-[var(--warn-ink)]" aria-hidden="true" />
+            <ShieldCheck size={18} className="jd-home-warn-icon mt-0.5 shrink-0" aria-hidden="true" />
             <div>
-              <p className="text-sm font-semibold text-[#1F4452]">Business verification</p>
-              <p className="text-[13px] text-[#326273]">{kybCopy.value}</p>
+              <p className="jd-home-strong">Business verification</p>
+              <p className="jd-home-sub text-[13px]">{kybCopy.value}</p>
             </div>
           </div>
           <Link href="/dashboard/setup" className="dash-btn dash-btn-ghost min-h-11 shrink-0">
@@ -204,23 +326,42 @@ export default function DashboardHome() {
         </div>
       ) : null}
 
+      <NextUp next={next} />
+
       {/* The three figures */}
-      <section aria-label="This business at a glance" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[1.25fr_1fr_1fr]">
+      <section aria-label="This business at a glance" className="jd-home-glance">
         {/* Splash Wallet */}
-        <article className="dash-block dash-block-accent p-4 sm:col-span-2 lg:col-span-1" aria-labelledby="home-wallet" aria-busy={wallet.kind === 'loading'}>
+        <article className="dash-block jd-wallet-card jd-home-slab jd-home-card" aria-labelledby="home-wallet" aria-busy={wallet.kind === 'loading'}>
           <div className="flex items-center justify-between gap-2">
-            <h2 id="home-wallet" className="dash-kicker">Splashz Wallet</h2>
-            <Wallet size={16} className="text-[#145d6a]" aria-hidden="true" />
+            <h2 id="home-wallet" className="jd-home-wallet-kicker">
+              <Wallet size={15} aria-hidden="true" />
+              Splashz Wallet
+            </h2>
+            <span className="jd-chain-chip jd-home-chain">
+              <span className="jd-home-chain-on">on</span>
+              <Image src="/jade/logo-sui.png" alt="" width={22} height={22} />
+              <b>Sui</b>
+            </span>
           </div>
           <WalletBody wallet={wallet} onRetry={() => void loadWallet()} />
+          <div className="mt-1 flex flex-wrap gap-2">
+            <Link href="/dashboard/wallet" className="dash-btn dash-btn-ghost">
+              <Plus size={15} aria-hidden="true" />
+              Add funds
+            </Link>
+            <Link href="/dashboard/transfer" className="dash-btn dash-btn-gold">
+              <Send size={15} aria-hidden="true" />
+              Pay someone
+            </Link>
+          </div>
         </article>
 
         {/* Needs approval */}
-        <article className="dash-block p-4" aria-labelledby="home-approvals" aria-busy={!summary && !summaryFailed}>
-          <div className="flex items-center justify-between gap-2">
-            <h2 id="home-approvals" className="dash-kicker">Needs approval</h2>
-            <CircleCheck size={16} className="text-[#145d6a]" aria-hidden="true" />
-          </div>
+        <article className="dash-block jd-home-slab jd-home-card" aria-labelledby="home-approvals" aria-busy={!summary && !summaryFailed}>
+          <h2 id="home-approvals" className="jd-home-kicker">
+            <Check size={15} strokeWidth={2.4} aria-hidden="true" />
+            Needs approval
+          </h2>
           {summary ? (
             <>
               <Figure
@@ -228,16 +369,16 @@ export default function DashboardHome() {
                 unit={summary.needsApproval.count === 1 ? 'payment' : 'payments'}
               />
               {note ? (
-                <p className={cn('mt-1 flex items-center gap-1.5 text-[13px] font-medium', note.warn ? 'text-[var(--warn-ink)]' : 'text-[#326273]')}>
-                  {note.warn ? <AlertTriangle size={13} aria-hidden="true" /> : null}
+                <p className={cn('jd-home-note', note.warn && 'is-warn')}>
+                  {note.warn ? <Clock size={14} aria-hidden="true" /> : null}
                   {note.text}
                 </p>
               ) : null}
-              {ownNote ? <p className="mt-1 text-[13px] font-medium text-[#326273]">{ownNote}</p> : null}
+              {ownNote ? <p className="jd-home-note">{ownNote}</p> : null}
               {summary.needsApproval.count > 0 || ownNote ? (
-                <Link href="/queue" className="mt-2 inline-flex min-h-11 items-center gap-1 text-[13px] font-semibold text-[#145d6a]">
+                <Link href="/queue" className="jd-home-link">
                   {summary.needsApproval.count > 0 ? 'Review approvals' : 'See your requests'}
-                  <ArrowRight size={13} aria-hidden="true" />
+                  <ArrowRight size={14} aria-hidden="true" />
                 </Link>
               ) : null}
             </>
@@ -249,28 +390,29 @@ export default function DashboardHome() {
         </article>
 
         {/* Sent this month */}
-        <article className="dash-block p-4" aria-labelledby="home-sent" aria-busy={!summary && !summaryFailed}>
-          <div className="flex items-center justify-between gap-2">
-            <h2 id="home-sent" className="dash-kicker">Sent this month</h2>
-            <Send size={16} className="text-[#145d6a]" aria-hidden="true" />
-          </div>
+        <article className="dash-block jd-home-slab jd-home-card" aria-labelledby="home-sent" aria-busy={!summary && !summaryFailed}>
+          <h2 id="home-sent" className="jd-home-kicker">
+            <Send size={15} aria-hidden="true" />
+            Sent this month
+          </h2>
           {summary ? (
             <>
-              <Figure value={formatUsdcMinor(summary.sentThisMonth.usdcMinor)} unit="USDC" />
-              <p className="mt-1 text-[13px] font-medium text-[#326273]">
+              <Figure mid value={formatUsdcMinor(summary.sentThisMonth.usdcMinor)} unit="USDC" />
+              <p className="jd-home-note is-quiet">
                 {summary.sentThisMonth.payments} settled {summary.sentThisMonth.payments === 1 ? 'payment' : 'payments'} since{' '}
                 <LocalTime value={summary.sentThisMonth.since} format="date" locale="en-GB" options={{ day: 'numeric', month: 'short', timeZone: 'UTC' }} /> (UTC)
               </p>
               {summary.sentThisMonth.notCounted > 0 ? (
-                <p className="mt-1 text-[12px] font-medium text-[#326273]">
+                <p className="jd-home-note is-quiet is-small">
                   {summary.sentThisMonth.notCounted} paid in another stablecoin {summary.sentThisMonth.notCounted === 1 ? 'is' : 'are'} not counted.
                 </p>
               ) : null}
               {summary.sentThisMonth.unreadable > 0 ? (
-                <p className="mt-1 text-[12px] font-medium text-[#326273]">
+                <p className="jd-home-note is-quiet is-small">
                   {summary.sentThisMonth.unreadable} with an amount we couldn&rsquo;t read {summary.sentThisMonth.unreadable === 1 ? 'is' : 'are'} not counted.
                 </p>
               ) : null}
+              {Array.isArray(summary.sentThisMonth.daily) ? <SentBars daily={summary.sentThisMonth.daily} /> : null}
             </>
           ) : summaryFailed ? (
             <FigureError onRetry={() => void loadSummary()} />
@@ -280,112 +422,137 @@ export default function DashboardHome() {
         </article>
       </section>
 
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
-        {/* Quick actions: first on a phone, the right column on a desktop. */}
-        <nav aria-labelledby="home-actions" className="dash-surface p-4 lg:order-2 lg:self-start">
-          <h2 id="home-actions" className="text-sm font-semibold text-[#1F4452]">Quick actions</h2>
-          <ul className="mt-3 grid grid-cols-2 gap-2 lg:grid-cols-1">
-            {QUICK_ACTIONS.map(({ href, label, help, icon: Icon }) => (
-              <li key={href}>
-                <Link
-                  href={href}
-                  className="group flex min-h-11 h-full items-start gap-3 rounded-xl border border-[#326273]/12 bg-white/70 p-3 transition-colors hover:border-[#0d6370]/45 hover:bg-white"
-                >
-                  <span className="rounded-lg bg-[#0d6370]/10 p-1.5 text-[#0d6370]">
-                    <Icon size={15} aria-hidden="true" />
-                  </span>
-                  <span className="min-w-0">
-                    <span className="block text-[13px] font-semibold text-[#1F4452]">{label}</span>
-                    <span className="mt-0.5 hidden text-[12px] text-[#326273] sm:block">{help}</span>
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </nav>
+      <div className="jd-home-split">
+        {/* Quick actions and Zeke's drafts: first on a narrow screen, the right column on a desktop. */}
+        <div className="jd-home-side">
+          <nav aria-labelledby="home-actions" className="dash-block jd-home-slab jd-home-actions">
+            <h2 id="home-actions" className="jd-home-h2">Quick actions</h2>
+            <ul className="grid grid-cols-2 gap-2.5 lg:grid-cols-1">
+              {(usdcOnly ? USDC_ACTIONS : QUICK_ACTIONS).map(({ href, label, help, icon: Icon }) => (
+                <li key={href}>
+                  <Link href={href} className="jd-home-qa">
+                    <span className="jd-home-qa-icon">
+                      <Icon size={17} aria-hidden="true" />
+                    </span>
+                    <span className="min-w-0">
+                      <span className="jd-home-strong block">{label}</span>
+                      <span className="jd-home-small mt-0.5 hidden sm:block">{help}</span>
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
 
-        {/* Recent payments */}
-        <section aria-labelledby="home-recent" className="dash-surface min-w-0 overflow-hidden lg:order-1">
-          <div className="flex items-center justify-between gap-2 border-b border-[#326273]/10 px-4 py-3">
-            <h2 id="home-recent" className="text-sm font-semibold text-[#1F4452]">Recent payments</h2>
-            <Link href="/dashboard/history" className="inline-flex min-h-11 items-center gap-1 text-[13px] font-semibold text-[#145d6a]">
-              View all
-              <ArrowRight size={13} aria-hidden="true" />
-            </Link>
-          </div>
+          {zekeDrafts !== null && zekeDrafts > 0 ? (
+            <aside aria-labelledby="home-zeke" className="jd-home-zeke">
+              <Image src="/cinematic/agent-bot-cut.png" alt="" width={70} height={70} className="shrink-0" />
+              <span className="flex flex-col gap-1">
+                <span id="home-zeke" className="jd-home-strong">
+                  Zeke drafted {zekeDrafts} {zekeDrafts === 1 ? 'request' : 'requests'}
+                </span>
+                <span className="jd-home-zeke-text">A person on your team approves them.</span>
+                <Link href="/queue" className="jd-home-link is-tight">See drafts</Link>
+              </span>
+            </aside>
+          ) : null}
+        </div>
 
-          {summary === null ? (
-            <p className="px-4 py-8 text-center text-[13px] font-medium text-[#326273]" role="status">
-              {summaryFailed ? (
-                <>
-                  Couldn&rsquo;t load your payments.{' '}
-                  <button type="button" onClick={() => void loadSummary()} className="min-h-11 font-semibold text-[#145d6a] underline decoration-1 underline-offset-2">
-                    Try again
-                  </button>
-                </>
-              ) : (
-                'Loading payments…'
-              )}
-            </p>
-          ) : summary.recent.length === 0 ? (
-            <div className="px-4 py-8 text-center">
-              <p className="text-[13px] font-semibold text-[#1F4452]">No payments yet.</p>
-              <p className="mt-1 text-[13px] text-[#326273]">Your first payment and its receipt will appear here.</p>
-              <Link href="/dashboard/transfer" className="dash-btn mt-4 min-h-11">
-                Pay someone
+        <div className="jd-home-main">
+          {/* Market today sits where Recent payments was; Recent payments goes under Treasury (Sky, 20 Dec 2026).
+              Its prices are for bank payouts and Treasury, which the USDC launch does not have. */}
+          {usdcOnly ? null : <MarketToday read={market} onRetry={() => void loadMarket()} />}
+
+          {usdcOnly ? null : <TreasurySummary read={treasury} onRetry={() => void loadTreasury()} />}
+
+          {/* Recent payments */}
+          <section aria-labelledby="home-recent" className="dash-block jd-home-slab jd-home-panel">
+            <div className="jd-home-panel-head">
+              <h2 id="home-recent" className="jd-home-h2">Recent payments</h2>
+              <Link href="/dashboard/history" className="jd-home-link">
+                View all
+                <ArrowRight size={14} aria-hidden="true" />
               </Link>
             </div>
-          ) : (
-            <>
-              {/* Phone: one row per payment. */}
-              <ul className="divide-y divide-[#326273]/8 sm:hidden">
-                {summary.recent.map((row: HomePaymentRow) => (
-                  <li key={row.id} className="flex items-start justify-between gap-3 px-4 py-3">
-                    <div className="min-w-0">
-                      <p className="truncate text-[14px] font-semibold text-[#1F4452]">{row.recipient}</p>
-                      <p className="mt-0.5 text-[12px] text-[#326273]">
-                        {row.type} ·{' '}
-                        <LocalTime value={row.createdAt} format="date" locale="en-GB" options={{ day: 'numeric', month: 'short' }} />
-                      </p>
-                    </div>
-                    <div className="shrink-0 text-right">
-                      <p className="money text-[13px] font-semibold text-[#1F4452]">{row.amount}</p>
-                      <div className="mt-1"><PaymentPill status={row.status} /></div>
-                    </div>
-                  </li>
-                ))}
-              </ul>
 
-              {/* Tablet and desktop: the board's table. */}
-              <div className="hidden overflow-x-auto sm:block">
-                <table className="w-full text-[13px]">
-                  <thead>
-                    <tr className="border-b border-[#326273]/10 bg-[#F6F0ED]/60 text-left">
-                      <th scope="col" className="px-4 py-2 font-medium text-[#326273]">Recipient</th>
-                      <th scope="col" className="px-4 py-2 font-medium text-[#326273]">Type</th>
-                      <th scope="col" className="money px-4 py-2 font-medium text-[#326273]">They get</th>
-                      <th scope="col" className="px-4 py-2 font-medium text-[#326273]">Status</th>
-                      <th scope="col" className="hidden px-4 py-2 text-right font-medium text-[#326273] md:table-cell">Date</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {summary.recent.map((row: HomePaymentRow) => (
-                      <tr key={row.id} className="border-b border-[#326273]/6 last:border-b-0">
-                        <td className="px-4 py-2.5 font-medium text-[#1F4452]">{row.recipient}</td>
-                        <td className="px-4 py-2.5 text-[#326273]">{row.type}</td>
-                        <td className="money px-4 py-2.5 font-medium text-[#1F4452]">{row.amount}</td>
-                        <td className="px-4 py-2.5"><PaymentPill status={row.status} /></td>
-                        <td className="hidden px-4 py-2.5 text-right text-[#326273] md:table-cell">
-                          <LocalTime value={row.createdAt} format="date" locale="en-GB" options={{ day: 'numeric', month: 'short' }} />
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+            {summary === null ? (
+              <p className="jd-home-empty text-center" role="status">
+                {summaryFailed ? (
+                  <>
+                    Couldn&rsquo;t load your payments.{' '}
+                    <button type="button" onClick={() => void loadSummary()} className="jd-home-link inline-flex underline decoration-1 underline-offset-2">
+                      Try again
+                    </button>
+                  </>
+                ) : (
+                  'Loading payments…'
+                )}
+              </p>
+            ) : summary.recent.length === 0 ? (
+              <div className="jd-home-empty text-center">
+                <p className="jd-home-strong">No payments yet.</p>
+                <p className="mt-1">Your first payment and its receipt will appear here.</p>
+                <Link href="/dashboard/transfer" className="dash-btn mt-4 min-h-11">
+                  Pay someone
+                </Link>
               </div>
-            </>
-          )}
-        </section>
+            ) : (
+              <>
+                {/* Narrow screens: one row per payment. */}
+                <ul className="jd-home-list sm:hidden">
+                  {summary.recent.map((row: HomePaymentRow) => (
+                    <li key={row.id}>
+                      <div className="min-w-0">
+                        <p className="jd-home-strong truncate">{row.recipient}</p>
+                        <p className="jd-home-small mt-0.5">
+                          {row.type} ·{' '}
+                          <LocalTime value={row.createdAt} format="date" locale="en-GB" options={{ day: 'numeric', month: 'short' }} />
+                        </p>
+                      </div>
+                      <div className="shrink-0 text-right">
+                        <p className="jd-home-money">{row.amount}</p>
+                        <div className="mt-1"><PaymentPill status={row.status} /></div>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+
+                {/* Wider screens: the board's table. */}
+                <div className="hidden overflow-x-auto sm:block">
+                  <table className="jd-table jd-home-table w-full">
+                    <thead>
+                      <tr>
+                        <th scope="col">Recipient</th>
+                        <th scope="col">Type</th>
+                        <th scope="col">They get</th>
+                        <th scope="col">Status</th>
+                        <th scope="col" className="hidden text-right md:table-cell">Date</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {summary.recent.map((row: HomePaymentRow) => (
+                        <tr key={row.id}>
+                          <td>
+                            <span className="flex items-center gap-2.5">
+                              <span aria-hidden="true" className="jd-initials jd-home-initials">{initialsOf(row.recipient)}</span>
+                              <span className="jd-home-strong">{row.recipient}</span>
+                            </span>
+                          </td>
+                          <td className="jd-home-cell-sub">{row.type}</td>
+                          <td className="jd-home-money">{row.amount}</td>
+                          <td><PaymentPill status={row.status} /></td>
+                          <td className="jd-home-cell-sub hidden text-right md:table-cell">
+                            <LocalTime value={row.createdAt} format="date" locale="en-GB" options={{ day: 'numeric', month: 'short' }} />
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </>
+            )}
+          </section>
+        </div>
       </div>
     </div>
   );

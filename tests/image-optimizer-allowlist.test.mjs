@@ -101,6 +101,11 @@ test('every raster image the UI references exists and is admitted by localPatter
   const paths = await rasterPaths();
   assert.ok(paths.size > 0, 'expected to find image paths in the UI');
   for (const [path, file] of paths) {
+    // Next serves these two from app/, and only the phone's home screen asks for them: never the optimizer.
+    if (path === '/icon.png' || path === '/apple-icon.png') {
+      await access(new URL(`../app${path}`, import.meta.url));
+      continue;
+    }
     await access(new URL(`../public${path}`, import.meta.url)).catch(() => {
       assert.fail(`${file} references ${path}, which is not in public/`);
     });

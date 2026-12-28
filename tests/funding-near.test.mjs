@@ -9,10 +9,13 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
 
+import { eq } from 'drizzle-orm';
 import { normalizeStructTag, normalizeSuiAddress } from '@mysten/sui/utils';
 
+import { savedWallet } from './helpers/saved-wallet.mjs';
 import { migratedDb } from './helpers/store-db.mjs';
 import { kytProviderFromEnv } from '../lib/compliance/kyt.ts';
+import { fundingSources } from '../lib/db/schema.ts';
 import { SUI_CCTP_MAINNET } from '../lib/funding/cctp-sui-mint.ts';
 import { isSolanaAddress, oneClickOriginOf } from '../lib/funding/near-intents.ts';
 import { ONE_CLICK_SIGNING_KEY, verifyOneClickQuote } from '../lib/funding/near-intents-signature.ts';
@@ -69,6 +72,9 @@ async function world(route = routeModel()) {
   const near = (orgId = 'acme', extra = {}) => ({ db, orgId, network: 'mainnet', now: () => now, route, ...extra });
   const TRON = { channel: 'swap', route: 'near_intents', sourceChain: 'TRON', fromToken: 'USDT', amountIn: '1000000000', refundTo: TRON_FROM };
   const SOL = { channel: 'swap', route: 'near_intents', sourceChain: 'SOLANA', fromToken: 'USDC', amountIn: '5000000000', refundTo: SOL_FROM };
+  // The wallet unconverted money goes back to is one the business saved and proved first.
+  const saved = {};
+  for (const orgId of ['acme', 'northwind']) for (const [chain, address] of [['TRON', TRON_FROM], ['SOLANA', SOL_FROM]]) saved[`${orgId}:${chain}`] = await savedWallet(db, { orgId, chain, address });
   const topUp = async (ask = TRON, over = {}) => {
     const q = await quoteFunding(deps(over.orgId), ask);
     assert.equal(q.ok, true, JSON.stringify(q));
@@ -76,7 +82,7 @@ async function world(route = routeModel()) {
     assert.equal(made.ok, true, JSON.stringify(made));
     return made.intent;
   };
-  return { db, deps, near, topUp, TRON, SOL, route, at: (d) => { now = d; } };
+  return { db, deps, near, topUp, TRON, SOL, saved, route, at: (d) => { now = d; } };
 }
 
 test('the route signs its answers, and a changed answer is not its own', () => {
@@ -214,7 +220,8 @@ test('no address is made off mainnet, for a lower price than accepted, or for an
   assert.deepEqual([moved.status, moved.code], [409, 'quote_changed']);
   assert.equal((await store.getIntent(w.db, 'acme', intent.id)).instructions.deposit, undefined, 'nothing was kept');
 
-  const cctp = await createFundingIntent(w.deps(), { channel: 'cctp', amount: '50', sourceChain: 'BASE', userId: 'u', clientKey: 'k-near-cctp1' });
+  const base = await savedWallet(w.db, { chain: 'EVM', address: `0x${'d1'.repeat(20)}` });
+  const cctp = await createFundingIntent(w.deps(), { channel: 'cctp', amount: '50', sourceChain: 'BASE', sourceId: base.id, userId: 'u', clientKey: 'k-near-cctp1' });
   assert.equal(cctp.ok, true, JSON.stringify(cctp));
   assert.equal((await openNearDeposit(w.near(), cctp.intent.id)).code, 'not_near_route');
 
@@ -247,11 +254,30 @@ test('the status follows the route, and a refund ends the top-up', async () => {
 
   answer = { status: 'REFUNDED', updatedAt: T0.toISOString(), swapDetails: { refundedAmount: '999495566', refundReason: 'slippage' } };
   const refunded = await nearTopUpStatus(w.near(), intent.id);
-  assert.deepEqual([refunded.stage, refunded.refundedIn], ['refunded', '999495566']);
+  assert.deepEqual([refunded.stage, refunded.refundedIn, refunded.refundCause], ['refunded', '999495566', 'other']);
   assert.equal((await getFundingIntent(w.deps(), intent.id)).intent.status, 'failed');
 
   answer = { status: 'SOMETHING_NEW' };
   assert.equal((await nearTopUpStatus(w.near(), intent.id)).code, 'bad_answer');
+});
+
+test('money that comes after the deadline is said to be late, not that the price moved', async () => {
+  let answer = null;
+  const w = await world(routeModel({ status: async () => answer }));
+  const asked = new Date(FIRM_TRON.quoteRequest.deadline).getTime();
+  w.at(new Date(asked - 30 * 60_000));
+  const intent = await w.topUp();
+  await openNearDeposit(w.near(), intent.id);
+  w.at(new Date(asked + 60_000));
+  const closed = await nearTopUpStatus(w.near(), intent.id);
+  assert.deepEqual([closed.stage, closed.refundCause], ['closed', null], 'nothing went back, so there is no reason yet');
+  // The code NEAR gave its own developer for a payment after the deadline, 23 Dec 2026.
+  answer = { status: 'REFUNDED', updatedAt: T0.toISOString(), swapDetails: { refundedAmount: '1000000000', refundReason: 'QUOTE_EXPIRED' } };
+  const late = await nearTopUpStatus(w.near(), intent.id);
+  assert.deepEqual([late.stage, late.refundCause, late.refundedIn], ['refunded', 'late', '1000000000']);
+  const kept = (await store.getIntent(w.db, 'acme', intent.id)).failure;
+  assert.match(kept, /time for this price ran out/);
+  assert.doesNotMatch(kept, /could not convert/);
 });
 
 test('after the address closes it is not handed out again', async () => {
@@ -303,4 +329,29 @@ test('the route is off unless the server switches it on, and production needs it
   assert.deepEqual((await fundingOptions(w.deps('acme', { nearRoute: null }))).channels.near, { enabled: false, origins: [] });
   // Robinhood Chain is offered only once a node for it is set: without one, its payer could not be read.
   assert.deepEqual((await fundingOptions(w.deps())).channels.near.origins.map((o) => o.label), ['USDT on Tron', 'USDC on Solana', 'USDT on Solana', 'TRX on Tron', 'SOL on Solana', 'USDC on Arbitrum', 'USDT on Arbitrum', 'USDG on Robinhood Chain', 'ETH on Arbitrum', 'WETH on Arbitrum', 'ARB on Arbitrum', 'GMX on Arbitrum', 'SWEAT on Arbitrum', 'ETH on Robinhood Chain', 'WETH on Robinhood Chain']);
+});
+
+test('no route address is made without a saved, proven wallet for the money to go back to', async () => {
+  const w = await world();
+  const q = await quoteFunding(w.deps(), w.TRON);
+  const ask = (over = {}) => createFundingIntent(w.deps(), { ...w.TRON, acceptedArrivesMinMinor: q.quote.arrivesMinMinor, declaration: DECLARATION, userId: 'u', clientKey: `k-near-saved-${(n += 1)}`, ...over });
+  let n = 0;
+  const set = (patch) => w.db.update(fundingSources).set(patch).where(eq(fundingSources.id, w.saved['acme:TRON'].id));
+  assert.equal((await ask({ sourceId: w.saved['acme:SOLANA'].id })).code, 'source_mismatch', 'the wallet named and the wallet money goes back to are the same one');
+  assert.notEqual((await ask({ sourceId: w.saved['northwind:TRON'].id })).ok, true, "another business's wallet is not this one's");
+  await set({ status: 'pending' });
+  assert.equal((await ask()).code, 'wallet_not_proven');
+  await set({ status: 'revoked', revokedAt: T0 });
+  assert.equal((await ask()).code, 'saved_wallet_required');
+  assert.equal(w.route.calls.quote.filter((r) => !r.dry).length, 0, 'the route was never asked for an address');
+  await set({ status: 'verified', revokedAt: null });
+  const made = await ask();
+  assert.equal(made.ok, true, JSON.stringify(made));
+  assert.equal(made.intent.sourceId, w.saved['acme:TRON'].id, 'the top-up names the saved wallet it comes from');
+
+  // Removed between asking for the top-up and asking for its address: no address.
+  await set({ status: 'revoked', revokedAt: T0 });
+  const late = await openNearDeposit(w.near(), made.intent.id);
+  assert.equal(late.ok, false, JSON.stringify(late));
+  assert.equal(late.code, 'saved_wallet_required');
 });

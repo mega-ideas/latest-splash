@@ -8,7 +8,7 @@
  *                              never a quote, and never "coming soon").
  *   A business on Splash       USDC to another Splash business's wallet, found
  *                              by its registered name.
- *   A Sui wallet address       USDC to an address the business saved: an
+ *   A wallet address           USDC to an address the business saved: an
  *                              exchange account, a wallet the supplier holds,
  *                              or USDC on another chain over CCTP V2.
  *
@@ -19,6 +19,7 @@
  * Pure and client-safe.
  */
 import { FEE_KIND, type FeeKind } from '../fees/schedule.ts';
+import type { LaunchScope } from '../launch-scope-rules.ts';
 import { CORRIDOR_RULES } from '../compliance/travel-rule.ts';
 import { PARTNERS } from '../partners/signed-partners.ts';
 import { networkNameOf } from '../compliance/payment-networks.ts';
@@ -31,14 +32,8 @@ export type WalletPayeeKind = (typeof WALLET_PAYEE_KINDS)[number];
 
 export type PayeeRef = { kind: PayeeKind; wallet?: WalletPayeeKind | string };
 
-/** The first-step cards: what the board says, in the product's words. */
+/** The first-step cards, in the product's words. Stablecoins first, the bank last (Sky, 28 Dec 2026). */
 export const PAYEE_CARDS: Array<{ kind: PayeeKind; title: string; body: string; tags: string[] }> = [
-  {
-    kind: 'bank',
-    title: 'A business bank account',
-    body: 'Your supplier receives local currency in their bank. You pay in USDC.',
-    tags: ['PHP', 'IDR'],
-  },
   {
     kind: 'splash_business',
     title: 'A business on Splashz',
@@ -47,11 +42,36 @@ export const PAYEE_CARDS: Array<{ kind: PayeeKind; title: string; body: string; 
   },
   {
     kind: 'wallet',
-    title: 'A Sui wallet address',
-    body: 'USDC to an exchange account, a wallet your supplier holds, or USDC on another chain. Final once sent.',
+    title: 'A wallet address',
+    body: 'USDC on Sui to a wallet your supplier holds or an exchange account, or USDC on another chain. Final once sent.',
     tags: ['USDC'],
   },
+  {
+    kind: 'bank',
+    title: 'A business bank account',
+    body: 'Your supplier receives local currency in their bank. You pay in USDC.',
+    tags: ['PHP', 'IDR'],
+  },
 ];
+
+/**
+ * The cards this launch opens. In the USDC-only launch there is no bank card,
+ * and the wallet card names an exchange account only where one can be paid.
+ * The routes refuse the same things (lib/server/launch-scope.ts).
+ */
+export function payeeCardsFor(scope: LaunchScope, exchangeOpen = true): typeof PAYEE_CARDS {
+  if (scope !== 'stablecoin') return PAYEE_CARDS;
+  const body = exchangeOpen
+    ? 'USDC on Sui to a wallet your supplier holds or an exchange account. Final once sent.'
+    : 'USDC on Sui to a wallet your supplier holds. Final once sent.';
+  return PAYEE_CARDS.filter((card) => card.kind !== 'bank').map((card) => (card.kind === 'wallet' ? { ...card, body } : card));
+}
+
+/** The kinds of saved wallet recipient this launch opens. */
+export function walletPayeeKindsFor(scope: LaunchScope, exchangeOpen = true): readonly WalletPayeeKind[] {
+  if (scope !== 'stablecoin') return WALLET_PAYEE_KINDS;
+  return exchangeOpen ? ['exchange', 'self_custody'] : ['self_custody'];
+}
 
 export type CorridorAccess = 'live' | 'pilot' | 'unsupported';
 

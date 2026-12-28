@@ -1,0 +1,86 @@
+/* ─────────────────────────────────────────────────────────────────────
+   Jade batch payouts (handoff 19 Dec 2026, design/Dashboard-Batch__*.dc.html)
+
+   The five steps (components/batch/*) inside the Jade frame. Words take the
+   Jade tokens through Tailwind classes in the components (var(--jd-*)); this
+   sheet only does what a class cannot: the Jade buttons on the shared
+   ui-btn hooks, the How it works sheet (a portal outside .jd, so it carries
+   its own tokens), and the quiet side-card line. Every word reads at 4.5:1 on
+   its surface, every edge and icon at 3:1, nothing under 13px, every control
+   44px.
+   ───────────────────────────────────────────────────────────────────── */
+
+/* ── Buttons on the shared hooks (components/transfer/ui) ──────────────
+   Primary is the gold Jade button of the design (Fix and continue, Approve,
+   Start a new batch); quiet is the white one. Both: 2px ink edge on a hard
+   ink shadow that presses in. */
+:is(.jd .jb, .jb-modal) .ui-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  height: auto; min-height: 46px; padding: 0 18px;
+  border: 2px solid var(--jd-ink); border-radius: 13px;
+  font-size: 15px; font-weight: 800; white-space: nowrap;
+  box-shadow: -3px 3px 0 var(--jd-ink);
+  transition: transform .12s ease, box-shadow .12s ease, background-color .12s ease;
+}
+:is(.jd .jb, .jb-modal) .ui-btn-quiet { background: #fff; color: var(--jd-ink); }
+:is(.jd .jb, .jb-modal) .ui-btn-primary { background: var(--jd-gold); color: var(--jd-ink); }
+:is(.jd .jb, .jb-modal) .ui-btn-quiet:hover { background: #fff; border-color: var(--jd-ink); }
+:is(.jd .jb, .jb-modal) .ui-btn-primary:hover { background: #f3cf86; }
+:is(.jd .jb, .jb-modal) .ui-btn:hover:not(:disabled) { transform: translate(1px, -1px); box-shadow: -4px 4px 0 var(--jd-ink); }
+:is(.jd .jb, .jb-modal) .ui-btn:active:not(:disabled) { transform: translate(-2px, 2px); box-shadow: -1px 1px 0 var(--jd-ink); }
+:is(.jd .jb, .jb-modal) .ui-btn:disabled { cursor: not-allowed; opacity: .5; }
+/* An icon-only row action (Remove row) stays a 46px square on a wide screen. */
+@media (min-width: 768px) { .jd .jb-icon-btn.ui-btn { width: 46px; padding: 0; } }
+/* The red "remove" variant used for destructive confirmations. */
+.jd .jb .ui-btn.jb-danger { border-color: var(--error); color: var(--error); box-shadow: -3px 3px 0 var(--error); }
+
+.jd .jb :is(button, a, input, select, textarea, summary):focus-visible { outline: 2px solid var(--jd-teal); outline-offset: 2px; }
+
+/* ── Step heading: the step's own question, under the step bar ───────── */
+.jd .jb-h2 { margin: 0; font-size: 24px; line-height: 1.15; font-weight: 900; letter-spacing: -.03em; color: var(--jd-ink); }
+@media (max-width: 639px) { .jd .jb-h2 { font-size: 21px; } }
+
+/* ── Upload: the drop zone ─────────────────────────────────────────── */
+.jd .jb-drop { border: 2px dashed rgba(12, 47, 55, .45); background: #fff; }
+.jd .jb-drop:hover, .jd .jb-drop:focus-within { border-color: var(--jd-ink); background: var(--jd-mint-bg); }
+.jd .jb-drop-icon {
+  display: grid; place-items: center; width: 52px; height: 52px; border-radius: 14px;
+  background: var(--jd-teal-deep); color: #fff; box-shadow: -3px 3px 0 var(--jd-ink);
+}
+
+/* "Who can be in a batch": folded by default so the step fits one screen;
+   the summary is a full 44px row. */
+.jd .jb-fold > summary { list-style: none; }
+.jd .jb-fold > summary::-webkit-details-marker { display: none; }
+.jd .jb-fold[open] .jb-fold-chev { transform: rotate(180deg); }
+.jd .jb-fold-chev { transition: transform .15s ease; }
+
+/* ── Review: the rows ──────────────────────────────────────────────── */
+.jd .jb-row { border: 1.5px solid var(--jd-line); }
+.jd .jb-row.is-bad { border-color: var(--error); }
+.jd .jb-cell {
+  height: 44px; width: 100%; padding: 0 12px; border-radius: 12px;
+  border: 1.5px solid var(--jd-sub); background: #fff; color: var(--jd-ink);
+  font-size: 15px; outline: none;
+}
+.jd .jb-cell:focus { border-color: var(--jd-ink); box-shadow: 0 0 0 3px rgba(21, 85, 97, .25); }
+
+/* ── Side card: a value that is not there yet is a quiet line, not a headline ── */
+.jd .jb-quiet { font-size: 15px; line-height: 1.5; font-weight: 500; color: var(--jd-sub); }
+.jd .jb-retry {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 44px;
+  font-size: 15px; font-weight: 800; color: var(--jd-mint-ink); text-decoration: underline; text-underline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(.jd .jb, .jb-modal) .ui-btn, .jd .jb-fold-chev { transition: none; }
+}
+
+/* The pop-ups use the shared Modal (components/transfer/ui), already Jade with its own tokens
+   (styles/jade-transfer.css): Esc, close X, backdrop click, focus trap and return, a margin from
+   the top and a body that scrolls inside. Only the buttons inside are dressed here, through .jb-modal. */
+.jb-modal { color: var(--jd-text); }
+
+/* Status pills: a word on a green tint is ink, not green (only the dot is green). */
+.jd .jb .jd-pill-ok { color: var(--jd-ink); }
+.jd .jb .jd-pill-ok::before { background: var(--jd-mint-ink); }

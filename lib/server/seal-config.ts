@@ -211,7 +211,7 @@ export function parseSealConfigFile(file: SealConfigFile, source: string, env: N
     timeoutMs: positiveInteger(env.SEAL_HEALTH_TIMEOUT_MS, 10_000, 'SEAL_HEALTH_TIMEOUT_MS'),
     packageId,
     policyObjectId,
-    approveTarget: String(file.approveTarget ?? (packageId ? `${packageId}::allowlist::seal_approve` : '')).trim(),
+    approveTarget: String(file.approveTarget ?? (packageId ? `${packageId}::record_access::seal_approve` : '')).trim(),
     source,
   };
 }

@@ -5,7 +5,7 @@ import test from 'node:test';
 /**
  * v2 Phase 3, brief section 5.1: the dashboard navigation.
  *
- * Home · Zeke (AI) · Payments: Transfer, Batch payouts, Invoices · Money:
+ * Home · Zeke (AI) · Pay and get paid: Payments, Batch payouts, Invoices · Money:
  * Wallet, Treasury · Contacts: Recipients, History · Settings · Support.
  * Rate holds and Send USDC leave the nav (their old URLs redirect), Account
  * setup shows until setup is complete and then sits under Settings, and
@@ -23,11 +23,12 @@ const nav = await import('../lib/dashboard/nav.ts');
 const labels = (sections) => sections.flatMap((section) => section.items.map((item) => item.label));
 const OPEN = { termsDone: true, moneyBlocked: false, custodyOn: false, reason: '' };
 
-test('the nav reads Home, Zeke, Payments, Money, Contacts, then Settings and Support', () => {
+test('the nav reads Home, Zeke, Pay and get paid, Money, Contacts, then Settings and Support', () => {
   const view = nav.dashboardNav({ done: 4, total: 4, complete: true });
-  assert.deepEqual(view.sections.map((section) => section.title), [null, 'Payments', 'Money', 'Contacts']);
+  // The page is Payments (Sky, 20 Dec 2026), so its group is not also called Payments.
+  assert.deepEqual(view.sections.map((section) => section.title), [null, 'Pay and get paid', 'Money', 'Contacts']);
   assert.deepEqual(labels(view.sections), [
-    'Home', 'Zeke', 'Transfer', 'Batch payouts', 'Invoices', 'Wallet', 'Treasury', 'Recipients', 'History',
+    'Home', 'Zeke', 'Payments', 'Batch payouts', 'Invoices', 'Wallet', 'Treasury', 'Recipients', 'History',
   ]);
   assert.deepEqual(view.utility.map((item) => item.label), ['Settings', 'Support']);
   const home = view.sections[0].items[0];
@@ -99,10 +100,16 @@ test('the locks keep parity with the routes: spend pages need KYB and terms, Wal
 });
 
 test('a USDC-only launch sends the closed pages to Wallet, not to a removed page', () => {
-  for (const href of ['/dashboard/transfer', '/dashboard/batch', '/dashboard/treasury']) {
+  for (const href of ['/dashboard/batch', '/dashboard/treasury']) {
     assert.deepEqual(nav.pageLock(href, OPEN, 'stablecoin')?.href, '/dashboard/wallet');
     assert.equal(nav.pageLock(href, OPEN, 'stablecoin')?.action, 'Open Wallet');
   }
+});
+
+test('a USDC-only launch opens Payments, still behind verification and the terms', () => {
+  assert.equal(nav.pageLock('/dashboard/transfer', OPEN, 'stablecoin'), null);
+  assert.equal(nav.pageLock('/dashboard/transfer', { ...OPEN, moneyBlocked: true, reason: 'KYB.' }, 'stablecoin')?.reason, 'KYB.');
+  assert.ok(nav.pageLock('/dashboard/transfer', { ...OPEN, termsDone: false }, 'stablecoin'));
 });
 
 test('the launch-scope sentence names a page that still exists', async () => {
@@ -140,15 +147,17 @@ test('Wallet is the business wallet page, Zeke has its own route, and Home is /d
   assert.match(home, /fetch\('\/api\/kyb\/state'/, 'Home carries today’s overview content');
 });
 
-test('every sign-in lands on Home', async () => {
+test('every sign-in lands on Home, or on Account setup for a business that has just opened', async () => {
   const login = await source('app/login/page.tsx');
   // Home, except for one thing: a sign-in that began at a link to a request's
   // Approve screen returns to that screen (lib/approve/link.ts, the one shape
   // safeApproveReturn accepts). Anything else in `next` is Home.
   assert.match(login, /const returnTo = safeApproveReturn\(new URLSearchParams\(window\.location\.search\)\.get\('next'\)\)/);
-  assert.match(login, /router\.push\(returnTo \?\? '\/dashboard'\)/);
+  assert.match(login, /router\.push\(returnTo \?\? '\/welcome'\)/);
+  // /welcome draws nothing: it sends them on (firstPage, tests/setup-page.test.mjs).
+  assert.match(await source('app/welcome/page.tsx'), /redirect\(firstPage\(state\)\)/);
   const zk = await source('app/login/zklogin/callback/page.tsx');
-  assert.match(zk, /router\.replace\('\/dashboard'\)/);
+  assert.match(zk, /router\.replace\('\/welcome'\)/);
   assert.doesNotMatch(zk, /router\.replace\('\/settings\/kyb/);
 });
 
@@ -162,11 +171,8 @@ test('links into the dashboard point at pages that exist under their new names',
     const text = await source(file);
     assert.doesNotMatch(text, /href="\/dashboard\/send-usdc"|'\/dashboard\/send-usdc'/, `${file} links the removed Send USDC page`);
   }
-  // "Zeke" and "Back to Zeke" go to Zeke, which is no longer /dashboard, and
-  // say the name the workspace gave the assistant.
-  assert.match(await source('app/queue/page.tsx'), /href="\/dashboard\/zeke">\{assistantName\}</);
-  // v2 brief 5.3: "Back to Zeke" moved from the board to the foot of the page.
-  assert.match(await source('app/queue/page.tsx'), /href="\/dashboard\/zeke"[\s\S]{0,200}Back to \{assistantName\}/);
+  // Approvals is reached from the top bar of every page, so its way back is Home, not Zeke (28 Dec 2026).
+  assert.match(await source('app/queue/page.tsx'), /href="\/dashboard"[\s\S]{0,200}Back to Home/);
   // v2 brief 5.8: the invoice loop became Pay invoices, which sends a
   // supplier with no match to Recipients, a page that exists.
   assert.match(await source('components/invoices/PayInvoices.tsx'), /href="\/dashboard\/recipients"/);

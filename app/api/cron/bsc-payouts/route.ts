@@ -12,7 +12,7 @@
  *   2. the route reports a refund: it counts only once the business's own Sui
  *      wallet shows the USDC credited; until then, delayed and alerted;
  *   3. no delivery by Splash's deadline, or the route reports a failure:
- *      "Delayed, we are checking", and ops are alerted once.
+ *      "Delayed, we are checking", and ops are alerted, once for each.
  *
  * Run it every five minutes, after /api/cron/wallet-signing (which runs the
  * owners' transaction and records its digest). Nothing here signs or sends.

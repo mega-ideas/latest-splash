@@ -5,9 +5,9 @@ import { useCallback, useEffect, useState } from 'react';
 import { BellRing, Clock3, TriangleAlert } from 'lucide-react';
 
 import { call, errorText } from '@/components/transfer/api';
-import { QuietButton } from '@/components/transfer/ui';
 import { listOf, utcWhen } from '@/lib/approve/wait';
 import type { NoticeView, WaitingView } from '@/lib/server/approval-wait';
+import '@/styles/jade-approve.css';
 
 type Loaded = { waiting: WaitingView[]; notices: NoticeView[] };
 
@@ -46,16 +46,26 @@ export default function WaitingForOthers() {
     void load();
   }, [load]);
 
-  if (error && !data) return <p role="alert" className="flex items-start gap-2 rounded-xl border border-[var(--error)]/30 bg-[var(--error-bg)] p-3 text-[13px] font-medium text-[var(--error)]"><TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />{error}</p>;
+  if (error && !data) {
+    return (
+      <div className="jd-ap space-y-3">
+        <p role="alert" className="jd-ap-alert"><TriangleAlert className="h-4 w-4" aria-hidden="true" />{error}</p>
+        <button type="button" onClick={() => void load()} className="jd-ap-btn">Try again</button>
+      </div>
+    );
+  }
   if (!data || (data.waiting.length === 0 && data.notices.length === 0)) return null;
   const shown = all ? data.notices : data.notices.slice(0, NOTICES_SHOWN);
 
   return (
     <>
       {data.waiting.length > 0 ? (
-        <section aria-labelledby="approve-others" className="space-y-3">
-          <h2 id="approve-others" className="text-sm font-extrabold text-[#0c3e48]">Waiting for others <span className="ml-1 font-semibold text-[#326273]">{data.waiting.length}</span></h2>
-          <ul className="space-y-3">
+        <section aria-labelledby="approve-others" className="jd-ap jd-ap-card is-quiet">
+          <div className="jd-ap-card-head">
+            <h2 id="approve-others" className="jd-ap-h2">Waiting for others</h2>
+            <span className="jd-ap-count is-zero" aria-label={`${data.waiting.length} waiting`}>{data.waiting.length}</span>
+          </div>
+          <ul className="jd-ap-list">
             {data.waiting.map((w) => (
               <li key={`${w.kind}-${w.id}`}><WaitingCard item={w} now={now} onChanged={load} /></li>
             ))}
@@ -64,22 +74,24 @@ export default function WaitingForOthers() {
       ) : null}
 
       {data.notices.length > 0 ? (
-        <section aria-labelledby="approve-updates" className="space-y-3">
-          <h2 id="approve-updates" className="text-sm font-extrabold text-[#0c3e48]">Updates</h2>
-          <ul className="space-y-2">
+        <section aria-labelledby="approve-updates" className="jd-ap jd-ap-card is-quiet">
+          <div className="jd-ap-card-head">
+            <h2 id="approve-updates" className="jd-ap-h2">Updates</h2>
+          </div>
+          <ul className="jd-ap-list">
             {shown.map((n) => (
-              <li key={n.id} className="dash-surface p-4">
-                <p className="text-sm font-bold text-[#0c3e48]">{n.title}</p>
-                <p className="mt-1 whitespace-pre-line text-[13px] leading-5 text-[#1F4452]">{n.body}</p>
-                <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-[#326273]">
+              <li key={n.id} className="jd-ap-row is-static">
+                <p className="jd-ap-row-title">{n.title}</p>
+                <p className="jd-ap-text whitespace-pre-line">{n.body}</p>
+                <p className="jd-ap-meta">
                   <span>{utcWhen(new Date(n.createdAt))}</span>
-                  <Link href={n.linkPath} className="font-semibold text-[#0d6370] underline decoration-1 underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0d6370]">Open</Link>
+                  <Link href={n.linkPath} className="jd-ap-textbtn">Open</Link>
                 </p>
               </li>
             ))}
           </ul>
           {data.notices.length > NOTICES_SHOWN && !all ? (
-            <QuietButton type="button" onClick={() => setAll(true)}>Show earlier updates</QuietButton>
+            <div className="px-4 pb-4"><button type="button" onClick={() => setAll(true)} className="jd-ap-btn">Show earlier updates</button></div>
           ) : null}
         </section>
       ) : null}
@@ -122,46 +134,46 @@ function WaitingCard({ item, now, onChanged }: { item: WaitingView; now: number;
   }
 
   return (
-    <div className="dash-surface space-y-3 p-4">
+    <div className="jd-ap-row is-static space-y-2">
       <div>
-        <p className="text-sm font-bold text-[#0c3e48]">{sentence(item.what)}</p>
-        <p className="mt-0.5 text-[13px] text-[#326273]">Asked by {item.askedBy}</p>
+        <p className="jd-ap-row-title">{sentence(item.what)}</p>
+        <p className="jd-ap-meta">Asked by {item.askedBy}</p>
       </div>
-      <p className="text-[13px] leading-5 text-[#1F4452]">
+      <p className="jd-ap-text">
         {waitingOn ? <>Waiting on {waitingOn}. </> : null}
         {item.nobodyAnswered ? <strong className="font-semibold">Nobody has answered yet.</strong> : 'Some have answered; the rest have not yet.'}
       </p>
-      <p className="flex items-center gap-1.5 text-[13px] text-[#326273]">
-        <Clock3 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+      <p className="jd-ap-meta">
+        <Clock3 className="h-4 w-4" aria-hidden="true" />
         If nobody approves it by {utcWhen(new Date(item.expiresAt))}, it ends and nothing is paid.
       </p>
 
       {confirming ? (
-        <div role="group" aria-label="Cancel this request" className="space-y-2 rounded-xl bg-[#F6F0ED] p-3">
-          <p className="text-[13px] font-medium leading-5 text-[#1F4452]">Cancel this request? Nothing has been paid. You can ask again later.</p>
-          <div className="flex flex-wrap gap-2">
-            <QuietButton type="button" onClick={() => void cancel()} disabled={busy !== null}>Yes, cancel it</QuietButton>
-            <QuietButton type="button" onClick={() => setConfirming(false)} disabled={busy !== null}>Keep waiting</QuietButton>
+        <div role="group" aria-label="Cancel this request" className="jd-ap-confirm">
+          <p className="jd-ap-text">Cancel this request? Nothing has been paid. You can ask again later.</p>
+          <div className="jd-ap-actions">
+            <button type="button" onClick={() => void cancel()} disabled={busy !== null} className="jd-ap-btn is-danger-solid">Yes, cancel it</button>
+            <button type="button" onClick={() => setConfirming(false)} disabled={busy !== null} className="jd-ap-btn">Keep waiting</button>
           </div>
         </div>
       ) : (
-        <div className="flex flex-wrap gap-2">
+        <div className="jd-ap-actions">
           {item.canRemind ? (
-            <QuietButton type="button" onClick={() => void remind()} disabled={busy !== null || waitUntil !== null}>
+            <button type="button" onClick={() => void remind()} disabled={busy !== null || waitUntil !== null} className="jd-ap-btn">
               <BellRing className="h-4 w-4" aria-hidden="true" />
               Remind them now
-            </QuietButton>
+            </button>
           ) : null}
           {item.canCancel ? (
-            <QuietButton type="button" onClick={() => setConfirming(true)} disabled={busy !== null}>Cancel this request</QuietButton>
+            <button type="button" onClick={() => setConfirming(true)} disabled={busy !== null} className="jd-ap-btn is-danger">Cancel this request</button>
           ) : null}
           {item.kind === 'signing' ? (
-            <Link href={item.linkPath} className="inline-flex h-11 items-center px-2 text-sm font-semibold text-[#0d6370] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0d6370]">Open it</Link>
+            <Link href={item.linkPath} className="jd-ap-textbtn">Open it</Link>
           ) : null}
         </div>
       )}
-      {waitUntil && !message ? <p className="text-[13px] text-[#326273]">They were reminded lately. You can remind them again at {utcWhen(new Date(waitUntil))}.</p> : null}
-      <p role="status" aria-live="polite" className={`text-[13px] font-medium ${message?.tone === 'error' ? 'text-[var(--error)]' : 'text-[#1F4452]'}`}>{message?.text ?? ''}</p>
+      {waitUntil && !message ? <p className="jd-ap-meta">They were reminded lately. You can remind them again at {utcWhen(new Date(waitUntil))}.</p> : null}
+      <p role="status" aria-live="polite" className={message?.tone === 'error' ? 'jd-ap-status is-bad' : 'jd-ap-status'}>{message?.text ?? ''}</p>
     </div>
   );
 }

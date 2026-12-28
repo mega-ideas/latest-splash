@@ -18,3 +18,10 @@ export type StepNumber = 1 | 2 | 3 | 4 | 5;
 
 /** What the person approved on the Review step, held on their own device: the signing screen checks the transaction's own bytes against it. */
 export type ApprovedRow = { recipient: string; amountMinor: string; maxFeeMinor: string; payeeName: string };
+
+/**
+ * What the person confirmed on the Review step for THESE rows: repeated payments, payees found by name, and, for a batch
+ * with a bank row, its declaration (an ISO 20022 purpose code and the source of funds, from Transfer's own lists).
+ */
+export type Confirmed = { duplicates: boolean; newPayees: boolean; purposeCode: string; sourceOfFunds: string };
+export const NOTHING_CONFIRMED: Confirmed = { duplicates: false, newPayees: false, purposeCode: '', sourceOfFunds: '' };

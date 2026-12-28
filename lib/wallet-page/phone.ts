@@ -1,7 +1,7 @@
 /**
  * The Wallet page on a phone (v2 brief 5.10), as data.
  *
- * The page has ten sections and a phone has one narrow column. What waits for
+ * The page has eleven sections and a phone has one narrow column. What waits for
  * the person's signature and the balance are always open; every other section
  * is folded under its own title, so the page reads as a list of things the
  * wallet does and the person opens the one they came for. A link to a folded
@@ -12,7 +12,7 @@
  */
 
 /** The sections, in the order the page shows them. */
-export const SECTION_ORDER = ['needs-signature', 'balance', 'top-up', 'withdraw', 'funding-history', 'funding-sources', 'signers', 'spending-rules', 'migration', 'upgrade-alerts'] as const;
+export const SECTION_ORDER = ['needs-signature', 'balance', 'top-up', 'withdraw', 'saved-wallets', 'funding-history', 'funding-sources', 'signers', 'spending-rules', 'migration', 'upgrade-alerts'] as const;
 
 export type SectionId = (typeof SECTION_ORDER)[number];
 

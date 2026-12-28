@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { generateKeyPairSync, createSign } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 
 import { isKilledEntityEmail, emailDomain, killedEntityDomains } from '../lib/auth/killed-entities.ts';
@@ -76,9 +77,17 @@ test('§3 the provider can never grant the human sign-off or reach ACTIVE', () =
   assert.throws(() => assertTransition('KYB_ADMIN_APPROVED', 'ACTIVE', 'PROVIDER'), KybTransitionError);
 });
 
-test('§3 an admin cannot skip the provider verdict', () => {
-  // Straight from submitted to admin-approved would bypass the detective control.
-  assert.throws(() => assertTransition('KYB_SUBMITTED', 'KYB_ADMIN_APPROVED', 'ADMIN'), KybTransitionError);
+test('§3 only our own company check approves without the provider verdict', async () => {
+  // The move itself is legal for staff since 27 Dec 2026 (lib/server/company-check.ts reads the documents itself).
+  assert.doesNotThrow(() => assertTransition('KYB_SUBMITTED', 'KYB_ADMIN_APPROVED', 'ADMIN'));
+  assert.throws(() => assertTransition('KYB_SUBMITTED', 'KYB_ADMIN_APPROVED', 'PROVIDER'), KybTransitionError);
+  assert.throws(() => assertTransition('KYB_SUBMITTED', 'KYB_ADMIN_APPROVED', 'SYSTEM'), KybTransitionError);
+  // The older provider queue still cannot skip it, in the route and in the step it calls.
+  const step = await readFile(new URL('../lib/compliance/org-kyb.ts', import.meta.url), 'utf8');
+  assert.match(step, /if \(from === 'KYB_SUBMITTED'\) \{\s*throw new KybTransitionError/);
+  const route = await readFile(new URL('../app/api/admin/kyb/[id]/route.ts', import.meta.url), 'utf8');
+  assert.match(route, /provider_verdict_missing/);
+  assert.ok(route.indexOf('provider_verdict_missing') < route.indexOf('await reviewKybCase('), 'refused before the case is marked approved');
   assert.equal(canTransition('KYB_PROVIDER_APPROVED', 'KYB_ADMIN_APPROVED'), true);
   assert.doesNotThrow(() => assertTransition('KYB_PROVIDER_APPROVED', 'KYB_ADMIN_APPROVED', 'ADMIN'));
 });

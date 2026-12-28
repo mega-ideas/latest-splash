@@ -25,7 +25,11 @@
  *            with max_fee, FeeConfig and Registry. An existing intent (a staff
  *            member's, over their rule): its payee, principal, rate and expiry
  *            are read from the chain and bound into the request, so the quorum
- *            sees what it pays.
+ *            sees what it pays. A single new payment is made up from the
+ *            wallet's USDC coins when its address balance is short of it
+ *            (usdcSources); every other path spends the address balance only,
+ *            and says so in one sentence when the money is still in coins
+ *            (usdcStillInCoins).
  *   Migrate  Detect USDC left in members' own passkey wallets (read-only) and
  *            let each member move theirs with a plain transfer they sign
  *            alone (Sky's decision), gasless.
@@ -54,11 +58,15 @@ import {
   rotateWalletTx,
   V2_KIND,
   walletMembershipTx,
+  walletTransferOutTx,
   type OwnedCoinRef,
   type SharedRef,
+  type UsdcSources,
   type V2Chain,
   type WalletPayment,
 } from '@/lib/server/sui-v2-builders';
+import { formatUsdc } from '@/lib/fees/copy';
+import { MAX_GATHERED_COINS } from '@/lib/wallet/wallet-tx-describe';
 import { openSigningRequest, type SigningDeps, type SigningFailure, type SigningSummaryText, type RequestView, type WithdrawalSigningDetails } from '@/lib/server/wallet-signing';
 import { listSigningRequests, type DrizzleDb, type StoredRequest } from '@/lib/server/wallet-signing-store';
 import type { KytProvider } from '@/lib/compliance/kyt';
@@ -79,6 +87,10 @@ export type AccountState = {
   walletEpoch?: bigint;
   /** `is_verified`: Splash's AdminCap marked the account verified (verify_business). Absent when not read. */
   verified?: boolean;
+  /** `frozen`: an owner stopped the account. Absent when not read. */
+  frozen?: boolean;
+  /** `admin_frozen`: Splash's compliance stop, which no owner lifts. Absent when not read. */
+  adminFrozen?: boolean;
 };
 
 /** An existing intent, read from the chain (payment_intent::PaymentIntent). */
@@ -114,6 +126,8 @@ export type WalletContext = {
   readIntent?: (id: string) => Promise<IntentState | null>;
   /** USDC held at an address: in coin objects and in its address balance. */
   readUsdc?: (address: string) => Promise<{ coinMinor: bigint; addressBalanceMinor: bigint }>;
+  /** The USDC coin objects at an address, up to one transfer's worth; `more` says some were left out. */
+  listUsdcCoins?: (address: string) => Promise<{ coins: UsdcCoin[]; more: boolean }>;
   /**
    * USDC a payment from this wallet may not use (v2 §4.3), given the balance
    * just read: every held or blocked deposit of the business (at any of its
@@ -141,6 +155,9 @@ export type WalletMembers = {
   multisigPublicKey: string;
   members: Array<{ userId: string; publicKey: string; weight: number }>;
 };
+
+/** A USDC coin object the wallet holds, and what is in it. */
+export type UsdcCoin = OwnedCoinRef & { balanceMinor: bigint };
 
 type NextStep =
   | ({ purpose: 'register_wallet'; singleSigner: boolean } & WalletMembers)
@@ -615,6 +632,54 @@ export async function fundsOnHold(ctx: WalletContext, wallet: string, needMinor:
 }
 
 /**
+ * Where the wallet's USDC is, for one transaction that needs `needMinor` of it:
+ * the address balance, and its coin objects only when that is short. The one
+ * reading a payment and a transfer out are both built from. Refused in plain
+ * words when the money is not there, or sits in more coins than one transaction
+ * gathers.
+ */
+async function usdcSources(ctx: WalletContext, wallet: string, needMinor: bigint): Promise<({ ok: true } & UsdcSources) | PlanFailure> {
+  if (!ctx.readUsdc) return refuse(503, 'balance_unreadable', 'The wallet balance cannot be read here, so nothing was made.');
+  let addressBalanceMinor: bigint;
+  let held: { coins: UsdcCoin[]; more: boolean } = { coins: [], more: false };
+  try {
+    ({ addressBalanceMinor } = await ctx.readUsdc(wallet));
+    if (addressBalanceMinor < needMinor && ctx.listUsdcCoins) held = await ctx.listUsdcCoins(wallet);
+  } catch {
+    return refuse(502, 'balance_unreadable', 'The wallet balance could not be read, so nothing was made. Try again.');
+  }
+  const reach = addressBalanceMinor + held.coins.reduce((sum, c) => sum + c.balanceMinor, 0n);
+  if (reach < needMinor) {
+    return held.more
+      ? refuse(409, 'too_many_coins', 'Your USDC is in too many small parts to send this much at once. Send a smaller amount first.')
+      : refuse(409, 'insufficient_balance', 'Your Splashz wallet does not hold enough USDC for this.');
+  }
+  return { ok: true, coins: held.coins, addressBalanceMinor };
+}
+
+/**
+ * For the paths that spend the address balance only (a batch, an open intent,
+ * a payment under a staff rule, a scheduled run, a payout, a test deposit):
+ * the wallet holds enough USDC, but part of it is still in coin objects. One
+ * plain sentence, in place of the network's error. Null when the address
+ * balance covers it, when the money is not there at all, and when it cannot be
+ * read here (the dry run still stands between that and a signature).
+ */
+export async function usdcStillInCoins(ctx: WalletContext, wallet: string, needMinor: bigint): Promise<PlanFailure | null> {
+  if (!ctx.readUsdc) return null;
+  let b: { coinMinor: bigint; addressBalanceMinor: bigint };
+  try {
+    b = await ctx.readUsdc(wallet);
+  } catch {
+    return null;
+  }
+  if (b.addressBalanceMinor >= needMinor || b.coinMinor + b.addressBalanceMinor < needMinor) return null;
+  // Only a payment larger than the payment balance gathers the coins, so the sentence says how large when that matters.
+  const above = b.addressBalanceMinor > 0n ? ` above ${formatUsdc(b.addressBalanceMinor)} USDC` : '';
+  return refuse(409, 'usdc_in_coins', `Some of your USDC still has to be moved into your payment balance. The next single payment${above} an owner signs does that by itself.`);
+}
+
+/**
  * Sky's decision (§4.5): the payout instruction goes to the partner by API
  * BEFORE the deposit, keyed by the intent id and the expected amount. So a
  * bank payout (kind 4), and any payment to one of the business's partner
@@ -691,9 +756,21 @@ export async function requestWalletPayment(
     const routed = await payoutRouteOnly(ctx.signing.db, input.orgId, input.payment);
     if (routed) return routed;
   }
+  const from = registration(input.wallet).address;
+  const needMinor = input.payment.amountMinor + input.payment.maxFeeMinor;
+  // A plain payment is made up from the wallet's coins when its address balance is short. A payout spends the address balance only.
+  let sources: UsdcSources | undefined;
+  if (input.withdrawal || input.nearBsc) {
+    const inCoins = await usdcStillInCoins(ctx, from, needMinor);
+    if (inCoins) return inCoins;
+  } else {
+    const read = await usdcSources(ctx, from, needMinor);
+    if (!read.ok) return read;
+    sources = { coins: read.coins, addressBalanceMinor: read.addressBalanceMinor };
+  }
   let bytes: Uint8Array;
   try {
-    bytes = await payFromWalletTx(ctx.chain, { ...input.payment, wallet: registration(input.wallet).address, account: ctx.account, gas });
+    bytes = await payFromWalletTx(ctx.chain, { ...input.payment, wallet: from, account: ctx.account, gas }, sources);
   } catch (error) {
     const e = error as { code?: string; message?: string };
     return refuse(400, e.code ?? 'bad_payment', e.message ?? 'the payment could not be built');
@@ -727,6 +804,8 @@ export async function requestWalletPayment(
     transactionBytes: bytes,
     signer: { kind: 'multisig', ...input.wallet },
     gasMode: 'sponsored',
+    // The coins the bytes gather, as just read from the chain by owner and type: the reader accepts no other.
+    ...(sources && sources.coins.length > 0 ? { usdcCoins: sources.coins.map((c) => c.objectId) } : {}),
     ...(input.withdrawal
       ? {
           recipient: input.withdrawal.depositAddress,
@@ -758,7 +837,7 @@ export async function requestWalletBatch(
   },
 ): Promise<Result> {
   const total = input.payments.reduce((sum, p) => sum + p.amountMinor + p.maxFeeMinor, 0n);
-  const onHold = await fundsOnHold(ctx, registration(input.wallet).address, total);
+  const onHold = (await fundsOnHold(ctx, registration(input.wallet).address, total)) ?? (await usdcStillInCoins(ctx, registration(input.wallet).address, total));
   if (onHold) return onHold;
   const gas = await sponsoredGas(ctx);
   if (!gas) return refuse(503, 'no_sponsor', 'business wallet transactions need a gas sponsor, and none is configured');
@@ -805,7 +884,7 @@ export async function requestPartnerTestDeposit(
   if (input.amountMinor <= 0n) return refuse(400, 'bad_amount', 'the test deposit must be above zero');
   const from = registration(input.wallet).address;
   if (normalizeSuiAddress(input.depositAddress) === from) return refuse(400, 'own_wallet', 'the deposit address is the business wallet itself');
-  const onHold = await fundsOnHold(ctx, from, input.amountMinor);
+  const onHold = (await fundsOnHold(ctx, from, input.amountMinor)) ?? (await usdcStillInCoins(ctx, from, input.amountMinor));
   if (onHold) return onHold;
   if (!ctx.validity) return refuse(503, 'no_chain', 'the chain cannot be read, so no transfer can be built');
   const gas = await sponsoredGas(ctx);
@@ -835,6 +914,54 @@ export async function requestPartnerTestDeposit(
     gasMode: 'sponsored',
     recipient: input.depositAddress,
     amountMinor: input.amountMinor,
+  });
+}
+
+/**
+ * An exact amount of the business's own USDC to one address, signed by the
+ * owners (saved wallets, 0106): to its own saved wallet, or a held deposit back
+ * to where it came from. Who may ask, the screening, the limits and the holds
+ * are the caller's (lib/server/own-wallet-withdrawals.ts, deposit-returns.ts),
+ * which check them again before every signature.
+ */
+export async function requestTransferOut(
+  ctx: WalletContext,
+  input: {
+    orgId: string;
+    requestedBy: string;
+    wallet: WalletMembers;
+    purpose: 'own_wallet_withdrawal' | 'deposit_return';
+    recipient: string;
+    amountMinor: bigint;
+    dedupeKey: string;
+    summaryText: SigningSummaryText;
+  },
+): Promise<Result> {
+  if (input.amountMinor <= 0n) return refuse(400, 'bad_amount', 'the amount must be above zero');
+  const from = registration(input.wallet).address;
+  if (normalizeSuiAddress(input.recipient) === from) return refuse(400, 'own_wallet', 'that is the business wallet itself');
+  const held = await usdcSources(ctx, from, input.amountMinor);
+  if (!held.ok) return held;
+  const gas = await sponsoredGas(ctx);
+  if (!gas) return refuse(503, 'no_sponsor', 'business wallet transactions need a gas sponsor, and none is configured');
+  let bytes: Uint8Array;
+  try {
+    bytes = await walletTransferOutTx({ wallet: from, recipient: input.recipient, usdcType: ctx.chain.usdcType, amountMinor: input.amountMinor, coins: held.coins, addressBalanceMinor: held.addressBalanceMinor, sponsor: gas });
+  } catch (error) {
+    const e = error as { code?: string; message?: string };
+    return refuse(400, e.code ?? 'bad_transfer', e.message ?? 'the transfer could not be built');
+  }
+  return openSigningRequest(ctx.signing, {
+    orgId: input.orgId,
+    requestedBy: input.requestedBy,
+    purpose: input.purpose,
+    dedupeKey: input.dedupeKey,
+    transactionBytes: bytes,
+    signer: { kind: 'multisig', ...input.wallet },
+    gasMode: 'sponsored',
+    recipient: input.recipient,
+    amountMinor: input.amountMinor,
+    summaryText: input.summaryText,
   });
 }
 
@@ -879,7 +1006,8 @@ export async function requestOpenIntentPayment(
   }
   const routed = await payoutRouteOnly(ctx.signing.db, input.orgId, { kind: intent.kind, recipient: intent.recipient });
   if (routed) return routed;
-  const onHold = await fundsOnHold(ctx, registration(input.wallet).address, intent.amountMinor + input.maxFeeMinor);
+  const payer = registration(input.wallet).address;
+  const onHold = (await fundsOnHold(ctx, payer, intent.amountMinor + input.maxFeeMinor)) ?? (await usdcStillInCoins(ctx, payer, intent.amountMinor + input.maxFeeMinor));
   if (onHold) return onHold;
   const gas = await sponsoredGas(ctx);
   if (!gas) return refuse(503, 'no_sponsor', 'business wallet transactions need a gas sponsor, and none is configured');
@@ -940,18 +1068,18 @@ export async function detectMemberFunds(
   return out.filter((m) => m.usdcMinor > 0n);
 }
 
-/** Coin objects in one migration transfer, at most. Well inside Sui's input limits. */
-export const MAX_MIGRATION_COINS = 250;
+/** Coin objects in one migration transfer, at most. */
+export const MAX_MIGRATION_COINS = MAX_GATHERED_COINS;
 
 /**
  * Every USDC coin object at an address, page by page, up to `cap`. `more`
  * says coins were left for a second transfer (the member runs it again).
  */
-export async function collectCoins(
-  list: (cursor: string | null) => Promise<{ objects: OwnedCoinRef[]; hasNextPage: boolean; cursor: string | null }>,
+export async function collectCoins<C extends OwnedCoinRef>(
+  list: (cursor: string | null) => Promise<{ objects: C[]; hasNextPage: boolean; cursor: string | null }>,
   cap = MAX_MIGRATION_COINS,
-): Promise<{ coins: OwnedCoinRef[]; more: boolean }> {
-  const coins: OwnedCoinRef[] = [];
+): Promise<{ coins: C[]; more: boolean }> {
+  const coins: C[] = [];
   let cursor: string | null = null;
   for (;;) {
     const page = await list(cursor);

@@ -1,0 +1,121 @@
+/* ─────────────────────────────────────────────────────────────────────
+   The security radar (components/security/SecurityRadar.tsx): the mark in
+   the top bar, the panel it opens, and the steps the Security page shares.
+   Scoped under .jd; colours are the tokens of styles/jade-dashboard.css.
+   The sweep is the one moving thing, and it stops for anyone who asked
+   their device for less motion.
+   ───────────────────────────────────────────────────────────────────── */
+
+.jd .jr-mark {
+  --jr-c: #0a7d61;
+  position: relative; display: grid; place-items: center; flex: none; overflow: hidden;
+  width: 22px; height: 22px; border-radius: 50%;
+  border: 2px solid currentColor;
+  background: radial-gradient(circle, transparent 0 34%, currentColor 35% 39%, transparent 40%), #fff;
+}
+.jd .jr-mark[data-level="next"] { --jr-c: #b7791f; }
+.jd .jr-mark[data-level="alert"] { --jr-c: #c2402a; }
+.jd .jr-mark[data-level="unknown"] { --jr-c: #6b8288; }
+.jd .jr-sweep {
+  position: absolute; inset: 0; border-radius: 50%; opacity: .55;
+  background: conic-gradient(from 0deg, transparent 0 66%, var(--jr-c) 100%);
+  animation: jr-turn 3.6s linear infinite;
+}
+.jd .jr-dot { position: relative; width: 8px; height: 8px; border-radius: 50%; background: var(--jr-c); box-shadow: 0 0 0 1.5px #fff; }
+.jd .jr-mark[data-level="unknown"] .jr-sweep { animation-play-state: paused; opacity: .25; }
+@keyframes jr-turn { to { transform: rotate(360deg); } }
+
+.jd .jr-mark.is-large { width: 68px; height: 68px; border-width: 2.5px; background: radial-gradient(circle, transparent 0 28%, currentColor 29% 31%, transparent 32% 58%, currentColor 59% 61%, transparent 62%), rgba(255, 255, 255, .1); }
+.jd .jr-mark.is-large { --jr-c: #8df0d6; }
+.jd .jr-mark.is-large[data-level="next"] { --jr-c: #ffbe9a; }
+.jd .jr-mark.is-large[data-level="alert"] { --jr-c: #ff8f74; }
+.jd .jr-mark.is-large .jr-sweep { opacity: .8; }
+.jd .jr-mark.is-large .jr-dot { width: 14px; height: 14px; box-shadow: 0 0 0 3px rgba(12, 47, 55, .55); }
+
+@media (prefers-reduced-motion: reduce) { .jd .jr-sweep { animation: none; } }
+
+/* ── The two buttons ───────────────────────────────────────────────── */
+
+.jd .jr-btn { padding: 0 14px; }
+@media (max-width: 1240px) { .jd .jr-btn { width: 44px; padding: 0; } .jd .jr-btn .jr-btn-word { display: none; } }
+.jd .jr-btn-phone { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 10px; color: var(--jd-ink); }
+.jd .jr-btn-phone .jr-mark { width: 26px; height: 26px; }
+.jd .jr-btn-phone:focus-visible { outline: 3px solid #fff; outline-offset: -2px; }
+
+/* ── The panel ─────────────────────────────────────────────────────── */
+
+.jd .jr-panel { width: min(460px, 100vw); }
+.jd .jr-head {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 16px;
+  padding: 20px 14px 20px 20px; border-bottom: 2px solid var(--jd-ink); color: #fff;
+  background: var(--jd-grain) 0 0 / 240px repeat, var(--jd-teal-deep);
+}
+.jd .jr-kicker { font-size: 14px; font-weight: 700; color: rgba(255, 255, 255, .88); }
+.jd .jr-head h2 { margin-top: 2px; font-size: 21px; line-height: 1.2; font-weight: 900; letter-spacing: -.015em; }
+.jd .jr-sub { margin-top: 4px; font-size: 15px; line-height: 1.45; color: rgba(255, 255, 255, .92); }
+.jd .jr-close { align-self: start; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 10px; color: #fff; }
+.jd .jr-close:hover { background: rgba(255, 255, 255, .14); }
+.jd .jr-close:focus-visible { outline: 3px solid #fff; outline-offset: -3px; }
+
+.jd .jr-body { flex: 1; overflow-y: auto; padding: 18px 20px 24px; display: grid; align-content: start; gap: 24px; }
+.jd .jr-body h3 { font-size: 17px; line-height: 1.3; font-weight: 900; letter-spacing: -.01em; color: var(--jd-ink); }
+
+.jd .jr-watch { margin-top: 6px; }
+.jd .jr-watch li { display: grid; grid-template-columns: 12px minmax(0, 1fr) auto; gap: 12px; padding: 11px 0; }
+.jd .jr-watch li + li { border-top: 1px solid var(--jd-line); }
+.jd .jr-watch b { display: block; font-size: 15px; line-height: 1.35; font-weight: 800; color: var(--jd-ink); }
+.jd .jr-watch p { margin-top: 1px; font-size: 14px; line-height: 1.45; color: var(--jd-sub); }
+.jd .jr-light { width: 10px; height: 10px; margin-top: 5px; border-radius: 50%; background: #0a7d61; box-shadow: 0 0 0 3px #d6f1e8; }
+.jd .jr-watch [data-state="off"] .jr-light { background: #fff; box-shadow: inset 0 0 0 2px #6b8288; }
+.jd .jr-watch [data-state="late"] .jr-light { background: #b7791f; box-shadow: 0 0 0 3px var(--jd-gold-bg); }
+.jd .jr-watch [data-state="alert"] .jr-light { background: #c2402a; box-shadow: 0 0 0 3px #fde6df; }
+.jd .jr-when { font-size: 13.5px; line-height: 1.5; font-weight: 700; color: var(--jd-sub); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.jd .jr-watch [data-state="on"] .jr-when { color: var(--jd-mint-ink); }
+.jd .jr-watch [data-state="alert"] .jr-when { color: #a3361d; }
+
+/* ── The steps ─────────────────────────────────────────────────────── */
+
+.jd .jr-steps h3 { font-size: 17px; line-height: 1.3; font-weight: 900; letter-spacing: -.01em; color: var(--jd-ink); }
+.jd .jd-sec .jr-steps h3 { font-size: 24px; line-height: 1.15; letter-spacing: -.02em; }
+.jd .jr-steps-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.jd .jr-steps-head span { font-size: 14px; font-weight: 700; color: var(--jd-sub); font-variant-numeric: tabular-nums; }
+.jd .jr-meter { display: flex; gap: 5px; margin-top: 10px; }
+.jd .jr-meter i { flex: 1; height: 8px; border-radius: 4px; border: 1.5px solid var(--jd-ink); background: #fff; }
+.jd .jr-meter i[data-on="true"] { background: var(--jd-teal); }
+.jd .jr-next {
+  margin-top: 14px; padding: 16px 18px 18px; border: 2px solid var(--jd-ink); border-radius: 16px;
+  background: var(--jd-grain-peach) 0 0 / 240px repeat, #ffd9c4;
+}
+.jd .jr-next-kicker { font-size: 13.5px; font-weight: 800; color: var(--jd-ink); }
+.jd .jr-next b { display: block; margin-top: 2px; font-size: 18px; line-height: 1.25; font-weight: 900; letter-spacing: -.01em; color: var(--jd-ink); }
+.jd .jr-next p:not(.jr-next-kicker) { margin-top: 4px; font-size: 15px; line-height: 1.5; color: var(--jd-ink); }
+.jd .jr-next .jd-btn { margin-top: 12px; }
+.jd .jr-rest { margin-top: 8px; }
+.jd .jr-rest li + li { border-top: 1px solid var(--jd-line); }
+.jd .jr-rest a { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; padding: 10px 4px; border-radius: 8px; color: var(--jd-ink); }
+.jd .jr-rest a:hover { background: var(--jd-mint-bg); }
+.jd .jr-rest b { display: block; font-size: 15px; line-height: 1.35; font-weight: 800; }
+.jd .jr-rest small { display: block; margin-top: 1px; font-size: 14px; line-height: 1.45; color: var(--jd-sub); }
+.jd .jr-rest svg { flex: none; }
+.jd .jr-all { margin-top: 12px; font-size: 15px; line-height: 1.5; color: var(--jd-text); }
+.jd .jr-done { margin-top: 6px; border-top: 1px solid var(--jd-line); }
+.jd .jr-done summary { display: flex; align-items: center; min-height: 44px; font-size: 14.5px; font-weight: 800; color: var(--jd-ink); cursor: pointer; }
+.jd .jr-done summary::-webkit-details-marker { display: none; }
+.jd .jr-done summary svg { margin-left: 4px; transition: transform .16s ease; }
+.jd .jr-done[open] summary svg { transform: rotate(90deg); }
+.jd .jr-done li { display: flex; align-items: center; gap: 8px; padding: 6px 0; font-size: 14.5px; color: var(--jd-text); }
+.jd .jr-done li svg { flex: none; color: var(--jd-mint-ink); }
+
+.jd .jr-quantum { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; padding: 14px 16px; border: 1.5px solid var(--jd-line); border-radius: 14px; background: #f3f9f7; color: var(--jd-ink); }
+.jd .jr-quantum svg { margin-top: 1px; }
+.jd .jr-quantum h3 { font-size: 15.5px; }
+.jd .jr-quantum p { margin-top: 3px; font-size: 14.5px; line-height: 1.5; color: var(--jd-text); }
+.jd .jr-care h3 { font-size: 17px; line-height: 1.3; font-weight: 900; letter-spacing: -.01em; color: var(--jd-ink); }
+.jd .jd-sec .jr-care h3 { font-size: 20px; line-height: 1.2; }
+.jd .jr-care ul { display: grid; gap: 12px; margin-top: 12px; }
+.jd .jr-care li { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 10px; }
+.jd .jr-care li svg { margin-top: 3px; color: var(--jd-mint-ink); }
+.jd .jr-care li[data-done='false'] svg { color: var(--jd-sub); }
+.jd .jr-care b { display: block; font-size: 15.5px; color: var(--jd-ink); }
+.jd .jr-care small { display: block; margin-top: 2px; font-size: 14.5px; line-height: 1.5; color: var(--jd-text); overflow-wrap: anywhere; }
+.jd .jr-foot { padding: 14px 20px calc(14px + env(safe-area-inset-bottom)); border-top: 2px solid var(--jd-ink); background: #fff; }

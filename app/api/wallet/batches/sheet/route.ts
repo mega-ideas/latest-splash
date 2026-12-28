@@ -9,6 +9,7 @@ import { readSheetForZeke, readSheetRows } from '@/lib/server/zeke-batch-sheet';
 import { withFeeGuard } from '@/lib/server/wallet-batches-route';
 import { batchRoute } from '@/lib/server/wallet-transfers-deps';
 import { limitWalletRequests, NO_STORE, requireWithdrawalRequester } from '@/lib/server/wallet-route';
+import { refuseOutsideLaunchScope } from '@/lib/server/launch-scope';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -35,6 +36,8 @@ const refuse = (status: number, error: string, code: string) => NextResponse.jso
 export async function POST(request: Request) {
   const gate = await batchRoute(request);
   if (gate.response) return gate.response;
+  const closed = refuseOutsideLaunchScope();
+  if (closed) return closed;
   const termsGate = await requireTermsAccepted(gate.route.orgId);
   if (termsGate) return termsGate;
   const asker = requireWithdrawalRequester(gate.route);

@@ -12,7 +12,7 @@ import { and, asc, desc, eq, gt, inArray, isNull, lt, lte, or, sql, type AnyColu
 
 import { randomUUID } from 'node:crypto';
 
-import { fundingIntents, fundingOriginTransfers, fundingProviderEvents, fundingSourceChallenges, fundingSourceEvents, fundingSources, memberships, passkeyCredentials, receivingAccountKeys, receivingAccounts, users, walletDepositSync, walletDeposits } from '../db/schema.ts';
+import { fundingIntents, fundingOriginTransfers, fundingProviderEvents, fundingSourceChallenges, fundingSourceEvents, fundingSources, memberships, passkeyCredentials, receivingAccountKeys, receivingAccounts, users, walletDepositSync, walletDeposits, walletSigningRequests } from '../db/schema.ts';
 import type { ArrivalAsset, DepositStatus, FundingChannel, FundingSourceKind, HoldReason, IntentStatus, SourceStatus } from '../funding/wallet-funding.ts';
 import type { KytScreening } from '../compliance/kyt.ts';
 import type { DrizzleDb } from './wallet-signing-store.ts';
@@ -65,7 +65,7 @@ export async function insertSource(db: DrizzleDb, row: typeof fundingSources.$in
 /** One entry in a source's append-only trail. */
 export async function recordSourceEvent(
   db: DrizzleDb,
-  e: { orgId: string; sourceId: string; actorUserId: string; action: 'added' | 'verified' | 'revoked' | 'first_use_passed' | 'first_use_failed'; evidenceSha256?: string | null; detail?: Record<string, unknown>; at: Date },
+  e: { orgId: string; sourceId: string; actorUserId: string; action: 'added' | 'verified' | 'revoked' | 'first_use_passed' | 'first_use_failed' | 'withdraw_requested' | 'withdraw_approved' | 'withdraw_cancelled'; evidenceSha256?: string | null; detail?: Record<string, unknown>; at: Date },
 ): Promise<void> {
   await db.insert(fundingSourceEvents).values({
     id: `fse_${randomUUID()}`,
@@ -95,6 +95,64 @@ export async function updateSource(
   const where = [eq(fundingSources.orgId, orgId), eq(fundingSources.id, id)];
   if (onlyFrom) where.push(inArray(fundingSources.status, onlyFrom));
   const [row] = await db.update(fundingSources).set({ ...patch, updatedAt: new Date() }).where(and(...where)).returning();
+  return row ?? null;
+}
+
+/** Everything a wallet's money-out approval sets, cleared: never asked, or stopped. */
+const MONEY_OUT_OFF = { canWithdraw: false, withdrawFrom: null, withdrawRequestedBy: null, withdrawRequestedAt: null, approvedBy: null, approvedAt: null } as const;
+
+/** Where money out stood when a decision was made: a change since then drops the decision. */
+const askedBy = (userId: string | null) => (userId === null ? isNull(fundingSources.withdrawRequestedBy) : eq(fundingSources.withdrawRequestedBy, userId));
+
+const provenWallet = (orgId: string, id: string) => and(eq(fundingSources.orgId, orgId), eq(fundingSources.id, id), eq(fundingSources.kind, 'wallet'), eq(fundingSources.status, 'verified'));
+
+/** An owner asks for money out to a proven wallet. Null when it changed since `previous` was read. */
+export async function askMoneyOut(db: DrizzleDb, input: { orgId: string; id: string; userId: string; previous: string | null; now: Date }): Promise<SourceRow | null> {
+  const [row] = await db
+    .update(fundingSources)
+    .set({ withdrawRequestedBy: input.userId, withdrawRequestedAt: input.now, updatedAt: input.now })
+    .where(and(provenWallet(input.orgId, input.id), eq(fundingSources.canWithdraw, false), askedBy(input.previous)))
+    .returning();
+  return row ?? null;
+}
+
+/** A Sui wallet just saved with a passkey: that owner also asks for money out to it. It is approved only after the wallet is proven. */
+export async function askMoneyOutAtAdd(db: DrizzleDb, input: { orgId: string; id: string; userId: string; now: Date }): Promise<SourceRow | null> {
+  const [row] = await db
+    .update(fundingSources)
+    .set({ withdrawRequestedBy: input.userId, withdrawRequestedAt: input.now, updatedAt: input.now })
+    .where(and(eq(fundingSources.orgId, input.orgId), eq(fundingSources.id, input.id), eq(fundingSources.kind, 'wallet'), eq(fundingSources.status, 'pending'), isNull(fundingSources.withdrawRequestedBy)))
+    .returning();
+  return row ?? null;
+}
+
+/** Money out to a proven wallet is approved, and starts at `from`. Null when it changed since it was read. */
+export async function approveMoneyOut(db: DrizzleDb, input: { orgId: string; id: string; userId: string; requestedBy: string; previous: string | null; from: Date; now: Date }): Promise<SourceRow | null> {
+  const [row] = await db
+    .update(fundingSources)
+    .set({ canWithdraw: true, withdrawFrom: input.from, withdrawRequestedBy: input.requestedBy, withdrawRequestedAt: sql`coalesce(${fundingSources.withdrawRequestedAt}, ${input.now})`, approvedBy: input.userId, approvedAt: input.now, updatedAt: input.now })
+    .where(and(provenWallet(input.orgId, input.id), eq(fundingSources.canWithdraw, false), askedBy(input.previous)))
+    .returning();
+  return row ?? null;
+}
+
+/** Stop money out to a wallet, asked for or approved. Null when there was nothing to stop. */
+export async function stopMoneyOut(db: DrizzleDb, input: { orgId: string; id: string; now: Date }): Promise<SourceRow | null> {
+  const [row] = await db
+    .update(fundingSources)
+    .set({ ...MONEY_OUT_OFF, updatedAt: input.now })
+    .where(and(eq(fundingSources.orgId, input.orgId), eq(fundingSources.id, input.id), eq(fundingSources.kind, 'wallet'), or(eq(fundingSources.canWithdraw, true), sql`${fundingSources.withdrawRequestedBy} is not null`)))
+    .returning();
+  return row ?? null;
+}
+
+/** Remove a source: at once, and money out to it with it. */
+export async function revokeSource(db: DrizzleDb, input: { orgId: string; id: string; now: Date }): Promise<SourceRow | null> {
+  const [row] = await db
+    .update(fundingSources)
+    .set({ ...MONEY_OUT_OFF, status: 'revoked', revokedAt: input.now, updatedAt: input.now })
+    .where(and(eq(fundingSources.orgId, input.orgId), eq(fundingSources.id, input.id), inArray(fundingSources.status, ['pending', 'verified'])))
+    .returning();
   return row ?? null;
 }
 
@@ -249,6 +307,34 @@ export async function heldDepositsFromSource(db: DrizzleDb, orgId: string, sourc
   return db.select().from(walletDeposits).where(and(eq(walletDeposits.orgId, orgId), eq(walletDeposits.sourceId, sourceId), eq(walletDeposits.status, 'held')));
 }
 
+/**
+ * Held deposits a wallet that was just proven may have sent: attributed to
+ * it, or carrying its address (money that came before it was saved, or while
+ * an earlier row for it was removed). Each is decided again on its own facts,
+ * so one too many here clears nothing.
+ */
+export async function heldDepositsFromWallet(db: DrizzleDb, orgId: string, source: { id: string; address: string }): Promise<DepositRow[]> {
+  return db
+    .select()
+    .from(walletDeposits)
+    .where(and(eq(walletDeposits.orgId, orgId), eq(walletDeposits.status, 'held'), or(eq(walletDeposits.sourceId, source.id), sql`lower(${walletDeposits.originAddress}) = lower(${source.address})`)))
+    .orderBy(asc(walletDeposits.createdAt))
+    .limit(200);
+}
+
+/** One return per deposit: its signing request's dedupe key. */
+export const depositReturnKey = (depositId: string): string => `return:${depositId}`;
+
+/** A held deposit the owners sent back: the transaction that did it, once. Read from the chain by the signing layer, so it is written whatever the deposit became meanwhile. */
+export async function markDepositReturned(db: DrizzleDb, input: { orgId: string; id: string; digest: string; now: Date }): Promise<DepositRow | null> {
+  const [row] = await db
+    .update(walletDeposits)
+    .set({ status: 'returned', returnedDigest: input.digest, returnedAt: input.now, updatedAt: input.now })
+    .where(and(eq(walletDeposits.orgId, input.orgId), eq(walletDeposits.id, input.id), sql`${walletDeposits.status} <> 'returned'`))
+    .returning();
+  return row ?? null;
+}
+
 export async function moveDeposit(
   db: DrizzleDb,
   input: {
@@ -269,6 +355,8 @@ export async function moveDeposit(
       input.readAs.originChain === null ? isNull(walletDeposits.originChain) : eq(walletDeposits.originChain, input.readAs.originChain),
       input.readAs.originAddress === null ? isNull(walletDeposits.originAddress) : eq(walletDeposits.originAddress, input.readAs.originAddress),
       input.whileHeldFor ? sql`${walletDeposits.holdReasons} = ${JSON.stringify(input.whileHeldFor)}::jsonb` : undefined,
+      // The owners are sending it back: until that is over it is not released, or the same money could be spent twice.
+      input.to === 'cleared' ? sql`not exists (select 1 from ${walletSigningRequests} r where r.org_id = ${input.orgId} and r.purpose = 'deposit_return' and r.dedupe_key = ${depositReturnKey(input.id)} and (r.status in ('submitting', 'unknown') or (r.status = 'collecting' and r.expires_at > ${input.now.toISOString()}::timestamptz)))` : undefined,
     ))
     .returning();
   return row ?? null;
@@ -347,7 +435,7 @@ export async function intentUsdcTotals(db: DrizzleDb, input: { orgId: string; in
   for (const r of rows) {
     count += Number(r.n);
     if (r.status === 'cleared') clearedMinor += BigInt(r.total);
-    else heldMinor += BigInt(r.total);
+    else if (r.status !== 'returned') heldMinor += BigInt(r.total);
   }
   return { clearedMinor, heldMinor, count };
 }
@@ -385,7 +473,7 @@ const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 
 /** Holds that can end without a person. The others wait for one, however often they are looked at. */
-const SELF_ENDING_HOLDS: readonly HoldReason[] = ['origin_unconfirmed', 'not_screened', 'source_unknown', 'source_unverified'];
+const SELF_ENDING_HOLDS: readonly HoldReason[] = ['origin_unconfirmed', 'not_screened', 'source_unknown', 'source_unverified', 'source_removed'];
 
 /** One business's rows in one run, so a wallet sent a thousand tiny deposits never keeps the others waiting. */
 const CHECKS_PER_ORG = 20;
@@ -623,6 +711,12 @@ export async function receivingKeyPeople(db: DrizzleDb, orgId: string, userIds: 
     people: new Map(people.map((p) => [p.id, { name: p.name, title: p.title, owner: p.role === 'admin', member: p.role !== null }])),
     revoked: new Set(credentials.filter((c) => c.revokedAt !== null).map((c) => c.id)),
   };
+}
+
+/** This business's owners now, by user id. */
+export async function businessOwnerIds(db: DrizzleDb, orgId: string): Promise<string[]> {
+  const rows = await db.select({ userId: memberships.userId }).from(memberships).where(and(eq(memberships.orgId, orgId), eq(memberships.role, 'admin'))).orderBy(asc(memberships.userId));
+  return rows.map((r) => r.userId);
 }
 
 /** Is this person an owner of this business now? */

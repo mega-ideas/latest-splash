@@ -41,7 +41,7 @@ test('a valid decentralized committee parses and is configured', () => {
   assert.equal(c.serverConfigs.length, 2);
   // trailing slash normalised, exactly as the env-var loader did
   assert.equal(c.serverConfigs[1].aggregatorUrl, 'https://b.example');
-  assert.equal(c.approveTarget, `${ID(1)}::allowlist::seal_approve`);
+  assert.equal(c.approveTarget, `${ID(1)}::record_access::seal_approve`);
   assert.equal(c.source, 'fixture');
 });
 

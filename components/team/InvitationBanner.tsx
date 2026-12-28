@@ -9,6 +9,7 @@ import { call, errorText } from '@/components/transfer/api';
 import { PrimaryButton, QuietButton } from '@/components/transfer/ui';
 import { Note } from '@/components/wallet/parts';
 import { PLAIN_DATE, roleWithArticle, type MyInvitationWire } from '@/lib/team/view';
+import '@/styles/jade-team.css';
 
 /**
  * Invitations to join a business, shown to the person they were sent to after
@@ -57,18 +58,18 @@ export default function InvitationBanner() {
   }
 
   return (
-    <section aria-labelledby="invitation-heading" className="mb-5 space-y-3 rounded-lg border border-[#0d6370]/40 bg-white px-4 py-3">
+    <section aria-labelledby="invitation-heading" className="jd-tm jd-tm-card mb-6 space-y-3 px-5 py-4">
       <div className="flex items-center gap-2">
-        <MailOpen aria-hidden="true" className="h-4 w-4 shrink-0 text-[#0d6370]" />
-        <h2 id="invitation-heading" className="text-[13px] font-bold text-[#0c3e48]">{invitations.length === 1 ? 'You have been invited to join a business' : `You have ${invitations.length} invitations`}</h2>
+        <MailOpen aria-hidden="true" className="h-4 w-4 shrink-0 jd-tm-link" />
+        <h2 id="invitation-heading" className="text-[15px] font-bold jd-tm-ink">{invitations.length === 1 ? 'You have been invited to join a business' : `You have ${invitations.length} invitations`}</h2>
       </div>
       <ul className="space-y-3">
         {invitations.map((i) => (
           <li key={i.id} className="space-y-2">
-            <p className="text-[13px] leading-5 text-[#1F4452]">
+            <p className="text-[15px] leading-6 jd-tm-text">
               <span className="font-semibold">{i.invitedByName}</span> ({i.invitedByEmailMask}) invited you to join <span className="font-semibold">{i.businessName}</span> as {roleWithArticle(i.role)}. Ends <LocalTime value={i.expiresAt} format="date" options={PLAIN_DATE} />.
             </p>
-            {i.blockedReason ? <p className="text-[13px] leading-5 text-[#326273]">{i.blockedReason}</p> : null}
+            {i.blockedReason ? <p className="text-[15px] leading-6 jd-tm-sub">{i.blockedReason}</p> : null}
             <div className="flex flex-wrap gap-2">
               {i.canAccept ? (
                 <PrimaryButton type="button" disabled={busy !== null} onClick={() => void answer(i, 'accept')} aria-label={`Accept the invitation to join ${i.businessName}`}>

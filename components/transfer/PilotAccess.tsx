@@ -22,10 +22,10 @@ export default function PilotAccess({ country }: { country: string }) {
 
   return (
     <div className="rounded-xl border border-[var(--warn)] bg-[var(--warn-bg)] p-4">
-      <p className="text-sm font-bold text-[#0c3e48]">{BANK_COUNTRIES.find((c) => c.country === country)?.name} is under Pilot access.</p>
-      <p className="mt-1 text-[13px] leading-5 text-[#1F4452]">There is no quote or payment to {country} yet. Leave an email and we will contact you when your business can use it.</p>
+      <p className="text-sm font-bold text-[var(--jd-ink)]">{BANK_COUNTRIES.find((c) => c.country === country)?.name} is under Pilot access.</p>
+      <p className="mt-1 text-[13px] leading-5 text-[var(--jd-text)]">There is no quote or payment to {country} yet. Leave an email and we will contact you when your business can use it.</p>
       {request.state === 'sent' ? (
-        <p role="status" className="mt-3 text-sm font-semibold text-[#145d6a]">Thanks. We will be in touch.</p>
+        <p role="status" className="mt-3 text-sm font-semibold text-[var(--jd-teal)]">Thanks. We will be in touch.</p>
       ) : (
         <div className="mt-3 flex flex-col gap-2 sm:flex-row">
           <div className="flex-1">

@@ -1,20 +1,22 @@
 import { and, asc, eq, gt, isNull, notInArray } from 'drizzle-orm';
 
-import { findCredential } from '../auth/passkey.ts';
 import { invoices } from '../db/schema.ts';
+import { companyMayMoveMoney } from './company-gate.ts';
 import { explorerTxUrl, normaliseSuiAddress, STABLECOIN_NETWORK } from '../payments/stablecoin-lane.ts';
 import { findInvoicePayment, invoiceUsdcAmountMinor, PAYMENT_CLOCK_TOLERANCE_MS, type IncomingMovement } from '../payments/usdc-invoice.ts';
-import { mainAdmin } from './step-up.ts';
 import { readUsdcActivity, type ActivityPage } from './wallet-activity.ts';
 
 /**
- * Invoices paid in USDC on Sui, to the issuer's own Splash wallet.
+ * Invoices paid in USDC on Sui, to the issuer's business wallet.
  *
- * The issuer's receiving address is its main admin's Splash wallet — the Sui
- * address of their passkey, the same person who approves payments. Splash
- * shows it to the payer with the exact amount (lib/payments/usdc-invoice.ts),
- * and when asked, reads that wallet's USDC activity from chain to find the
- * transfer. It never holds the money and never moves any.
+ * The receiving address is the wallet the business's own account on Sui names,
+ * and never a person's wallet: money for an invoice belongs to the business,
+ * under its spending rules (go-live audit A5). Until the business has that
+ * wallet there is no address to show, and the invoice cannot be shared.
+ * Splash shows the address to the payer with the exact amount
+ * (lib/payments/usdc-invoice.ts), and when asked, reads that wallet's USDC
+ * activity from chain to find the transfer. It never holds the money and never
+ * moves any.
  *
  * Recording a payment is one conditional UPDATE: it only lands on an invoice
  * not already paid in USDC, and the unique index on the digest refuses the
@@ -40,6 +42,8 @@ export type InvoiceUsdcRow = {
 };
 
 type ReadActivity = (address: string, before?: string | null) => Promise<ActivityPage>;
+
+const WALLET_UNREAD = 'The business wallet could not be read just now. Try again shortly.';
 
 /** Pages of a wallet's activity back to `since` (or at most MAX_READS pages). */
 const MAX_READS = 3;
@@ -86,12 +90,24 @@ export async function invoiceUsdcBySlug(db: Db, slug: string): Promise<InvoiceUs
   return row ? { ...row, amountMinor: BigInt(row.amountMinor) } : null;
 }
 
-/** Where this issuer receives USDC, or null when its main admin has no Splash wallet yet. */
-export async function issuerUsdcAddress(db: Db, orgId: string, rpId: string): Promise<string | null> {
-  const admin = await mainAdmin(db, orgId);
-  if (!admin) return null;
-  const credential = await findCredential(db, { userId: admin.userId, rpId });
-  return credential ? normaliseSuiAddress(credential.suiAddress) : null;
+/** The business's own wallet on Sui, or null when it has none yet. Throws when it cannot be read just now. */
+export type ReadBusinessWallet = (orgId: string) => Promise<string | null>;
+
+const liveBusinessWallet: ReadBusinessWallet = async (orgId) => {
+  const { liveWalletContext } = await import('./wallet-deps.ts');
+  const live = await liveWalletContext(orgId);
+  if (!live.ok) {
+    // 409: this business has not opened its account yet. Anything else is an outage, not an answer.
+    if (live.status === 409) return null;
+    throw new Error(live.error);
+  }
+  return (await live.ctx.readAccount()).wallet ?? null;
+};
+
+/** Where this issuer receives USDC: the business wallet, or null when there is none yet. */
+export async function issuerUsdcAddress(orgId: string, readWallet: ReadBusinessWallet = liveBusinessWallet): Promise<string | null> {
+  const wallet = await readWallet(orgId);
+  return wallet ? normaliseSuiAddress(wallet) : null;
 }
 
 /**
@@ -99,11 +115,13 @@ export async function issuerUsdcAddress(db: Db, orgId: string, rpId: string): Pr
  * wallet is pinned on the invoice the first time it is shown, so a later
  * change of main admin or passkey cannot strand a payment already sent.
  */
-export async function invoiceUsdcTerms(db: Db, row: InvoiceUsdcRow, rpId: string) {
+export async function invoiceUsdcTerms(db: Db, row: InvoiceUsdcRow, readWallet?: ReadBusinessWallet) {
   if (row.amountMinor <= 0n) return null;
+  // No address for money to come in until the business that asks for it may move money.
+  if (!(await companyMayMoveMoney(row.orgId)).ok) return null;
   let address: string | null = row.usdcReceiveAddress;
   if (!address) {
-    const resolved = await issuerUsdcAddress(db, row.orgId, rpId);
+    const resolved = await issuerUsdcAddress(row.orgId, readWallet);
     if (!resolved) return null;
     const [pinned] = await db
       .update(invoices)
@@ -142,10 +160,15 @@ function uniqueViolation(error: unknown): boolean {
 export async function checkInvoiceUsdcPayment(
   db: Db,
   row: InvoiceUsdcRow,
-  deps: { rpId: string; read?: ReadActivity; now?: () => Date },
+  deps: { wallet?: ReadBusinessWallet; read?: ReadActivity; now?: () => Date } = {},
 ): Promise<UsdcCheck> {
   if (row.usdcTxDigest) return paid({ usdcTxDigest: row.usdcTxDigest, usdcPayerAddress: row.usdcPayerAddress, usdcPaidAt: row.usdcPaidAt });
-  const terms = await invoiceUsdcTerms(db, row, deps.rpId);
+  let terms: Awaited<ReturnType<typeof invoiceUsdcTerms>>;
+  try {
+    terms = await invoiceUsdcTerms(db, row, deps.wallet);
+  } catch {
+    return { status: 'UNAVAILABLE', reason: WALLET_UNREAD };
+  }
   if (!terms) return { status: 'NO_WALLET' };
 
   const activity = await readSince(terms.address, row.createdAt, deps.read ?? liveRead);
@@ -199,14 +222,13 @@ export async function recordInvoiceUsdcPayment(
 
 /**
  * What a payer sees for this pay link: the wallet and the exact amount, or the
- * transfer that already paid it. Null when the issuer has no Splash wallet yet,
+ * transfer that already paid it. Null when the issuer has no business wallet yet,
  * or there is no database. Shared by the pay page and its API.
  */
 export async function publicUsdcForSlug(slug: string) {
   if (!process.env.DATABASE_URL) return null;
-  const [{ getDb }, { relyingPartyId }, { exactUsdc }, { plainUsdc }] = await Promise.all([
+  const [{ getDb }, { exactUsdc }, { plainUsdc }] = await Promise.all([
     import('../db/client.ts'),
-    import('../auth/passkey.ts'),
     import('../payments/usdc-invoice.ts'),
     import('../payments/usdc-records.ts'),
   ]);
@@ -221,7 +243,8 @@ export async function publicUsdcForSlug(slug: string) {
   }
   // Reported paid (by bank) or settled: offering USDC now invites paying twice.
   if (row.status === 'paid' || row.status === 'settled') return null;
-  const terms = await invoiceUsdcTerms(db, row, relyingPartyId());
+  // A wallet that cannot be read shows no USDC terms, never a guessed address.
+  const terms = await invoiceUsdcTerms(db, row).catch(() => null);
   return terms
     ? {
         paid: null,
@@ -238,7 +261,7 @@ export type InvoiceSyncResult =
 
 /**
  * The issuer's side of the same check: every open invoice at once, against one
- * read of the main admin's Splash wallet. A payer who never presses "check"
+ * read of the business wallet. A payer who never presses "check"
  * still gets their invoice marked paid. Each transfer is assigned to at most
  * one invoice (oldest invoice first), and recorded through the same
  * conditional update as the payer's check.
@@ -246,9 +269,14 @@ export type InvoiceSyncResult =
 export async function syncOrgInvoiceUsdcPayments(
   db: Db,
   orgId: string,
-  deps: { rpId: string; read?: ReadActivity; now?: () => Date },
+  deps: { wallet?: ReadBusinessWallet; read?: ReadActivity; now?: () => Date } = {},
 ): Promise<InvoiceSyncResult> {
-  const address = await issuerUsdcAddress(db, orgId, deps.rpId);
+  let address: string | null;
+  try {
+    address = await issuerUsdcAddress(orgId, deps.wallet);
+  } catch {
+    return { status: 'UNAVAILABLE', reason: WALLET_UNREAD };
+  }
   if (!address) return { status: 'NO_WALLET' };
 
   const open: InvoiceUsdcRow[] = (await db
@@ -275,7 +303,7 @@ export async function syncOrgInvoiceUsdcPayments(
   if (open.length === 0) return { status: 'SYNCED', checked: 0, paid: [], alreadyUsed: [] };
 
   // Back as far as the oldest open invoice. An invoice pinned to an earlier
-  // wallet (main admin changed since) is checked on its own by the payer's check.
+  // wallet (the business wallet changed since) is checked on its own by the payer's check.
   const activity = await readSince(address, open[0].createdAt, deps.read ?? liveRead);
   if (!activity.available) return { status: 'UNAVAILABLE', reason: activity.reason };
 

@@ -153,6 +153,21 @@ test('walrus: a blob is served only to the org whose invoice or receipt referenc
   assert.equal(await orgReferencesBlob(ORG_A, ''), false, 'an empty id is nothing');
 });
 
+test('receipt links: a business can share only the receipt of its own payment', async () => {
+  const { persistTransfer } = await import('../lib/server/transfers-store.ts');
+  const { createReceiptShare, findReceiptShare } = await import('../lib/server/receipt-share.ts');
+  const now = new Date().toISOString();
+  await persistTransfer({
+    id: 'ti_share_a', orgId: ORG_A, state: 'SETTLED', recipientName: 'Mabuhay', targetCurrency: 'PHP',
+    targetAmount: '560', sourceAmountUsd: '10', createdAt: now, updatedAt: now,
+  });
+  assert.equal(await createReceiptShare(ORG_B, 'ti_share_a'), null, 'org B gets no link to org A\'s payment');
+  assert.equal(await createReceiptShare('', 'ti_share_a'), null);
+  const token = await createReceiptShare(ORG_A, 'ti_share_a');
+  assert.equal(typeof token, 'string');
+  assert.equal((await findReceiptShare(token)).intent.id, 'ti_share_a');
+});
+
 async function migratedDb() {
   const client = new PGlite();
   const schema = await import('../lib/db/schema.ts');
@@ -242,7 +257,7 @@ test('support member routes pass the session org first to every store call', asy
   for (const file of ['app/api/support/tickets/route.ts', 'app/api/support/tickets/[id]/route.ts']) {
     const text = await source(file);
     for (const [, call] of text.matchAll(/\b((?:create|read|update|list)SupportTickets?)\(/g)) {
-      assert.match(text, new RegExp(`${call}\\(accountCheck\\.account\\.orgId,`), `${file}: ${call} is scoped`);
+      assert.match(text, new RegExp(`${call}\\(accountCheck\\.account\\.orgId[,)]`), `${file}: ${call} is scoped`);
     }
   }
 });
@@ -292,9 +307,9 @@ test('staff can still read the audit batches: the console has a page that lists 
 
 test('profile-request functions that only staff may call are named for staff', async () => {
   const profile = await source('lib/server/customer-profile.ts');
-  assert.match(profile, /export function listProfileRequestsForStaff\(/);
-  assert.match(profile, /export function decideProfileRequestForStaff\(/);
-  assert.doesNotMatch(profile, /export function (listAllRequests|decideProfileRequest)\(/);
+  assert.match(profile, /export async function listProfileRequestsForStaff\(/);
+  assert.match(profile, /export async function decideProfileRequestForStaff\(/);
+  assert.doesNotMatch(profile, /export (async )?function (listAllRequests|decideProfileRequest)\(/);
   for (const file of await sourceFiles()) {
     if (file.startsWith('app/admin') || file.startsWith('app/api/admin') || file === 'lib/server/customer-profile.ts') continue;
     assert.doesNotMatch(await source(file), /ProfileRequests?ForStaff/, `${file} calls a staff-only profile function`);

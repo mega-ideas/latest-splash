@@ -58,10 +58,14 @@ test('secrets never reach the body: the url is reduced to a host, the key to pre
   assert.doesNotMatch(checksSource, /data:[^\n]*\bkey\b/);
 });
 
-test('the route is public in development and staff-gated in production', () => {
+test('the full report is open in development and staff-only in production; the public hears ok or not ok', () => {
   assert.match(routeSource, /getEnv\(\)\.NODE_ENV === 'production'/);
   assert.match(routeSource, /getAdminSession\(\)/);
-  assert.match(routeSource, /status: 401/);
+  // Without a staff session: one boolean from the database check, never the report.
+  const anonymous = routeSource.slice(routeSource.indexOf('if (!session) {'), routeSource.indexOf('const report'));
+  assert.match(anonymous, /checkDb\(\)/);
+  assert.match(anonymous, /NextResponse\.json\(\{ ok \}/);
+  assert.doesNotMatch(anonymous, /runHealthChecks|checks|flags|detail/);
   assert.match(routeSource, /export const dynamic = 'force-dynamic'/);
   assert.match(routeSource, /'Cache-Control': 'no-store'/);
   // 503 when unhealthy, so a probe or uptime monitor sees it without parsing.

@@ -45,3 +45,14 @@ export const LaunchScopeContext = createContext<LaunchScope>('full');
 export function useLaunchScope(): LaunchScope {
   return useContext(LaunchScopeContext);
 }
+
+/**
+ * Whether an exchange account may be saved and paid (`exchangePaymentsOpen()`,
+ * resolved by the same layout). False only in a USDC-only launch without the
+ * Travel Rule provider. Defaults to true, like the scope: the routes refuse.
+ */
+export const ExchangeOpenContext = createContext(true);
+
+export function useExchangeOpen(): boolean {
+  return useContext(ExchangeOpenContext);
+}

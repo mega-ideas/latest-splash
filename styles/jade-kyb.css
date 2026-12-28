@@ -1,0 +1,195 @@
+/* ─────────────────────────────────────────────────────────────────────
+   The business check (/settings/kyb, components/KybSettings.tsx), in Jade,
+   inside the dashboard frame. Handoff 19 Dec 2026, Dashboard-Setup, the KYB
+   screen: back to Account setup, the title, a timeline, the documents.
+   Tokens: styles/jade-dashboard.css (Jade), styles/tokens.css (states).
+
+   Ratios on the real background:
+     ink #0c2f37 on white 14.2:1 · sub #4a636a on white 6.2:1
+     mint ink #09715a on #e3f5ef 5.3:1 · #7a5200 on #fff1d6 6.9:1
+     --error #b3402f on --error-bg 4.9:1 · ink on gold 8.7:1
+     step marks: ink edge on white 14.2:1 (non-text, 3:1 needed)
+   ───────────────────────────────────────────────────────────────────── */
+
+.jd .kyb { display: flex; flex-direction: column; gap: 20px; color: var(--jd-ink); }
+
+.jd .kyb-head { display: flex; flex-direction: column; gap: 6px; }
+.jd .kyb-back {
+  display: inline-flex;
+  align-self: flex-start;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  margin-bottom: 2px;
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--jd-teal);
+}
+.jd .kyb-back:hover { text-decoration: underline; text-underline-offset: 3px; }
+.jd .kyb-desc { max-width: 60ch; margin: 0; font-size: 16px; line-height: 1.5; color: var(--jd-text); }
+
+.jd .kyb-grid { display: grid; gap: 20px; align-items: start; }
+@media (min-width: 1100px) { .jd .kyb-grid { grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); } }
+
+.jd .kyb-card {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 22px;
+  border: 2px solid var(--jd-ink);
+  border-radius: 22px;
+  background: #fff;
+  box-shadow: -6px 6px 0 var(--jd-shadow);
+}
+@media (max-width: 640px) { .jd .kyb-card { padding: 18px; box-shadow: -4px 4px 0 var(--jd-shadow); } }
+.jd .kyb-card h2 { margin: 0; font-size: 20px; font-weight: 900; letter-spacing: -.01em; color: var(--jd-ink); }
+.jd .kyb-card h3 { display: flex; align-items: center; gap: 7px; margin: 0; font-size: 15px; font-weight: 800; color: var(--jd-ink); }
+.jd .kyb-card h3 svg { color: var(--jd-teal); }
+.jd .kyb-card-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+
+.jd .kyb-pill { display: inline-flex; align-items: center; padding: 3px 12px; border-radius: 999px; font-size: 13px; font-weight: 800; }
+.jd .kyb-pill.is-unverified { background: #eef2f2; color: var(--jd-text); }
+.jd .kyb-pill.is-pending { background: #fff1d6; color: #7a5200; }
+.jd .kyb-pill.is-verified { background: var(--jd-mint-bg); color: var(--jd-mint-ink); }
+.jd .kyb-pill.is-failed { background: var(--error-bg); color: var(--error); }
+
+.jd .kyb-lead { margin: 0; font-size: 22px; font-weight: 900; line-height: 1.2; color: var(--jd-ink); }
+.jd .kyb-text { margin: 0; font-size: 15px; line-height: 1.5; color: var(--jd-sub); }
+.jd .kyb-text.is-error { color: var(--error); font-weight: 600; }
+
+/* The timeline: a mark per step, ink when done, a ring when in progress. */
+.jd .kyb-steps { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.jd .kyb-steps li {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 40px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--jd-sub);
+}
+.jd .kyb-steps li + li::before {
+  content: "";
+  position: absolute;
+  top: -10px;
+  left: 10px;
+  width: 2px;
+  height: 20px;
+  background: rgba(12, 47, 55, .25);
+}
+.jd .kyb-step-mark {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  flex: 0 0 22px;
+  place-items: center;
+  height: 22px;
+  border: 2px solid rgba(12, 47, 55, .45);
+  border-radius: 50%;
+  background: #fff;
+}
+.jd .kyb-steps li.is-done { color: var(--jd-ink); }
+.jd .kyb-steps li.is-done .kyb-step-mark { border-color: var(--jd-ink); background: var(--jd-ink); color: #fff; }
+.jd .kyb-steps li.is-current { color: var(--jd-ink); font-weight: 800; }
+.jd .kyb-steps li.is-current .kyb-step-mark { border-color: var(--jd-teal); box-shadow: inset 0 0 0 4px #fff, inset 0 0 0 11px var(--jd-teal); }
+
+.jd .kyb-box { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border: 1.5px solid var(--jd-line); border-radius: 16px; background: #f7fbfa; }
+.jd .kyb-ref { margin: 0; font-size: 14px; font-weight: 700; color: var(--jd-sub); }
+.jd .kyb-ref span { display: block; margin-top: 2px; font-family: var(--font-mono), ui-monospace, monospace; font-size: 14px; color: var(--jd-ink); overflow-wrap: anywhere; }
+.jd .kyb-mono { margin: 0; font-family: var(--font-mono), ui-monospace, monospace; font-size: 13px; color: var(--jd-sub); overflow-wrap: anywhere; }
+.jd .kyb-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0; }
+.jd .kyb-facts dt { font-size: 13px; font-weight: 700; color: var(--jd-sub); }
+.jd .kyb-facts dd { margin: 2px 0 0; font-size: 15px; font-weight: 800; color: var(--jd-ink); text-transform: capitalize; }
+.jd .kyb-note-text { margin: 0; padding-top: 10px; border-top: 1px solid var(--jd-line); font-size: 15px; line-height: 1.5; color: var(--jd-ink); }
+
+.jd .kyb-btn {
+  display: inline-flex;
+  align-self: flex-start;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 2px solid var(--jd-ink);
+  border-radius: 12px;
+  background: #fff;
+  color: var(--jd-ink);
+  font-size: 14px;
+  font-weight: 800;
+}
+.jd .kyb-btn:hover { background: var(--jd-mint-bg); }
+
+/* The form. Inputs are 16px so phones do not zoom. */
+.jd .kyb-form { gap: 18px; }
+.jd .kyb-form > div:first-child { display: flex; flex-direction: column; gap: 6px; }
+.jd .kyb-field { display: flex; flex-direction: column; gap: 6px; }
+.jd .kyb-field label { font-size: 14px; font-weight: 800; color: var(--jd-ink); }
+.jd .kyb-input {
+  min-height: 48px;
+  padding: 0 14px;
+  border: 1.5px solid rgba(12, 47, 55, .45);
+  border-radius: 12px;
+  background: #fff;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--jd-ink);
+}
+.jd .kyb-input:focus-visible { outline: 3px solid var(--jd-teal); outline-offset: 1px; border-color: var(--jd-ink); }
+
+.jd .kyb-uploads { display: grid; gap: 12px; }
+@media (min-width: 640px) { .jd .kyb-uploads { grid-template-columns: 1fr 1fr; } }
+.jd .kyb-upload {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 16px;
+  border: 2px dashed rgba(12, 47, 55, .45);
+  border-radius: 16px;
+  background: #f7fbfa;
+  cursor: pointer;
+  transition: border-color .15s, background-color .15s;
+}
+.jd .kyb-upload:hover { border-color: var(--jd-ink); }
+.jd .kyb-upload:focus-within { outline: 3px solid var(--jd-teal); outline-offset: 2px; }
+.jd .kyb-upload.is-chosen { border-style: solid; border-color: var(--jd-mint-ink); background: var(--jd-mint-bg); }
+.jd .kyb-upload b { margin-top: 6px; font-size: 16px; color: var(--jd-ink); }
+.jd .kyb-upload > span:not(.kyb-upload-icon):not(.kyb-upload-cta) { max-width: 100%; overflow: hidden; font-size: 14px; color: var(--jd-sub); text-overflow: ellipsis; white-space: nowrap; }
+.jd .kyb-upload.is-chosen > span:not(.kyb-upload-icon):not(.kyb-upload-cta) { color: var(--jd-ink); }
+.jd .kyb-upload-icon { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 12px; background: #fff; color: var(--jd-mint-ink); box-shadow: inset 0 0 0 1.5px var(--jd-line); }
+.jd .kyb-upload-cta { display: inline-flex; align-items: center; min-height: 36px; margin-top: 6px; font-size: 14px; font-weight: 800; color: var(--jd-teal); text-decoration: underline; text-underline-offset: 3px; }
+.jd .kyb-hint { margin: -8px 0 0; font-size: 14px; color: var(--jd-sub); }
+
+.jd .kyb-safe { display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; border-radius: 14px; background: var(--jd-mint-bg); font-size: 14px; line-height: 1.5; color: var(--jd-ink); }
+.jd .kyb-safe svg { margin-top: 1px; color: var(--jd-mint-ink); }
+.jd .kyb-sumsub:empty { display: none; }
+.jd .kyb-sumsub { min-height: 0; overflow: hidden; border-radius: 14px; }
+.jd .kyb-submit { width: 100%; min-height: 52px; justify-content: center; font-size: 16px; }
+@media (min-width: 640px) { .jd .kyb-submit { width: auto; align-self: flex-start; padding-inline: 28px; } }
+
+/* The company check form: errors sit under their field. --error on white is 5.9:1. */
+.jd .kyb-input[aria-invalid="true"] { border-color: var(--error); border-width: 2px; }
+.jd .kyb-input:disabled { background: #f7fbfa; color: var(--jd-sub); }
+.jd .kyb-error { margin: 0; font-size: 14px; font-weight: 700; color: var(--error); }
+.jd .kyb-row { display: grid; gap: 12px; align-items: start; }
+@media (min-width: 640px) { .jd .kyb-row { grid-template-columns: 1fr 1fr; } }
+.jd .kyb-section { display: flex; flex-direction: column; gap: 8px; min-width: 0; margin: 0; padding: 16px 0 0; border: 0; border-top: 2px solid var(--jd-line); }
+.jd .kyb-person { min-width: 0; margin: 0; gap: 14px; }
+.jd .kyb-person legend, .jd .kyb-declare legend { padding: 0 4px; font-size: 16px; font-weight: 900; color: var(--jd-ink); }
+.jd .kyb-doc-label { margin: 0; font-size: 14px; font-weight: 800; color: var(--jd-ink); }
+.jd .kyb-files { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.jd .kyb-files li { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 4px 4px 4px 12px; border-radius: 12px; background: var(--jd-mint-bg); font-size: 14px; color: var(--jd-ink); }
+.jd .kyb-files li span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.jd .kyb-files .kyb-btn { align-self: center; min-width: 44px; padding: 0; justify-content: center; }
+.jd .kyb-upload { flex-direction: row; justify-content: center; padding: 6px 16px; }
+.jd .kyb-upload .kyb-upload-cta { gap: 8px; margin: 0; min-height: 44px; text-decoration: none; }
+.jd .kyb-upload[data-invalid="true"] { border-color: var(--error); }
+.jd .kyb-check { display: flex; align-items: flex-start; gap: 12px; min-height: 44px; padding-block: 6px; font-size: 15px; line-height: 1.5; color: var(--jd-ink); cursor: pointer; }
+.jd .kyb-check input { flex: 0 0 20px; width: 20px; height: 20px; margin-top: 1px; accent-color: var(--jd-ink); }
+.jd .kyb-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.jd .kyb-actions .kyb-btn { min-height: 52px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .jd .kyb-upload { transition: none; }
+}

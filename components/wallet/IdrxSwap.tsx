@@ -150,7 +150,7 @@ export default function IdrxSwap({ coin = IDRX, wallets, onArrived }: { coin?: S
   }
 
   if (!wallet) {
-    return <Note tone="warn">{symbol} is changed to USDC in your own wallet on {chain}, so first prove that wallet is yours under Funding sources: add it there as “Ethereum and other EVM chains” and sign the message. Then come back here.</Note>;
+    return <Note tone="warn">{symbol} is changed to USDC in your own wallet on {chain}, so first save that wallet under Saved wallets, as “Ethereum and chains like it”, and sign the message with it. Then come back here.</Note>;
   }
 
   const working = phase === 'working';

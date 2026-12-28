@@ -91,6 +91,7 @@ export async function readOnboardingStateForOrg(d: Db, orgId: string): Promise<O
       registrationNumber: organizations.registrationNumber,
       addressCountry: organizations.addressCountry,
       kybLifecycle: organizations.kybLifecycle,
+      accountId: organizations.suiBusinessAccountId,
     })
     .from(organizations)
     .where(eq(organizations.id, ctx.orgId))
@@ -116,6 +117,8 @@ export async function readOnboardingStateForOrg(d: Db, orgId: string): Promise<O
 
   const profileDone = Boolean(org.legalName && org.registrationNumber && org.addressCountry);
   const verifyDone = state !== 'REGISTERED' && state !== 'REJECTED';
+  // Approved, and the owner has not opened the account on Sui yet: their turn, on the Wallet page.
+  const toOpen = state === 'KYB_ADMIN_APPROVED' && !org.accountId?.trim();
   const steps: OnboardingStep[] = [
     {
       id: 'terms',
@@ -138,10 +141,16 @@ export async function readOnboardingStateForOrg(d: Db, orgId: string): Promise<O
     {
       id: 'verify',
       title: 'Verify the business',
-      detail: state === 'ACTIVE' ? 'Verified.' : kybGateReason(state) || 'Submit KYB.',
+      detail: state === 'ACTIVE'
+        ? 'Verified.'
+        : toOpen
+          ? 'Your company is approved. Open your business account with your passkey, on the Wallet page.'
+          : state === 'KYB_ADMIN_APPROVED'
+            ? 'Your business account is open. Splashz is turning it on.'
+            : kybGateReason(state),
       done: state === 'ACTIVE',
-      pending: verifyDone && state !== 'ACTIVE',
-      href: '/settings/kyb',
+      pending: verifyDone && state !== 'ACTIVE' && !toOpen,
+      href: state === 'KYB_ADMIN_APPROVED' ? '/dashboard/wallet' : '/settings/kyb',
     },
     {
       id: 'approvals',

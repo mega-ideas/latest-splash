@@ -11,6 +11,7 @@ import { Card, Loading, Note, Pill, newKey, useLoad } from '@/components/wallet/
 import { WHAT_HAPPENS_NEXT, REASON_MAX, REASON_MIN, limitInputValue, lowerNeedsConfirm, lowerProblems, parseLimitValue, raiseProblems, reasonProblems, type LimitKind, type LimitValues } from '@/lib/limits/rules';
 import { askedNoteWords, controlsAndLimitsWords, type AskedKind, type ControlsFigures, type SkippedKind } from '@/lib/limits/start';
 import type { LimitWire, LimitsWire, RequestWire } from '@/lib/server/business-limits';
+import { friendlyError } from '@/lib/ui/friendly-error';
 
 const TEXTAREA = CONTROL.replace('h-11 ', 'min-h-28 py-2.5 leading-6 ');
 
@@ -53,7 +54,7 @@ export default function LimitsCard({ controls }: { controls?: ControlsFigures | 
     return (
       <Card id="limits" title="Limits on automatic payments">
         <div className="space-y-3">
-          <Note tone="error">{view.error ?? 'Your limits could not be read.'}</Note>
+          <Note tone="error">{friendlyError(view.error ?? 'Your limits could not be read.')}</Note>
           <QuietButton type="button" onClick={reload}><RefreshCw className="h-4 w-4" aria-hidden="true" />Try again</QuietButton>
         </div>
       </Card>
@@ -101,32 +102,32 @@ export default function LimitsCard({ controls }: { controls?: ControlsFigures | 
   return (
     <Card id="limits" title="Limits on automatic payments">
       <div className="space-y-4">
-        <p className="max-w-[62ch] text-[13px] leading-5 text-[#1F4452]">
+        <p className="max-w-[62ch] text-[15px] leading-6 text-[#1F4452]">
           These are the most Splashz will pay for you automatically. They are where your business started, and they can go up or down. {data.canAsk ? 'You can lower any of them at once, and put one back at once. To go higher than your business has had, ask Splashz.' : 'Only an owner can lower a limit or ask Splashz for a higher one.'}
         </p>
         {problem ? <Note tone="error">{problem}</Note> : null}
         {data.canAsk ? <FewApprovers /> : null}
 
         {start.headline ? (
-          <div role="group" className="space-y-2 rounded-xl bg-[#F6F0ED] p-3" aria-labelledby="limits-start-title">
-            <p id="limits-start-title" className="text-[13px] font-bold text-[#0c3e48]">How your limits started</p>
-            <p className="max-w-[62ch] text-[13px] leading-5 text-[#1F4452]">{start.headline}</p>
-            {start.capped ? <p className="max-w-[62ch] text-[13px] leading-5 text-[#1F4452]">{start.capped}</p> : null}
+          <div role="group" className="space-y-2 rounded-xl bg-[var(--zeke-tint)] p-3" aria-labelledby="limits-start-title">
+            <p id="limits-start-title" className="text-[15px] font-bold text-[#0c3e48]">How your limits started</p>
+            <p className="max-w-[62ch] text-[15px] leading-6 text-[#1F4452]">{start.headline}</p>
+            {start.capped ? <p className="max-w-[62ch] text-[15px] leading-6 text-[#1F4452]">{start.capped}</p> : null}
             {start.canAskHigher ? (
               <div className="pt-1">
                 <PrimaryButton type="button" onClick={() => void askForHigher()} disabled={asking}>
                   {asking ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}
                   Ask for higher limits
                 </PrimaryButton>
-                <p className="mt-1.5 max-w-[62ch] text-[13px] leading-5 text-[#326273]">{WHAT_HAPPENS_NEXT}</p>
+                <p className="mt-1.5 max-w-[62ch] text-[15px] leading-6 text-[#326273]">{WHAT_HAPPENS_NEXT}</p>
               </div>
             ) : null}
-            {askedNote ? <p role="status" className="max-w-[62ch] text-[13px] font-semibold leading-5 text-[#1F4452]">{askedNote}</p> : null}
+            {askedNote ? <p role="status" className="max-w-[62ch] text-[15px] font-semibold leading-6 text-[#1F4452]">{askedNote}</p> : null}
           </div>
         ) : start.ask ? (
-          <div className="space-y-3 rounded-xl bg-[#F6F0ED] p-3">
-            <p className="text-[13px] font-bold text-[#0c3e48]">Tell us how you will use Splashz</p>
-            <p className="max-w-[62ch] text-[13px] leading-5 text-[#1F4452]">
+          <div className="space-y-3 rounded-xl bg-[var(--zeke-tint)] p-3">
+            <p className="text-[15px] font-bold text-[#0c3e48]">Tell us how you will use Splashz</p>
+            <p className="max-w-[62ch] text-[15px] leading-6 text-[#1F4452]">
               {newBusiness
                 ? 'We use your answers to set your starting limits. A rough figure is fine.'
                 : 'Your business keeps the limits it already runs on. Answer these three questions and we will show you what a new business like yours would start at, and you can ask Splashz for it.'}
@@ -140,7 +141,11 @@ export default function LimitsCard({ controls }: { controls?: ControlsFigures | 
             <LimitRow key={limit.kind} limit={limit} canAsk={data.canAsk} cancelling={cancelling} restoring={restoring} onRaise={() => setSheet({ mode: 'raise', limit })} onLower={() => setSheet({ mode: 'lower', limit })} onRestore={() => void restore(limit)} onCancel={cancel} />
           ))}
         </ul>
-        <ControlsBlock controls={controls} limits={current} />
+        {/* The two sets side by side is reference, not a control: it folds under one line. */}
+        <details className="jd-st-more">
+          <summary>More about this: how these limits work with your payment limits</summary>
+          <ControlsBlock controls={controls} limits={current} />
+        </details>
       </div>
       {sheet ? <LimitSheet key={`${sheet.mode}-${sheet.limit.kind}`} sheet={sheet} onClose={() => setSheet(null)} onDone={() => { setSheet(null); reload(); }} /> : null}
     </Card>
@@ -159,39 +164,39 @@ function ControlsBlock({ controls, limits }: { controls?: ControlsFigures | null
       <h3 id="limits-controls-title" className="text-[14px] font-extrabold text-[#0c3e48]">Controls and Limits, together</h3>
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="space-y-1.5">
-          <p className="text-[13px] font-bold text-[#0c3e48]">{words.controls.title} <span className="font-normal text-[#326273]">(Settings, Controls)</span></p>
+          <p className="text-[15px] font-bold text-[#0c3e48]">{words.controls.title} <span className="font-normal text-[#326273]">(Settings, Controls)</span></p>
           {controls === undefined ? (
-            <p className="text-[13px] text-[#326273]">Reading your Controls…</p>
+            <p className="text-[15px] text-[#326273]">Reading your Controls…</p>
           ) : words.controls.unavailable ? (
-            <p className="text-[13px] leading-5 text-[#1F4452]">{words.controls.unavailable}</p>
+            <p className="text-[15px] leading-6 text-[#1F4452]">{words.controls.unavailable}</p>
           ) : (
             <dl className="grid gap-1">
               {words.controls.figures.map((f) => (
                 <div key={f.label} className="flex items-baseline justify-between gap-3">
-                  <dt className="text-[13px] text-[#326273]">{f.label}</dt>
+                  <dt className="text-[15px] text-[#326273]">{f.label}</dt>
                   <dd className="text-[14px] font-extrabold tabular-nums text-[#0c3e48]">{f.value}</dd>
                 </div>
               ))}
             </dl>
           )}
-          <p className="text-[13px] leading-5 text-[#1F4452]">{words.controls.says}</p>
+          <p className="text-[15px] leading-6 text-[#1F4452]">{words.controls.says}</p>
         </div>
         <div className="space-y-1.5">
-          <p className="text-[13px] font-bold text-[#0c3e48]">{words.limits.title} <span className="font-normal text-[#326273]">(above)</span></p>
+          <p className="text-[15px] font-bold text-[#0c3e48]">{words.limits.title} <span className="font-normal text-[#326273]">(above)</span></p>
           <dl className="grid gap-1">
             {words.limits.figures.map((f) => (
               <div key={f.label} className="flex items-baseline justify-between gap-3">
-                <dt className="text-[13px] text-[#326273]">{f.label}</dt>
+                <dt className="text-[15px] text-[#326273]">{f.label}</dt>
                 <dd className="text-[14px] font-extrabold tabular-nums text-[#0c3e48]">{f.value}</dd>
               </div>
             ))}
           </dl>
-          <p className="text-[13px] leading-5 text-[#1F4452]">{words.limits.says}</p>
-          <p className="text-[13px] leading-5 text-[#326273]">{words.limits.dailyNote}</p>
+          <p className="text-[15px] leading-6 text-[#1F4452]">{words.limits.says}</p>
+          <p className="text-[15px] leading-6 text-[#326273]">{words.limits.dailyNote}</p>
         </div>
       </div>
-      <p className="max-w-[62ch] text-[13px] leading-5 text-[#1F4452]">{words.order}</p>
-      <p className="max-w-[62ch] text-[13px] leading-5 text-[#326273]">{words.approvalLine}</p>
+      <p className="max-w-[62ch] text-[15px] leading-6 text-[#1F4452]">{words.order}</p>
+      <p className="max-w-[62ch] text-[15px] leading-6 text-[#326273]">{words.approvalLine}</p>
     </section>
   );
 }
@@ -215,7 +220,7 @@ function LimitRow({ limit, canAsk, cancelling, restoring, onRaise, onLower, onRe
       <div className="flex flex-col gap-3 sm:col-start-2 sm:row-span-3 sm:row-start-1 sm:items-end sm:text-right">
         <div>
           <p className="text-2xl font-extrabold tabular-nums leading-none text-[#0c3e48]">{limit.currentWords}</p>
-          {limit.ceilingWords ? <p className="mt-1.5 text-[13px] text-[#326273]">Longest an allowance can last: <span className="tabular-nums">{limit.ceilingWords}</span></p> : null}
+          {limit.ceilingWords ? <p className="mt-1.5 text-[15px] text-[#326273]">Longest an allowance can last: <span className="tabular-nums">{limit.ceilingWords}</span></p> : null}
         </div>
         {canAsk ? (
           <div className="flex flex-col gap-2 sm:items-end">
@@ -229,19 +234,19 @@ function LimitRow({ limit, canAsk, cancelling, restoring, onRaise, onLower, onRe
               <QuietButton type="button" onClick={onRaise} disabled={atLongest || Boolean(open)} aria-label={`Ask for more: ${limit.label}`} aria-describedby={atLongest || open ? whyId : undefined}>Ask for more</QuietButton>
               <QuietButton type="button" onClick={onLower} disabled={atFloor} aria-label={`Lower: ${limit.label}`} aria-describedby={atFloor ? whyId : undefined}>Lower</QuietButton>
             </div>
-            {whyOff.length > 0 ? <p id={whyId} className="max-w-[34ch] text-[13px] leading-5 text-[#326273] sm:text-right">{whyOff.join(' ')}</p> : null}
+            {whyOff.length > 0 ? <p id={whyId} className="max-w-[34ch] text-[15px] leading-6 text-[#326273] sm:text-right">{whyOff.join(' ')}</p> : null}
           </div>
         ) : null}
       </div>
       <div className="min-w-0 space-y-2 sm:col-start-1">
-        <p className="text-[13px] leading-5 text-[#1F4452]">{limit.says}</p>
-        <p className="text-[13px] leading-5 text-[#326273]">{limit.why}</p>
+        <p className="text-[15px] leading-6 text-[#1F4452]">{limit.says}</p>
+        <p className="text-[15px] leading-6 text-[#326273]">{limit.why}</p>
       </div>
       <div className="min-w-0 empty:hidden sm:col-start-1">
         {open ? (
           <div className="space-y-2 rounded-xl bg-[var(--warn-bg)] p-3">
             <Pill tone="wait"><Clock3 className="mr-1.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />{open.phase === 'asked' ? 'Waiting for Splashz' : 'Approved, starts after the notice'}</Pill>
-            <p className="text-[13px] leading-5 text-[#1F4452]">{open.says}</p>
+            <p className="text-[15px] leading-6 text-[#1F4452]">{open.says}</p>
             {canAsk ? (
               <QuietButton type="button" onClick={() => void onCancel(open)} disabled={cancelling === open.id}>
                 {cancelling === open.id ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}
@@ -250,9 +255,9 @@ function LimitRow({ limit, canAsk, cancelling, restoring, onRaise, onLower, onRe
             ) : null}
           </div>
         ) : last ? (
-          <div className="space-y-1.5 rounded-xl bg-[#F6F0ED] p-3">
+          <div className="space-y-1.5 rounded-xl bg-[var(--zeke-tint)] p-3">
             <Pill tone={last.phase === 'declined' ? 'bad' : 'wait'}>{last.phase === 'declined' ? 'Splashz declined' : 'You cancelled'}</Pill>
-            <p className="text-[13px] leading-5 text-[#1F4452]">{last.says}</p>
+            <p className="text-[15px] leading-6 text-[#1F4452]">{last.says}</p>
           </div>
         ) : null}
       </div>
@@ -313,7 +318,7 @@ function LimitSheet({ sheet, onClose, onDone }: { sheet: NonNullable<Sheet>; onC
           void send();
         }}
       >
-        <dl className="grid grid-cols-2 gap-3 rounded-xl bg-[#F6F0ED] p-3 text-[13px]">
+        <dl className="grid grid-cols-2 gap-3 rounded-xl bg-[var(--zeke-tint)] p-3 text-[15px]">
           <div>
             <dt className="text-[#326273]">Your limit now</dt>
             <dd className="mt-0.5 text-base font-extrabold tabular-nums text-[#0c3e48]">{limit.currentWords}</dd>
@@ -327,10 +332,10 @@ function LimitSheet({ sheet, onClose, onDone }: { sheet: NonNullable<Sheet>; onC
         <Field label={raising ? 'New limit' : 'Lower it to'} hint={days ? 'days' : 'USDC'} htmlFor="limit-figure" error={touched || figureSeen ? figureProblems[0] ?? null : null}>
           <TextInput id="limit-figure" inputMode={days ? 'numeric' : 'decimal'} autoComplete="off" value={figure} onChange={(e) => setFigure(e.target.value)} onBlur={() => setFigureSeen(figure.trim() !== '')} className="tabular-nums" aria-describedby={raising ? 'limit-ask-note' : undefined} />
         </Field>
-        {raising ? <p id="limit-ask-note" className="-mt-2 text-[13px] leading-5 text-[#326273]">{limit.askNote}</p> : null}
+        {raising ? <p id="limit-ask-note" className="-mt-2 text-[15px] leading-6 text-[#326273]">{limit.askNote}</p> : null}
 
         {lookAgain && parsed != null ? (
-          <p role="status" className="flex items-start gap-2 rounded-xl border border-[#326273]/25 bg-[var(--warn-bg)] p-3 text-[13px] leading-5 text-[#1F4452]">
+          <p role="status" className="flex items-start gap-2 rounded-xl border border-[#326273]/25 bg-[var(--warn-bg)] p-3 text-[15px] leading-6 text-[#1F4452]">
             <CircleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
             <span>That is less than a tenth of your limit of {limit.currentWords}. Check you have not left a zero off. If you meant it, go ahead: you can put the limit back at once with Restore.</span>
           </p>
@@ -346,11 +351,11 @@ function LimitSheet({ sheet, onClose, onDone }: { sheet: NonNullable<Sheet>; onC
               aria-describedby="limit-reason-help"
               className={TEXTAREA}
             />
-            <p id="limit-reason-help" className="mt-1.5 text-[13px] text-[#326273]">A sentence or two for the person at Splashz who reads it. At least {REASON_MIN} characters.</p>
+            <p id="limit-reason-help" className="mt-1.5 text-[15px] text-[#326273]">A sentence or two for the person at Splashz who reads it. At least {REASON_MIN} characters.</p>
           </Field>
         ) : null}
 
-        <div className="rounded-xl border border-[#326273]/20 bg-white p-3 text-[13px] leading-5 text-[#1F4452]">
+        <div className="rounded-xl border border-[#326273]/20 bg-white p-3 text-[15px] leading-6 text-[#1F4452]">
           {raising ? (
             <>
               <p className="font-bold text-[#0c3e48]">What happens next</p>
@@ -371,7 +376,7 @@ function LimitSheet({ sheet, onClose, onDone }: { sheet: NonNullable<Sheet>; onC
           )}
         </div>
 
-        <div role="status" className="empty:hidden">{error ? <p role="alert" className="flex items-start gap-2 rounded-xl border border-[var(--error)]/30 bg-[var(--error-bg)] p-3 text-[13px] font-medium text-[var(--error)]"><CircleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" /><span>{error}</span></p> : null}</div>
+        <div role="status" className="empty:hidden">{error ? <p role="alert" className="flex items-start gap-2 rounded-xl border border-[var(--error)]/30 bg-[var(--error-bg)] p-3 text-[15px] font-medium text-[var(--error)]"><CircleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" /><span>{error}</span></p> : null}</div>
 
         <div className="flex flex-wrap justify-end gap-2 border-t border-[#326273]/12 pt-4">
           <QuietButton type="button" onClick={onClose}>Close</QuietButton>

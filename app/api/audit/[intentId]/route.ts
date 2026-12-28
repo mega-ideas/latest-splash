@@ -86,7 +86,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ int
   const blob = await retrieveBlob(view.invoice.walrusBlobId);
   if (!blob) return NextResponse.json({ error: 'Walrus blob not found' }, { status: 404 });
   const plaintext = await sealAdapter.decrypt(blob.encryptedData, view.invoice.sealPolicyId, view.invoice.issuerOrg);
-  if (!plaintext) return NextResponse.json({ error: 'Seal access denied' }, { status: 403 });
+  // The server cannot open a sealed file (lib/server/seal.ts): only an invited auditor can. That is not a mismatch, and is never shown as one.
+  if (!plaintext) return NextResponse.json({ error: 'This file is sealed. Only an invited auditor can open it, so it cannot be checked here.', code: 'auditor_only', settlement }, { status: 403 });
   const hash = createHash('sha256').update(plaintext).digest('hex');
   return NextResponse.json({ verified: hash === view.invoice.documentSha256, hash, settlement });
 }

@@ -50,7 +50,7 @@ import { PasskeyPublicKey } from '@mysten/sui/keypairs/passkey';
 
 import { liveRateLimit } from '../wallet/allowance-window.ts';
 import { allowanceNameFor, policyIdFor, splashSpendAppName, type AllowanceState, type RuleSpendEvent } from '../wallet/spend-rules-bcs.ts';
-import { fundsOnHold, payoutRouteOnly, recipientPayable, recordedWalletMembers, walletRegistration, type AccountState, type IntentState, type WalletContext, type WalletMembers } from './business-wallet.ts';
+import { fundsOnHold, payoutRouteOnly, recipientPayable, recordedWalletMembers, usdcStillInCoins, walletRegistration, type AccountState, type IntentState, type WalletContext, type WalletMembers } from './business-wallet.ts';
 import type { OwnershipGate } from './ownership-proofs.ts';
 import { approvePayoutTx, createSpendPolicyTx, RECIPIENT_TAG, SPEND_ROLE, spendRuleTx, staffRulePaymentTx, type OwnedRef, type RuleCap, type RuleOp, type SpendChain, type StaffPayment } from './spend-rules-builders.ts';
 import { staffFactsFrom } from '../transfer/context.ts';
@@ -797,7 +797,9 @@ export async function openStaffRulePayment(
   }
   const g = await gas(sc);
   if (!g) return refuse(503, 'no_sponsor', 'business wallet transactions need a gas sponsor, and none is configured');
-  const onHold = await fundsOnHold(sc.wallet, read.wallet, input.payment.amountMinor + input.payment.maxFeeMinor);
+  // A rule draws on the wallet's address balance only: USDC still in coins is said in one sentence, not as the network's error.
+  const drawn = input.payment.amountMinor + input.payment.maxFeeMinor;
+  const onHold = (await fundsOnHold(sc.wallet, read.wallet, drawn)) ?? (await usdcStillInCoins(sc.wallet, read.wallet, drawn));
   if (onHold) return onHold;
   let bytes: Uint8Array;
   try {

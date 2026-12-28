@@ -24,6 +24,7 @@ import { NextResponse } from 'next/server';
 
 import { scheduleDepsForOrg } from '@/lib/server/scheduled-payments-deps';
 import { publicRunnerResult, runScheduledPayments } from '@/lib/server/scheduled-runner';
+import { refuseOutsideLaunchScope } from '@/lib/server/launch-scope';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -39,6 +40,8 @@ function isAuthorized(request: Request) {
 
 async function handle(request: Request) {
   if (!isAuthorized(request)) return NextResponse.json({ success: false, error: 'unauthorized' }, { status: 401 });
+  const closed = refuseOutsideLaunchScope();
+  if (closed) return closed;
   if (!process.env.DATABASE_URL) {
     return NextResponse.json({ success: false, error: 'DATABASE_URL is not configured, so there are no schedules to run.' }, { status: 502 });
   }

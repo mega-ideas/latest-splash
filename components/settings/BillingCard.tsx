@@ -70,9 +70,9 @@ export default function BillingCard({ owner }: { owner: boolean }) {
               <h3 className="text-sm font-bold text-[#0c3e48]">{subscription.planName}</h3>
               <Pill tone={subscription.status === 'active' ? 'ok' : 'wait'}>{STATUS[subscription.status] ?? subscription.status}</Pill>
             </div>
-            <p className="text-[13px] leading-5 text-[#1F4452]">{subscription.copy}</p>
-            <p className="text-[13px] text-[#326273]">The plan runs to {subscription.expiresAt.slice(0, 10)} (UTC).{subscription.graceUntil ? ` A pull did not go through; billing stays open until ${subscription.graceUntil.slice(0, 10)}. Your payments are not affected.` : ''}</p>
-            {owner ? <QuietButton type="button" disabled={busy} onClick={() => setCancelling(true)} className="!h-10 !text-[13px]">Cancel the plan</QuietButton> : null}
+            <p className="text-[15px] leading-6 text-[#1F4452]">{subscription.copy}</p>
+            <p className="text-[15px] text-[#326273]">The plan runs to {subscription.expiresAt.slice(0, 10)} (UTC).{subscription.graceUntil ? ` A pull did not go through; billing stays open until ${subscription.graceUntil.slice(0, 10)}. Your payments are not affected.` : ''}</p>
+            {owner ? <QuietButton type="button" disabled={busy} onClick={() => setCancelling(true)} className="!h-11 !text-[15px]">Cancel the plan</QuietButton> : null}
           </div>
         ) : (
           <Note>No plan yet. A plan lets Splashz draw its monthly price from your wallet under an allowance your owners sign. Billing never holds a payment back. Revoke any time.</Note>
@@ -87,8 +87,8 @@ export default function BillingCard({ owner }: { owner: boolean }) {
                   <h3 className="text-sm font-bold text-[#0c3e48]">{p.name}</h3>
                   <span className="font-mono text-sm font-bold tabular-nums text-[#0c3e48]">{usdc(p.priceMinor)} a month</span>
                 </div>
-                <p className="mt-1 text-[13px] leading-5 text-[#326273]">{p.copy}</p>
-                <PrimaryButton type="button" disabled={busy || pending !== null} onClick={() => void ask({ action: subscription ? 'change' : 'subscribe', planId: p.id })} className="mt-3 !h-10 !text-[13px]" aria-label={`${subscription ? 'Change to' : 'Choose'} ${p.name}`}>
+                <p className="mt-1 text-[15px] leading-6 text-[#326273]">{p.copy}</p>
+                <PrimaryButton type="button" disabled={busy || pending !== null} onClick={() => void ask({ action: subscription ? 'change' : 'subscribe', planId: p.id })} className="mt-3 !h-11 !text-[15px]" aria-label={`${subscription ? 'Change to' : 'Choose'} ${p.name}`}>
                   {subscription ? 'Change to this plan' : 'Choose this plan'}
                 </PrimaryButton>
               </li>
@@ -104,7 +104,7 @@ export default function BillingCard({ owner }: { owner: boolean }) {
               {invoices.map((i) => {
                 const paid = receipts.some((r) => r.invoiceId === i.id);
                 return (
-                  <li key={i.id} className="flex flex-wrap items-center justify-between gap-2 text-[13px] text-[#1F4452]">
+                  <li key={i.id} className="flex flex-wrap items-center justify-between gap-2 text-[15px] text-[#1F4452]">
                     <span><span className="font-mono">{i.number}</span> · {i.planName} · {i.period}</span>
                     <span className="flex items-center gap-2"><span className="tabular-nums">{usdc(i.amountMinor)}</span><Pill tone={i.voided ? 'bad' : paid ? 'ok' : 'wait'}>{i.voided ? 'Void' : paid ? 'Paid' : 'Due'}</Pill></span>
                   </li>

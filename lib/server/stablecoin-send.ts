@@ -8,6 +8,7 @@ import {
   gaslessEligible,
   gaslessEnabled,
   type GasMode,
+  laneAccess,
   normaliseSuiAddress,
   parseUsdcMinor,
   quoteStablecoinTransfer,
@@ -22,6 +23,7 @@ import {
   bindOutflowDigest,
   closeOutflow,
   confirmOutflow,
+  readAllowance,
   readOutflow,
   releaseUnsentQuote,
   reserveOutflow,
@@ -297,6 +299,10 @@ export async function submitWalletTransfer(
   if (!row || row.kind !== 'TRANSFER') return fail(404, 'quote_not_found', 'Quote not found.');
 
   if (row.status === 'CONFIRMED') return confirmedView(row);
+  // Read again at submission: a quote made while the business was verified is
+  // not sent once it is not (suspended, for one).
+  const lane = laneAccess((await readAllowance(deps.db, input.orgId)).state, 'STABLECOIN_WALLET');
+  if (!lane.allowed) return fail(409, 'business_not_verified', lane.reason);
   if (row.status !== 'PENDING') {
     return fail(409, 'quote_closed', `This quote is ${row.status.toLowerCase()}. Start a new transfer.`);
   }

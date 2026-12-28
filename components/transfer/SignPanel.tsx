@@ -51,7 +51,7 @@ const RULE_LABELS: SignLabels = { working: 'Sending the payment', done: 'Paid', 
 /** A batch's signers see every payment, each checked on their own device against the batch they approved (v2 brief 5.6). */
 export type ExpectedBatch = Array<ApprovedPayment & { payeeName: string }>;
 
-export default function SignPanel({ initial, expected = null, expectedBatch = null, labels: given = PAYMENT_LABELS, autoReview = false, onExecuted, onRestart, onCancelReview }: { initial: SigningView; expected?: Made['expected']; expectedBatch?: ExpectedBatch | null; labels?: SignLabels; /** Open the review as soon as the request is in front of a signer who must sign: the Approve screen is for nothing else. */ autoReview?: boolean; onExecuted: (digest: string | null) => void; onRestart: () => void; /** What "Not now" does on the phone's Approve screen. */ onCancelReview?: () => void }) {
+export default function SignPanel({ initial, expected = null, expectedBatch = null, labels: given = PAYMENT_LABELS, autoReview = false, onExecuted, onRestart, onCancelReview, onNeedPasskey }: { initial: SigningView; expected?: Made['expected']; expectedBatch?: ExpectedBatch | null; labels?: SignLabels; /** Open the review as soon as the request is in front of a signer who must sign: the Approve screen is for nothing else. */ autoReview?: boolean; onExecuted: (digest: string | null) => void; onRestart: () => void; /** What "Not now" does on the phone's Approve screen. */ onCancelReview?: () => void; /** This person has no passkey on this site yet: the page sets one up in place (a dialog) instead of sending them to Settings. Nothing is signed by it; the review stays open for their own tap. */ onNeedPasskey?: () => void }) {
   const [view, setView] = useState<SigningView>(initial);
   const [reviewed, setReviewed] = useState<Reviewed | null>(null);
   const reviewedDigest = useRef<string | null>(null);
@@ -123,6 +123,11 @@ export default function SignPanel({ initial, expected = null, expectedBatch = nu
     try {
       const key = await call<{ passkey?: { publicKey: string; rpId: string } | null }>('/api/stablecoin/wallet');
       const passkey = key.body?.passkey;
+      if (!passkey && onNeedPasskey) {
+        // The review stays open: once the passkey is set up, the person signs with their own tap.
+        onNeedPasskey();
+        return;
+      }
       if (!passkey) throw new Error('Your passkey is not set up on this device yet. Set it up in Settings, then sign.');
       const signed = await signWithPasskey(passkey, reviewed.transactionBytes);
       const answer = await call<{ request?: SigningView }>(`/api/wallet/signing-requests/${encodeURIComponent(view.id)}/signatures`, { body: { signature: signed.signature, digest: reviewed.digest } });
@@ -175,6 +180,9 @@ export default function SignPanel({ initial, expected = null, expectedBatch = nu
   // The rate the intent in the bytes carries, for a payment that is not in USDC.
   const rate = facts && !isBatch ? facts.payments[0]?.rate ?? null : null;
 
+  // Every signature needed is in (or the request is with the network): it is being sent, never "waiting for the others".
+  const sending = !finished && !dead && (view.status === 'submitting' || view.status === 'unknown' || view.signedWeight >= view.threshold);
+  const sendingNote = view.status === 'unknown' ? 'Sent to Sui. Splashz is waiting for the network to confirm it; nothing else is needed from you.' : 'Sending to Sui…';
   // On a phone an open review is the whole screen (v2 brief 5.10): who is paid comes first, and where the signatures stand is one line of it.
   if (phone && review && !finished && !dead && view.you.mustSign && !view.you.signed) {
     return (
@@ -201,46 +209,46 @@ export default function SignPanel({ initial, expected = null, expectedBatch = nu
   }
 
   return (
-    <section aria-labelledby={headingId} className="space-y-4 rounded-2xl border border-[#326273]/15 bg-white p-4 sm:p-5" aria-live="polite">
+    <section aria-labelledby={headingId} className="space-y-4 rounded-2xl border border-[var(--jd-sub)]/15 bg-white p-4 sm:p-5" aria-live="polite">
       <div className="flex items-center gap-3">
-        <span className={`flex h-10 w-10 items-center justify-center rounded-lg ${finished ? 'bg-[var(--ok-bg)] text-[#145d6a]' : dead ? 'bg-[var(--error-bg)] text-[var(--error)]' : 'bg-[var(--warn-bg)] text-[var(--warn-ink)]'}`}>
+        <span className={`flex h-10 w-10 items-center justify-center rounded-lg ${finished ? 'bg-[var(--ok-bg)] text-[var(--jd-teal)]' : dead ? 'bg-[var(--error-bg)] text-[var(--error)]' : 'bg-[var(--warn-bg)] text-[var(--warn-ink)]'}`}>
           {finished ? <Check className="h-5 w-5" aria-hidden="true" /> : dead ? <CircleAlert className="h-5 w-5" aria-hidden="true" /> : <Clock3 className="h-5 w-5" aria-hidden="true" />}
         </span>
         <div>
-          <h3 id={headingId} className="text-base font-extrabold text-[#0c3e48]">
+          <h3 id={headingId} className="text-base font-extrabold text-[var(--jd-ink)]">
             {finished ? labels.done : dead ? (view.status === 'expired' ? 'The request expired' : 'This did not go through') : view.status === 'submitting' || view.status === 'unknown' ? labels.working : underRule ? 'Waiting for your signature' : 'Waiting for signatures'}
           </h3>
-          <p className="text-[13px] text-[#326273]">
-            {finished ? labels.doneNote : dead ? labels.deadNote : underRule ? 'This is within your spending rule, so you sign it yourself with your passkey. No one else has to.' : `${view.signedWeight} of ${view.threshold} needed. Each owner signs on their own device.`}
+          <p className="text-[13px] text-[var(--jd-sub)]">
+            {finished ? labels.doneNote : dead ? labels.deadNote : sending ? sendingNote : underRule ? 'This is within your spending rule, so you sign it yourself with your passkey. No one else has to.' : `${view.signedWeight} of ${view.threshold} needed. Each owner signs on their own device.`}
           </p>
         </div>
       </div>
 
       <ul className="grid gap-2 sm:grid-cols-2">
         {view.signers.map((s, i) => (
-          <li key={s.userId} className="flex min-h-11 items-center gap-2 rounded-lg bg-[#F6F0ED] px-3 text-sm text-[#1F4452]">
-            {s.signed ? <Check className="h-4 w-4 text-[#145d6a]" aria-hidden="true" /> : <Clock3 className="h-4 w-4 text-[#326273]" aria-hidden="true" />}
+          <li key={s.userId} className="flex min-h-11 items-center gap-2 rounded-lg bg-[var(--jd-mint-bg)] px-3 text-sm text-[var(--jd-text)]">
+            {s.signed ? <Check className="h-4 w-4 text-[var(--jd-teal)]" aria-hidden="true" /> : <Clock3 className="h-4 w-4 text-[var(--jd-sub)]" aria-hidden="true" />}
             <span className="font-semibold">{underRule ? 'You' : `Owner ${i + 1}`}</span>
-            <span className="text-[13px] text-[#326273]">{s.signed ? 'signed' : s.declined ? 'declined' : 'not yet'}</span>
+            <span className="text-[13px] text-[var(--jd-sub)]">{s.signed ? 'signed' : s.declined ? 'declined' : 'not yet'}</span>
           </li>
         ))}
       </ul>
 
       {/* Everyone who declined, by name and title, to the people of this business still signing: History says the first two, this says all. */}
-      {view.declinedBy ? <p className="break-words text-[13px] leading-5 text-[#326273]" data-testid="declined-by">{declinedByAllLabel(view.declinedBy)}</p> : null}
+      {view.declinedBy ? <p className="break-words text-[13px] leading-5 text-[var(--jd-sub)]" data-testid="declined-by">{declinedByAllLabel(view.declinedBy)}</p> : null}
 
       {/* A staff member's exchange payment: whether its Travel Rule message has gone, read from the server each time the payment is shown, with the way to send it again. */}
       {underRule && !finished && !dead && view.you.requested ? <ExchangeMessage signingId={view.id} /> : null}
 
       {!finished && !dead && view.you.mustSign && !view.you.signed ? (
         review ? (
-          <div className="space-y-3 rounded-xl border border-[#0d6370]/30 bg-[#f4f8fa] p-4">
-            <p className="flex items-center gap-2 text-sm font-bold text-[#0c3e48]"><ShieldCheck className="h-4 w-4" aria-hidden="true" />Checked on this device</p>
+          <div className="space-y-3 rounded-xl border border-[var(--jd-teal)]/30 bg-[var(--jd-mint-bg)] p-4">
+            <p className="flex items-center gap-2 text-sm font-bold text-[var(--jd-ink)]"><ShieldCheck className="h-4 w-4" aria-hidden="true" />Checked on this device</p>
             <dl className="grid gap-x-4 gap-y-1.5 text-sm sm:grid-cols-[auto_1fr]">
               {isBatch ? (
                 <>
-                  <dt className="text-[#326273]">Pays</dt>
-                  <dd className="min-w-0 text-[#0c3e48]">
+                  <dt className="text-[var(--jd-sub)]">Pays</dt>
+                  <dd className="min-w-0 text-[var(--jd-ink)]">
                     <span className="block font-mono text-[13px]">{opens.length} payments in one transaction</span>
                     <ol className="mt-2 space-y-2">
                       {opens.map((o, i) => (
@@ -251,24 +259,24 @@ export default function SignPanel({ initial, expected = null, expectedBatch = nu
                                 <span className="font-semibold">{expectedBatch?.[i]?.payeeName ? `${i + 1}. ${expectedBatch[i].payeeName}` : `Payment ${i + 1}`}</span>
                                 <span className="font-mono text-[13px]">{formatUsdc(BigInt(o.amountMinor))} USDC</span>
                               </span>
-                              <span className="mt-0.5 block break-all font-mono text-[13px] leading-5 text-[#1F4452]">{groupAddress(normalizeSuiAddress(o.recipient))}</span>
-                              {pays[i] && pays[i].type === 'pay_intent' ? <span className="block text-[13px] text-[#326273]">{`Splashz fee at most ${formatUsdc(BigInt(pays[i].maxFeeMinor ?? '0'))} USDC`}</span> : null}
+                              <span className="mt-0.5 block break-all font-mono text-[13px] leading-5 text-[var(--jd-text)]">{groupAddress(normalizeSuiAddress(o.recipient))}</span>
+                              {pays[i] && pays[i].type === 'pay_intent' ? <span className="block text-[13px] text-[var(--jd-sub)]">{`Splashz fee at most ${formatUsdc(BigInt(pays[i].maxFeeMinor ?? '0'))} USDC`}</span> : null}
                             </>
                           ) : null}
                         </li>
                       ))}
                     </ol>
                   </dd>
-                  <dt className="text-[#326273]">Leaves your wallet at most</dt>
-                  <dd className="font-mono text-[13px] text-[#0c3e48]">{formatUsdc(withdrawn)} USDC</dd>
+                  <dt className="text-[var(--jd-sub)]">Leaves your wallet at most</dt>
+                  <dd className="font-mono text-[13px] text-[var(--jd-ink)]">{formatUsdc(withdrawn)} USDC</dd>
                 </>
               ) : null}
               {!isBatch && open && open.type === 'open_intent' ? (
                 <>
-                  <dt className="text-[#326273]">Pays</dt>
-                  <dd className="font-mono text-[13px] text-[#0c3e48]">{formatUsdc(BigInt(open.amountMinor))} USDC</dd>
-                  <dt className="text-[#326273]">To</dt>
-                  <dd className="min-w-0 text-[#0c3e48]">
+                  <dt className="text-[var(--jd-sub)]">Pays</dt>
+                  <dd className="font-mono text-[13px] text-[var(--jd-ink)]">{formatUsdc(BigInt(open.amountMinor))} USDC</dd>
+                  <dt className="text-[var(--jd-sub)]">To</dt>
+                  <dd className="min-w-0 text-[var(--jd-ink)]">
                     {expected?.payeeName ? <span className="block font-semibold">{expected.payeeName}</span> : null}
                     <span className="block break-all font-mono text-[13px] leading-5">{groupAddress(normalizeSuiAddress(open.recipient))}</span>
                   </dd>
@@ -276,38 +284,38 @@ export default function SignPanel({ initial, expected = null, expectedBatch = nu
               ) : null}
               {!isBatch && pay && pay.type === 'pay_intent' ? (
                 <>
-                  <dt className="text-[#326273]">Splashz fee at most</dt>
-                  <dd className="font-mono text-[13px] text-[#0c3e48]">{formatUsdc(BigInt(pay.maxFeeMinor))} USDC</dd>
+                  <dt className="text-[var(--jd-sub)]">Splashz fee at most</dt>
+                  <dd className="font-mono text-[13px] text-[var(--jd-ink)]">{formatUsdc(BigInt(pay.maxFeeMinor))} USDC</dd>
                 </>
               ) : null}
               {!isBatch && rate ? (
                 <>
-                  <dt className="text-[#326273]">Rate</dt>
-                  <dd className="text-[#0c3e48]">
+                  <dt className="text-[var(--jd-sub)]">Rate</dt>
+                  <dd className="text-[var(--jd-ink)]">
                     <span className="block font-mono text-[13px]">{rate.text}</span>
-                    <span className="block text-[13px] text-[#326273]">About {rate.receiveApprox} before the payout partner&rsquo;s fee</span>
+                    <span className="block text-[13px] text-[var(--jd-sub)]">About {rate.receiveApprox} before the payout partner&rsquo;s fee</span>
                   </dd>
                 </>
               ) : null}
               {!isBatch && withdraw && withdraw.type === 'withdraw' ? (
                 <>
-                  <dt className="text-[#326273]">Leaves your wallet at most</dt>
-                  <dd className="font-mono text-[13px] text-[#0c3e48]">{formatUsdc(BigInt(withdraw.amountMinor))} USDC</dd>
+                  <dt className="text-[var(--jd-sub)]">Leaves your wallet at most</dt>
+                  <dd className="font-mono text-[13px] text-[var(--jd-ink)]">{formatUsdc(BigInt(withdraw.amountMinor))} USDC</dd>
                 </>
               ) : null}
               {!isBatch && drawn !== null ? (
                 <>
-                  <dt className="text-[#326273]">Leaves your wallet at most</dt>
-                  <dd className="min-w-0 text-[#0c3e48]">
+                  <dt className="text-[var(--jd-sub)]">Leaves your wallet at most</dt>
+                  <dd className="min-w-0 text-[var(--jd-ink)]">
                     <span className="block font-mono text-[13px]">{formatUsdc(drawn)} USDC</span>
-                    <span className="block text-[13px] text-[#326273]">Taken under your spending rule. What the fee does not use stays in the wallet.</span>
+                    <span className="block text-[13px] text-[var(--jd-sub)]">Taken under your spending rule. What the fee does not use stays in the wallet.</span>
                   </dd>
                 </>
               ) : null}
               {steps.length > 0 ? (
                 <>
-                  <dt className="text-[#326273]">This will</dt>
-                  <dd className="min-w-0 text-[#0c3e48]">
+                  <dt className="text-[var(--jd-sub)]">This will</dt>
+                  <dd className="min-w-0 text-[var(--jd-ink)]">
                     <ul className="space-y-3">
                       {steps.map((item, n) => (
                         <li key={`${n}-${item.line}`} className={item.unknown || facts?.unexpected.some((u) => u.line === item.line) ? 'font-semibold text-[var(--error)]' : undefined}>
@@ -316,8 +324,8 @@ export default function SignPanel({ initial, expected = null, expectedBatch = nu
                             <dl className="mt-1 grid gap-x-3 gap-y-1 text-[13px] sm:grid-cols-[auto_1fr]">
                               {item.fields.map((f) => (
                                 <div key={`${f.label}-${f.value}`} className="contents">
-                                  <dt className="text-[#326273]">{f.label}</dt>
-                                  <dd className={`min-w-0 break-all font-mono leading-5 text-[#0c3e48]`}>{f.address ? groupAddress(normalizeSuiAddress(f.value)) : f.value}</dd>
+                                  <dt className="text-[var(--jd-sub)]">{f.label}</dt>
+                                  <dd className={`min-w-0 break-all font-mono leading-5 text-[var(--jd-ink)]`}>{f.address ? groupAddress(normalizeSuiAddress(f.value)) : f.value}</dd>
                                 </div>
                               ))}
                             </dl>
@@ -328,10 +336,10 @@ export default function SignPanel({ initial, expected = null, expectedBatch = nu
                   </dd>
                 </>
               ) : null}
-              <dt className="text-[#326273]">Transaction code</dt>
-              <dd className="font-mono text-[13px] font-bold text-[#0c3e48]">{review.code}</dd>
+              <dt className="text-[var(--jd-sub)]">Transaction code</dt>
+              <dd className="font-mono text-[13px] font-bold text-[var(--jd-ink)]">{review.code}</dd>
             </dl>
-            <p className="text-sm leading-5 text-[#326273]">If your WhatsApp message shows a different code, do not sign. Opening this page from a link signs nothing; only your passkey does.</p>
+            <p className="text-sm leading-5 text-[var(--jd-sub)]">If your WhatsApp message shows a different code, do not sign. Opening this page from a link signs nothing; only your passkey does.</p>
             {blocked ? <p role="alert" className="text-sm font-semibold text-[var(--error)]">{blockedReason} Do not sign it.</p> : null}
             {error ? <p role="alert" className="text-sm font-medium text-[var(--error)]">{error}</p> : null}
             <div className="flex flex-wrap gap-2">
@@ -352,8 +360,8 @@ export default function SignPanel({ initial, expected = null, expectedBatch = nu
           </div>
         )
       ) : null}
-      {!finished && !dead && !view.you.mustSign && !underRule ? <p className="text-sm text-[#1F4452]">The owners have been told on WhatsApp and in their Splashz inbox. This page updates when they sign.</p> : null}
-      {!finished && !dead && view.you.signed ? <p className="text-sm font-semibold text-[#145d6a]">{underRule ? 'You have signed. Sending the payment.' : 'You have signed. Waiting for the others.'}</p> : null}
+      {!finished && !dead && !sending && !view.you.mustSign && !underRule ? <p className="text-sm text-[var(--jd-text)]">The owners have been told on WhatsApp and in their Splashz inbox. This page updates when they sign.</p> : null}
+      {!finished && !dead && view.you.signed && !sending ? <p className="text-sm font-semibold text-[var(--jd-teal)]">{underRule ? 'You have signed. Sending the payment.' : 'You have signed. Waiting for the others.'}</p> : null}
       {dead ? <QuietButton type="button" onClick={onRestart}>{labels.restart}</QuietButton> : null}
     </section>
   );

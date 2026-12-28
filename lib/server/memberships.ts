@@ -5,6 +5,7 @@ import { memberships, organizations, users } from '../db/schema.ts';
 import type * as schemaModule from '../db/schema.ts';
 import { GrantRefusedError, grantMembership } from '../auth/authority.ts';
 import type { AccountRow, MembershipRole } from '../membership-roles.ts';
+import { releaseUnusedOwnWorkspace } from './own-workspace.ts';
 
 /**
  * Reading and writing memberships for the staff console.
@@ -132,6 +133,9 @@ export async function grantRole(
       'unverified_email',
     );
   }
+
+  // Their own workspace from sign-up, if nothing was done in it, gives way to the team staff add them to.
+  await releaseUnusedOwnWorkspace(db as never, existing[0].id);
 
   const current = await db
     .select({ orgId: memberships.orgId })

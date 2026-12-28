@@ -48,6 +48,7 @@ import { disclosureText, exchangePurpose, type DisclosureText } from '../complia
 import type { TravelRuleProvider } from '../compliance/sumsub.ts';
 import type { PartnerId } from '../partners/signed-partners.ts';
 import { validClientKey } from '../funding/wallet-funding.ts';
+import { EXCHANGE_CLOSED_REASON, LAUNCH_SCOPE_CODE } from '../launch-scope-rules.ts';
 import { moveDeliveryOf, MOVE_KIND, type DeliveryKind } from '../recipients/wallet-recipients.ts';
 import { FEE_CEILING_BPS, BPS_DENOM } from '../fees/schedule.ts';
 import { approvalPlan, approvalReasonLines, APPROVAL_REASON_TEXT, SETTLE_WINDOW_MS, U64_MAX, type ApprovalPlan, type ApprovalReason, type InFlight, type PlanPayee } from '../transfer/plan.ts';
@@ -70,6 +71,7 @@ import type { PaymentRecorder } from './payment-record.ts';
 import { buildPaymentTrail } from './payment-trail.ts';
 import { cancelSigningRequest, readRequestForSigner, type RequestView } from './wallet-signing.ts';
 import { exchangeAloneOf } from './exchange-alone.ts';
+import { exchangePaymentsOpen } from './launch-scope.ts';
 import { askDeclinerOf, declinersOfRequests, endedByPeople, type DrizzleDb } from './wallet-signing-store.ts';
 import type { Decliners } from '../team/declined-by.ts';
 
@@ -98,7 +100,7 @@ export type TransferDeps = {
   splashAddresses: () => Promise<string[]>;
   isBusinessWallet: (address: string) => Promise<boolean>;
   businessWallet: (businessId: string) => Promise<{ ok: true; name: string; wallet: string; country: string | null } | null>;
-  searchBusinesses: (query: string) => Promise<Array<{ id: string; name: string; country: string | null }>>;
+  searchBusinesses: (query: string) => Promise<Array<{ id: string; name: string; country: string | null; splashName?: string | null }>>;
   splashFee: (input: { kind: number; principalMinor: bigint }) => Promise<{ feeMinor: bigint; feesOn: boolean }>;
   paymentRecord: PaymentRecorder;
   requesterAddresses: (userId: string) => Promise<string[]>;
@@ -289,8 +291,8 @@ export async function listTransfers(deps: TransferDeps): Promise<TransferView[]>
   return out;
 }
 
-/** Splash businesses by registered name. Too short a query, or no match, is an empty list; a business is never offered itself. */
-export async function findBusinesses(deps: TransferDeps, query: string): Promise<{ ok: true; businesses: Array<{ id: string; name: string; country: string | null }> }> {
+/** Splashz businesses by registered name or by their name on Splashz (acme@splashz). Too short a query, or no match, is an empty list; a business is never offered itself. */
+export async function findBusinesses(deps: TransferDeps, query: string): Promise<{ ok: true; businesses: Array<{ id: string; name: string; country: string | null; splashName?: string | null }> }> {
   const q = String(query ?? '').trim();
   if (q.length < 3) return { ok: true, businesses: [] };
   const found = await deps.searchBusinesses(q.slice(0, 80));
@@ -336,6 +338,8 @@ export async function resolvePayee(deps: TransferDeps, payee: PayeeInput): Promi
     mintRecipient: row.mintRecipient,
   });
   if (!delivery || delivery.kind === MOVE_KIND.CROSS_CHAIN) return fail(409, 'recipient_incomplete', "This recipient's details are incomplete. Open it in Recipients and finish them.");
+  // The USDC-only launch pays an exchange account only where the Travel Rule message can be sent.
+  if (deliveryKind === 'EXCHANGE' && !exchangePaymentsOpen(deps.env ?? process.env)) return fail(403, LAUNCH_SCOPE_CODE, EXCHANGE_CLOSED_REASON);
   return {
     payeeKind: deliveryKind === 'EXCHANGE' ? 'exchange' : 'self_custody',
     recipientId,

@@ -25,18 +25,18 @@ const withScope = async (value, fn) => {
 
 // ─── The rules ──────────────────────────────────────────────────────────────
 
-test('the stablecoin scope opens the USDC lane and x402, and nothing else', () => {
-  for (const lane of ['FIAT_IN_USD', 'FIAT_OUT_LOCAL', 'TREASURY']) {
+test('the stablecoin scope opens the USDC lane, and nothing else', () => {
+  for (const lane of ['FIAT_IN_USD', 'FIAT_OUT_LOCAL', 'TREASURY', 'X402']) {
     assert.equal(laneInScope(lane, 'stablecoin'), false, lane);
     assert.equal(laneInScope(lane, 'full'), true, lane);
   }
-  for (const lane of ['STABLECOIN_WALLET', 'X402']) assert.equal(laneInScope(lane, 'stablecoin'), true, lane);
+  assert.equal(laneInScope('STABLECOIN_WALLET', 'stablecoin'), true);
 
   for (const kind of ['PAYMENT', 'INTERNAL_TRANSFER', 'FX_CONVERT', 'TREASURY_ALLOCATE', 'TREASURY_REDEEM', 'BATCH_PAYOUT', 'NETTING_SETTLE']) {
     assert.equal(kindInScope(kind, 'stablecoin'), false, kind);
     assert.equal(kindInScope(kind, 'full'), true, kind);
   }
-  assert.equal(kindInScope('X402_PAYMENT', 'stablecoin'), true, 'the business wallet settles x402');
+  assert.equal(kindInScope('X402_PAYMENT', 'stablecoin'), false, 'paying APIs is not part of this launch');
   assert.equal(kindInScope('SOMETHING_NEW', 'stablecoin'), false, 'an unknown kind is refused');
 });
 
@@ -86,6 +86,11 @@ const LIVE = {
   // Real money posture: mocks off, demo off, settlement 'auto'.
   USE_MOCK_APIS: 'false',
   NEXT_PUBLIC_DEMO_MODE: 'false',
+  // What every payment needs (lib/env.ts): a sealed record on Walrus, and screening.
+  WALRUS_PUBLISHER_URL: 'https://publisher.walrus.example',
+  WALRUS_AGGREGATOR_URL: 'https://aggregator.walrus.example',
+  OFAC_SANCTIONS_LIST_ENABLED: 'true',
+  KYB_DOCUMENT_KEY: 'a'.repeat(64),
 };
 // The settlement signer: the stablecoin scope still needs it to verify businesses.
 // WS4: in production that is the KMS key, never a raw one.
@@ -102,7 +107,7 @@ const keysOf = (raw) => {
 };
 
 test('boot: the full scope with mocks off still demands every vendor and the settlement signer', () => {
-  const keys = keysOf(LIVE);
+  const keys = keysOf({ ...LIVE, WALRUS_PUBLISHER_URL: '', WALRUS_AGGREGATOR_URL: '' });
   for (const k of ['PDAX_API_KEY', 'WALRUS_PUBLISHER_URL', 'WALRUS_AGGREGATOR_URL', 'STRIPE_SECRET_KEY', 'AIRWALLEX_API_KEY', 'OPERATOR_KMS_KEY_ID', 'SPLASH_TREASURY_ID']) {
     assert.ok(keys.includes(k), `${k} is named in the full scope`);
   }
@@ -124,7 +129,7 @@ test('boot: the stablecoin scope refuses anything that would fake or open what i
   assert.ok(keysOf({ ...scoped, TREASURY_EXECUTION_ENABLED: 'true' }).includes('TREASURY_EXECUTION_ENABLED'));
   assert.ok(keysOf({ ...scoped, SUI_SETTLEMENT_MODE: 'live' }).includes('SUI_SETTLEMENT_MODE'));
   // The KYB gate works in the scope, with its Sumsub keys.
-  assert.deepEqual(keysOf({ ...scoped, FEATURE_KYB_GATE: 'true', SUMSUB_APP_TOKEN: 't', SUMSUB_SECRET_KEY: 'k' }), []);
+  assert.deepEqual(keysOf({ ...scoped, FEATURE_KYB_GATE: 'true', SUMSUB_APP_TOKEN: 't', SUMSUB_SECRET_KEY: 'k', KYB_DOCUMENT_KEY: 'a'.repeat(64) }), []);
   // The rules every deployment needs still hold.
   assert.ok(keysOf({ ...scoped, EMAIL_TRANSPORT: 'console' }).includes('EMAIL_TRANSPORT'));
   assert.ok(keysOf({ ...scoped, USDC_TYPE: '0x2::sui::SUI' }).includes('USDC_TYPE'));
@@ -182,10 +187,10 @@ test('Zeke: a request for fiat or a payout run is refused before the model, in t
       const said = await ask(message);
       assert.match(said, /open for USDC on Sui only/, message);
     }
-    // A batch of USDC payments from the business's own wallet is open: Zeke points to the payout sheet.
+    // Paying many at once is closed with the Batch page and its routes, so Zeke never asks for a sheet.
     const batch = await ask('run the payroll batch for October');
-    assert.match(batch, /attach a payout sheet/i);
-    assert.doesNotMatch(batch, /open for USDC on Sui only/);
+    assert.match(batch, /not open in this first launch/i);
+    assert.doesNotMatch(batch, /attach a payout sheet/i);
   });
 });
 
@@ -233,12 +238,17 @@ test('the named fiat routes carry the guard', () => {
     'funding/deposits', 'funding/usd-deposits', 'rate-holds', 'pay/[slug]',
     'cron/accrue-yield', 'cron/settle-withdrawals', 'cron/update-peg', 'cron/audit-batch', 'recipients',
     'stablecoin/treasury-quote', 'funding/options',
+    'wallet/payouts', 'wallet/payouts/quotes', 'wallet/payouts/beneficiaries', 'wallet/payouts/bsc-recipients',
+    'wallet/batches', 'wallet/batches/[id]/start', 'wallet/batches/review', 'wallet/batches/sheet',
+    'wallet/schedules', 'wallet/schedules/[id]', 'wallet/schedules/[id]/[action]', 'wallet/schedules/automatic',
+    'wallet/schedules/automatic/allowance', 'cron/scheduled-payments', 'wallet/convert',
+    'x402/pay', 'x402/quote', 'x402/probe', 'x402/demo/corridor-fees',
   ]) {
     const source = readFileSync(path.join(ROOT, 'app/api', route, 'route.ts'), 'utf8');
     assert.ok(source.includes('refuseOutsideLaunchScope('), route);
   }
   // The USDC lane itself never is.
-  for (const route of ['stablecoin/quote', 'stablecoin/submit', 'x402/pay', 'pay/[slug]/usdc']) {
+  for (const route of ['stablecoin/quote', 'stablecoin/submit', 'pay/[slug]/usdc']) {
     const source = readFileSync(path.join(ROOT, 'app/api', route, 'route.ts'), 'utf8');
     assert.ok(!source.includes('refuseOutsideLaunchScope('), `${route} stays open`);
   }
@@ -262,6 +272,6 @@ test('Zeke: the capabilities answer lists only what this launch prepares', async
   await withScope('stablecoin', async () => {
     const said = await ask();
     assert.match(said, /USDC transfer/);
-    assert.match(said, /do not draft fiat payouts/);
+    assert.match(said, /do not draft bank payouts/);
   });
 });

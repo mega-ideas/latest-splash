@@ -37,8 +37,8 @@ export function DeclarationFields({ id, business, value, onChange }: { id: strin
           <TextInput id={`${id}-note`} value={value.note} maxLength={DECLARATION_NOTE_MAX} onChange={(e) => onChange({ ...value, note: e.target.value })} autoComplete="off" />
         </Field>
       ) : null}
-      <label htmlFor={`${id}-own`} className="flex min-h-11 cursor-pointer items-start gap-3 rounded-xl border border-[#326273]/20 bg-white p-3 text-[13px] leading-5 text-[#1F4452]">
-        <input id={`${id}-own`} type="checkbox" checked={value.ownFunds} onChange={(e) => onChange({ ...value, ownFunds: e.target.checked })} className="mt-0.5 h-5 w-5 shrink-0 accent-[#0d6370]" />
+      <label htmlFor={`${id}-own`} className="flex min-h-11 cursor-pointer items-start gap-3 rounded-xl border border-[var(--mint-slab)] bg-white p-3 text-[13px] leading-5 text-[var(--ink-text)]">
+        <input id={`${id}-own`} type="checkbox" checked={value.ownFunds} onChange={(e) => onChange({ ...value, ownFunds: e.target.checked })} className="mt-0.5 h-5 w-5 shrink-0 accent-[var(--teal-base)]" />
         <span><strong>This money belongs to {business ?? 'our business'}.</strong> We are sending it from our own account or wallet.</span>
       </label>
     </fieldset>

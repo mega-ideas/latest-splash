@@ -2,7 +2,9 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { Check, CircleHelp, Wallet } from 'lucide-react';
+import { CircleHelp, Layers, RefreshCw, ShieldCheck, Wallet } from 'lucide-react';
+import '@/styles/jade-batch.css';
+import JadeStepper from '@/components/dashboard/JadeStepper';
 
 import { useTeamAccess } from '@/components/team/useTeamAccess';
 import { BATCH_MAX_PAYMENTS, type SheetRow } from '@/lib/batch/sheet';
@@ -10,8 +12,9 @@ import { declinedByLabel } from '@/lib/team/declined-by';
 import { walletActions } from '@/lib/team/view';
 import { formatUsdc } from '@/lib/fees/copy';
 import LocalTime from '../LocalTime';
-import { call, errorText, newBatchKey, type BatchReview, type BatchView, type Context, type SigningView, type StepNumber } from './api';
+import { call, errorText, newBatchKey, NOTHING_CONFIRMED, type BatchReview, type BatchView, type Confirmed, type Context, type SigningView, type StepNumber } from './api';
 import HowItWorks from './HowItWorks';
+import { QuietButton, SignedOutState } from '../transfer/ui';
 import StepApprove, { type MadeBatch } from './StepApprove';
 import StepReceipts from './StepReceipts';
 import StepReview from './StepReview';
@@ -43,7 +46,7 @@ export default function BatchFlow() {
   // Add funds is offered only to someone an owner let use it.
   const canAddFunds = walletActions(useTeamAccess()).addFunds;
   const [ctx, setCtx] = useState<Context | null>(null);
-  const [ctxState, setCtxState] = useState<'loading' | 'ok' | 'denied' | 'failed'>('loading');
+  const [ctxState, setCtxState] = useState<'loading' | 'ok' | 'signed_out' | 'denied' | 'failed'>('loading');
   const [step, setStep] = useState<StepNumber>(1);
   const [rows, setRows] = useState<SheetRow[]>([]);
   const [review, setReview] = useState<BatchReview | null>(null);
@@ -51,7 +54,7 @@ export default function BatchFlow() {
   const [checking, setChecking] = useState(false);
   const [reviewError, setReviewError] = useState<string | null>(null);
   const [readNotes, setReadNotes] = useState<string[]>([]);
-  const [confirmed, setConfirmed] = useState({ duplicates: false, newPayees: false });
+  const [confirmed, setConfirmed] = useState<Confirmed>(NOTHING_CONFIRMED);
   // Each review carries a number; only the latest one is believed, and an edit retires every review still running.
   const reviewSeq = useRef(0);
   const [intentKey, setIntentKey] = useState('');
@@ -69,27 +72,32 @@ export default function BatchFlow() {
     if (answer.ok && Array.isArray(answer.body?.batches)) setBatches(answer.body.batches);
   }, []);
 
+  const loadContext = useCallback(async () => {
+    const c = await call<Context>('/api/wallet/transfers/context');
+    if (c.status === 401) setCtxState('signed_out');
+    else if (c.status === 403) setCtxState('denied');
+    else if (!c.ok || !c.body) setCtxState('failed');
+    else {
+      setCtx(c.body);
+      setCtxState('ok');
+    }
+  }, []);
+
   useEffect(() => {
     void (async () => {
-      const c = await call<Context>('/api/wallet/transfers/context');
-      if (c.status === 403 || c.status === 401) setCtxState('denied');
-      else if (!c.ok || !c.body) setCtxState('failed');
-      else {
-        setCtx(c.body);
-        setCtxState('ok');
-      }
+      await loadContext();
       await loadBatches();
     })();
     // eslint-disable-next-line react-hooks/set-state-in-effect -- the first intent id is made once, in the browser
     setIntentKey(newBatchKey());
-  }, [loadBatches]);
+  }, [loadBatches, loadContext]);
 
   const runReview = useCallback(async (sheet: SheetRow[]) => {
     reviewSeq.current += 1;
     const seq = reviewSeq.current;
     setChecking(true);
     setReviewError(null);
-    setConfirmed({ duplicates: false, newPayees: false });
+    setConfirmed(NOTHING_CONFIRMED);
     const answer = await call<{ review?: BatchReview }>('/api/wallet/batches/review', { body: { rows: sheet.map((r) => ({ recipient: r.recipient, amount: r.amount, reference: r.reference })) } });
     // The rows changed while this was being checked: the answer is for rows that are no longer on the screen.
     if (seq !== reviewSeq.current) return;
@@ -122,7 +130,7 @@ export default function BatchFlow() {
   const changed = () => {
     reviewSeq.current += 1;
     setChecking(false);
-    setConfirmed({ duplicates: false, newPayees: false });
+    setConfirmed(NOTHING_CONFIRMED);
     setStale(true);
     setIntentKey(newBatchKey());
   };
@@ -162,7 +170,7 @@ export default function BatchFlow() {
   const restart = useCallback(() => {
     reviewSeq.current += 1;
     setChecking(false);
-    setConfirmed({ duplicates: false, newPayees: false });
+    setConfirmed(NOTHING_CONFIRMED);
     setRows([]);
     setReadNotes([]);
     setReview(null);
@@ -204,62 +212,35 @@ export default function BatchFlow() {
   const balance = review?.balance.state === 'ok' ? usdc(review.balance.usdcMinor) : null;
 
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-4">
-      <header className="dash-reveal overflow-hidden rounded-2xl bg-[#0c3e48] text-white">
-        <div className="flex flex-col gap-5 p-5 md:flex-row md:items-start md:justify-between md:p-6">
-          <div className="min-w-0">
-            <span className="inline-flex rounded-md border border-white/25 px-2.5 py-1 font-mono text-[12px] font-bold uppercase tracking-[0.14em] text-white">Batch payouts</span>
-            <h1 className="mt-3 text-3xl font-black tracking-tight md:text-4xl">Pay many, approve once</h1>
-            <p className="mt-2 max-w-xl text-sm leading-6 text-white/85">Upload a sheet, check each row, get one approval from your owners, and keep a receipt for every payment.</p>
-          </div>
-          <div className="flex items-center justify-between gap-4 md:flex-col md:items-end">
-            <button
-              type="button"
-              onClick={() => setHow(true)}
-              className="inline-flex h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-xl border border-white/30 bg-white/10 px-4 text-sm font-semibold text-white transition-colors hover:bg-white/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-            >
-              <CircleHelp className="h-4 w-4" aria-hidden="true" />
-              How it works
-            </button>
-            <div className="flex items-center gap-3">
-              <div className="text-right">
-                <div className="font-mono text-[12px] uppercase tracking-[0.14em] text-white/80">Current step</div>
-                <div className="text-sm font-bold">{STEPS[step - 1]}</div>
-              </div>
-              <span className="rounded-lg bg-[#efc46f] px-2.5 py-1.5 font-mono text-[13px] font-bold text-[#0c3e48]">{step}/5</span>
-            </div>
-          </div>
+    <div className="jd-flow jb mx-auto w-full max-w-7xl space-y-5">
+      <header className="dash-reveal flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div className="min-w-0">
+          <h1 className="dash-title">Batch payouts</h1>
+          <p className="dash-page-desc mt-2 max-w-xl text-[16px] leading-6 text-[var(--jd-sub)]">Pay many people from one sheet. Your owners approve once.</p>
         </div>
-        <div className="h-1 bg-white/15" role="presentation"><div className="h-full bg-[#8fd7c7] transition-[width] motion-reduce:transition-none" style={{ width: `${step * 20}%` }} /></div>
+        <button type="button" onClick={() => setHow(true)} className="dash-btn dash-btn-ghost shrink-0 whitespace-nowrap">
+          <CircleHelp className="h-4 w-4" aria-hidden="true" />
+          How it works
+        </button>
       </header>
 
-      <nav aria-label="Steps" className="dash-surface overflow-hidden">
-        <ol className="grid grid-cols-5 sm:flex sm:flex-wrap">
-          {STEPS.map((label, i) => {
-            const n = i + 1;
-            const active = n === step;
-            const done = n < step;
-            return (
-              <li key={label} aria-current={active ? 'step' : undefined} className={`flex min-h-[56px] items-center justify-center gap-3 px-2 py-2 sm:flex-1 sm:justify-start sm:px-4 ${active ? 'bg-white shadow-[inset_0_-3px_0_#0d6370]' : ''}`}>
-                <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[13px] font-bold ${done ? 'bg-[#0d6370] text-white' : active ? 'bg-[#0c3e48] text-white' : 'bg-[#ede8e4] text-[#1F4452]'}`}>{done ? <Check className="h-4 w-4" aria-hidden="true" /> : n}</span>
-                <span className={`hidden text-sm sm:block ${active ? 'font-bold text-[#0c3e48]' : 'font-semibold text-[#1F4452]'}`}>{label}</span>
-              </li>
-            );
-          })}
-        </ol>
-        <p className="border-t border-[#326273]/10 px-4 py-2 text-sm font-bold text-[#0c3e48] sm:hidden">Step {step} of 5: {STEPS[step - 1]}</p>
-      </nav>
-
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
-        <section className="dash-surface min-w-0 p-4 sm:p-6" aria-label={STEPS[step - 1]}>
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <section className="dash-block jd-flow-card min-w-0 p-4 sm:p-6" aria-label={STEPS[step - 1]}>
+          <JadeStepper steps={STEPS} step={step} complete={step === STEPS.length} />
+          <div className="jd-flow-body mt-6">
           {ctxState === 'loading' ? (
-            <p role="status" className="text-sm text-[#326273]">Loading…</p>
+            <p role="status" className="text-[15px] text-[var(--jd-sub)]">Loading your business…</p>
+          ) : ctxState === 'signed_out' ? (
+            <SignedOutState />
           ) : ctxState === 'denied' ? (
-            <p role="alert" className="text-sm font-medium text-[var(--error)]">You do not have a place in a business here yet, so there is nothing to pay from.</p>
+            <p role="alert" className="text-[15px] font-semibold text-[var(--error)]">You do not have a place in a business here yet, so there is nothing to pay from.</p>
           ) : ctxState === 'failed' ? (
-            <p role="alert" className="text-sm font-medium text-[var(--error)]">Splashz could not load your business just now. Nothing was sent. Try again in a moment.</p>
+            <div className="space-y-3">
+              <p role="alert" className="text-[15px] font-semibold text-[var(--error)]">Splashz could not load your business just now. Nothing was sent.</p>
+              <QuietButton type="button" onClick={() => { setCtxState('loading'); void loadContext(); }}><RefreshCw className="h-4 w-4" aria-hidden="true" />Try again</QuietButton>
+            </div>
           ) : ctx && ctx.walletState !== 'ready' ? (
-            <p role="status" className="text-sm leading-6 text-[#1F4452]">A batch is paid from your Splashz Wallet, and your business does not have one set up yet. Set it up in <Link href="/dashboard/wallet" className="font-semibold text-[#0d6370] underline underline-offset-2">Wallet</Link>, then come back.</p>
+            <p role="status" className="text-[15px] leading-6 text-[var(--jd-text)]">A batch is paid from your Splashz Wallet, and your business does not have one set up yet. Set it up in <Link href="/dashboard/wallet" className="font-bold text-[var(--jd-mint-ink)] underline underline-offset-2">Wallet</Link>, then come back.</p>
           ) : (
             <>
               {step === 1 ? (
@@ -269,8 +250,8 @@ export default function BatchFlow() {
                 </div>
               ) : null}
               {step === 2 && readNotes.length > 0 ? (
-                <div role="status" className="mb-4 rounded-xl bg-[#F6F0ED] p-3 text-sm leading-6 text-[#1F4452]">
-                  <p className="font-bold text-[#0c3e48]">What Splashz did when it read your file</p>
+                <div role="status" className="mb-4 rounded-2xl border-[1.5px] border-[var(--jd-line)] bg-[var(--jd-mint-bg)] p-4 text-[15px] leading-6 text-[var(--jd-text)]">
+                  <p className="font-extrabold text-[var(--jd-ink)]">What Splashz did when it read your file</p>
                   <ul className="mt-1 space-y-0.5">
                     {readNotes.slice(0, 8).map((note) => (
                       <li key={note}>{note}</li>
@@ -287,27 +268,34 @@ export default function BatchFlow() {
               {step === 5 && made ? <StepReceipts batchId={made.batch.id} onNew={restart} /> : null}
             </>
           )}
+          </div>
         </section>
 
-        <aside className="space-y-3" aria-label="This batch">
-          <div className="rounded-2xl bg-[#0c3e48] p-4 text-white">
-            <div className="font-mono text-[12px] font-bold uppercase tracking-[0.14em] text-white/80">This batch</div>
-            <div className="mt-2 break-words text-xl font-extrabold">{made ? statusWords(made.batch) : rows.length > 0 ? `${rows.length} ${rows.length === 1 ? 'row' : 'rows'}` : 'Not started'}</div>
-            <dl className="mt-3 grid grid-cols-2 gap-3 border-t border-white/15 pt-3 text-sm">
-              <div>
-                <dt className="font-mono text-[12px] uppercase tracking-[0.12em] text-white/75">You pay in</dt>
-                <dd className="font-bold">USDC</dd>
-              </div>
-              <div>
-                <dt className="font-mono text-[12px] uppercase tracking-[0.12em] text-white/75">To recipients</dt>
-                <dd className="font-bold tabular-nums">{total !== '0' ? usdc(total) : 'Not set'}</dd>
-              </div>
+        <aside className="space-y-4 lg:self-start" aria-label="This batch">
+          <div className="dash-block jd-wallet-card p-5">
+            <div className="flex items-center gap-2 text-[15px] font-extrabold"><Layers className="h-4 w-4" aria-hidden="true" />This batch</div>
+            <div className="mt-2 break-words text-[28px] font-extrabold leading-tight">{made ? statusWords(made.batch) : rows.length > 0 ? `${rows.length} ${rows.length === 1 ? 'row' : 'rows'}` : 'Not started'}</div>
+            <dl className="jd-summary mt-3 text-[15px]">
+              <div><dt>You pay in</dt><dd>USDC</dd></div>
+              <div><dt>To recipients</dt><dd className="tabular-nums">{total !== '0' ? usdc(total) : 'Not set'}</dd></div>
             </dl>
+            <p className="mt-3 flex gap-2 text-[14px] text-white/90"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />Nothing is sent until your owners approve the batch.</p>
           </div>
           <div className="dash-block p-4">
-            <div className="flex items-center gap-2 font-mono text-[12px] font-bold uppercase tracking-[0.14em] text-[#145d6a]"><Wallet className="h-3.5 w-3.5" aria-hidden="true" />Splashz Wallet</div>
-            <div className="mt-1.5 text-2xl font-extrabold tabular-nums text-[#0c3e48]">{balance ?? 'Shown when you review'}</div>
-            {canAddFunds ? <Link href="/dashboard/wallet#top-up" className="mt-1 inline-flex min-h-11 items-center text-sm font-semibold text-[#0d6370] underline underline-offset-2">Add funds</Link> : null}
+            <div className="dash-kicker flex items-center gap-2"><Wallet className="h-4 w-4" aria-hidden="true" />Splashz Wallet</div>
+            {balance ? (
+              <div className="mt-1.5 text-2xl font-extrabold tabular-nums text-[var(--jd-ink)]">{balance}</div>
+            ) : checking ? (
+              <p role="status" className="jb-quiet mt-1.5">Reading the balance…</p>
+            ) : review?.balance.state === 'unknown' ? (
+              <>
+                <p className="jb-quiet mt-1.5">The balance could not be read just now.</p>
+                <button type="button" onClick={() => void runReview(rows)} className="jb-retry"><RefreshCw className="h-4 w-4" aria-hidden="true" />Try again</button>
+              </>
+            ) : (
+              <p className="jb-quiet mt-1.5">Shown once your rows are checked.</p>
+            )}
+            {canAddFunds ? <Link href="/dashboard/wallet#top-up" className="mt-1 inline-flex min-h-11 items-center text-sm font-bold text-[var(--jd-mint-ink)] underline underline-offset-2">Add funds</Link> : null}
           </div>
         </aside>
       </div>
@@ -321,20 +309,20 @@ function RecentBatches({ batches, onOpen }: { batches: BatchView[]; onOpen: (b: 
   if (batches.length === 0) return null;
   return (
     <section aria-labelledby="recent-batches">
-      <h2 id="recent-batches" className="text-lg font-extrabold text-[#0c3e48]">Your batches</h2>
+      <h3 id="recent-batches" className="text-[17px] font-extrabold text-[var(--jd-ink)]">Your batches</h3>
       <ul className="mt-3 space-y-2">
         {batches.slice(0, 8).map((b) => (
           <li key={b.id}>
             <button
               type="button"
               onClick={() => onOpen(b)}
-              className="flex min-h-14 w-full flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-xl border border-[#326273]/15 bg-white px-4 py-3 text-left transition-colors hover:border-[#0d6370] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0d6370]"
+              className="flex min-h-14 w-full flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-xl border-[1.5px] border-[var(--jd-line)] bg-white px-4 py-3 text-left transition-colors hover:border-[var(--jd-ink)] hover:bg-[var(--jd-mint-bg)]"
             >
               <span className="min-w-0">
-                <span className="block text-sm font-bold text-[#0c3e48]">{b.rowCount} {b.rowCount === 1 ? 'payment' : 'payments'} · {usdc(b.totalMinor)}</span>
-                <span className="block text-[13px] text-[#326273]"><LocalTime value={b.createdAt} format="date" /></span>
+                <span className="block text-[15px] font-bold text-[var(--jd-ink)]">{b.rowCount} {b.rowCount === 1 ? 'payment' : 'payments'}, <span className="font-mono tabular-nums">{usdc(b.totalMinor)}</span></span>
+                <span className="block text-[14px] text-[var(--jd-sub)]"><LocalTime value={b.createdAt} format="date" /></span>
               </span>
-              <span className={`max-w-full rounded-full border px-3 py-1 text-[13px] font-semibold ${b.status === 'settled' ? 'border-[var(--ok)] bg-[var(--ok-bg)] text-[#1F4452]' : b.status === 'failed' || b.status === 'expired' || b.status === 'declined' || b.status === 'withdrawn' ? 'border-[var(--error)] bg-[var(--error-bg)] text-[var(--error)]' : 'border-[var(--warn)] bg-[var(--warn-bg)] text-[var(--warn-ink)]'}`}>{statusWords(b)}</span>
+              <span className={`jd-pill max-w-full whitespace-normal ${b.status === 'settled' ? 'jd-pill-ok' : b.status === 'failed' || b.status === 'expired' || b.status === 'declined' || b.status === 'withdrawn' ? 'jd-pill-bad' : 'jd-pill-wait'}`}>{statusWords(b)}</span>
             </button>
           </li>
         ))}

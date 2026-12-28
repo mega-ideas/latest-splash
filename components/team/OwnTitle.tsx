@@ -3,6 +3,7 @@
 import TitleForm from '@/components/team/TitleForm';
 import type { MembershipRole } from '@/lib/membership-roles';
 import { memberTitle } from '@/lib/team/member-title';
+import '@/styles/jade-team.css';
 
 /**
  * "Your title" in Settings, Team: every member, whatever their role, sets the title that shows after
@@ -25,9 +26,9 @@ export default function OwnTitle({
   // Without a title, this is what people read after the name.
   const without = memberTitle({ role, financeLead });
   return (
-    <section aria-labelledby="own-title" className="space-y-2 rounded-xl bg-[#f4f8fa] p-3">
-      <h3 id="own-title" className="text-[13px] font-extrabold text-[#0c3e48]">Your title</h3>
-      <p className="text-[13px] leading-5 text-[#326273]">
+    <section aria-labelledby="own-title" className="jd-tm space-y-2 rounded-xl jd-tm-tile-on p-3">
+      <h3 id="own-title" className="text-[15px] font-extrabold jd-tm-ink">Your title</h3>
+      <p className="text-[15px] leading-6 jd-tm-sub">
         {title ? `You show as ${title} after your name.` : `You show as ${without} after your name until you set a title.`}
       </p>
       <TitleForm userId={userId} current={title} label="Job title" whose="Your" roleWord={without} autoComplete="organization-title" onChanged={onChanged} />

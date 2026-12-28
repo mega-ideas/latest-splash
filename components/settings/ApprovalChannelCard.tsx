@@ -114,12 +114,12 @@ export default function ApprovalChannelCard({
   }
 
   return (
-    <div className="dash-surface p-4 sm:p-5">
+    <div className="dash-surface jd-st-wa p-4 sm:p-5">
       <div className="flex items-start gap-3">
         <MessageSquare className="mt-0.5 h-5 w-5 shrink-0 text-[var(--info)]" aria-hidden="true" />
         <div className="min-w-0">
           <h2 className="text-sm font-extrabold text-[#0c3e48]">Approvals on WhatsApp</h2>
-          <p className="text-[13px] text-[#326273]/90">
+          <p className="text-[15px] text-[#326273]">
             Where an approver is reached, and what they have to do to release a payment.
           </p>
         </div>
@@ -133,24 +133,30 @@ export default function ApprovalChannelCard({
       >
         <span className="min-w-0">
           <span className="block text-sm font-bold text-[#1F4452]">Approve with a WhatsApp code and passkey</span>
-          <span className="mt-0.5 block text-[13px] font-medium text-[#326273]/90">
-            On: payments and settings saves need a code sent to the approver&apos;s confirmed WhatsApp number, then their passkey. The main admin needs both before this can be switched on.
-            Off: approvers click Approve in Splashz (a second person above the approval threshold when dual approval is on) — the simple setup for a one-person business.
+          <span className="mt-0.5 block text-[15px] font-medium text-[#326273]">
+            {whatsappEnabled ? 'On: approving also needs a WhatsApp code and the approver’s passkey.' : 'Off: approvers click Approve in Splashz.'}
           </span>
         </span>
         <span
-          className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${whatsappEnabled ? 'bg-[#5C9EAD]' : 'bg-[#326273]/20'}`}
+          className={`relative h-6 w-11 shrink-0 rounded-full transition-colors border-[1.5px] ${whatsappEnabled ? 'border-[var(--ok-ink)] bg-[var(--ok-ink)]' : 'border-[var(--pending)] bg-[var(--zeke-tint)]'}`}
         >
           <span
-            className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${whatsappEnabled ? 'left-[22px]' : 'left-0.5'}`}
+            className={`absolute top-[1px] h-5 w-5 rounded-full bg-white shadow transition-all ${whatsappEnabled ? 'left-[20px]' : 'left-[1px]'}`}
           />
         </span>
       </button>
+      <details className="jd-st-more mt-2">
+        <summary>More about this</summary>
+        <p className="text-[15px] font-medium leading-6 text-[#326273]">
+          On: payments and settings saves need a code sent to the approver&apos;s confirmed WhatsApp number, then their passkey. The main admin needs both before this can be switched on.
+          Off: approvers click Approve in Splashz (a second person above the approval threshold when dual approval is on). This is the simple setup for a one-person business.
+        </p>
+      </details>
 
       {/* The security consequence sits next to the option, because choosing
           between these IS the security decision. */}
       <fieldset className="mt-4" disabled={!whatsappEnabled}>
-        <legend className="font-mono text-[12px] font-semibold uppercase tracking-[0.14em] text-[#326273]/90">
+        <legend className="text-[15px] font-bold text-[#0c3e48]">
           How an approver responds
         </legend>
         <div className="mt-2 space-y-2">
@@ -178,17 +184,17 @@ export default function ApprovalChannelCard({
           <Smartphone className="h-4 w-4 text-[var(--info)]" />
           <h3 className="text-sm font-bold text-[#1F4452]">Your number</h3>
           {channel?.verified && (
-            <span className="inline-flex items-center gap-1 rounded-md bg-[#5C9EAD]/15 px-2 py-0.5 font-mono text-[12px] font-semibold uppercase tracking-[0.12em] text-[#326273]">
+            <span className="inline-flex items-center gap-1 rounded-md bg-[#5C9EAD]/15 px-2 py-0.5 text-[14px] font-bold text-[#326273]">
               <Check className="h-3 w-3" /> Confirmed
             </span>
           )}
           {channel && channel.whatsapp && !channel.verified && (
-            <span className="inline-flex items-center gap-1 rounded-md bg-[var(--gold-tint)] px-2 py-0.5 font-mono text-[12px] font-semibold uppercase tracking-[0.12em] text-[var(--gold-ink)]">
+            <span className="inline-flex items-center gap-1 rounded-md bg-[var(--gold-tint)] px-2 py-0.5 text-[14px] font-bold text-[var(--gold-ink)]">
               <ShieldAlert className="h-3 w-3" /> Not confirmed
             </span>
           )}
         </div>
-        <p className="mt-1 text-[13px] font-medium leading-5 text-[#326273]/90">
+        <p className="mt-1 text-[15px] font-medium leading-6 text-[#326273]">
           An unconfirmed number is never used. Requests would otherwise go to whoever owns a
           mistyped number, and you would never know you had not been asked.
         </p>
@@ -199,13 +205,13 @@ export default function ApprovalChannelCard({
             value={number}
             onChange={(event) => setNumber(event.target.value)}
             placeholder="+60102651678"
-            className="min-w-[200px] flex-1 rounded-lg border border-[#326273]/16 bg-white px-3 py-2 font-mono text-sm text-[#1F4452] outline-none focus:border-[#5C9EAD] focus-ring"
+            className="min-w-[200px] flex-1 min-h-11 rounded-lg border-[1.5px] border-[var(--pending)] bg-white px-3 py-2 font-mono text-[15px] text-[#1F4452] outline-none focus:border-[#5C9EAD] focus-ring"
           />
           <button
             type="button"
             onClick={() => void sendCode()}
             disabled={busy || number.trim().length < 6}
-            className="inline-flex items-center gap-2 rounded-lg bg-[#1F4452] px-4 py-2 text-[13px] font-bold text-white transition hover:bg-[#326273] disabled:opacity-45"
+            className="inline-flex items-center gap-2 min-h-11 rounded-lg bg-[#1F4452] px-4 py-2 text-[15px] font-bold text-white transition hover:bg-[#326273] disabled:opacity-45"
           >
             {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
             {channel?.verified ? 'Change number' : 'Send code'}
@@ -219,13 +225,13 @@ export default function ApprovalChannelCard({
               value={code}
               onChange={(event) => setCode(event.target.value)}
               placeholder="6-digit code"
-              className="min-w-[160px] rounded-lg border border-[#326273]/16 bg-white px-3 py-2 font-mono text-sm tabular-nums text-[#1F4452] outline-none focus:border-[#5C9EAD] focus-ring"
+              className="min-w-[160px] min-h-11 rounded-lg border-[1.5px] border-[var(--pending)] bg-white px-3 py-2 font-mono text-[15px] tabular-nums text-[#1F4452] outline-none focus:border-[#5C9EAD] focus-ring"
             />
             <button
               type="button"
               onClick={() => void confirmCode()}
               disabled={busy || code.trim().length < 4}
-              className="inline-flex items-center gap-2 rounded-lg bg-[#1F4452] px-4 py-2 text-[13px] font-bold text-white transition hover:bg-[#326273] disabled:opacity-45"
+              className="inline-flex items-center gap-2 min-h-11 rounded-lg bg-[#1F4452] px-4 py-2 text-[15px] font-bold text-white transition hover:bg-[#326273] disabled:opacity-45"
             >
               Confirm
             </button>
@@ -233,7 +239,7 @@ export default function ApprovalChannelCard({
         )}
 
         {notice && (
-          <p className="mt-2 rounded-lg border border-[#326273]/12 bg-[#F6F0ED] px-3 py-2 text-[13px] font-semibold leading-5 text-[#326273]">
+          <p className="mt-2 rounded-lg border border-[#326273]/12 bg-[var(--zeke-tint)] px-3 py-2 text-[15px] font-semibold leading-6 text-[#326273]">
             {notice}
           </p>
         )}
@@ -268,28 +274,28 @@ function ChannelOption({
       className={`w-full rounded-xl border px-4 py-3 text-left transition disabled:opacity-45 ${
         selected
           ? 'border-[#5C9EAD] bg-[#5C9EAD]/10 ring-2 ring-[#5C9EAD]/25'
-          : 'border-[#326273]/14 bg-white hover:border-[#5C9EAD]/50'
+          : 'border-[var(--pending)]/60 bg-white hover:border-[#0d6370]'
       }`}
     >
       <span className="flex items-center gap-2">
         <span
-          className={`grid h-4 w-4 shrink-0 place-items-center rounded-full border-2 ${selected ? 'border-[#0d6370]' : 'border-[#326273]/30'}`}
+          className={`grid h-4 w-4 shrink-0 place-items-center rounded-full border-2 ${selected ? 'border-[#0d6370]' : 'border-[var(--pending)]'}`}
         >
           {selected && <span className="h-2 w-2 rounded-full bg-[#0d6370]" />}
         </span>
         <span className="text-sm font-bold text-[#1F4452]">{title}</span>
         {recommended && (
-          <span className="rounded-md bg-[#5C9EAD]/20 px-1.5 py-0.5 font-mono text-[12px] font-semibold uppercase tracking-[0.12em] text-[#326273]">
+          <span className="rounded-md bg-[#5C9EAD]/20 px-1.5 py-0.5 text-[14px] font-bold text-[#326273]">
             Default
           </span>
         )}
         {caution && (
-          <span className="rounded-md bg-[var(--gold-tint)] px-1.5 py-0.5 font-mono text-[12px] font-semibold uppercase tracking-[0.12em] text-[var(--gold-ink)]">
+          <span className="rounded-md bg-[var(--gold-tint)] px-1.5 py-0.5 text-[14px] font-bold text-[var(--gold-ink)]">
             Weaker
           </span>
         )}
       </span>
-      <span className="mt-1 block pl-6 text-[13px] font-medium leading-5 text-[#326273]/90">{body}</span>
+      <span className="mt-1 block pl-6 text-[15px] font-medium leading-6 text-[#326273]">{body}</span>
     </button>
   );
 }

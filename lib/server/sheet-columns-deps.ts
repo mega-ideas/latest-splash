@@ -38,7 +38,7 @@ export function liveColumnMapper(): ColumnMapper | null {
     const client = new Anthropic({ apiKey });
     const response = await client.messages.create({
       model: copilotModel(),
-      max_tokens: 300,
+      max_tokens: 2000,
       system: PROMPT,
       messages: [{ role: 'user', content: `<headers>${escapeHeaders(headers.slice(0, 40))}</headers>` }],
     });

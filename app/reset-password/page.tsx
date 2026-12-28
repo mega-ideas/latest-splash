@@ -27,10 +27,7 @@ function Shell(props: { title: string; description: string; children?: ReactNode
       eyebrow="Account recovery"
       title={props.title}
       description={props.description}
-      art="/isometric/treasury.svg"
-      artAlt="Isometric smart treasury"
-      visualTitle="Secure by default"
-      visualCopy="A new password ends every session that was open before it."
+      art="keys"
     >
       {props.children}
       <p className="iso-auth-switch">

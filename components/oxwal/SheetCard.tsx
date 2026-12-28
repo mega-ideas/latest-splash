@@ -102,8 +102,8 @@ export default function SheetCard({
   if (sheet.phase === 'reading') {
     return (
       <div className={indent} aria-live="off">
-        <p role="status" className="inline-flex items-center gap-2 rounded-lg border border-[#326273]/14 bg-white px-3 py-2.5 text-[13px] font-semibold text-[#326273]">
-          <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-[#5C9EAD] border-t-transparent motion-reduce:animate-none" aria-hidden="true" />
+        <p role="status" className="zc-sheet-reading">
+          <span className="zk-spin motion-reduce:animate-none" aria-hidden="true" />
           {SHEET_COPY.reading}
         </p>
       </div>
@@ -116,7 +116,7 @@ export default function SheetCard({
         <div role="alert" className="flex flex-wrap items-center gap-2 rounded-lg border border-[var(--warn)] bg-[var(--warn-bg)] px-3 py-2.5 text-[13px] font-semibold leading-5 text-[var(--warn-ink)]">
           <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
           <span className="min-w-0 flex-1">{sheet.text}</span>
-          <button type="button" onClick={() => onDismiss(id)} className="inline-flex min-h-11 items-center rounded-md border border-[#326273]/25 bg-white px-3 text-[13px] font-bold text-[#0c3e48] focus-ring">
+          <button type="button" onClick={() => onDismiss(id)} className="zc-btn focus-ring">
             {SHEET_COPY.dismiss}
           </button>
         </div>
@@ -139,13 +139,13 @@ export default function SheetCard({
 
   return (
     <div className={indent} aria-live="off">
-      <section aria-label={SHEET_COPY.title} className="overflow-hidden rounded-xl border border-[#326273]/16 bg-white">
-        <header className="flex flex-wrap items-start gap-3 border-b border-[#326273]/12 px-3.5 py-3">
-          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-[var(--zeke-tint)]">
-            <FileSpreadsheet className="h-[18px] w-[18px] text-[#0d6370]" aria-hidden="true" />
+      <section aria-label={SHEET_COPY.title} className="zc-sheet">
+        <header className="zc-sheet-head">
+          <span className="zc-sheet-icon">
+            <FileSpreadsheet className="h-[18px] w-[18px]" aria-hidden="true" />
           </span>
           <div className="min-w-[11rem] flex-1">
-            <h3 className="truncate text-sm font-bold text-[#0c3e48]">{card.fileName ?? (card.source === 'file' ? SHEET_COPY.uploadedSheet : SHEET_COPY.pastedRows)}</h3>
+            <h3 className="zc-sheet-name">{card.fileName ?? (card.source === 'file' ? SHEET_COPY.uploadedSheet : SHEET_COPY.pastedRows)}</h3>
             <p className="text-[13px] leading-5 text-[var(--ink-muted)] tabular-nums">{summary.join(' · ')}</p>
           </div>
           <p className={cn('rounded-md px-2 py-1 text-[13px] font-bold', card.blockedCount > 0 ? 'bg-[var(--error-bg)] text-[var(--error)]' : card.confirmCount > 0 || card.mappedBy === 'assistant' ? 'bg-[var(--warn-bg)] text-[var(--warn-ink)]' : 'bg-[var(--ok-bg)] text-[var(--ok-ink)]')}>
@@ -159,7 +159,7 @@ export default function SheetCard({
           </p>
         </header>
 
-        <p className="border-b border-[#326273]/12 bg-[var(--zeke-tint)] px-3.5 py-2 text-[13px] font-medium leading-5 text-[#0c3e48]">{card.limit}</p>
+        <p className="zc-sheet-limit">{card.limit}</p>
 
         <div className={cn(compact ? 'hidden' : 'hidden md:block')}>
           <table className="w-full table-fixed border-collapse text-left text-sm">
@@ -173,7 +173,7 @@ export default function SheetCard({
               <col className="w-36" />
             </colgroup>
             <thead>
-              <tr className="border-b border-[#326273]/12 text-[12px] font-bold uppercase tracking-[0.08em] text-[var(--ink-muted)]">
+              <tr className="zc-sheet-th">
                 <th scope="col" className="px-3.5 py-2 font-bold">#</th>
                 <th scope="col" className="py-2 pr-3 font-bold">Recipient</th>
                 <th scope="col" className="py-2 pr-3 text-right font-bold">Amount</th>
@@ -183,16 +183,16 @@ export default function SheetCard({
               </tr>
             </thead>
             {card.rows.map((row) => (
-              <tbody key={row.line} className={cn('border-b border-[#326273]/10 last:border-b-0', STATE[row.state].row)}>
+              <tbody key={row.line} className={cn('zc-sheet-tbody', STATE[row.state].row)}>
                 <tr className="align-top">
                   <td className="px-3.5 pt-2.5 text-[13px] tabular-nums text-[var(--ink-muted)]">{row.line}</td>
-                  <td className="break-words py-2.5 pr-3 font-semibold text-[#0c3e48]">
+                  <td className="break-words py-2.5 pr-3 font-semibold text-[var(--jd-ink)]">
                     {row.recipient ? <span title={row.recipient}>{mask(row.recipient)}</span> : <span className="font-medium text-[var(--ink-muted)]">No recipient</span>}
                     <Payee row={row} />
                   </td>
-                  <td className="py-2.5 pr-3 text-right font-semibold tabular-nums text-[#0c3e48]"><Amount row={row} /></td>
-                  <td className="py-2.5 pr-3 text-[13px] font-semibold text-[#0c3e48]">{row.currency}</td>
-                  <td className="break-words py-2.5 pr-3 text-[13px] text-[#1F4452]">{row.reference || <span className="text-[var(--ink-muted)]">None</span>}</td>
+                  <td className="py-2.5 pr-3 text-right font-semibold tabular-nums text-[var(--jd-ink)]"><Amount row={row} /></td>
+                  <td className="py-2.5 pr-3 text-[13px] font-semibold text-[var(--jd-ink)]">{row.currency}</td>
+                  <td className="break-words py-2.5 pr-3 text-[13px] text-[var(--jd-text)]">{row.reference || <span className="text-[var(--ink-muted)]">None</span>}</td>
                   <td className="py-2.5 pr-3.5"><StateLabel state={row.state} /></td>
                 </tr>
                 {row.flags.length > 0 ? (
@@ -206,20 +206,20 @@ export default function SheetCard({
           </table>
         </div>
 
-        <ul className={cn('divide-y divide-[#326273]/10', compact ? 'block' : 'md:hidden')} aria-label="Rows read from the sheet">
+        <ul className={cn('zc-sheet-list', compact ? 'block' : 'md:hidden')} aria-label="Rows read from the sheet">
           {card.rows.map((row) => (
             <li key={row.line} className={cn('px-3.5 py-3', STATE[row.state].row)}>
               <div className="flex items-start justify-between gap-3">
-                <p className="min-w-0 break-words text-sm font-semibold text-[#0c3e48]">
+                <p className="min-w-0 break-words text-sm font-semibold text-[var(--jd-ink)]">
                   <span className="mr-1.5 text-[13px] font-medium tabular-nums text-[var(--ink-muted)]">{row.line}.</span>
                   {row.recipient ? <span title={row.recipient}>{mask(row.recipient)}</span> : <span className="font-medium text-[var(--ink-muted)]">No recipient</span>}
                 </p>
-                <p className="shrink-0 text-sm font-semibold tabular-nums text-[#0c3e48]">
+                <p className="shrink-0 text-sm font-semibold tabular-nums text-[var(--jd-ink)]">
                   <Amount row={row} /> <span className="text-[13px]">{row.currency}</span>
                 </p>
               </div>
               <Payee row={row} />
-              <p className="mt-0.5 break-words text-[13px] text-[#1F4452]">{row.reference || <span className="text-[var(--ink-muted)]">No reference</span>}</p>
+              <p className="mt-0.5 break-words text-[13px] text-[var(--jd-text)]">{row.reference || <span className="text-[var(--ink-muted)]">No reference</span>}</p>
               <div className="mt-1"><StateLabel state={row.state} /></div>
               <Flags flags={row.flags} />
             </li>
@@ -227,7 +227,7 @@ export default function SheetCard({
         </ul>
 
         {card.notes.length > 0 || card.ignoredColumns.length > 0 ? (
-          <ul className="space-y-1 border-t border-[#326273]/12 px-3.5 py-2.5">
+          <ul className="zc-sheet-notes">
             {card.notes.map((note) => (
               <li key={note.code} className={cn('text-[13px] leading-5', FLAG_TONE[note.severity], note.severity === 'confirm' && 'font-semibold')}>
                 {note.text}
@@ -243,25 +243,25 @@ export default function SheetCard({
         ) : null}
 
         {prepared ? (
-          <div role="status" className="flex flex-wrap items-center gap-3 border-t border-[#5C9EAD]/40 bg-[var(--ok-bg)] px-3.5 py-3">
+          <div role="status" className="zc-sheet-done">
             <CheckCircle2 className="h-4 w-4 shrink-0 text-[var(--ok-ink)]" aria-hidden="true" />
-            <p className="min-w-0 flex-1 text-[13px] font-semibold leading-5 text-[#0c3e48]">{preparedLine({ role, rowCount: card.rows.length })}</p>
-            <Link href="/dashboard/batch" className="inline-flex min-h-11 items-center rounded-md bg-[#0c3e48] px-3.5 text-[13px] font-bold text-white transition hover:bg-[#0d6370] focus-ring">
+            <p className="min-w-0 flex-1 text-[13px] font-semibold leading-5 text-[var(--jd-ink)]">{preparedLine({ role, rowCount: card.rows.length })}</p>
+            <Link href="/dashboard/batch" className="zc-btn is-dark focus-ring">
               {SHEET_COPY.openBatchPayouts}
             </Link>
           </div>
         ) : review ? (
-          <div className="space-y-3 border-t border-[#326273]/12 px-3.5 py-3">
-            <p className="text-[13px] leading-5 text-[#1F4452]">
+          <div className="zc-sheet-actions">
+            <p className="text-[13px] leading-5 text-[var(--jd-text)]">
               {card.blockedCount > 0 || !card.ready ? SHEET_COPY.blockedHelp : card.goesTo === 'owners_sign' ? SHEET_COPY.readyHelp : SHEET_COPY.readyHelpStaff}
             </p>
             {card.needsConfirmation && card.ready ? (
-              <label className="flex min-h-11 cursor-pointer items-start gap-2.5 text-[13px] font-medium leading-5 text-[#0c3e48]">
+              <label className="flex min-h-11 cursor-pointer items-start gap-2.5 text-[13px] font-medium leading-5 text-[var(--jd-ink)]">
                 <input
                   type="checkbox"
                   checked={review.confirmed}
                   onChange={(event) => onConfirm(id, event.target.checked)}
-                  className="mt-0.5 h-4 w-4 shrink-0 accent-[#0d6370]"
+                  className="zc-check-box"
                 />
                 {card.mappedBy === 'assistant' ? SHEET_COPY.confirmColumnsLabel : SHEET_COPY.confirmLabel}
               </label>
@@ -274,14 +274,14 @@ export default function SheetCard({
                 type="button"
                 disabled={!canPrepare}
                 onClick={() => onPrepare(id)}
-                className="inline-flex min-h-11 items-center rounded-md bg-[#0c3e48] px-4 text-sm font-bold text-white transition hover:bg-[#0d6370] active:translate-y-px disabled:cursor-not-allowed disabled:opacity-45 focus-ring"
+                className="zc-btn is-dark focus-ring"
               >
                 {review.preparing ? SHEET_COPY.preparing : SHEET_COPY.prepareButton}
               </button>
               <button
                 type="button"
                 onClick={() => onDismiss(id)}
-                className="inline-flex min-h-11 items-center rounded-md border border-[#326273]/25 bg-white px-3.5 text-sm font-bold text-[#0c3e48] transition hover:border-[#0d6370] focus-ring"
+                className="zc-btn focus-ring"
               >
                 {SHEET_COPY.dismiss}
               </button>

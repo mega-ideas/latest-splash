@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { CheckCircle2, Fingerprint, Hourglass, KeyRound, Loader2, MessageCircle, MousePointerClick, RefreshCw } from 'lucide-react';
 
 import { describeSignError, signApprovalWithPasskey } from '@/lib/wallet/sui-signers';
+import '@/styles/jade-profile.css';
 
 /**
  * Approval, in the workspace's chosen style (Settings → WhatsApp approvals).
@@ -159,30 +160,30 @@ export default function ApprovalFlow({
 
   if (!status) {
     return (
-      <div className="flex items-center gap-2 text-[13px] text-[#326273]/90" role="status">
-        <Loader2 className="h-4 w-4 animate-spin" /> Checking approval…
-      </div>
+      <div className="jd-af"><p className="jd-af-wait" role="status">
+        <Loader2 className="h-4 w-4 motion-safe:animate-spin" aria-hidden="true" /> Checking approval…
+      </p></div>
     );
   }
   if (!status.ok) {
-    return <p role="alert" className="text-[13px] font-medium text-[var(--error)]">{status.error}</p>;
+    return <div className="jd-af"><p role="alert" className="jd-af-error">{status.error}</p></div>;
   }
 
   const approved = status.state === 'APPROVED';
   const whatsapp = status.style === 'WHATSAPP_PASSKEY';
 
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-2 text-[12px] font-semibold uppercase tracking-[0.12em] text-[#326273]/90">
-        {whatsapp ? <MessageCircle className="h-3.5 w-3.5" /> : <MousePointerClick className="h-3.5 w-3.5" />}
+    <div className="jd-af">
+      <div className="jd-af-how">
+        {whatsapp ? <MessageCircle className="h-4 w-4" aria-hidden="true" /> : <MousePointerClick className="h-4 w-4" aria-hidden="true" />}
         {whatsapp ? 'WhatsApp code + passkey' : 'Click to approve'}
-        {!whatsapp && status.secondPersonRequired ? <span className="rounded-full bg-[var(--gold-tint)] px-2 py-0.5 text-[var(--gold-ink)]">second person required</span> : null}
+        {!whatsapp && status.secondPersonRequired ? <span className="jd-af-tag">Second person required</span> : null}
       </div>
-      {status.summary ? <p className="text-sm leading-6 text-[#1F4452]">{status.summary}</p> : null}
+      {status.summary ? <p className="jd-af-text">{status.summary}</p> : null}
 
       {approved ? (
-        <div role="status" className="flex items-center gap-2 rounded-lg border border-[#6FB4A0]/40 bg-[#6FB4A0]/12 px-3 py-2 text-sm font-semibold text-[#1F4452]">
-          <CheckCircle2 className="h-4 w-4" /> Approved{status.approverName ? ` by ${status.approverName}` : ''}.
+        <div role="status" className="jd-af-done">
+          <CheckCircle2 className="h-5 w-5" aria-hidden="true" /> Approved{status.approverName ? ` by ${status.approverName}` : ''}.
         </div>
       ) : whatsapp ? (
         <WhatsAppSteps
@@ -197,21 +198,21 @@ export default function ApprovalFlow({
           onPasskey={confirmPasskey}
         />
       ) : !status.youCanApprove ? (
-        <p className="flex items-start gap-2 text-[13px] leading-5 text-[#326273]/90">
-          <Hourglass className="mt-0.5 h-4 w-4 shrink-0" />
+        <p className="jd-af-wait">
+          <Hourglass className="h-4 w-4" aria-hidden="true" />
           {status.secondPersonRequired && status.youAreRequester
             ? 'Waiting for a second approver. An admin or checker other than you approves it in their Wallet; this updates when they do.'
             : 'Waiting for an admin or checker to approve it in their Wallet; this updates when they do.'}
         </p>
       ) : (
-        <button type="button" onClick={approveClick} disabled={busy !== null} className="dash-btn !px-4 !py-2 !text-[13px] disabled:cursor-not-allowed disabled:opacity-50">
-          {busy === 'approve' ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
+        <button type="button" onClick={approveClick} disabled={busy !== null} className="jd-pf-btn is-primary">
+          {busy === 'approve' ? <Loader2 className="h-4 w-4 motion-safe:animate-spin" aria-hidden="true" /> : <CheckCircle2 className="h-4 w-4" />}
           Approve
         </button>
       )}
 
-      {notice && !approved ? <p className="text-[13px] leading-5 text-[#326273]/90" aria-live="polite">{notice}</p> : null}
-      {error ? <p role="alert" className="text-[13px] font-medium text-[var(--error)]">{error}</p> : null}
+      {notice && !approved ? <p className="jd-af-text" aria-live="polite">{notice}</p> : null}
+      {error ? <p role="alert" className="jd-af-error">{error}</p> : null}
     </div>
   );
 }
@@ -240,52 +241,52 @@ function WhatsAppSteps({
   const sent = status.state === 'SENT' || status.state === 'AWAITING_PASSKEY';
   const waitingOnOther = sent && !status.approverIsYou;
   return (
-    <div className="space-y-3">
+    <div className="jd-af">
       {!sent || status.state === 'EXPIRED' || status.state === 'LOCKED' || status.state === 'CHANGED' ? (
         <div className="space-y-2">
-          {status.state === 'EXPIRED' ? <p className="text-[13px] text-[#326273]/90">The last code expired.</p> : null}
-          {status.state === 'LOCKED' ? <p className="text-[13px] text-[#326273]/90">Too many wrong attempts on the last code.</p> : null}
-          {status.state === 'CHANGED' ? <p className="text-[13px] text-[#326273]/90">The details changed after the last code was sent.</p> : null}
-          <button type="button" onClick={onSend} disabled={busy !== null} className="dash-btn !px-4 !py-2 !text-[13px] disabled:cursor-not-allowed disabled:opacity-50">
-            {busy === 'send' ? <Loader2 className="h-4 w-4 animate-spin" /> : <MessageCircle className="h-4 w-4" />}
+          {status.state === 'EXPIRED' ? <p className="jd-af-text">The last code expired.</p> : null}
+          {status.state === 'LOCKED' ? <p className="jd-af-text">Too many wrong attempts on the last code.</p> : null}
+          {status.state === 'CHANGED' ? <p className="jd-af-text">The details changed after the last code was sent.</p> : null}
+          <button type="button" onClick={onSend} disabled={busy !== null} className="jd-pf-btn is-primary">
+            {busy === 'send' ? <Loader2 className="h-4 w-4 motion-safe:animate-spin" aria-hidden="true" /> : <MessageCircle className="h-4 w-4" />}
             Send WhatsApp code
           </button>
         </div>
       ) : null}
 
       {waitingOnOther ? (
-        <p className="flex items-start gap-2 text-[13px] leading-5 text-[#326273]/90">
-          <Hourglass className="mt-0.5 h-4 w-4 shrink-0" />
+        <p className="jd-af-wait">
+          <Hourglass className="h-4 w-4" aria-hidden="true" />
           Code sent to {status.approverName} ({status.sentTo}). They enter it and confirm with their passkey from their own Approvals inbox; this page updates when they do.
         </p>
       ) : null}
 
       {canEnterCode ? (
-        <div className="flex flex-wrap items-end gap-2">
+        <div className="jd-af-row">
           <div>
-            <label htmlFor="approval-code" className="text-[13px] font-medium text-[#326273]/90">6-digit code from WhatsApp</label>
+            <label htmlFor="approval-code" className="jd-af-label">6-digit code from WhatsApp</label>
             <input
               id="approval-code"
               value={code}
               onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
               inputMode="numeric"
               autoComplete="one-time-code"
-              className="mt-1 block w-40 rounded-lg border border-[#326273]/25 bg-[#F6F0ED] px-3 py-2 font-mono text-lg tracking-[0.3em] text-[#1F4452] focus:border-[#5C9EAD] focus-ring"
+              className="jd-af-code"
             />
           </div>
-          <button type="button" onClick={onVerify} disabled={busy !== null || code.length !== 6} className="dash-btn !px-4 !py-2 !text-[13px] disabled:cursor-not-allowed disabled:opacity-50">
-            {busy === 'verify' ? <Loader2 className="h-4 w-4 animate-spin" /> : <KeyRound className="h-4 w-4" />}
+          <button type="button" onClick={onVerify} disabled={busy !== null || code.length !== 6} className="jd-pf-btn is-primary">
+            {busy === 'verify' ? <Loader2 className="h-4 w-4 motion-safe:animate-spin" aria-hidden="true" /> : <KeyRound className="h-4 w-4" />}
             Check code
           </button>
-          <button type="button" onClick={onSend} disabled={busy !== null} className="dash-btn-ghost inline-flex items-center gap-1 !px-3 !py-2 !text-[13px]">
-            <RefreshCw className="h-3.5 w-3.5" /> New code
+          <button type="button" onClick={onSend} disabled={busy !== null} className="jd-pf-btn">
+            <RefreshCw className="h-4 w-4" aria-hidden="true" /> New code
           </button>
         </div>
       ) : null}
 
       {canPasskey ? (
-        <button type="button" onClick={onPasskey} disabled={busy !== null} className="dash-btn !px-4 !py-2 !text-[13px] disabled:cursor-not-allowed disabled:opacity-50">
-          {busy === 'passkey' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Fingerprint className="h-4 w-4" />}
+        <button type="button" onClick={onPasskey} disabled={busy !== null} className="jd-pf-btn is-primary">
+          {busy === 'passkey' ? <Loader2 className="h-4 w-4 motion-safe:animate-spin" aria-hidden="true" /> : <Fingerprint className="h-4 w-4" />}
           Confirm with passkey
         </button>
       ) : null}

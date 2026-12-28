@@ -146,7 +146,7 @@ export async function parseInvoice(
       const client = new Anthropic({ apiKey });
       const resp = await client.messages.create({
         model: copilotModel(),
-        max_tokens: 300,
+        max_tokens: 2000,
         system:
           'Extract the payable amount, ISO-4217 currency, and recipient/vendor name from this invoice. ' +
           'Respond ONLY with compact JSON: {"amount":"0.00","currency":"XXX","recipient":"..."}. The amount is a decimal STRING, digits and one dot only, no separators or symbol. No prose.',

@@ -42,6 +42,8 @@ export type PendingSignIn = {
   ephemeralPublicKey: string;
   /** True only from the sign-up page, where the terms line is shown. */
   accepted: boolean;
+  /** True only from "Connect" on the Security page: the person is signed in and adds a second way to sign in. */
+  connect?: boolean;
 };
 
 const AUTHORIZE: Record<SignInProvider, string> = {

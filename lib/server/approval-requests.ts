@@ -237,6 +237,10 @@ export function walletRequestHeadline(purpose: SigningPurpose, d: WalletTxDescri
       return 'confirm the new business wallet';
     case 'cancel_wallet_rotation':
       return 'cancel the business wallet change';
+    case 'freeze_account':
+      return 'stop the business account, so no payment through Splashz can go out';
+    case 'unfreeze_account':
+      return 'lift the stop on the business account, so payments can go out again';
     case 'wallet_membership': {
       const m = a[0] as Extract<WalletAction, { type: 'add_owner' | 'remove_owner' | 'set_recovery_party' }>;
       const verb = m.type === 'add_owner' ? 'add an owner' : m.type === 'remove_owner' ? 'remove an owner' : 'set the recovery party';
@@ -299,6 +303,13 @@ export function walletRequestHeadline(purpose: SigningPurpose, d: WalletTxDescri
     case 'partner_test_deposit': {
       const s = a.find((x) => x.type === 'send_funds') as Extract<WalletAction, { type: 'send_funds' }>;
       return `send a test deposit of ${s.amountMinor ? usdc(s.amountMinor) : 'USDC'} to the payout partner's deposit address ${shortAddress(s.recipient)}`;
+    }
+    case 'own_wallet_withdrawal':
+    case 'deposit_return': {
+      // The one transfer that leaves: what stays goes back to the wallet itself, with no amount in the bytes.
+      const s = a.find((x) => x.type === 'send_funds' && x.amountMinor !== null) as Extract<WalletAction, { type: 'send_funds' }>;
+      const to = purpose === 'own_wallet_withdrawal' ? 'to your own saved wallet' : 'back to the wallet it came from,';
+      return `send ${s.amountMinor ? usdc(s.amountMinor) : 'USDC'} ${to} ${shortAddress(s.recipient)}`;
     }
     case 'migration_transfer': {
       const s = a.find((x) => x.type === 'send_funds') as Extract<WalletAction, { type: 'send_funds' }>;

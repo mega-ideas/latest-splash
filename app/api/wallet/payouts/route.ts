@@ -2,6 +2,7 @@ import { validClientKey } from '@/lib/funding/wallet-funding';
 import { nearBscPayoutEnabled } from '@/lib/payouts/near-bsc';
 import { createBscPayout, listBscPayouts, listBscRecipients, requoteBscPayout } from '@/lib/server/bsc-payouts';
 import { bscPayoutDepsFor } from '@/lib/server/bsc-payouts-deps';
+import { refuseUnlessCompanyApproved } from '@/lib/server/company-gate';
 import { readJsonBody } from '@/lib/server/http';
 import { createPartnerPayout, listPartnerPayouts, listPayoutBeneficiaries, SUPPLIER_PAYOUT_PARTNERS } from '@/lib/server/partner-payouts';
 import { makePaymentRecorder } from '@/lib/server/payment-record';
@@ -12,6 +13,7 @@ import { storeEncryptedInvoice } from '@/lib/server/walrus';
 import { withdrawalDepositAddress } from '@/lib/server/withdrawals';
 import { withdrawalResponse, withdrawalRoute } from '@/lib/server/withdrawals-deps';
 import { withdrawalByClientKey } from '@/lib/server/withdrawals-store';
+import { refuseOutsideLaunchScope } from '@/lib/server/launch-scope';
 
 export const dynamic = 'force-dynamic';
 
@@ -60,6 +62,10 @@ export async function POST(request: Request) {
   if (gate.response) return gate.response;
   const asker = requireWithdrawalRequester(gate.route);
   if (asker) return asker;
+  const unchecked = await refuseUnlessCompanyApproved(gate.route.orgId);
+  if (unchecked) return unchecked;
+  const closed = refuseOutsideLaunchScope();
+  if (closed) return closed;
   const limited = await limitWalletRequests(gate.route);
   if (limited) return limited;
   const body = await readJsonBody(request);

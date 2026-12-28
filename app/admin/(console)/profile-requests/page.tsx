@@ -3,6 +3,6 @@ import { listProfileRequestsForStaff } from '@/lib/server/customer-profile';
 
 export const dynamic = 'force-dynamic';
 
-export default function AdminProfileRequestsPage() {
-  return <AdminProfileRequests initialRequests={listProfileRequestsForStaff()} />;
+export default async function AdminProfileRequestsPage() {
+  return <AdminProfileRequests initialRequests={await listProfileRequestsForStaff()} />;
 }

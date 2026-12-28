@@ -4,7 +4,9 @@ import { NextResponse, type NextRequest } from 'next/server';
 
 import { isAdminHostname } from '@/lib/admin-routing';
 import { withReturnHeader } from '@/lib/approve/link';
+import { customerRequestOriginAllowed } from '@/lib/auth/customer-request';
 import { buildContentSecurityPolicy } from '@/lib/security/csp';
+import { isHiddenDevPage } from '@/lib/security/dev-pages';
 
 /**
  * Two jobs. The admin-host rewrite it always did, and the Content-Security-
@@ -22,6 +24,19 @@ import { buildContentSecurityPolicy } from '@/lib/security/csp';
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const hostname = request.headers.get('host')?.split(':')[0] ?? '';
+
+  // Developer pages do not exist in production. The pages refuse too, but only
+  // after app/loading.tsx has started the answer with a 200.
+  if (isHiddenDevPage(process.env, pathname)) {
+    return new NextResponse('Not found', { status: 404, headers: { 'Cache-Control': 'no-store' } });
+  }
+
+  // A staff action is taken only from our own pages, on top of the staff cookie
+  // not travelling with another site's form. Customer routes ask the same
+  // question themselves (lib/server/customer-auth.ts).
+  if (pathname.startsWith('/api/admin/') && !customerRequestOriginAllowed(request)) {
+    return NextResponse.json({ error: 'Request origin is not allowed', code: 'invalid_request_origin' }, { status: 403, headers: { 'Cache-Control': 'no-store' } });
+  }
 
   const isPrefetch = request.headers.has('next-router-prefetch') || request.headers.get('purpose') === 'prefetch';
   const rendersPage = !pathname.startsWith('/api') && !pathname.startsWith('/_next') && !isPrefetch;

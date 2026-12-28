@@ -4,7 +4,9 @@ import { useState } from 'react';
 import { Check, Wallet } from 'lucide-react';
 
 import WalletRecipientForm, { type WalletKind } from '@/components/recipients/WalletRecipientForm';
+import { walletPayeeKindsFor, type WalletPayeeKind } from '@/lib/transfer/payee';
 import { blockedReason } from '@/lib/transfer/recipient-state';
+import { useExchangeOpen, useLaunchScope } from '@/components/dashboard/CustodyPhaseContext';
 import type { SavedRecipient } from './api';
 import { QuietButton } from './ui';
 import type { Chosen, StepProps } from './flow';
@@ -32,17 +34,19 @@ function toChosen(r: SavedRecipient): Chosen | null {
 
 const mask = (a: string | null) => (a ? `${a.slice(0, 6)}…${a.slice(-4)}` : '');
 
-/** Step 2 for a Sui wallet address: an exchange account, a wallet the supplier holds, or USDC on another chain; saved recipients first. */
+/** Step 2 for a wallet address: an exchange account, a wallet the supplier holds, or USDC on another chain; saved recipients first. */
 export default function DetailsWallet({ flow, patch, recipients, reload }: Pick<StepProps, 'flow' | 'patch' | 'recipients' | 'reload'>) {
   const [kind, setKind] = useState<Kind>('SELF_CUSTODY');
   const [adding, setAdding] = useState(false);
+  const open = walletPayeeKindsFor(useLaunchScope(), useExchangeOpen());
+  const kinds = KINDS.filter((k) => open.includes(k.kind.toLowerCase() as WalletPayeeKind));
   const saved = recipients.filter((r) => r.delivery?.deliveryKind === kind);
   const chosen = flow.chosen?.kind === 'recipient' ? flow.chosen : null;
 
   return (
     <div className="space-y-5">
-      <div role="radiogroup" aria-label="What the address belongs to" className="grid gap-2 md:grid-cols-3">
-        {KINDS.map((k) => {
+      <div role="radiogroup" aria-label="What the address belongs to" className={`grid gap-2 ${kinds.length === 3 ? 'md:grid-cols-3' : kinds.length === 2 ? 'md:grid-cols-2' : ''}`}>
+        {kinds.map((k) => {
           const on = kind === k.kind;
           return (
             <button
@@ -55,10 +59,10 @@ export default function DetailsWallet({ flow, patch, recipients, reload }: Pick<
                 setAdding(false);
                 patch({ chosen: null });
               }}
-              className={`flex min-h-[88px] flex-col gap-1 rounded-xl border p-3.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0d6370] ${on ? 'border-[#0c3e48] bg-[#0c3e48] text-white' : 'border-[#326273]/20 bg-white text-[#1F4452] hover:border-[#0d6370]/60'}`}
+              className={`flex min-h-[88px] flex-col gap-1 rounded-xl border p-3.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--jd-teal)] ${on ? 'border-[var(--jd-ink)] bg-[var(--jd-ink)] text-white' : 'border-[var(--jd-sub)]/40 bg-white text-[var(--jd-text)] hover:border-[var(--jd-ink)]'}`}
             >
               <span className="text-sm font-bold">{k.title}</span>
-              <span className={`text-[13px] leading-5 ${on ? 'text-[#bfe6ee]' : 'text-[#326273]'}`}>{k.body}</span>
+              <span className={`text-[13px] leading-5 ${on ? 'text-[var(--jd-mint-bg)]' : 'text-[var(--jd-sub)]'}`}>{k.body}</span>
             </button>
           );
         })}
@@ -66,7 +70,7 @@ export default function DetailsWallet({ flow, patch, recipients, reload }: Pick<
 
       {saved.length > 0 ? (
         <fieldset>
-          <legend className="text-[13px] font-semibold text-[#1F4452]">Saved recipients</legend>
+          <legend className="text-[13px] font-semibold text-[var(--jd-text)]">Saved recipients</legend>
           <div className="mt-2 grid gap-2 sm:grid-cols-2">
             {saved.map((r) => {
               const c = toChosen(r);
@@ -77,14 +81,14 @@ export default function DetailsWallet({ flow, patch, recipients, reload }: Pick<
                   type="button"
                   aria-pressed={on}
                   onClick={() => c && patch({ chosen: c })}
-                  className={`flex min-h-[64px] items-center gap-3 rounded-xl border p-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0d6370] ${on ? 'border-[#0d6370] bg-[#f4f8fa] shadow-[inset_3px_0_0_#0d6370]' : 'border-[#326273]/20 bg-white hover:border-[#0d6370]/60'}`}
+                  className="jd-pay-card bg-transparent flex min-h-[64px] w-full items-center gap-3 p-3 text-left"
                 >
-                  <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${on ? 'bg-[#0d6370] text-white' : 'bg-[#eef4f5] text-[#145d6a]'}`}>
+                  <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${on ? 'bg-[var(--jd-teal)] text-white' : 'bg-[var(--jd-mint-bg)] text-[var(--jd-teal)]'}`}>
                     {on ? <Check className="h-4 w-4" aria-hidden="true" /> : <Wallet className="h-4 w-4" aria-hidden="true" />}
                   </span>
                   <span className="min-w-0">
-                    <span className="block truncate text-sm font-bold text-[#0c3e48]">{r.name}</span>
-                    <span className="block truncate font-mono text-[13px] text-[#326273]">{mask(r.walletAddress ?? r.delivery?.destinationAddress ?? null)}</span>
+                    <span className="block truncate text-sm font-bold text-[var(--jd-ink)]">{r.name}</span>
+                    <span className="block truncate font-mono text-[13px] text-[var(--jd-sub)]">{mask(r.walletAddress ?? r.delivery?.destinationAddress ?? null)}</span>
                   </span>
                 </button>
               );
@@ -93,7 +97,7 @@ export default function DetailsWallet({ flow, patch, recipients, reload }: Pick<
         </fieldset>
       ) : null}
 
-      {chosen?.blocked ? <p role="status" className="rounded-xl border border-[var(--warn)] bg-[var(--warn-bg)] p-3.5 text-sm leading-6 text-[#1F4452]">{chosen.blocked}</p> : null}
+      {chosen?.blocked ? <p role="status" className="rounded-xl border border-[var(--warn)] bg-[var(--warn-bg)] p-3.5 text-sm leading-6 text-[var(--jd-text)]">{chosen.blocked}</p> : null}
 
       {!adding ? (
         <QuietButton type="button" onClick={() => setAdding(true)}>

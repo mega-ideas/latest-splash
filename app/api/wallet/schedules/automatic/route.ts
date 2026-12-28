@@ -4,6 +4,8 @@ import { readJsonBody } from '@/lib/server/http';
 import { automaticStatus, pauseAutomatic, resumeAutomatic, setGraceWindow } from '@/lib/server/scheduled-payments';
 import { scheduleRoute } from '@/lib/server/scheduled-payments-deps';
 import { asResponse, limitWalletReads, NO_STORE, requireOwner } from '@/lib/server/wallet-route';
+import { refuseUnlessCompanyApproved } from '@/lib/server/company-gate';
+import { refuseOutsideLaunchScope } from '@/lib/server/launch-scope';
 
 export const dynamic = 'force-dynamic';
 
@@ -34,6 +36,13 @@ export async function POST(request: Request) {
   const gate = await scheduleRoute(request);
   if (gate.response) return gate.response;
   const body = await readJsonBody(request);
+  if (body.action === 'resume') {
+    const closed = refuseOutsideLaunchScope();
+    if (closed) return closed;
+    // Pause only takes away, so it stays open to a business that may not move money.
+    const unchecked = await refuseUnlessCompanyApproved(gate.route.orgId);
+    if (unchecked) return unchecked;
+  }
   if (body.action === 'grace') {
     const set = await setGraceWindow(gate.deps, gate.actor, body.minutes);
     return set.ok ? NextResponse.json({ graceMinutes: set.graceMinutes }, { headers: NO_STORE }) : asResponse(set);

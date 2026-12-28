@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull } from 'drizzle-orm';
 import type { PgDatabase } from 'drizzle-orm/pg-core';
 
 import { canonicalIssuer, issuerSpellings } from '../auth/zklogin.ts';
@@ -121,6 +121,20 @@ export async function findIdentityOwners(db: DrizzleDb, input: { iss: string; su
     .from(walletIdentities)
     .where(and(inArray(walletIdentities.oauthIss, issuerSpellings(input.iss)), eq(walletIdentities.oauthSub, input.sub)));
   return rows.map((row) => row.userId);
+}
+
+/**
+ * The account a provider identity was connected to by its owner, signed in (lib/auth/linked-sign-in.ts), or null. An
+ * identity that only matched by email address is not one: `linked_at` is written by nothing else.
+ */
+export async function findConnectedAccount(db: DrizzleDb, input: { iss: string; sub: string }): Promise<{ userId: string; email: string } | null> {
+  const [row] = await db
+    .select({ userId: walletIdentities.userId, email: users.email })
+    .from(walletIdentities)
+    .innerJoin(users, eq(users.id, walletIdentities.userId))
+    .where(and(inArray(walletIdentities.oauthIss, issuerSpellings(input.iss)), eq(walletIdentities.oauthSub, input.sub), isNotNull(walletIdentities.linkedAt)))
+    .limit(1);
+  return row ?? null;
 }
 
 /** Resolve the human behind a signer address — the maker-checker attribution. */

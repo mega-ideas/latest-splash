@@ -80,6 +80,7 @@ test('"Other" has to say what, and a note is cleaned and kept short', () => {
 
 test('a top-up keeps what the business declared, in its own sentence, and refuses a bad one', async () => {
   const { migratedDb } = await import('./helpers/store-db.mjs');
+  const { savedWallet } = await import('./helpers/saved-wallet.mjs');
   const { kytProviderFromEnv } = await import('../lib/compliance/kyt.ts');
   const { createFundingIntent, getFundingIntent } = await import('../lib/server/wallet-funding.ts');
   const { normalizeStructTag, normalizeSuiAddress } = await import('@mysten/sui/utils');
@@ -93,7 +94,11 @@ test('a top-up keeps what the business declared, in its own sentence, and refuse
     coinTypes: { USDC: normalizeStructTag('0xdba34672e30cb065b1f93e3ab55318768fd6fef66c15942c9f7cb846e2f900e7::usdc::USDC') },
     splashAddresses: [], signedPartners: new Set(),
   };
-  const base = { channel: 'cctp', amount: '100', sourceChain: 'BASE', userId: 'u-owner' };
+  const bare = { channel: 'cctp', amount: '100', sourceChain: 'BASE', userId: 'u-owner' };
+  const unsaved = await createFundingIntent(deps, { ...bare, clientKey: 'k-decl-0000', declaration: { sourceOfFunds: 'business_revenue', ownFunds: true } });
+  assert.deepEqual([unsaved.ok, unsaved.code], [false, 'saved_wallet_required'], 'no top-up from a wallet the business did not save');
+  const from = await savedWallet(db, { chain: 'EVM', address: `0x${'d1'.repeat(20)}` });
+  const base = { ...bare, sourceId: from.id };
 
   const bad = await createFundingIntent(deps, { ...base, clientKey: 'k-decl-0001', declaration: { sourceOfFunds: 'business_revenue', ownFunds: false } });
   assert.deepEqual([bad.ok, bad.code], [false, 'bad_declaration']);

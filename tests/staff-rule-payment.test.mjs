@@ -42,6 +42,7 @@ import { startBusinessWallet } from '../lib/server/business-wallet.ts';
 import { changeRecipients, issueSpendingRule, readSpendingRules, revokeSpendingRule, startSpendPolicy } from '../lib/server/spend-rules.ts';
 import { deriveNearThresholdAlerts } from '../lib/server/near-threshold.ts';
 import { listApprovalAsks } from '../lib/server/payment-approval-asks.ts';
+import { ruleHoldsBeforeSign } from '../lib/server/payment-compliance-gate.ts';
 import { readRequestForSigner, signingInbox, submitPartialSignature } from '../lib/server/wallet-signing.ts';
 import * as T from '../lib/server/wallet-transfers.ts';
 import { staffRulePaymentTx } from '../lib/server/spend-rules-builders.ts';
@@ -770,5 +771,26 @@ test('the audit bundle is made for a payment under a rule the same way, and a re
   const ok = await T.createTransfer(t.deps(), STAFF, input(t.recipientId));
   assert.equal(ok.transfer.route, 'staff_rule');
   assert.equal(t.calls.records, 1, 'one bundle, made by the server');
+  await t.w.client.close();
+});
+
+test('money put on hold after a rule payment was opened: it is not signed, and nor is it when the holds cannot be read', async () => {
+  const t = await setup();
+  await t.give(t.rule(staffKey.address));
+  const r = await T.createTransfer(t.deps(), STAFF, input(t.recipientId));
+  assert.equal(r.transfer.route, 'staff_rule', JSON.stringify(r));
+  const [stored] = await requests(t.w);
+  t.w.ctx.readUsdc = async () => ({ coinMinor: 0n, addressBalanceMinor: U(100_000) });
+  t.w.ctx.heldUsdc = async () => 0n;
+  assert.equal(await ruleHoldsBeforeSign(t.w.ctx, stored), null, 'nothing on hold');
+  t.w.ctx.heldUsdc = async () => U(100_000);
+  const held = await ruleHoldsBeforeSign(t.w.ctx, stored);
+  assert.equal(held.code, 'funds_on_hold');
+  assert.match(held.error, /not signed/);
+  t.w.ctx.heldUsdc = async () => { throw new Error('down'); };
+  assert.equal((await ruleHoldsBeforeSign(t.w.ctx, stored)).code, 'holds_unreadable');
+  t.w.ctx.heldUsdc = async () => 0n;
+  assert.equal((await ruleHoldsBeforeSign(t.w.ctx, { ...stored, summary: {} })).code, 'not_a_payment', 'a request that does not say what it pays is not signed');
+  assert.equal(await ruleHoldsBeforeSign(t.w.ctx, { ...stored, purpose: 'wallet_payment' }), null, 'only a rule payment is asked here');
   await t.w.client.close();
 });

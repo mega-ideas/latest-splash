@@ -262,7 +262,7 @@ async function workingKeys(deps: FundingDeps, rows: store.ReceivingKeyRow[], now
   };
 }
 
-const signRequest = (payload: string, passkey: Passkey) => ({ payload, challenge: webauthnChallenge(payload), credentialId: passkey.credential.credentialId, rpId: passkey.rpId });
+const signRequest = (payload: string, passkey: Passkey) => ({ payload, challenge: webauthnChallenge(payload), rpId: passkey.rpId });
 
 /**
  * Write the change for one key and hand it to this owner's passkey:

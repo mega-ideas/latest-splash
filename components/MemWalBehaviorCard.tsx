@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { BrainCircuit, CheckCircle2, Lightbulb, LockKeyhole } from 'lucide-react';
+import { BrainCircuit, CheckCircle2, LockKeyhole, Sparkles } from 'lucide-react';
 
 import StatusBadge from '@/components/StatusBadge';
 import { ZEKE_CARD } from '@/components/oxwal/ZekeDeskCards';
@@ -10,19 +10,12 @@ import { confidencePercent } from '@/lib/confidence';
 /** `confidence`: how closely a recalled memory matched, 0..1; null for demo memories and placeholders. */
 type Memory = { text: string; confidence: number | null; demo: boolean };
 
-export default function MemWalBehaviorCard({
-  compact = false,
-  variant = 'default',
-  assistantName = 'Zeke',
-}: {
-  compact?: boolean;
-  /** `zeke`: the Zeke page's "What Zeke remembers" card. */
-  variant?: 'default' | 'zeke';
-  /** `zeke` only: the assistant's current name, which an owner can change. */
-  assistantName?: string;
-}) {
+type LoadState = 'loading' | 'ready' | 'error';
+
+/** The workspace's recalled habits, from GET /api/memwal/behaviors, de-duplicated. */
+function useBehaviorMemories(): { memories: Memory[]; loadState: LoadState } {
   const [memories, setMemories] = useState<Memory[]>([]);
-  const [loadState, setLoadState] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [loadState, setLoadState] = useState<LoadState>('loading');
 
   useEffect(() => {
     const controller = new AbortController();
@@ -62,6 +55,35 @@ export default function MemWalBehaviorCard({
     });
   }, [memories]);
 
+  return { memories: displayMemories, loadState };
+}
+
+/** What a card says when there is no memory to list: still loading, could not be read, or none yet. */
+function emptyLine(loadState: LoadState, assistantName: string): string {
+  if (loadState === 'loading') return 'Recalling behavior patterns...';
+  if (loadState === 'error') return 'Behavior memory is temporarily unavailable.';
+  return `Nothing yet. ${assistantName} remembers habits as you work, like what you call it and how a supplier is paid.`;
+}
+
+export default function MemWalBehaviorCard({
+  compact = false,
+  variant = 'default',
+  assistantName = 'Zeke',
+  onManage,
+}: {
+  compact?: boolean;
+  /**
+   * `zeke`: the side card "What Zeke remembers" on the Zeke page.
+   * `zeke-table`: the same memories as the full table (design "zmem").
+   */
+  variant?: 'default' | 'zeke' | 'zeke-table';
+  /** `zeke`, `zeke-table`: the assistant's current name, which an owner can change. */
+  assistantName?: string;
+  /** `zeke`: opens the full list. */
+  onManage?: () => void;
+}) {
+  const { memories: displayMemories, loadState } = useBehaviorMemories();
+
   const memoryCards = displayMemories.length > 0
     ? displayMemories
     : [{
@@ -71,33 +93,76 @@ export default function MemWalBehaviorCard({
       }];
 
   if (variant === 'zeke') {
-    // Board "Zeke page · start": the same memories, said as what Zeke remembers.
+    // Design "What Zeke remembers": the recalled habits, one per row.
     return (
-      <section aria-labelledby="zeke-remembers" className={`${ZEKE_CARD} p-5`}>
-        <div className="flex items-start gap-3">
-          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] bg-[var(--zeke-tint)] text-[#0d6370]">
-            <Lightbulb className="h-[18px] w-[18px]" aria-hidden="true" />
-          </span>
-          <div className="min-w-0 flex-1">
-            <div className="flex items-start justify-between gap-2">
-              <h2 id="zeke-remembers" className="text-[15px] font-bold text-[#0c3e48]">What {assistantName} remembers</h2>
-              {displayMemories.some((memory) => memory.demo) && <StatusBadge status="demo" />}
-            </div>
-            <p className="mt-0.5 text-[13px] font-medium text-[#326273]">Habits that sharpen suggestions.</p>
-          </div>
+      <section aria-labelledby="zeke-remembers" className={`${ZEKE_CARD} zk-side-card`}>
+        <div className="zk-side-head">
+          <h2 id="zeke-remembers" className="zk-side-title">
+            <Sparkles className="h-4 w-4" aria-hidden="true" />
+            What {assistantName} remembers
+          </h2>
+          {onManage && (
+            <button type="button" onClick={onManage} className="zk-link focus-ring">
+              Manage
+            </button>
+          )}
         </div>
-        <ul className="mt-4 grid gap-2">
-          {memoryCards.map((memory) => (
-            <li key={memory.text.trim().toLowerCase()} className="rounded-[10px] bg-[var(--zeke-bubble)] px-3 py-2.5">
-              <span className="text-[13px] font-bold text-[#0c3e48]">{memory.text}</span>
-              {confidencePercent(memory.confidence) !== null && (
-                <span className="ml-2 text-[12px] font-semibold text-[#326273]">{confidencePercent(memory.confidence)}% memory match</span>
-              )}
-            </li>
-          ))}
-        </ul>
-        <p className="mt-3 text-[12px] font-medium text-[#326273]">Patterns only. No amounts, account numbers or KYC data.</p>
+        {displayMemories.length === 0 ? (
+          <p className="zk-mem-empty" role={loadState === 'loading' ? 'status' : undefined}>
+            {emptyLine(loadState, assistantName)}
+          </p>
+        ) : (
+          <ul className="zk-mem-list">
+            {displayMemories.map((memory) => (
+              <li key={memory.text.trim().toLowerCase()} className="zk-mem-row">
+                <b>{memory.text}</b>
+                {confidencePercent(memory.confidence) !== null && (
+                  <span>{confidencePercent(memory.confidence)}% memory match</span>
+                )}
+                {memory.demo && <span className="zk-pill zk-pill-gold zk-mem-sample">Sample</span>}
+              </li>
+            ))}
+          </ul>
+        )}
+        <p className="zk-mem-foot">Patterns only. No amounts, account numbers or KYC data.</p>
       </section>
+    );
+  }
+
+  if (variant === 'zeke-table') {
+    return (
+      <div className="zk-table-wrap">
+        <table className="zk-table">
+          <caption className="sr-only">Habits {assistantName} has learned</caption>
+          <thead>
+            <tr>
+              <th scope="col">Habit</th>
+              <th scope="col">How closely it matched</th>
+            </tr>
+          </thead>
+          <tbody>
+            {displayMemories.length === 0 ? (
+              <tr>
+                <td colSpan={2} className="zk-table-empty" role={loadState === 'loading' ? 'status' : undefined}>
+                  {emptyLine(loadState, assistantName)}
+                </td>
+              </tr>
+            ) : (
+              displayMemories.map((memory) => (
+                <tr key={memory.text.trim().toLowerCase()}>
+                  <th scope="row">{memory.text}</th>
+                  <td>
+                    {confidencePercent(memory.confidence) !== null && (
+                      <span>{confidencePercent(memory.confidence)}% memory match</span>
+                    )}
+                    {memory.demo && <span className="zk-pill zk-pill-gold">Sample</span>}
+                  </td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
     );
   }
 

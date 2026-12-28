@@ -58,7 +58,9 @@ export default function ScheduleForm(props: Props) {
   // The body mounts when the form opens, so every opening starts from the schedule being changed, or from a blank one.
   return (
     <Modal open={props.open} onClose={props.onClose} title={props.editing ? 'Change this schedule' : 'New scheduled payment'} eyebrow="Scheduled" wide>
-      <Body {...props} />
+      <div className="jsc-modal">
+        <Body {...props} />
+      </div>
     </Modal>
   );
 }
@@ -137,7 +139,7 @@ function Body({ onClose, onSaved, editing, canAutomatic, autoWhy, graceMinutes, 
       </Field>
 
       <fieldset className="space-y-2">
-        <legend className="text-[13px] font-semibold text-[#1F4452]">How it is paid</legend>
+        <legend className="text-[15px] font-bold text-[var(--jd-ink)]">How it is paid</legend>
         <Segmented<ScheduleMode>
           label="How it is paid"
           value={mode}
@@ -147,9 +149,9 @@ function Body({ onClose, onSaved, editing, canAutomatic, autoWhy, graceMinutes, 
             ...(canAutomatic || mode === 'auto' ? [{ value: 'auto' as const, label: 'Pay automatically' }] : []),
           ]}
         />
-        <p className="max-w-xl text-[13px] leading-5 text-[#326273]">{MODE_WORDS[mode].blurb}</p>
+        <p className="max-w-xl text-[14px] leading-5 text-[var(--jd-sub)]">{MODE_WORDS[mode].blurb}</p>
         {mode === 'auto' ? (
-          <p className="max-w-xl text-[13px] leading-5 text-[#326273]">
+          <p className="max-w-xl text-[14px] leading-5 text-[var(--jd-sub)]">
             {graceWords(graceMinutes)} {allowanceActive ? 'It is paid inside the allowance your owners already signed.' : 'After you save, you check what Splashz will pay before your owners sign the allowance.'}
           </p>
         ) : null}
@@ -170,12 +172,12 @@ function Body({ onClose, onSaved, editing, canAutomatic, autoWhy, graceMinutes, 
       </div>
 
       <fieldset className="space-y-3">
-        <legend className="text-[13px] font-semibold text-[#1F4452]">Payments</legend>
-        {recipients === null ? <p role="status" className="text-[13px] text-[#326273]">Reading your recipients…</p> : null}
+        <legend className="text-[15px] font-bold text-[var(--jd-ink)]">Payments</legend>
+        {recipients === null ? <p role="status" className="text-[14px] text-[var(--jd-sub)]">Reading your recipients…</p> : null}
         {recipients !== null && choices.length === 0 ? <Note tone="warn">You have no saved wallet recipients to schedule yet. Add one in Recipients first: a schedule pays only people you have saved and Splashz has screened.</Note> : null}
         <ul className="space-y-3">
           {rows.map((r, i) => (
-            <li key={r.key} className="dash-block grid gap-3 p-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end">
+            <li key={r.key} className="grid gap-3 rounded-2xl border-[1.5px] border-[var(--jd-line)] bg-white p-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end">
               <Field label={`Payment ${i + 1}: who`} htmlFor={`sc-who-${r.key}`}>
                 <SelectInput id={`sc-who-${r.key}`} value={r.recipientId} onChange={(e) => setRow(r.key, { recipientId: e.target.value })}>
                   <option value="">Choose a recipient</option>
@@ -196,7 +198,7 @@ function Body({ onClose, onSaved, editing, canAutomatic, autoWhy, graceMinutes, 
                 onClick={() => setRows((all) => all.filter((x) => x.key !== r.key))}
                 disabled={rows.length === 1}
                 aria-label={`Remove payment ${i + 1}`}
-                className="flex h-11 w-11 items-center justify-center rounded-xl border border-[#326273]/20 bg-white text-[#1F4452] hover:border-[#0d6370] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0d6370] disabled:cursor-not-allowed disabled:opacity-40"
+                className="flex h-11 w-11 items-center justify-center rounded-xl border-2 border-[var(--jd-ink)] bg-white text-[var(--jd-ink)] hover:bg-[var(--jd-mint-bg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--jd-teal)] disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <Trash2 className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -208,16 +210,16 @@ function Body({ onClose, onSaved, editing, canAutomatic, autoWhy, graceMinutes, 
             <Plus className="h-4 w-4" aria-hidden="true" />
             Add a payment
           </QuietButton>
-          <p className="text-sm font-bold tabular-nums text-[#0c3e48]">{rows.length} {rows.length === 1 ? 'payment' : 'payments'} · {formatUsdc(total)} USDC</p>
+          <p className="text-[15px] font-bold tabular-nums text-[var(--jd-ink)]">{rows.length} {rows.length === 1 ? 'payment' : 'payments'}, {formatUsdc(total)} USDC</p>
         </div>
-        <p className="text-[13px] leading-5 text-[#326273]">Splashz&rsquo;s fee for each payment is worked out when you save and shown on the schedule. If it is ever higher at the due time, an automatic run comes to you for approval.</p>
+        <p className="text-[14px] leading-5 text-[var(--jd-sub)]">Splashz&rsquo;s fee for each payment is worked out when you save and shown on the schedule. If it is ever higher at the due time, an automatic run comes to you for approval.</p>
       </fieldset>
 
       {problem && (name.trim() || rows.some((r) => r.recipientId)) ? (
-        <p className="flex items-start gap-1.5 text-[13px] font-medium text-[var(--error)]"><CircleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />{problem}</p>
+        <p className="flex items-start gap-1.5 text-[14px] font-semibold text-[var(--error)]"><CircleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />{problem}</p>
       ) : null}
       {error ? <Note tone="error">{error}</Note> : null}
-      <div className="flex flex-wrap justify-end gap-2 border-t border-[#326273]/12 pt-4">
+      <div className="flex flex-wrap justify-end gap-3 border-t border-[var(--jd-line)] pt-4">
         <QuietButton type="button" onClick={onClose}>Cancel</QuietButton>
         <PrimaryButton type="submit" disabled={busy || problem !== null}>{busy ? 'Saving…' : editing ? 'Save changes' : 'Schedule it'}</PrimaryButton>
       </div>

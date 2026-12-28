@@ -19,25 +19,16 @@ import { cleanPaste } from '../transfer/paste.ts';
  * bridge wrapper adds a bridge's failure modes to every payment for no gain.
  *
  * ─── Who may use it ─────────────────────────────────────────────────────────
- * A business still in onboarding (REGISTERED through KYB_ADMIN_APPROVED) may
- * send USDC on Sui to wallet recipients it has saved, up to a cap. USD in and
- * local-currency payouts stay locked until verification completes, because
- * those rails move value through regulated partners on the business's behalf.
- *
- * A business that was REJECTED or SUSPENDED gets nothing here. A suspension is
- * a compliance action; an "unverified allowance" that survived it would be the
- * first thing a suspended actor reached for.
+ * Verified businesses only. A business still in onboarding, and one that was
+ * REJECTED or SUSPENDED, gets no quote, no allowance and no submission
+ * (decision of 2026-12-19).
  *
  * ─── Why the business signs ─────────────────────────────────────────────────
  * The business signs every transfer itself — with its Splash wallet (the Sui
  * address of its own passkey), or in Slush, or MetaMask with the Sui Snap —
  * and the principal goes wallet to wallet in one transaction —
  * it never passes through an address Splash controls. Splash quotes, reserves
- * allowance, and verifies the executed transaction against the chain. That is
- * what lets an unverified business use it at all: Splash is not moving money
- * for a party it has not verified, it is recording what that party did itself.
- * (Whether that is enough for a given jurisdiction is counsel's call, not this
- * comment's — it describes the mechanism, not a regulatory status.)
+ * allowance, and verifies the executed transaction against the chain.
  */
 
 // ─── The asset ──────────────────────────────────────────────────────────────
@@ -246,9 +237,6 @@ export function describeStablecoinFee(
 
 // ─── Limits ─────────────────────────────────────────────────────────────────
 
-/** 5,000 USDC for a business still in onboarding. */
-export const UNVERIFIED_STABLECOIN_CAP_MINOR = 5_000_000_000n;
-
 /**
  * A ROLLING 30-day window, not a calendar month. A calendar month resets on
  * the 1st, so an unverified business could send 5,000 on the 31st and 5,000 on
@@ -291,9 +279,6 @@ const ONBOARDING_STATES: ReadonlySet<KybLifecycleState> = new Set([
   'KYB_ADMIN_APPROVED',
 ]);
 
-export const FIAT_LOCKED_REASON =
-  'USD in and local-currency payouts unlock when your business is verified. Until then you can send USDC on Sui to a wallet recipient you have saved — up to 5,000 USDC in any 30 days.';
-
 /**
  * A business that has not finished verification moves no money at all, in or
  * out (decision of 2026-12-19). Before that date it could send and receive
@@ -316,7 +301,8 @@ export function laneAccess(state: KybLifecycleState, lane: Lane): LaneAccess {
   }
   if (state === 'ACTIVE') return { allowed: true, reason: '' };
 
-  // Onboarding: nothing is open until a person at Splash has signed off.
+  // Onboarding: nothing is open until a person at Splash has signed off, whichever the lane.
+  void lane;
   return { allowed: false, reason: SETUP_REQUIRED_REASON };
 }
 
@@ -352,14 +338,9 @@ export function stablecoinLimitsFor(state: KybLifecycleState): StablecoinLimits 
       windowMs: STABLECOIN_WINDOW_MS,
     };
   }
-  if (isOnboarding(state)) {
-    return {
-      perTransferMinor: UNVERIFIED_STABLECOIN_CAP_MINOR,
-      windowCapMinor: UNVERIFIED_STABLECOIN_CAP_MINOR,
-      windowMs: STABLECOIN_WINDOW_MS,
-    };
-  }
-  return null; // REJECTED, SUSPENDED
+  // A business that is not verified has no allowance at all, so no send path
+  // can reserve against one.
+  return null;
 }
 
 // ─── The allowance ──────────────────────────────────────────────────────────
@@ -418,9 +399,7 @@ export function checkStablecoinAllowance(input: {
       usedMinor,
       remainingMinor,
       windowCapMinor: limits.windowCapMinor,
-      reason: isOnboarding(input.state)
-        ? `Unverified businesses can send up to ${fmt(limits.windowCapMinor)} in any 30 days. You have ${fmt(remainingMinor)} left. Finish verification to lift the limit.`
-        : `This would exceed your 30-day limit of ${fmt(limits.windowCapMinor)}. You have ${fmt(remainingMinor)} left.`,
+      reason: `This would exceed your 30-day limit of ${fmt(limits.windowCapMinor)}. You have ${fmt(remainingMinor)} left.`,
     };
   }
   return { ok: true, usedMinor, remainingMinor, windowCapMinor: limits.windowCapMinor, reason: '' };

@@ -287,7 +287,9 @@ test('the create route reads the amount before it seals a document, and does not
 test('the dialog says whose wallet is paid, and a link with no wallet is not offered as ready', async () => {
   const dialog = await source('components/invoices/CreateInvoiceDialog.tsx');
   assert.doesNotMatch(dialog, /straight to your business’s wallet/);
-  assert.match(dialog, /Splashz Wallet of your main admin/);
+  // Go-live audit A5: the business wallet, never a person's.
+  assert.doesNotMatch(dialog, /main admin/);
+  assert.match(dialog, /paid into your business wallet/);
   assert.match(dialog, /receiveWallet/);
   const route = await source('app/api/invoices/route.ts');
   assert.match(route, /receiveWallet/);

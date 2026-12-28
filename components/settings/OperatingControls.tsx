@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { BadgeCheck, Loader2, LockKeyhole, Save, SlidersHorizontal } from 'lucide-react';
+import { BadgeCheck, Loader2, LockKeyhole, Save } from 'lucide-react';
+import Link from 'next/link';
 
 import ApprovalFlow from '@/components/approvals/ApprovalFlow';
 import LocalTime from '@/components/LocalTime';
@@ -12,20 +13,19 @@ type Settings = {
   perTransferLimitUsd: number;
   dailyLimitUsd: number;
   approvalThresholdUsd: number;
+  /** Kept in the type so a save sends it back unchanged; nothing reads it, so the page offers no control for it. */
   autoAllocateTreasuryPct: number;
   requireTotp: boolean;
   requireDualApproval: boolean;
+  /** Kept in the type so a save sends it back unchanged; no route reads it, so the page offers no switch for it. */
   blockHighRiskCorridors: boolean;
+  /** Kept in the type so a save sends it back unchanged; nothing sends on it, so the page offers no switch for it. */
   notifyOnSettlement: boolean;
   /** How an approver is asked to approve. Persisted server-side already; the page simply never carried it, so saving used to blank it back to default. */
   approvalChannel: 'code' | 'reply';
   whatsappEnabled: boolean;
   updatedAt: string;
 };
-
-// No allocation happens automatically: every Treasury swap is made from the
-// business's own Splash Wallet by its owners (v2 D9).
-const AUTO_ALLOCATE_NOTE = 'Not offered: every Treasury swap is made from your Splashz Wallet by its owners, never automatically.';
 
 /** The settings the business's operating policy persists, and what the owners' approvals channel is. The settings object is shared with the approvals card, which changes its own two fields. */
 export function useOperatingSettings() {
@@ -37,7 +37,8 @@ export function useOperatingSettings() {
       .then(async (response) => {
         const body = (await response.json().catch(() => null)) as (Settings & { error?: string }) | null;
         if (!live) return;
-        if (!response.ok || !body) setProblem(body?.error ?? 'Your operating controls could not be loaded.');
+        // What happened and what to do, in words a person reads; the server's own error text is for the logs.
+        if (!response.ok || !body) setProblem('Your controls could not be loaded, so nothing is shown here. Nothing was changed. Reload the page, or sign in again if it keeps happening.');
         else setSettings(body);
       })
       .catch(() => {
@@ -52,13 +53,24 @@ export function useOperatingSettings() {
 
 export type OperatingSettings = Settings;
 
+type Part = 'limits' | 'security';
+
+const TITLE: Record<Part, string> = { limits: 'Your payment limits', security: 'Security' };
+const CARD_ID: Record<Part, string> = { limits: 'controls', security: 'security-controls' };
+
 /**
- * Operating controls: the limits and switches the business applies to payment
- * approvals and account security, persisted between sessions. When WhatsApp
+ * Operating controls (PUT /api/settings): the business's own payment limits on
+ * the Limits tab, and the two security switches the payment routes read on the
+ * Security tab. Both parts save the one settings object. When WhatsApp
  * approvals are on, saving needs a code and a passkey confirmation for exactly
  * the change shown; edit anything and it needs a new approval.
+ *
+ * Three stored values have no control here because nothing acts on them: the
+ * treasury auto-allocation (every Treasury swap is the owners' own), the
+ * high-risk-corridor switch and the settlement-notification switch. They stay
+ * in the saved object, unchanged.
  */
-export default function OperatingControls({ settings, setSettings, editable }: { settings: Settings; setSettings: (next: Settings | ((current: Settings | null) => Settings | null)) => void; /** Only an owner or a finance admin can move the limits; for anyone else the values are read-only and there is no Save. */ editable: boolean }) {
+export default function OperatingControls({ part, settings, setSettings, editable }: { part: Part; settings: Settings; setSettings: (next: Settings | ((current: Settings | null) => Settings | null)) => void; /** Only an owner or a finance admin can move the limits; for anyone else the values are read-only and there is no Save. */ editable: boolean }) {
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState('');
   // The exact body awaiting approval: the approval covers these bytes, and the retry sends them unchanged.
@@ -81,7 +93,7 @@ export default function OperatingControls({ settings, setSettings, editable }: {
     if (response.ok) {
       setSettings(body);
       setApprovalFor(null);
-      setNotice('Operating controls saved.');
+      setNotice(part === 'limits' ? 'Payment limits saved.' : 'Security settings saved.');
     } else if (body.code === 'approval_required') {
       // WhatsApp approvals are on: this exact change needs a code + passkey.
       setApprovalFor(payload);
@@ -93,59 +105,84 @@ export default function OperatingControls({ settings, setSettings, editable }: {
 
   return (
     <Card
-      id="controls"
-      title="Operating controls"
+      id={CARD_ID[part]}
+      title={TITLE[part]}
       aside={
-        !editable ? null : <button type="button" onClick={() => void save()} disabled={saving} className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-[#073d49] px-4 text-[13px] font-bold text-white transition-colors hover:bg-[#0d6370] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0d6370] disabled:opacity-50">
+        !editable ? null : <button type="button" onClick={() => void save()} disabled={saving} className="dash-btn dash-btn-gold jd-st-save">
           {saving ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : <Save size={16} aria-hidden="true" />}
-          Save controls
+          Save
         </button>
       }
     >
-      <div className="space-y-5">
-        <p className="text-[13px] leading-5 text-[#326273]">Limits and switches applied to payment approvals and account security. They are kept between sessions. {editable ? '' : 'An owner or a finance admin changes them; you can read them here.'}</p>
-        <p className="text-[13px] leading-5 text-[#326273]">{CONTROLS_SCOPE_NOTE}</p>
-        {notice ? <p role="status" className="rounded-xl border border-[#5C9EAD]/25 bg-[#5C9EAD]/10 px-4 py-3 text-sm font-semibold text-[#1F4452]">{notice}</p> : null}
+      <div className="space-y-4">
+        {part === 'limits' ? (
+          <>
+            <p className="jd-st-sub">
+              These limits apply to payments your team sends. The limits for payments Splashz makes for you automatically are separate: see <a href="#limits">Limits on automatic payments</a>. {editable ? '' : 'An owner or a finance admin changes them; you can read them here.'}
+            </p>
+            <details className="jd-st-more">
+              <summary>More about this</summary>
+              <p className="jd-st-sub">{CONTROLS_SCOPE_NOTE}</p>
+            </details>
+          </>
+        ) : (
+          <p className="jd-st-sub">What the payment routes ask for before money moves. {editable ? '' : 'An owner or a finance admin changes them; you can read them here.'}</p>
+        )}
+        {notice ? <p role="status" className="jd-st-notice">{notice}</p> : null}
 
         {approvalFor ? (
-          <section className="rounded-2xl border border-[#326273]/15 bg-white p-4" aria-labelledby="settings-approval-title">
-            <h3 id="settings-approval-title" className="text-base font-extrabold text-[#0c3e48]">Approve this change</h3>
-            <p className="mt-1 text-[13px] leading-5 text-[#326273]">
-              WhatsApp approvals are on, so saving these controls needs a WhatsApp code and a passkey confirmation for exactly the change below. Edit anything and it needs a new approval.
+          <section className="jd-st-approval" aria-labelledby={`settings-approval-title-${part}`}>
+            <h3 id={`settings-approval-title-${part}`}>Approve this change</h3>
+            <p className="jd-st-sub">
+              WhatsApp approvals are on, so saving needs a WhatsApp code and a passkey confirmation for exactly the change below. Edit anything and it needs a new approval.
             </p>
             <div className="mt-4">
               <ApprovalFlow purpose="SETTINGS_CHANGE" payload={approvalFor} onApproved={() => void save(approvalFor)} />
             </div>
-            <button type="button" onClick={() => setApprovalFor(null)} className="dash-btn-ghost mt-4 !px-4 !py-2 !text-[13px]">Cancel</button>
+            <button type="button" onClick={() => setApprovalFor(null)} className="dash-btn dash-btn-ghost mt-4">Cancel</button>
           </section>
         ) : null}
 
-        <div className="grid gap-5">
-          <div>
-            <h3 className="flex items-center gap-2 text-sm font-extrabold text-[#0c3e48]"><SlidersHorizontal className="h-4 w-4 text-[var(--info)]" aria-hidden="true" />Payment controls</h3>
-            <p className="mt-1.5 max-w-[62ch] text-[13px] leading-5 text-[#326273]">
-              These limits apply to payments your team sends. The limits for payments Splashz makes for you automatically are separate: see <a href="#limits" className="font-semibold text-[#0d6370] underline underline-offset-2">Limits on automatic payments</a>.
-            </p>
-            <div className="mt-3 grid gap-3 sm:grid-cols-2">
-              <NumberControl readOnly={!editable} label="Per-transfer limit" value={settings.perTransferLimitUsd} suffix="USD" onChange={(value) => update('perTransferLimitUsd', value)} />
-              <NumberControl readOnly={!editable} label="Daily limit" value={settings.dailyLimitUsd} suffix="USD" onChange={(value) => update('dailyLimitUsd', value)} />
-              <NumberControl readOnly={!editable} label="Approval threshold" value={settings.approvalThresholdUsd} suffix="USD" onChange={(value) => update('approvalThresholdUsd', value)} />
-              <NumberControl readOnly={!editable} label="Auto-allocate to treasury" value={settings.autoAllocateTreasuryPct} suffix="%" onChange={(value) => update('autoAllocateTreasuryPct', value)} disabled note={AUTO_ALLOCATE_NOTE} />
-            </div>
+        {part === 'limits' ? (
+          <div className="grid gap-3 sm:grid-cols-3">
+            <NumberControl readOnly={!editable} label="Per transfer" value={settings.perTransferLimitUsd} suffix="USD" onChange={(value) => update('perTransferLimitUsd', value)} />
+            <NumberControl readOnly={!editable} label="Per day" value={settings.dailyLimitUsd} suffix="USD" onChange={(value) => update('dailyLimitUsd', value)} />
+            <NumberControl readOnly={!editable} label="Second approval from" value={settings.approvalThresholdUsd} suffix="USD" onChange={(value) => update('approvalThresholdUsd', value)} />
           </div>
-          <div>
-            <h3 className="flex items-center gap-2 text-sm font-extrabold text-[#0c3e48]"><LockKeyhole className="h-4 w-4 text-[var(--info)]" aria-hidden="true" />Security controls</h3>
-            <div className="mt-3 grid gap-2.5 sm:grid-cols-2">
-              <Toggle disabled={!editable} label="TOTP authorization" active={settings.requireTotp} onClick={() => update('requireTotp', !settings.requireTotp)} />
-              <Toggle disabled={!editable} label="Dual approval above threshold" active={settings.requireDualApproval} onClick={() => update('requireDualApproval', !settings.requireDualApproval)} />
-              <Toggle disabled={!editable} label="Block high-risk corridors" active={settings.blockHighRiskCorridors} onClick={() => update('blockHighRiskCorridors', !settings.blockHighRiskCorridors)} />
-              <Toggle disabled={!editable} label="Settlement notifications" active={settings.notifyOnSettlement} onClick={() => update('notifyOnSettlement', !settings.notifyOnSettlement)} />
-            </div>
+        ) : (
+          <div className="jd-st-table-wrap">
+            <table className="jd-st-table">
+              <caption className="sr-only">Security settings</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Setting</th>
+                  <th scope="col">Status</th>
+                  <th scope="col"><span className="sr-only">Change</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th scope="row">Authenticator code to authorize a payout</th>
+                  <td><OnOff on={settings.requireTotp} /></td>
+                  <td className="is-end"><Toggle disabled={!editable} label="Authenticator code to authorize a payout" active={settings.requireTotp} onClick={() => update('requireTotp', !settings.requireTotp)} /></td>
+                </tr>
+                <tr>
+                  <th scope="row">Second approval from {settings.approvalThresholdUsd.toLocaleString('en-US')} USD</th>
+                  <td><OnOff on={settings.requireDualApproval} /></td>
+                  <td className="is-end"><Toggle disabled={!editable} label="Second approval above the threshold" active={settings.requireDualApproval} onClick={() => update('requireDualApproval', !settings.requireDualApproval)} /></td>
+                </tr>
+                <tr>
+                  <th scope="row">Passkey for approvals</th>
+                  <td className="jd-st-muted">Kept on your own device</td>
+                  <td className="is-end"><Link href="/dashboard/settings/security" className="jd-st-link">Manage</Link></td>
+                </tr>
+              </tbody>
+            </table>
           </div>
-        </div>
+        )}
 
-        <p className="flex items-center gap-2 text-[13px] font-medium text-[#326273]">
-          <BadgeCheck size={15} className="text-[var(--info)]" aria-hidden="true" />
+        <p className="jd-st-foot">
+          <BadgeCheck size={15} aria-hidden="true" />
           Last saved {new Date(settings.updatedAt).getTime() === 0 ? 'using the defaults' : <LocalTime value={settings.updatedAt} />}
         </p>
       </div>
@@ -154,22 +191,26 @@ export default function OperatingControls({ settings, setSettings, editable }: {
 }
 
 /** The settings could not load: a sentence and nothing to edit. */
-export function OperatingControlsUnavailable({ problem }: { problem: string }) {
-  return <Card id="controls" title="Operating controls"><Note tone="error">{problem}</Note></Card>;
+export function OperatingControlsUnavailable({ part, problem }: { part: Part; problem: string }) {
+  return <Card id={CARD_ID[part]} title={TITLE[part]}><Note tone="error">{problem}</Note></Card>;
+}
+
+function OnOff({ on }: { on: boolean }) {
+  return <span className={`jd-pill ${on ? 'jd-pill-ok' : 'jd-pill-off'}`}>{on ? 'On' : 'Off'}</span>;
 }
 
 function NumberControl({ label, value, suffix, onChange, disabled = false, readOnly = false, note }: { label: string; value: number; suffix: string; onChange: (value: number) => void; disabled?: boolean; readOnly?: boolean; note?: string }) {
   return (
-    <label className={`block rounded-2xl border border-[#326273]/10 bg-[#F6F0ED] p-4 ${disabled ? 'cursor-not-allowed border-dashed' : ''}`}>
-      <span className="text-[13px] font-semibold text-[#1F4452]">{label}</span>
+    <label className={`jd-st-num ${disabled ? 'is-disabled' : ''}`}>
+      <span className="jd-st-num-label">{label}</span>
       {/* Only the value dims; the reason below keeps full contrast. */}
       <span className="mt-2 flex items-center gap-2">
-        <input type="number" min={0} value={value} disabled={disabled} readOnly={readOnly} onChange={(event) => onChange(Number(event.target.value))} className="w-full min-w-0 flex-1 bg-transparent text-xl font-bold tabular-nums text-[#326273] outline-none disabled:cursor-not-allowed disabled:opacity-50" />
+        <input type="number" min={0} value={value} disabled={disabled} readOnly={readOnly} onChange={(event) => onChange(Number(event.target.value))} className="w-full min-w-0 flex-1 bg-transparent text-xl font-bold tabular-nums outline-none disabled:cursor-not-allowed disabled:opacity-50" />
         {/* The unit is a word, not the value: it keeps full contrast when the control is read-only. */}
-        <span className="text-[13px] font-bold text-[#1F4452]">{suffix}</span>
+        <span className="jd-st-num-unit">{suffix}</span>
       </span>
       {note && (
-        <span className="mt-2 flex items-start gap-1.5 text-[12px] font-semibold leading-5 text-[#326273]">
+        <span className="jd-st-num-note">
           <LockKeyhole size={13} className="mt-0.5 shrink-0" aria-hidden="true" />
           {note}
         </span>
@@ -180,11 +221,8 @@ function NumberControl({ label, value, suffix, onChange, disabled = false, readO
 
 function Toggle({ label, active, onClick, disabled = false }: { label: string; active: boolean; onClick: () => void; disabled?: boolean }) {
   return (
-    <button type="button" role="switch" aria-checked={active} aria-disabled={disabled} onClick={disabled ? undefined : onClick} className={`flex min-h-12 w-full items-center justify-between rounded-xl border border-[#326273]/10 bg-[#F6F0ED] p-4 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0d6370] ${disabled ? 'cursor-not-allowed' : ''}`}>
-      <span className="text-sm font-semibold text-[#326273]">{label}</span>
-      <span aria-hidden="true" className={`h-6 w-11 rounded-full p-1 transition-colors ${active ? 'bg-[#5C9EAD]' : 'bg-[#326273]/20'}`}>
-        <span className={`block h-4 w-4 rounded-full bg-white transition-transform ${active ? 'translate-x-5' : ''}`} />
-      </span>
+    <button type="button" role="switch" aria-checked={active} aria-label={label} aria-disabled={disabled} onClick={disabled ? undefined : onClick} className="jd-st-switch">
+      <span aria-hidden="true" className="jd-st-switch-track"><span className="jd-st-switch-knob" /></span>
     </button>
   );
 }

@@ -21,7 +21,7 @@ import { FEE_KIND, FeeKindMismatchError } from '../lib/fees/schedule.ts';
 import { oneClickSignedText } from '../lib/funding/near-intents-signature.ts';
 import { ONE_CLICK_ASSETS } from '../lib/funding/near-origins.ts';
 import { bscReaderFromEnv } from '../lib/payouts/bsc-delivery.ts';
-import { bscPayoutLine, bscUnitsText } from '../lib/payouts/bsc-payout-words.ts';
+import { bscFollowEveryMs, bscPayoutLine, bscUnitsText } from '../lib/payouts/bsc-payout-words.ts';
 import { buildPayoutQuoteRequest, checksumAddress, nearBscAdapter, quoteWindowMs, rateMicroOf, supplierAddress } from '../lib/payouts/near-bsc.ts';
 import {
   addBscRecipient,
@@ -30,7 +30,9 @@ import {
   bscProofChallenge,
   confirmBscRefund,
   createBscPayout,
+  followBscPayouts,
   pollBscPayout,
+  pollBscPayouts,
   previewBscPayout,
   proveBscRecipient,
   requoteBscPayout,
@@ -436,6 +438,87 @@ test("NEAR never delivers by Splash's deadline: delayed, alerted once", async ()
   assert.equal(await pollBscPayout(w.poll, await row(w, p.id)), 'delayed');
   assert.equal(w.alerts.filter((a) => a.reason === 'delayed').length, 1);
   assert.equal(bscPayoutLine(await row(w, p.id)).state, 'Delayed, we are checking');
+});
+
+test('an open page follows its own payouts: paid within seconds, one ask per payout, no other business', async () => {
+  const w = await world({ reader: { delivery: async ({ minUnits }) => ({ state: 'confirmed', txHash: TX, deliveredUnits: minUnits, confirmations: 20 }) } });
+  const r = await supplier(w);
+  const made = await payout(w, r.id);
+  assert.deepEqual(await followBscPayouts(w.poll, ORG), { checked: 0 }, 'nothing has left the wallet yet');
+  const p = await row(w, made.payout.id);
+  await bscPayoutExecuted(w.deps, storedRequest(p, { executedDigest: 'digest_payment' }));
+  w.route.statuses.set(p.depositAddress, { status: 'PROCESSING', swapDetails: {} });
+  assert.deepEqual(await followBscPayouts(w.poll, 'other'), { checked: 0 }, 'another business cannot make it ask');
+  const both = await Promise.all([followBscPayouts(w.poll, ORG), followBscPayouts(w.poll, ORG)]);
+  assert.equal(both[0].checked + both[1].checked, 1, 'two pages at once ask once');
+  assert.equal((await row(w, p.id)).status, 'sent');
+
+  w.route.statuses.set(p.depositAddress, { status: 'SUCCESS', swapDetails: { originChainTxHashes: [], destinationChainTxHashes: [{ hash: TX }] } });
+  assert.equal((await followBscPayouts(w.poll, ORG)).checked, 0, 'asked a moment ago');
+  w.setNow(new Date(T0.getTime() + 5_000));
+  assert.equal((await followBscPayouts(w.poll, ORG)).checked, 1);
+  assert.equal((await row(w, p.id)).status, 'paid');
+  w.setNow(new Date(T0.getTime() + 60_000));
+  assert.equal((await followBscPayouts(w.poll, ORG)).checked, 0, 'a paid one is not asked about again');
+});
+
+test('an open page does not alert on a refund Sui does not show yet; the cron does. A delivery that is wrong alerts from either', async () => {
+  const w = await world({ reader: { delivery: async () => ({ state: 'mismatch', txHash: TX, reason: 'another token' }) } });
+  const r = await supplier(w);
+  const made = await payout(w, r.id);
+  const p = await row(w, made.payout.id);
+  await bscPayoutExecuted(w.deps, storedRequest(p, { executedDigest: 'digest_payment' }));
+  w.route.statuses.set(p.depositAddress, { status: 'REFUNDED', swapDetails: { originChainTxHashes: [{ hash: 'digest_unseen' }], destinationChainTxHashes: [] } });
+  await followBscPayouts(w.poll, ORG);
+  assert.equal((await row(w, p.id)).status, 'delayed');
+  assert.equal(w.alerts.length, 0);
+  await pollBscPayouts(w.poll);
+  assert.deepEqual(w.alerts.map((a) => a.reason), ['refund_unseen']);
+
+  const w2 = await world({ reader: { delivery: async () => ({ state: 'mismatch', txHash: TX, reason: 'another token' }) } });
+  const r2 = await supplier(w2);
+  const m2 = await payout(w2, r2.id);
+  const q = await row(w2, m2.payout.id);
+  await bscPayoutExecuted(w2.deps, storedRequest(q, { executedDigest: 'digest_payment' }));
+  w2.route.statuses.set(q.depositAddress, { status: 'SUCCESS', swapDetails: { originChainTxHashes: [], destinationChainTxHashes: [{ hash: TX }] } });
+  await followBscPayouts(w2.poll, ORG);
+  assert.equal((await row(w2, q.id)).status, 'under_review');
+  assert.deepEqual(w2.alerts.map((a) => a.reason), ['delivery_mismatch']);
+});
+
+test('an earlier alert never silences a later, different one: late, then failed, then a refund not seen, then a wrong delivery', async () => {
+  const w = await world({ reader: { delivery: async () => ({ state: 'mismatch', txHash: TX, reason: 'another token' }) } });
+  const r = await supplier(w);
+  const made = await payout(w, r.id);
+  const p = await row(w, made.payout.id);
+  await bscPayoutExecuted(w.deps, storedRequest(p, { executedDigest: 'digest_payment' }));
+  const says = async (answer) => {
+    w.route.statuses.set(p.depositAddress, answer);
+    const before = w.alerts.length;
+    // Twice, and by the cron and an open page at once: each thing is said one time.
+    await Promise.all([pollBscPayouts(w.poll), pollBscPayouts(w.poll)]);
+    await pollBscPayouts(w.poll);
+    return w.alerts.slice(before).map((x) => [x.severity, x.reason]);
+  };
+  w.setNow(new Date(p.quoteDeadline.getTime() + 1));
+  assert.deepEqual(await says({ status: 'PROCESSING', swapDetails: {} }), [['warning', 'delayed']]);
+  assert.deepEqual(await says({ status: 'FAILED', swapDetails: {} }), [['warning', 'delayed']]);
+  assert.match(w.alerts.at(-1).detail, /swap failed/);
+  assert.deepEqual(await says({ status: 'REFUNDED', swapDetails: { originChainTxHashes: [{ hash: 'digest_unseen' }], destinationChainTxHashes: [] } }), [['warning', 'refund_unseen']]);
+  // Going back to something already said is not said again.
+  assert.deepEqual(await says({ status: 'PROCESSING', swapDetails: {} }), []);
+  assert.deepEqual(await says({ status: 'SUCCESS', swapDetails: { originChainTxHashes: [], destinationChainTxHashes: [{ hash: TX }] } }), [['critical', 'delivery_mismatch']]);
+  assert.deepEqual([w.alerts.at(-1).payoutId, w.alerts.at(-1).deliveryTxHash], [p.id, TX]);
+  assert.equal((await row(w, p.id)).status, 'under_review');
+});
+
+test('a page asks often only while something is on its way', () => {
+  const of = (...statuses) => bscFollowEveryMs(statuses.map((status) => ({ status })));
+  assert.equal(of(), null);
+  assert.equal(of('paid', 'refunded', 'awaiting_signatures', 'under_review', 'held', 'cancelled'), null);
+  assert.equal(of('paid', 'sent'), 8_000);
+  assert.equal(of('delayed', 'confirming'), 8_000);
+  assert.equal(of('delayed', 'paid'), 30_000);
 });
 
 test('a supplier contract is paid only once proven or confirmed as an exchange deposit address; the proof is the address signing', async () => {

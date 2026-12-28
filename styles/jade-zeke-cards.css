@@ -1,0 +1,190 @@
+/* ─────────────────────────────────────────────────────────────────────
+   Zeke's cards in the thread, in Jade: the prepared payment
+   (components/oxwal/ActionCard.tsx) and the payout sheet
+   (components/oxwal/SheetCard.tsx). Tokens: styles/jade-dashboard.css for
+   the Jade ink and teal; styles/tokens.css for the states (--ok, --warn,
+   --error), which are never the gold accent.
+
+   Every word is 13px or larger and sentence case. Ratios, on the real
+   background:
+     ink #0c2f37 on white 14.2:1, on #f3f9f7 13.4:1
+     sub #4a636a on white 6.2:1, on #f3f9f7 5.8:1
+     --ok-ink #24675a on --ok-bg 5.7:1
+     --warn-ink #8b6418 on --warn-bg 5.0:1
+     --error #b3402f on --error-bg 4.9:1, on white 5.6:1
+     white on the deep teal #0f4650 10.4:1
+   ───────────────────────────────────────────────────────────────────── */
+
+/* ── The prepared payment ────────────────────────────────────────── */
+
+/* flex: none so a scrolling thread never squeezes a card shut. */
+.jd .zc-card {
+  flex: none;
+  overflow: hidden;
+  border: 2px solid var(--jd-ink);
+  border-radius: 18px;
+  background: #fff;
+  color: var(--jd-ink);
+}
+.jd .zc-top {
+  display: grid;
+  gap: 16px;
+  padding: 16px;
+  border-bottom: 1.5px solid var(--jd-line);
+}
+@media (min-width: 768px) { .jd .zc-top { grid-template-columns: minmax(0, 1fr) auto; } }
+
+.jd .zc-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border: 1.5px solid transparent;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.4;
+}
+.jd .zc-chip::first-letter { text-transform: uppercase; }
+.jd .zc-chip.is-kind { background: var(--jd-teal-deep); color: #fff; }
+.jd .zc-chip.is-ok { border-color: var(--ok); background: var(--ok-bg); color: var(--ok-ink); }
+.jd .zc-chip.is-warn { background: var(--warn-bg); color: var(--warn-ink); }
+.jd .zc-chip.is-error { border-color: var(--error); background: var(--error-bg); color: var(--error); }
+
+.jd .zc-title { margin: 12px 0 0; font-size: 19px; font-weight: 900; line-height: 1.3; letter-spacing: -.01em; color: var(--jd-ink); }
+.jd .zc-ref { margin: 4px 0 0; font-family: var(--font-mono), ui-monospace, monospace; font-size: 13px; color: var(--jd-sub); overflow-wrap: anywhere; }
+
+.jd .zc-check { margin-top: 12px; padding: 10px 12px; border: 1.5px solid var(--warn); border-radius: 12px; background: var(--warn-bg); }
+.jd .zc-check-title { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 14px; font-weight: 800; color: var(--jd-ink); }
+.jd .zc-check ul { margin: 4px 0 0; padding-left: 20px; list-style: disc; font-size: 14px; line-height: 1.5; color: var(--jd-ink); }
+
+.jd .zc-measure { min-width: 200px; }
+.jd .zc-label { font-size: 13px; font-weight: 700; color: var(--jd-sub); }
+.jd .zc-value { font-family: var(--font-mono), ui-monospace, monospace; font-size: 14px; font-weight: 800; color: var(--jd-ink); font-variant-numeric: tabular-nums; }
+/* The track is 3:1 against white so the empty part still reads as a bar. */
+.jd .zc-bar { overflow: hidden; border-radius: 999px; background: var(--jd-mint-bg); box-shadow: inset 0 0 0 1px rgba(12, 47, 55, .2); }
+.jd .zc-approvers {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: #f3f9f7;
+}
+
+.jd .zc-split { display: grid; }
+@media (min-width: 1024px) {
+  .jd .zc-split { grid-template-columns: 1fr 1fr; }
+  .jd .zc-split > .zc-section + .zc-section { border-left: 1.5px solid var(--jd-line); }
+}
+.jd .zc-section { padding: 16px; }
+.jd .zc-split > .zc-section + .zc-section { border-top: 1.5px solid var(--jd-line); }
+@media (min-width: 1024px) { .jd .zc-split > .zc-section + .zc-section { border-top: 0; } }
+.jd .zc-section-title { display: flex; align-items: center; gap: 7px; margin: 0 0 10px; font-size: 14px; font-weight: 800; color: var(--jd-ink); }
+.jd .zc-section-title svg { color: var(--jd-teal); }
+
+.jd .zc-table { overflow: hidden; border: 1.5px solid var(--jd-line); border-radius: 12px; }
+.jd .zc-table tr + tr { border-top: 1px solid var(--jd-line); }
+.jd .zc-table th { padding: 8px 12px; background: #f3f9f7; font-size: 13px; font-weight: 700; text-align: left; text-transform: none; letter-spacing: 0; color: var(--jd-sub); }
+.jd .zc-table td { padding: 8px 12px; font-size: 14px; font-weight: 600; color: var(--jd-ink); }
+
+.jd .zc-rows { border: 1.5px solid var(--jd-line); border-radius: 12px; }
+.jd .zc-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; padding: 8px 12px; font-size: 14px; color: var(--jd-sub); }
+.jd .zc-row + .zc-row { border-top: 1px solid var(--jd-line); }
+.jd .zc-row-value { font-weight: 800; color: var(--jd-ink); }
+
+.jd .zc-evidence { border-top: 1.5px solid var(--jd-line); }
+.jd .zc-evidence-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border: 1.5px solid transparent;
+  border-radius: 12px;
+  font-size: 13px;
+  font-weight: 700;
+}
+.jd .zc-evidence-chip.is-ok { border-color: var(--ok); background: var(--ok-bg); color: var(--ok-ink); }
+.jd .zc-evidence-chip.is-warn { background: var(--warn-bg); color: var(--warn-ink); }
+.jd .zc-status { padding: 1px 7px; border: 1px solid currentColor; border-radius: 999px; font-size: 13px; font-weight: 800; }
+.jd .zc-status.is-warn { border-color: var(--warn); background: #fff; color: var(--warn-ink); }
+
+.jd .zc-foot {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 16px;
+  border-top: 1.5px solid var(--jd-line);
+  background: #f3f9f7;
+}
+@media (min-width: 768px) { .jd .zc-foot { flex-direction: row; align-items: center; justify-content: space-between; } }
+.jd .zc-trace { min-width: 0; font-size: 14px; }
+.jd .zc-trace summary { display: inline-flex; align-items: center; min-height: 44px; font-weight: 800; color: var(--jd-mint-ink); cursor: pointer; }
+.jd .zc-trace-ref { display: inline-flex; max-width: 100%; font-family: var(--font-mono), ui-monospace, monospace; font-size: 13px; color: var(--jd-sub); user-select: all; overflow-wrap: anywhere; }
+.jd .zc-note { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 700; color: var(--jd-ink); }
+.jd .zc-note svg { color: var(--jd-teal); }
+
+/* Buttons: 44px, the ink edge. Dark is white on the deep teal. */
+.jd .zc-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 2px solid var(--jd-ink);
+  border-radius: 12px;
+  background: #fff;
+  color: var(--jd-ink);
+  font-size: 14px;
+  font-weight: 800;
+  white-space: nowrap;
+  transition: background-color .15s;
+}
+.jd .zc-btn:hover { background: #f3f9f7; }
+.jd .zc-btn.is-dark { background: var(--jd-teal-deep); color: #fff; }
+.jd .zc-btn.is-dark:hover { background: var(--jd-teal); }
+.jd .zc-btn.is-error { background: var(--error-bg); color: var(--error); }
+.jd .zc-btn:disabled { cursor: not-allowed; opacity: .5; }
+
+/* ── The payout sheet ────────────────────────────────────────────── */
+
+.jd .zc-sheet-reading {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1.5px solid var(--jd-line);
+  border-radius: 12px;
+  background: #fff;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--jd-ink);
+}
+.jd .zc-sheet {
+  flex: none;
+  overflow: hidden;
+  border: 2px solid var(--jd-ink);
+  border-radius: 18px;
+  background: #fff;
+  color: var(--jd-ink);
+}
+.jd .zc-sheet-head { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px; padding: 12px 14px; border-bottom: 1.5px solid var(--jd-line); }
+.jd .zc-sheet-icon { display: grid; flex: 0 0 36px; place-items: center; height: 36px; border-radius: 10px; background: var(--jd-mint-bg); color: var(--jd-mint-ink); }
+.jd .zc-sheet-name { margin: 0; overflow: hidden; font-size: 15px; font-weight: 800; text-overflow: ellipsis; white-space: nowrap; color: var(--jd-ink); }
+.jd .zc-sheet-limit { margin: 0; padding: 8px 14px; border-bottom: 1.5px solid var(--jd-line); background: var(--jd-mint-bg); font-size: 13.5px; font-weight: 600; line-height: 1.5; color: var(--jd-ink); }
+.jd .zc-sheet-th { border-bottom: 1.5px solid var(--jd-line); background: #f3f9f7; font-size: 13px; color: var(--jd-sub); }
+.jd .zc-sheet-th th { text-transform: none; letter-spacing: 0; }
+.jd .zc-sheet-tbody { border-bottom: 1px solid var(--jd-line); }
+.jd .zc-sheet-tbody:last-child { border-bottom: 0; }
+.jd .zc-sheet-list > li + li { border-top: 1px solid var(--jd-line); }
+.jd .zc-sheet-notes { display: flex; flex-direction: column; gap: 4px; padding: 10px 14px; border-top: 1.5px solid var(--jd-line); }
+.jd .zc-sheet-done { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px 14px; border-top: 1.5px solid var(--ok); background: var(--ok-bg); }
+.jd .zc-sheet-actions { display: flex; flex-direction: column; gap: 12px; padding: 12px 14px; border-top: 1.5px solid var(--jd-line); }
+.jd .zc-check-box { flex: none; width: 18px; height: 18px; margin-top: 1px; accent-color: var(--jd-teal); }
+
+@media (prefers-reduced-motion: reduce) {
+  .jd .zc-btn { transition: none; }
+}

@@ -1,4 +1,4 @@
-import { runOxwalAgent, sanitizeOxwalHistory, stringifyAgentJson } from '../../../lib/agent/oxwal';
+import { OXWAL_HISTORY_TURN_MAX_CHARS, runOxwalAgent, sanitizeOxwalHistory, stringifyAgentJson } from '../../../lib/agent/oxwal';
 import { resolveAuthorityForSession } from '@/lib/auth/authority';
 import { assertCleanBody, ProvenanceViolationError, provenanceViolationResponse } from '@/lib/auth/provenance-guard';
 import { requireCustomerRequest } from '@/lib/server/customer-auth';
@@ -27,7 +27,7 @@ export async function POST(request: Request) {
   // three chat surfaces and the limiter sat on /api/copilot/chat; v14 made this
   // the only one, so the limit moves here or it is gone.
   const limited =
-    (await enforceRateLimit({ rule: RATE_LIMITS.copilotUser, key: auth.session.email })) ??
+    (await enforceRateLimit({ rule: RATE_LIMITS.copilotChatUser, key: auth.session.email })) ??
     (await enforceRateLimit({ rule: RATE_LIMITS.copilotIp, key: clientIp(request) }));
   if (limited) return limited;
 
@@ -48,6 +48,12 @@ export async function POST(request: Request) {
   const message = (body.message ?? '').trim();
   if (!message) {
     return new Response(JSON.stringify({ error: 'message is required' }), { status: 400 });
+  }
+  if (message.length > OXWAL_HISTORY_TURN_MAX_CHARS) {
+    return new Response(
+      JSON.stringify({ error: `That message is too long. Keep it under ${OXWAL_HISTORY_TURN_MAX_CHARS} characters, or attach the file instead.` }),
+      { status: 413 },
+    );
   }
 
   const encoder = new TextEncoder();

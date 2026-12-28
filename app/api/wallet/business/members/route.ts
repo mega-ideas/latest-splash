@@ -58,7 +58,7 @@ export async function POST(request: Request) {
     if (change === 'add_owner') return NextResponse.json({ error: 'An owner is added by their membership in this business.' }, { status: 400, headers: NO_STORE });
     // normalizeSuiAddress('') is the zero address, which is "valid": check the input first.
     if (!/^0x[0-9a-fA-F]{1,64}$/.test(raw.trim()) || !isValidSuiAddress(normalizeSuiAddress(raw.trim())) || /^0x0+$/.test(raw.trim())) {
-      return NextResponse.json({ error: 'That is not a Sui address.' }, { status: 400, headers: NO_STORE });
+      return NextResponse.json({ error: 'That is not a wallet address.' }, { status: 400, headers: NO_STORE });
     }
     address = normalizeSuiAddress(raw.trim());
   }

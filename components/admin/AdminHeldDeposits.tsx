@@ -6,9 +6,9 @@ import { BadgeCheck, CircleAlert, Clock3, Inbox, Loader2, RefreshCcw, XCircle } 
 import AdminPageHead from '@/components/admin/AdminPageHead';
 import { DECLINE_REASON_MIN, REASON_MAX } from '@/lib/limits/rules';
 import { stampWords } from '@/lib/schedule/rules';
-import type { DecidedWire, HeldDepositWire } from '@/lib/server/deposit-review';
+import type { BlockedDepositWire, DecidedWire, HeldDepositWire } from '@/lib/server/deposit-review';
 
-type Queue = { open: HeldDepositWire[]; refused: HeldDepositWire[]; decided: DecidedWire[] };
+type Queue = { open: HeldDepositWire[]; refused: HeldDepositWire[]; blocked: BlockedDepositWire[]; decided: DecidedWire[] };
 type Choice = 'release' | 'refuse';
 
 const FOCUS = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--jd-teal)]';
@@ -107,6 +107,27 @@ export default function AdminHeldDeposits({ initial, allowed, problem }: { initi
         </section>
       ) : null}
 
+      {allowed && queue.blocked.length > 0 ? (
+        <section aria-labelledby="blocked-deposits">
+          <h2 id="blocked-deposits" className="text-[19px] font-black tracking-tight text-[var(--jd-ink)]">Blocked by screening</h2>
+          <p className="mt-1 text-[13px] text-[var(--jd-ink)]">Nobody can release this money here, and the business cannot send it back. Look at it and follow your reporting steps.</p>
+          <ul className="mt-3 divide-y divide-[var(--jd-line)] dash-surface">
+            {queue.blocked.map((d) => (
+              <li key={d.id} className="space-y-1 px-4 py-3 text-[13px] leading-5 text-[var(--jd-ink)]">
+                <p className="flex flex-wrap items-center gap-2">
+                  <State kind="blocked" />
+                  <span className="font-bold tabular-nums">{d.amount}</span>
+                  <span>{d.org}</span>
+                </p>
+                <p className="break-all">From {CHAIN[d.from.chain] ?? d.from.chain}, <span className="font-mono">{d.from.address ?? 'sender not known'}</span></p>
+                {d.screening.detail ? <p>{d.screening.detail}</p> : null}
+                <p className="break-all text-[var(--jd-sub)]">Arrived {stampWords(Date.parse(d.arrivedAt))}, Sui transaction {d.digest}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
       {allowed && queue.decided.length > 0 ? (
         <section aria-labelledby="decided-deposits">
           <h2 id="decided-deposits" className="text-[19px] font-black tracking-tight text-[var(--jd-ink)]">Decided lately</h2>
@@ -129,12 +150,13 @@ export default function AdminHeldDeposits({ initial, allowed, problem }: { initi
   );
 }
 
-function State({ kind }: { kind: 'ready' | 'missing' | 'released' | 'refused' }) {
+function State({ kind }: { kind: 'ready' | 'missing' | 'released' | 'refused' | 'blocked' }) {
   const [cls, label, Icon] = {
     ready: ['bg-[var(--gold-tint)] text-[var(--gold-ink)]', 'Waiting for you', Clock3],
     missing: ['bg-[var(--pending-bg)] text-[var(--ink)]', 'Not ready yet', Clock3],
     released: ['bg-[var(--info-bg)] text-[var(--ink)]', 'Released', BadgeCheck],
     refused: ['bg-[var(--error-bg)] text-[var(--error)]', 'Refused', XCircle],
+    blocked: ['bg-[var(--error-bg)] text-[var(--error)]', 'Blocked', XCircle],
   }[kind] as [string, string, typeof Clock3];
   return (
     <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[13px] font-bold ${cls}`}>

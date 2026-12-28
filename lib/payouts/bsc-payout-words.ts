@@ -41,6 +41,16 @@ export function bscPayoutLine(p: { status: BscPayoutStatus; quoteCount: number; 
   }
 }
 
+/**
+ * How often an open page looks its payouts up, in milliseconds; null when none
+ * is on its way. A delivery takes about half a minute, so one just sent is
+ * looked up often. A delayed one is not going to change in seconds.
+ */
+export function bscFollowEveryMs(payouts: ReadonlyArray<{ status: BscPayoutStatus }>): number | null {
+  if (payouts.some((p) => p.status === 'sent' || p.status === 'confirming')) return 8_000;
+  return payouts.some((p) => p.status === 'delayed') ? 30_000 : null;
+}
+
 /** A BNB Chain amount (the token's smallest unit, 18 decimals) as a plain decimal, at most `places` places, rounded down. */
 export function bscUnitsText(units: string | bigint, places = 6): string {
   const n = typeof units === 'bigint' ? units : BigInt(units);

@@ -2,7 +2,7 @@
  * The dashboard navigation, as data (v2 brief 5.1).
  *
  *   Home · Zeke (AI)
- *   Payments: Transfer, Batch payouts, Invoices
+ *   Pay and get paid: Payments, Batch payouts, Invoices
  *   Money: Wallet, Treasury
  *   Contacts: Recipients, History
  *   Settings · Support
@@ -67,9 +67,10 @@ const SECTIONS: NavSection[] = [
     ],
   },
   {
-    title: 'Payments',
+    // The group is not called Payments: its first page is (Sky, 20 Dec 2026).
+    title: 'Pay and get paid',
     items: [
-      { label: 'Transfer',      href: '/dashboard/transfer',   icon: 'transfer' },
+      { label: 'Payments',      href: '/dashboard/transfer',   icon: 'transfer' },
       { label: 'Batch payouts', href: '/dashboard/batch',      icon: 'batch' },
       { label: 'Invoices',      href: '/dashboard/invoices',   icon: 'invoices' },
     ],
@@ -124,7 +125,7 @@ export function isCurrent(href: string, pathname: string, also: string[] = ALSO.
 }
 
 /** The pages a USDC-only launch does not open; their routes answer 403. */
-const OUT_OF_STABLECOIN_SCOPE = ['/dashboard/transfer', '/dashboard/batch', '/dashboard/treasury'];
+const OUT_OF_STABLECOIN_SCOPE = ['/dashboard/batch', '/dashboard/treasury'];
 
 /** Pages that spend: the routes require BOTH the KYB gate and the terms. */
 const SPEND = ['/dashboard/transfer', '/dashboard/batch', '/dashboard/treasury'];

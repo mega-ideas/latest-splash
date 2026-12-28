@@ -1,0 +1,243 @@
+/* ─────────────────────────────────────────────────────────────────────
+   Jade approvals queue (handoff 19 Dec 2026, design/Dashboard-Approvals.dc.html)
+
+   /queue: the approval code strip, then what waits for the signed-in
+   person's decision as one list with the proposal under review beside it,
+   then the exceptions (outcome unknown), what is approved and not sent, and
+   the collapsed examples. Scoped under .jd-aq, the page's own root, so the
+   contrast audit (tests/queue-contrast.test.mjs) reads these rules too; the
+   colours are the Jade tokens of styles/jade-dashboard.css written out.
+
+   Surfaces keep their Tailwind fills in the TSX (white/80 to white/85 over
+   the canvas); this file draws the Jade edge, the hard ink shadow, the type
+   and the buttons. Every word reads at 4.5:1 on its surface, every field
+   edge and icon at 3:1, nothing under 12px, every control 44px tall.
+   ───────────────────────────────────────────────────────────────────── */
+
+.jd-aq { color: #1d3b42; }
+.jd-aq :is(button, a, input, summary):focus-visible { outline: 2px solid #155561; outline-offset: 2px; }
+
+/* ── The card every block sits in ─────────────────────────────────── */
+
+.jd-aq .jd-aq-card {
+  position: relative; min-width: 0; overflow: hidden;
+  border: 2px solid #0c2f37; border-radius: 20px;
+  box-shadow: -6px 6px 0 #bfe3d9, -7px 7px 0 #0c2f37;
+}
+.jd-aq .jd-aq-card.is-quiet { border-width: 1.5px; border-color: rgba(12, 47, 55, .22); box-shadow: -4px 4px 0 #cfe9e1; }
+.jd-aq .jd-aq-card.is-warn { border-color: #0c2f37; box-shadow: -6px 6px 0 #f6dfae, -7px 7px 0 #0c2f37; }
+
+.jd-aq .jd-aq-head {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px;
+  padding: 16px 20px; border-bottom: 1px solid rgba(12, 47, 55, .1);
+}
+.jd-aq .jd-aq-head-title { display: flex; align-items: center; gap: 10px; min-width: 0; }
+@media (max-width: 639.98px) {
+  .jd-aq .jd-aq-head { flex-wrap: nowrap; align-items: flex-start; padding: 14px 16px; }
+  .jd-aq .jd-aq-head .jd-aq-icon { display: none; }
+  .jd-aq .jd-aq-list { padding: 12px; }
+  .jd-aq .jd-aq-row { grid-template-columns: 32px minmax(0, 1fr); padding: 12px; }
+  .jd-aq .jd-aq-avatar { width: 32px; height: 32px; font-size: 12px; }
+}
+.jd-aq .jd-aq-h2 { margin: 0; font-size: 17px; font-weight: 900; letter-spacing: -.02em; color: #0c2f37; }
+.jd-aq .jd-aq-h2.is-big { font-size: 20px; }
+.jd-aq .jd-aq-lead { margin: 2px 0 0; max-width: 46rem; font-size: 13.5px; font-weight: 500; line-height: 1.5; color: #4a636a; }
+.jd-aq .jd-aq-icon {
+  display: grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 10px;
+  background: #155561; color: #8df7dc;
+}
+.jd-aq .jd-aq-icon.is-warn { background: #fdf1d8; color: #7a5810; }
+.jd-aq .jd-aq-icon.is-ok { background: #e3f5ef; color: #09715a; }
+.jd-aq .jd-aq-count {
+  display: inline-flex; align-items: center; justify-content: center; min-width: 30px; height: 30px; padding: 0 9px;
+  border: 2px solid #0c2f37; border-radius: 999px; background: #5be6c4; color: #0c2f37;
+  font-size: 14px; font-weight: 900; font-variant-numeric: tabular-nums;
+}
+.jd-aq .jd-aq-count.is-zero { background: #eef3f2; }
+.jd-aq .jd-aq-count.is-warn { background: #fdf1d8; }
+
+/* ── Buttons: the Jade button (2px ink edge, hard ink shadow) ─────── */
+
+.jd-aq .jd-aq-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  min-height: 44px; padding: 0 16px; border: 2px solid #0c2f37; border-radius: 12px;
+  background: #fff; color: #0c2f37;
+  font-size: 14px; font-weight: 800; white-space: nowrap; cursor: pointer;
+  box-shadow: -3px 3px 0 #0c2f37;
+  transition: transform .12s ease, box-shadow .12s ease, background-color .12s ease;
+}
+.jd-aq .jd-aq-btn:hover:not(:disabled) { transform: translate(1px, -1px); box-shadow: -4px 4px 0 #0c2f37; }
+.jd-aq .jd-aq-btn:active:not(:disabled) { transform: translate(-2px, 2px); box-shadow: -1px 1px 0 #0c2f37; }
+.jd-aq .jd-aq-btn:disabled { cursor: not-allowed; opacity: .55; box-shadow: -2px 2px 0 #0c2f37; }
+.jd-aq .jd-aq-btn.is-primary { background: #0f4650; color: #fff; }
+.jd-aq .jd-aq-btn.is-primary:hover:not(:disabled) { background: #155561; }
+.jd-aq .jd-aq-btn.is-gold { background: #efc46f; color: #0c2f37; }
+.jd-aq .jd-aq-btn.is-gold:hover:not(:disabled) { background: #f3cf86; }
+.jd-aq .jd-aq-btn.is-danger { background: #fff; border-color: #a3361d; color: #a3361d; box-shadow: -3px 3px 0 #a3361d; }
+.jd-aq .jd-aq-btn.is-danger:hover:not(:disabled) { background: #fde6df; box-shadow: -4px 4px 0 #a3361d; }
+.jd-aq .jd-aq-btn.is-danger-solid { background: #a3361d; border-color: #0c2f37; color: #fff; }
+.jd-aq .jd-aq-btn.is-wide { width: 100%; }
+@media (prefers-reduced-motion: reduce) {
+  .jd-aq .jd-aq-btn, .jd-aq .jd-aq-row { transition: none; }
+  .jd-aq .jd-aq-btn:hover:not(:disabled), .jd-aq .jd-aq-btn:active:not(:disabled) { transform: none; }
+}
+
+/* ── Fields ───────────────────────────────────────────────────────── */
+
+.jd-aq .jd-aq-label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 800; color: #0c2f37; }
+.jd-aq .jd-aq-input {
+  min-height: 46px; padding: 0 14px; border: 1.5px solid #6d8287; border-radius: 12px;
+  background: #fff; color: #0c2f37; font-size: 14.5px; outline: none;
+}
+.jd-aq .jd-aq-input:focus { border-color: #0c2f37; }
+.jd-aq .jd-aq-input::placeholder { color: #5b6d71; }
+.jd-aq .jd-aq-input.is-code {
+  width: 100%; font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 18px; font-weight: 700; letter-spacing: .3em; font-variant-numeric: tabular-nums;
+}
+@media (min-width: 640px) { .jd-aq .jd-aq-input.is-code { width: 11rem; } }
+
+/* ── The approval code strip ──────────────────────────────────────── */
+
+.jd-aq .jd-aq-code { padding: 16px 20px; }
+.jd-aq .jd-aq-code-form { display: flex; flex-direction: column; gap: 14px; }
+@media (min-width: 900px) {
+  .jd-aq .jd-aq-code-form { flex-direction: row; align-items: flex-end; justify-content: space-between; }
+}
+.jd-aq .jd-aq-code-copy { display: flex; gap: 12px; min-width: 0; max-width: 30rem; }
+.jd-aq .jd-aq-code-fields { display: flex; flex-direction: column; gap: 10px; }
+@media (min-width: 640px) { .jd-aq .jd-aq-code-fields { flex-direction: row; align-items: flex-end; } }
+.jd-aq .jd-aq-code-actions { display: flex; gap: 10px; }
+.jd-aq .jd-aq-code-actions .jd-aq-btn { flex: 1 1 0; }
+@media (min-width: 640px) { .jd-aq .jd-aq-code-actions .jd-aq-btn { flex: none; } }
+
+.jd-aq .jd-aq-result { margin-top: 14px; padding: 10px 14px; border: 1.5px solid; border-left-width: 4px; border-radius: 12px; color: #0c2f37; }
+.jd-aq .jd-aq-result p { margin: 0; font-size: 13.5px; font-weight: 700; line-height: 1.5; }
+.jd-aq .jd-aq-tally { margin-top: 8px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.jd-aq .jd-aq-tally-label { font-size: 13px; font-weight: 700; color: #1d3b42; }
+
+/* ── The decision board: list, and the proposal under review ──────── */
+
+.jd-aq .jd-aq-split { display: grid; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 1100px) {
+  .jd-aq .jd-aq-split { grid-template-columns: minmax(0, 1fr) minmax(320px, 380px); }
+  .jd-aq .jd-aq-split > .jd-aq-detail { border-top: 0; border-left: 1px solid rgba(12, 47, 55, .1); }
+}
+
+.jd-aq .jd-aq-list { display: flex; flex-direction: column; gap: 12px; margin: 0; padding: 16px; list-style: none; }
+.jd-aq .jd-aq-row {
+  display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 4px 14px;
+  padding: 14px 16px; border: 1.5px solid rgba(12, 47, 55, .16); border-radius: 16px; background: #fff;
+  transition: border-color .12s ease, box-shadow .12s ease;
+}
+.jd-aq .jd-aq-row:hover { border-color: rgba(12, 47, 55, .4); }
+.jd-aq .jd-aq-row.is-selected { border: 2px solid #0c2f37; box-shadow: -4px 4px 0 #bfe3d9, -5px 5px 0 #0c2f37; }
+.jd-aq .jd-aq-avatar {
+  display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%;
+  background: #e3f5ef; color: #0c2f37; font-size: 13px; font-weight: 900; letter-spacing: .02em;
+}
+.jd-aq .jd-aq-row-main { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.jd-aq .jd-aq-row-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; }
+.jd-aq .jd-aq-who { min-width: 0; font-size: 15px; font-weight: 900; letter-spacing: -.01em; color: #0c2f37; }
+.jd-aq .jd-aq-who span { font-weight: 700; color: #1d3b42; }
+.jd-aq .jd-aq-what { margin: 0; font-size: 13.5px; font-weight: 500; line-height: 1.45; color: #1d3b42; }
+.jd-aq .jd-aq-meta { margin: 0; font-size: 13px; font-weight: 600; line-height: 1.45; color: #4a636a; }
+.jd-aq .jd-aq-meta b { font-weight: 800; color: #1d3b42; }
+
+.jd-aq .jd-aq-money {
+  font-family: var(--font-mono), ui-monospace, monospace; font-size: 17px; font-weight: 800;
+  color: #0c2f37; white-space: nowrap; font-variant-numeric: tabular-nums;
+}
+.jd-aq .jd-aq-money small { margin-left: 4px; font-size: 12px; font-weight: 700; color: #4a636a; }
+
+.jd-aq .jd-aq-row-foot {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 14px;
+  margin-top: 8px; grid-column: 1 / -1;
+}
+@media (min-width: 640px) { .jd-aq .jd-aq-row-foot { grid-column: 2; } }
+.jd-aq .jd-aq-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+/* Approver marks: one per approver needed, filled when they have signed. */
+.jd-aq .jd-aq-marks { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; color: #1d3b42; font-variant-numeric: tabular-nums; }
+.jd-aq .jd-aq-marks > span:first-child { display: inline-flex; gap: 3px; }
+.jd-aq .jd-aq-mark { width: 18px; height: 8px; border-radius: 999px; border: 1.5px solid #0c2f37; background: #fff; }
+.jd-aq .jd-aq-mark.is-on { background: #12a383; }
+
+.jd-aq .jd-aq-pill {
+  display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px;
+  font-size: 12.5px; font-weight: 800; white-space: nowrap;
+}
+.jd-aq .jd-aq-pill.is-time { background: #eef3f2; color: #1d3b42; }
+.jd-aq .jd-aq-pill.is-wait { background: #fdf1d8; color: #6b4d0e; }
+
+/* The proposal under review. */
+.jd-aq .jd-aq-detail { display: flex; flex-direction: column; gap: 14px; padding: 18px 20px 20px; border-top: 1px solid rgba(12, 47, 55, .1); }
+@media (min-width: 1100px) {
+  .jd-aq .jd-aq-detail-inner { position: sticky; top: 16px; }
+}
+.jd-aq .jd-aq-eyebrow { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 800; color: #09715a; }
+.jd-aq .jd-aq-detail-title { margin: 4px 0 0; font-size: 22px; font-weight: 900; letter-spacing: -.03em; line-height: 1.15; color: #0c2f37; outline: none; }
+.jd-aq .jd-aq-detail-sub { margin: 2px 0 0; font-size: 13.5px; font-weight: 600; color: #4a636a; }
+.jd-aq .jd-aq-facts { margin: 0; display: flex; flex-direction: column; }
+.jd-aq .jd-aq-fact {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 16px;
+  padding: 10px 0; border-top: 1px solid rgba(12, 47, 55, .1);
+}
+.jd-aq .jd-aq-fact dt { flex: none; font-size: 13.5px; font-weight: 600; color: #4a636a; }
+.jd-aq .jd-aq-fact dd { margin: 0; min-width: 0; font-size: 14px; font-weight: 800; color: #0c2f37; text-align: right; overflow-wrap: anywhere; }
+.jd-aq .jd-aq-fact dd.is-mono { font-family: var(--font-mono), ui-monospace, monospace; font-size: 13px; font-weight: 700; }
+.jd-aq .jd-aq-ask {
+  margin: 0; padding: 10px 12px; border-radius: 12px; background: #f3f9f7;
+  font-size: 13.5px; font-weight: 500; line-height: 1.5; color: #1d3b42;
+}
+.jd-aq .jd-aq-decide { display: flex; flex-direction: column; gap: 10px; }
+.jd-aq .jd-aq-confirm { display: flex; flex-direction: column; gap: 10px; padding: 12px; border: 1.5px solid #a3361d; border-radius: 14px; background: #fff; }
+.jd-aq .jd-aq-confirm p { margin: 0; font-size: 13.5px; font-weight: 800; color: #0c2f37; }
+.jd-aq .jd-aq-confirm-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.jd-aq .jd-aq-confirm-actions .jd-aq-btn { flex: 1 1 8rem; }
+.jd-aq .jd-aq-foot-note { margin: 0; font-size: 13px; font-weight: 500; line-height: 1.5; color: #4a636a; }
+
+/* Empty, and decided just now. */
+.jd-aq .jd-aq-empty { display: flex; flex-direction: column; align-items: center; padding: 40px 20px; text-align: center; }
+.jd-aq .jd-aq-empty-icon {
+  display: grid; place-items: center; width: 52px; height: 52px; margin-bottom: 12px;
+  border: 2px solid #0c2f37; border-radius: 16px; background: #e3f5ef; color: #09715a;
+  box-shadow: -3px 3px 0 #0c2f37;
+}
+.jd-aq .jd-aq-empty-title { margin: 0; font-size: 16px; font-weight: 900; color: #0c2f37; }
+.jd-aq .jd-aq-empty-text { margin: 4px 0 0; max-width: 28rem; font-size: 13.5px; font-weight: 500; line-height: 1.5; color: #4a636a; }
+
+.jd-aq .jd-aq-rows { margin: 0; padding: 0; list-style: none; }
+.jd-aq .jd-aq-rows > li + li, .jd-aq .jd-aq-rows > div + div { border-top: 1px solid rgba(12, 47, 55, .1); }
+.jd-aq .jd-aq-line { padding: 14px 20px; }
+
+/* ── Lanes: outcome unknown, approved and not sent ────────────────── */
+
+.jd-aq .jd-aq-finding { padding: 10px 12px; border-left-width: 4px; border-left-style: solid; border-radius: 10px; color: #0c2f37; }
+.jd-aq .jd-aq-finding p { margin: 0; font-size: 13.5px; line-height: 1.55; color: #0c2f37; }
+.jd-aq .jd-aq-finding p:first-child { font-size: 13px; font-weight: 800; }
+.jd-aq .jd-aq-finding a { font-weight: 800; color: #0c2f37; text-decoration: underline; text-underline-offset: 2px; }
+
+.jd-aq .jd-aq-status {
+  display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border: 1.5px solid; border-radius: 999px;
+  font-size: 13px; font-weight: 700; color: #0c2f37;
+}
+
+/* ── Examples, collapsed ──────────────────────────────────────────── */
+
+.jd-aq .jd-aq-examples { border: 1.5px dashed rgba(12, 47, 55, .35); border-radius: 18px; }
+.jd-aq .jd-aq-examples > summary { min-height: 52px; padding: 12px 18px; border-radius: 18px; }
+.jd-aq .jd-aq-example { border-radius: 14px; border: 1.5px solid rgba(12, 47, 55, .14); }
+
+/* ── Back link at the foot ────────────────────────────────────────── */
+
+.jd-aq .jd-aq-back { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-size: 14px; font-weight: 800; color: #0c2f37; }
+.jd-aq .jd-aq-back:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+/* ── Loading ──────────────────────────────────────────────────────── */
+
+.jd-aq .jd-aq-skel { border-radius: 10px; background: #cfe6df; }
+@media (prefers-reduced-motion: no-preference) {
+  .jd-aq .jd-aq-skel { animation: jd-aq-breathe 1.4s ease-in-out infinite; }
+}
+@keyframes jd-aq-breathe { 50% { background: #e4f1ed; } }

@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 
+import { refuseUnlessCompanyApproved } from '@/lib/server/company-gate';
 import { resolveAuthorityForSession } from '@/lib/auth/authority';
 import { requireCustomerRequest } from '@/lib/server/customer-auth';
 import { readJsonBody } from '@/lib/server/http';
@@ -14,8 +15,8 @@ export const dynamic = 'force-dynamic';
 /**
  * Quote a USDC-on-Sui transfer to a saved wallet recipient: reserve the
  * allowance and return the exact unsigned transaction for the business's own
- * wallet to sign. Deliberately NOT behind requireActiveOrg — this is the lane
- * an unverified business may use; its limits are enforced by the reservation.
+ * wallet to sign. With the company check on, only an approved business gets a
+ * quote (lib/server/company-gate.ts); limits are enforced by the reservation.
  */
 export async function POST(request: Request) {
   const auth = await requireCustomerRequest(request);
@@ -26,6 +27,8 @@ export async function POST(request: Request) {
   if (accountCheck.response) return accountCheck.response;
   const termsGate = await requireTermsAccepted(accountCheck.account.orgId);
   if (termsGate) return termsGate;
+  const unchecked = await refuseUnlessCompanyApproved(accountCheck.account.orgId);
+  if (unchecked) return unchecked;
 
   const deps = await liveSendDeps();
   if (!deps) return NextResponse.json(NO_LEDGER_RESPONSE, { status: 503 });

@@ -11,6 +11,7 @@ import { readJsonBody } from '@/lib/server/http';
 import { readSharedRef } from '@/lib/server/wallet-deps';
 import { isBusinessOwner, heldUsdcMinor } from '@/lib/server/wallet-funding-store';
 import { asResponse, bigintField, limitWalletRequests, NO_STORE, refusal, requireOwner, walletRoute } from '@/lib/server/wallet-route';
+import { refuseOutsideLaunchScope } from '@/lib/server/launch-scope';
 
 export const dynamic = 'force-dynamic';
 
@@ -52,6 +53,8 @@ function network(): string {
 export async function POST(request: Request) {
   const gate = await walletRoute(request);
   if (gate.response) return gate.response;
+  const closed = refuseOutsideLaunchScope();
+  if (closed) return closed;
   const route = gate.route;
   const notOwner = requireOwner(route, 'convert a kept coin to USDC');
   if (notOwner) return notOwner;

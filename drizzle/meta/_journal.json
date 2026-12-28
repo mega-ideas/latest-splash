@@ -736,6 +736,62 @@
       "when": 1799020800000,
       "tag": "0104_sign_in_without_address",
       "breakpoints": true
+    },
+    {
+      "idx": 105,
+      "version": "7",
+      "when": 1799107200000,
+      "tag": "0105_own_company_check",
+      "breakpoints": true
+    },
+    {
+      "idx": 106,
+      "version": "7",
+      "when": 1799193600000,
+      "tag": "0106_saved_wallets",
+      "breakpoints": true
+    },
+    {
+      "idx": 107,
+      "version": "7",
+      "when": 1799280000000,
+      "tag": "0107_account_stop",
+      "breakpoints": true
+    },
+    {
+      "idx": 108,
+      "version": "7",
+      "when": 1799366400000,
+      "tag": "0108_customer_profiles",
+      "breakpoints": true
+    },
+    {
+      "idx": 109,
+      "version": "7",
+      "when": 1799452800000,
+      "tag": "0109_company_run_from",
+      "breakpoints": true
+    },
+    {
+      "idx": 110,
+      "version": "7",
+      "when": 1799453400000,
+      "tag": "0110_passkey_backup_and_linked_sign_in",
+      "breakpoints": true
+    },
+    {
+      "idx": 111,
+      "version": "7",
+      "when": 1799454000000,
+      "tag": "0111_wallet_watch",
+      "breakpoints": true
+    },
+    {
+      "idx": 112,
+      "version": "7",
+      "when": 1799454600000,
+      "tag": "0112_business_names",
+      "breakpoints": true
     }
   ]
 }

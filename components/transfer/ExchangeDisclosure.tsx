@@ -86,12 +86,12 @@ export default function ExchangeDisclosure({
   };
 
   return (
-    <section aria-labelledby="exchange-share" className="space-y-3 rounded-2xl border border-[#326273]/15 bg-white p-4">
-      <h3 id="exchange-share" className="flex items-center gap-2 text-sm font-extrabold text-[#0c3e48]">
-        <ShieldCheck className="h-4 w-4 text-[#0d6370]" aria-hidden="true" />
+    <section aria-labelledby="exchange-share" className="space-y-3 rounded-2xl border border-[var(--jd-sub)]/15 bg-white p-4">
+      <h3 id="exchange-share" className="flex items-center gap-2 text-sm font-extrabold text-[var(--jd-ink)]">
+        <ShieldCheck className="h-4 w-4 text-[var(--jd-teal)]" aria-hidden="true" />
         Before you pay an exchange account
       </h3>
-      <p className="text-sm leading-6 text-[#1F4452]">Paying an exchange account means telling the exchange who is paying and why. Pick what this payment is for, then read what will be shared.</p>
+      <p className="text-sm leading-6 text-[var(--jd-text)]">Paying an exchange account means telling the exchange who is paying and why. Pick what this payment is for, then read what will be shared.</p>
       <Field label="What is this payment for?" htmlFor={purposeId}>
         <SelectInput id={purposeId} value={purpose} onChange={(e) => setPurpose(e.target.value)}>
           <option value="">Choose a purpose</option>
@@ -101,29 +101,29 @@ export default function ExchangeDisclosure({
         </SelectInput>
       </Field>
       {loading ? (
-        <p role="status" className="flex items-center gap-2 text-sm text-[#326273]"><Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />Preparing the message…</p>
+        <p role="status" className="flex items-center gap-2 text-sm text-[var(--jd-sub)]"><Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />Preparing the message…</p>
       ) : null}
       {problem ? (
         <p role="alert" className="flex items-start gap-2 text-sm font-medium text-[var(--error)]"><CircleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />{problem}</p>
       ) : null}
       {text ? (
         <div className="space-y-3">
-          <p className="text-sm font-bold text-[#0c3e48]">{text.headline}</p>
-          <dl className="divide-y divide-[#326273]/10 rounded-xl border border-[#326273]/15 text-sm">
+          <p className="text-sm font-bold text-[var(--jd-ink)]">{text.headline}</p>
+          <dl className="divide-y divide-[var(--jd-sub)]/10 rounded-xl border border-[var(--jd-sub)]/15 text-sm">
             {text.rows.map((row) => (
               <div key={row.label} className="flex flex-col gap-0.5 px-3 py-2.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-6">
-                <dt className="text-[#326273]">{row.label}</dt>
+                <dt className="text-[var(--jd-sub)]">{row.label}</dt>
                 {/* An address is one unbroken string: it breaks anywhere, in a steady face, rather than leaving a stray pair of characters on a line of its own. */}
-                <dd className={`min-w-0 font-semibold text-[#0c3e48] sm:text-right ${/^0x[0-9a-f]{40,}$/i.test(row.value) ? 'break-all font-mono text-[13px] leading-5' : 'break-words'}`}>{row.value}</dd>
+                <dd className={`min-w-0 font-semibold text-[var(--jd-ink)] sm:text-right ${/^0x[0-9a-f]{40,}$/i.test(row.value) ? 'break-all font-mono text-[13px] leading-5' : 'break-words'}`}>{row.value}</dd>
               </div>
             ))}
           </dl>
           {/* Whose name goes, where the details go and exactly what is shared, then what Splash does with them. All of it is text the server wrote. */}
           {[...text.notes, text.sharing, ...text.lines.slice(-2)].map((line) => (
-            <p key={line} className="text-[13px] leading-5 text-[#326273]">{line}</p>
+            <p key={line} className="text-[13px] leading-5 text-[var(--jd-sub)]">{line}</p>
           ))}
-          <label htmlFor={checkId} className="flex items-start gap-3 rounded-xl border border-[var(--warn)] bg-[var(--warn-bg)] p-3.5 text-sm leading-6 text-[#1F4452]">
-            <input id={checkId} type="checkbox" checked={confirmed} onChange={(e) => confirm(e.target.checked)} className="mt-1 h-5 w-5 shrink-0 accent-[#0d6370]" />
+          <label htmlFor={checkId} className="flex items-start gap-3 rounded-xl border border-[var(--warn)] bg-[var(--warn-bg)] p-3.5 text-sm leading-6 text-[var(--jd-text)]">
+            <input id={checkId} type="checkbox" checked={confirmed} onChange={(e) => confirm(e.target.checked)} className="mt-1 h-5 w-5 shrink-0 accent-[var(--jd-teal)]" />
             <span>I have read this and it is right. Share it with the exchange when I pay.</span>
           </label>
         </div>

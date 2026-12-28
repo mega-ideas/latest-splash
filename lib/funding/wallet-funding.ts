@@ -13,7 +13,8 @@
  *   provider  a funding partner (Halliday, Stripe, TransFi; Bridge stubbed)
  *             takes the business's bank transfer or card payment and delivers
  *             USDC on Sui to the wallet (lib/funding/providers.ts);
- *   wallet    any Sui wallet sends USDC (or USDT / USDsui) to the wallet;
+ *   wallet    a Sui wallet the business saved and proved sends USDC (or USDT
+ *             / USDsui) to the wallet. Money from any other is held;
  *   cctp      USDC burned on another chain with CCTP V2 and minted to the
  *             wallet (lib/payments/cctp.ts planFunding, mintRecipient = the
  *             wallet);
@@ -52,7 +53,8 @@ export type SourceStatus = 'pending' | 'verified' | 'rejected' | 'revoked';
  */
 export type IntentStatus = 'awaiting_funds' | 'provider_pending' | 'arriving' | 'arrived' | 'failed' | 'expired' | 'cancelled';
 
-export type DepositStatus = 'held' | 'cleared' | 'blocked';
+/** returned: held, and sent back by the owners to the wallet it came from. */
+export type DepositStatus = 'held' | 'cleared' | 'blocked' | 'returned';
 
 /** The assets that may arrive. Only USDC is spent; the other two are converted (D6). */
 /** USDT and USDsui are converted to USDC; the Sui-issued coins in sui-stablecoins.ts are kept as they are. */
@@ -65,6 +67,7 @@ export const SOURCE_CHAINS: readonly SourceChain[] = ['SUI', 'SOLANA', 'EVM', 'T
 export type HoldReason =
   | 'source_unknown'
   | 'source_unverified'
+  | 'source_removed'
   | 'first_use_failed'
   | 'payer_mismatch'
   | 'origin_unconfirmed'
@@ -83,8 +86,9 @@ export type HoldReason =
 export const PERSON_HOLDS: readonly HoldReason[] = ['delivery_short', 'funds_review', 'screening_review'];
 
 export const HOLD_REASON_TEXT: Record<HoldReason, string> = {
-  source_unknown: 'We could not tell which of your funding sources sent this.',
-  source_unverified: 'It came from a funding source your business has not verified yet.',
+  source_unknown: 'It did not come from a wallet or account you saved.',
+  source_unverified: 'It came from a wallet or account your business has not proven yet.',
+  source_removed: 'The wallet that sent it was saved when it was sent, and has been removed since.',
   first_use_failed: 'The first payment from this source did not match your business.',
   payer_mismatch: 'The payer the provider reported is not the source this top-up named.',
   origin_unconfirmed: 'It came through a swap route, and which wallet sent it on the other chain is not confirmed yet. Splashz keeps checking by itself.',
@@ -127,13 +131,15 @@ export function intentIsOpen(status: IntentStatus): boolean {
 
 /**
  * held → cleared once its source is verified and screening clears; held or
- * cleared → blocked on a sanctions hit. Nothing leaves blocked, and nothing
- * goes from cleared back to held.
+ * cleared → blocked on a sanctions hit; held → returned when the owners send
+ * it back to the wallet it came from. Nothing leaves blocked or returned, and
+ * nothing goes from cleared back to held.
  */
 const DEPOSIT_NEXT: Record<DepositStatus, readonly DepositStatus[]> = {
-  held: ['cleared', 'blocked'],
+  held: ['cleared', 'blocked', 'returned'],
   cleared: ['blocked'],
   blocked: [],
+  returned: [],
 };
 
 export function canMoveDeposit(from: DepositStatus, to: DepositStatus): boolean {
@@ -146,6 +152,8 @@ export type SourceFacts = {
   status: SourceStatus;
   /** null until the first deposit from the source has been checked. */
   firstUse: 'passed' | 'failed' | null;
+  /** The business had proven it and removed it after this money was sent: held all the same, and said so. */
+  removedAfterSending?: boolean;
 };
 
 export type ScreeningFacts = { verdict: 'CLEAR' | 'BLOCK' | 'REVIEW' | null };
@@ -183,7 +191,7 @@ export function decideDeposit(input: {
   const reasons: HoldReason[] = [];
   if (!input.source) reasons.push('source_unknown');
   else {
-    if (input.source.status !== 'verified') reasons.push('source_unverified');
+    if (input.source.status !== 'verified') reasons.push(input.source.status === 'revoked' && input.source.removedAfterSending ? 'source_removed' : 'source_unverified');
     if (input.source.firstUse === 'failed') reasons.push('first_use_failed');
   }
   if (input.payerMatches === false) reasons.push('payer_mismatch');
@@ -350,7 +358,7 @@ export const WALLET_PROOF_TTL_MS = 15 * 60 * 1000;
 export function walletProofMessage(input: { business: string; chain: SourceChain; address: string; nonce: string; expiresAt: Date }): string {
   return [
     'Splashz funding source',
-    `I confirm that ${input.business} controls this wallet and will fund its Splashz wallet from it.`,
+    `I confirm that ${input.business} controls this wallet and uses it with its Splashz wallet.`,
     `Chain: ${input.chain}`,
     `Address: ${input.address}`,
     `Nonce: ${input.nonce}`,

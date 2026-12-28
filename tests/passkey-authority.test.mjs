@@ -126,6 +126,37 @@ test('a passkey on a different origin is a different credential', async () => {
   await client.close();
 });
 
+test('a removed passkey can be restored: the same key gets its own row back', async () => {
+  const { client, db } = await migratedDb();
+  const { account, credential } = await accountWithPasskey(db, 'back@example.com');
+  const again = { userId: account.userId, credentialId: credential.credentialId, publicKey: credential.publicKey, rpId: 'localhost' };
+  await revokePasskey(db, credential.id);
+  assert.equal((await enrolPasskey(db, again)).id, credential.id);
+  assert.equal((await findCredential(db, { userId: account.userId, rpId: 'localhost' })).id, credential.id);
+  assert.equal((await db.select().from(schema.passkeyCredentials)).length, 1);
+  // Active again, so a second one is refused as before.
+  await assert.rejects(() => enrolPasskey(db, again), (e) => e.code === 'already_enrolled');
+
+  // A replaced passkey is not brought back over the one that replaced it.
+  await revokePasskey(db, credential.id);
+  await enrolPasskey(db, { userId: account.userId, credentialId: 'newer', publicKey: KEY_B, rpId: 'localhost' });
+  await assert.rejects(() => enrolPasskey(db, again), (e) => e.code === 'already_enrolled');
+  await client.close();
+});
+
+test('a passkey another account uses, or used, is refused in words, not with a server error', async () => {
+  const { client, db } = await migratedDb();
+  const { credential } = await accountWithPasskey(db, 'first@example.com');
+  const { account: other, credential: theirs } = await accountWithPasskey(db, 'second@example.com', KEY_B);
+  await revokePasskey(db, theirs.id);
+  const take = () => enrolPasskey(db, { userId: other.userId, credentialId: credential.credentialId, publicKey: credential.publicKey, rpId: 'localhost' });
+  await assert.rejects(take, (e) => e instanceof PasskeyError && e.code === 'passkey_in_use');
+  await revokePasskey(db, credential.id);
+  await assert.rejects(take, (e) => e instanceof PasskeyError && e.code === 'passkey_in_use');
+  assert.equal(await findCredential(db, { userId: other.userId, rpId: 'localhost' }), null);
+  await client.close();
+});
+
 test('revocation is a tombstone, so an anchored approval keeps its referent', async () => {
   const { client, db } = await migratedDb();
   const { account, credential } = await accountWithPasskey(db, 'gone@example.com');
@@ -222,6 +253,7 @@ test('nothing added for passkeys grants a membership', async () => {
     '../app/api/auth/passkey/route.ts',
     '../components/auth/PasskeyEnrolment.tsx',
     '../app/settings/security/page.tsx',
+    '../app/dashboard/settings/security/page.tsx',
   ]) {
     const source = code(await readFile(new URL(rel, import.meta.url), 'utf8'));
     assert.doesNotMatch(source, /grantMembership|memberships/, `${rel} must not grant authority`);
@@ -235,13 +267,15 @@ test('the enrolment surface never returns the stored public key', async () => {
 });
 
 test('the security page enrols a signer and offers no approval control', async () => {
-  const page = code(await readFile(new URL('../app/settings/security/page.tsx', import.meta.url), 'utf8'));
+  const page = code(await readFile(new URL('../app/dashboard/settings/security/page.tsx', import.meta.url), 'utf8'));
   const widget = code(await readFile(new URL('../components/auth/PasskeyEnrolment.tsx', import.meta.url), 'utf8'));
   // Phase 6 builds the Move entry point. Until it exists, a button that signs
   // something nothing can verify on chain would be theatre.
   for (const source of [page, widget]) {
     assert.doesNotMatch(source, /\bapprove\s*\(|approveIntent|signAndExecute/);
   }
-  assert.match(widget, /authenticatorAttachment: 'platform'/);
+  // The person picks where it is kept (Sky, 28 Dec 2026): this device, their account, or their phone. 'platform' left the phone out.
+  assert.match(widget, /authenticatorAttachment: undefined/);
+  assert.doesNotMatch(widget, /authenticatorAttachment: 'platform'/);
   assert.match(widget, /userVerification: 'required'/);
 });

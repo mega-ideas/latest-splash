@@ -1,14 +1,27 @@
 'use client';
 
+import '@/styles/jade-dashboard.css';
+import '@/styles/jade-home.css';
+import '@/styles/jade-invoices.css';
+import '@/styles/jade-zeke.css';
+import '@/styles/jade-treasury.css';
+import '@/styles/jade-recipients.css';
+import '@/styles/jade-history.css';
+import '@/styles/jade-settings.css';
+import '@/styles/jade-security.css';
+import '@/styles/jade-support.css';
+import '@/styles/jade-approvals.css';
+
 import Image from 'next/image';
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
 import FloatingCopilot from '@/components/FloatingCopilot';
 import DashboardHeader from '@/components/DashboardHeader';
-import { CustodyPhaseContext, LaunchScopeContext, SweepSwitchContext } from '@/components/dashboard/CustodyPhaseContext';
+import { CustodyPhaseContext, ExchangeOpenContext, LaunchScopeContext, SweepSwitchContext } from '@/components/dashboard/CustodyPhaseContext';
 import { DeviceProvider, OffPhone, OnPhone } from '@/components/dashboard/Device';
 import GovernanceAlertBanner from '@/components/dashboard/GovernanceAlertBanner';
 import InvitationBanner from '@/components/team/InvitationBanner';
 import PhoneTabBar from '@/components/dashboard/PhoneTabBar';
+import { SecurityButton, SecurityPanel } from '@/components/security/SecurityRadar';
 import type { CustomerSession } from '@/lib/auth/customer-session';
 import type { GovernanceBannerAlert } from '@/lib/server/governance-events';
 import type { LaunchScope } from '@/lib/launch-scope-rules';
@@ -42,6 +55,7 @@ import {
   X,
   type LucideIcon,
   ShieldAlert,
+  ShieldCheck,
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
@@ -86,6 +100,8 @@ type DashboardShellProps = {
   /** The launch scope (lib/server/launch-scope.ts), resolved by the same
    *  layout. Needs no database, so it locks even when `locks` is absent. */
   launchScope?: LaunchScope;
+  /** False when the USDC-only launch cannot pay an exchange account (lib/server/launch-scope.ts). */
+  exchangeOpen?: boolean;
   /** Active governance alerts for this person (a contract change announced or
    *  in force), resolved by the same layout from their own recorded in-app
    *  deliveries (lib/server/governance-alerts-store.ts). Empty for anyone who
@@ -116,33 +132,16 @@ function NavLink({ item, pathname, collapsed, locks, scope, nested = false, onNa
       aria-current={current ? 'page' : undefined}
       title={lock?.reason ?? (collapsed ? item.label : undefined)}
       onClick={onNavigate}
-      className={`relative flex min-h-11 items-center rounded-lg px-2 py-2 text-sm transition-colors ${
-        collapsed ? 'justify-center' : nested ? 'gap-3 pl-9' : 'gap-3'
-      } ${
-        current
-          ? collapsed
-            ? 'bg-white text-[var(--ink)] shadow-sm'
-            : 'bg-white pl-3 text-[var(--ink)] shadow-sm'
-          : 'text-white/80 hover:bg-white/10 hover:text-white'
-      }`}
+      className={`jd-link min-h-11 ${collapsed ? 'justify-center' : ''} ${nested ? 'is-nested' : ''} ${lock ? 'is-locked' : ''}`}
     >
-      {current && !collapsed && <span aria-hidden="true" className="absolute left-0 top-1/2 h-6 w-1 -translate-y-1/2 rounded-full bg-[var(--teal)]" />}
-      <Icon size={nested ? 16 : 18} aria-hidden="true" className={current ? 'text-[var(--slate)]' : ''} />
+      <Icon size={nested ? 16 : 18} aria-hidden="true" strokeWidth={2} />
       {collapsed ? (
         <span className="sr-only">{item.label}</span>
       ) : (
         <>
-          <span className={`flex-1 font-medium ${lock ? 'opacity-50' : ''}`}>{item.label}</span>
-          {lock && <Lock size={13} aria-hidden="true" className={current ? 'text-[var(--ink)]/70' : 'text-white/80'} />}
-          {item.badge && (
-            <span
-              className={`rounded-full bg-[var(--teal)]/20 px-1.5 py-0.5 text-[12px] font-semibold ${
-                current ? 'text-[var(--ink)]' : 'text-white'
-              }`}
-            >
-              {item.badge}
-            </span>
-          )}
+          <span className="jd-label flex-1">{item.label}</span>
+          {lock && <Lock size={13} aria-hidden="true" />}
+          {item.badge && <span className="jd-badge">{item.badge}</span>}
         </>
       )}
       {lock && <span className="sr-only">. Locked: {lock.reason}</span>}
@@ -164,42 +163,60 @@ function SetupCard({
 }) {
   const current = isCurrent(setup.href, pathname);
   const progress = `${setup.done} of ${setup.total} steps done`;
-  if (collapsed) {
-    return (
-      <Link
-        href={setup.href}
-        aria-current={current ? 'page' : undefined}
-        title={`${setup.label}: ${progress}`}
-        onClick={onNavigate}
-        className="relative mb-3 flex min-h-11 items-center justify-center rounded-lg text-white/80 hover:bg-white/10 hover:text-white"
-      >
-        <ListChecks size={18} aria-hidden="true" />
-        <span aria-hidden="true" className="absolute right-3 top-2.5 h-2 w-2 rounded-full bg-[var(--gold-light)]" />
-        <span className="sr-only">{setup.label}, {progress}</span>
-      </Link>
-    );
-  }
   return (
     <Link
       href={setup.href}
       aria-current={current ? 'page' : undefined}
+      title={collapsed ? `${setup.label}: ${progress}` : undefined}
       onClick={onNavigate}
-      className={`mb-2 block min-h-11 rounded-xl border px-3 py-2 transition-colors ${
-        current ? 'border-white bg-white text-[var(--ink)]' : 'border-white/15 bg-white/[0.07] text-white hover:bg-white/10'
-      }`}
+      className={`jd-link min-h-11 ${collapsed ? 'justify-center' : ''}`}
     >
-      <span className="flex items-center gap-2 text-sm font-semibold">
-        <ListChecks size={16} aria-hidden="true" />
-        <span className="flex-1">{setup.label}</span>
-        <span className={`text-[12px] font-medium tabular-nums ${current ? 'text-[var(--slate)]' : 'text-white'}`}>
-          {setup.done} of {setup.total}
-          <span className="sr-only"> steps done</span>
-        </span>
-      </span>
-      <span aria-hidden="true" className={`mt-1.5 block h-1.5 overflow-hidden rounded-full ${current ? 'bg-[var(--line)]' : 'bg-white/15'}`}>
-        <span className="block h-full rounded-full bg-[var(--gold-light)]" style={{ width: `${Math.round((setup.done / Math.max(setup.total, 1)) * 100)}%` }} />
-      </span>
+      <ListChecks size={18} aria-hidden="true" />
+      {collapsed ? (
+        <span className="sr-only">{setup.label}, {progress}</span>
+      ) : (
+        <>
+          <span className="jd-label flex-1">{setup.label}</span>
+          <span className="jd-badge">
+            {setup.done}/{setup.total}
+            <span className="sr-only"> steps done</span>
+          </span>
+        </>
+      )}
     </Link>
+  );
+}
+
+/** Where the business check stands, when it has started and money is not open yet. */
+const CHECK_WORDS: Record<string, string> = {
+  KYB_SUBMITTED: 'Business check in review',
+  KYB_PROVIDER_APPROVED: 'Business check in review',
+  KYB_ADMIN_APPROVED: 'Approved, account not open yet',
+  SUSPENDED: 'Paused by Splashz',
+};
+
+/** The business this workspace belongs to, and whether its business check has passed. */
+function OrgCard({ session, kyb }: { session: CustomerSession; kyb?: { state: string; blocked: boolean } }) {
+  const name = session.organization || 'Your business';
+  const chip =
+    name
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((part) => part[0]?.toUpperCase())
+      .join('') || 'S';
+  const verified = !kyb || kyb.state === 'ACTIVE';
+  return (
+    <div className="jd-org">
+      <span className="jd-org-chip" aria-hidden="true">{chip}</span>
+      <span className="min-w-0">
+        <b className="block truncate">{name}</b>
+        <small>
+          <span aria-hidden="true" className={`jd-dot ${verified ? '' : 'is-wait'}`} />
+          {verified ? 'Verified business' : CHECK_WORDS[kyb.state] ?? 'Business check not passed yet'}
+        </small>
+      </span>
+    </div>
   );
 }
 
@@ -219,13 +236,13 @@ function NavSections({ view, pathname, collapsed, locks, scope, onNavigate, idPr
       {view.sections.map((section, index) => (
         <div key={section.title ?? 'top'}>
           {section.title && !collapsed ? (
-            <p id={`${idPrefix}-group-${index}`} className="mb-1 px-2 text-[12px] font-semibold uppercase tracking-widest text-white/80">
+            <p id={`${idPrefix}-group-${index}`} className="jd-group">
               {section.title}
             </p>
           ) : section.title ? (
             <span aria-hidden="true" className="mx-auto mb-2 block h-px w-8 bg-white/15" />
           ) : null}
-          <ul className="space-y-0.5" aria-labelledby={section.title && !collapsed ? `${idPrefix}-group-${index}` : undefined}>
+          <ul className="space-y-1" aria-labelledby={section.title && !collapsed ? `${idPrefix}-group-${index}` : undefined}>
             {section.items.map((item) => (
               <li key={item.href}>
                 <NavLink item={item} pathname={pathname} collapsed={collapsed} locks={locks} scope={scope} onNavigate={onNavigate} />
@@ -241,7 +258,7 @@ function NavSections({ view, pathname, collapsed, locks, scope, onNavigate, idPr
 /** Settings (with Account setup under it once setup is complete) and Support. */
 function UtilityLinks({ view, pathname, collapsed, locks, scope, onNavigate }: ListProps) {
   return (
-    <ul className="space-y-0.5">
+    <ul className="space-y-1">
       {view.utility.map((item) => (
         <li key={item.href}>
           <NavLink item={item} pathname={pathname} collapsed={collapsed} locks={locks} scope={scope} onNavigate={onNavigate} />
@@ -260,7 +277,7 @@ function UtilityLinks({ view, pathname, collapsed, locks, scope, onNavigate }: L
   );
 }
 
-export default function DashboardShell({ children, session, kyb, locks, setup, sweepOn, launchScope, governanceAlerts, phoneHint = false }: DashboardShellProps) {
+export default function DashboardShell({ children, session, kyb, locks, setup, sweepOn, launchScope, exchangeOpen, governanceAlerts, phoneHint = false }: DashboardShellProps) {
   const [collapsed,  setCollapsed]  = useState(false);
   const router   = useRouter();
   const pathname = usePathname();
@@ -338,7 +355,7 @@ export default function DashboardShell({ children, session, kyb, locks, setup, s
 
   return (
     <DeviceProvider phoneHint={phoneHint} modalOpen={mobileOpen}>
-    <div className="fintech-dashboard-shell flex min-h-screen splash-page-bg">
+    <div className="fintech-dashboard-shell jd flex min-h-screen">
       <a
         href="#dashboard-content"
         className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[60] focus:rounded-lg focus:bg-white focus:px-4 focus:py-3 focus:text-sm focus:font-semibold focus:text-[var(--ink)] focus:shadow-lg"
@@ -347,106 +364,86 @@ export default function DashboardShell({ children, session, kyb, locks, setup, s
       </a>
 
       {/* ── Desktop top header ───────────────────────────────── */}
-      <DashboardHeader collapsed={collapsed} session={session} onLogout={logout} />
+      <DashboardHeader collapsed={collapsed} session={session} onLogout={logout} launchScope={launchScope} />
 
-      {/* ── Desktop sidebar ──────────────────────────────────── */}
+      {/* ── Desktop sidebar (Jade: 248px, grained teal) ───────── */}
       <aside
-        className={`fintech-dashboard-sidebar hidden flex-col bg-[var(--ink)] p-4 text-white transition-all duration-300 md:flex fixed left-0 top-0 z-30 h-screen ${
-          collapsed ? 'w-20' : 'w-60'
+        className={`fintech-dashboard-sidebar jd-side hidden flex-col px-4 pb-4 pt-5 transition-all duration-300 md:flex fixed left-0 top-0 z-30 h-screen ${
+          collapsed ? 'w-20' : 'w-[248px]'
         }`}
       >
         {/* Logo / collapse toggle */}
         <button
           type="button"
           onClick={() => setCollapsed((v) => !v)}
-          className={`mb-3 flex min-h-11 items-center rounded-xl transition-colors hover:bg-white/10 ${
-            collapsed ? 'mx-auto justify-center p-2' : 'gap-3 px-2 py-2'
-          }`}
+          className={`jd-brand mb-4 min-h-11 rounded-xl transition-colors hover:bg-white/10 ${collapsed ? 'mx-auto justify-center p-2' : 'px-2'}`}
           aria-label={collapsed ? 'Expand navigation' : 'Collapse navigation'}
           aria-expanded={!collapsed}
           aria-controls="dashboard-rail"
         >
-          <Image
-            src="/splash-main-icon.png"
-            alt=""
-            width={48}
-            height={47}
-            className="h-auto w-8 shrink-0 object-contain"
-            loading="eager"
-            unoptimized
-          />
-          {!collapsed && (
-            <span className="grid text-left">
-              <strong className="text-xl font-semibold tracking-tight text-white">
-                Splashz<span className="text-[#bfe6ee]">.</span>
-              </strong>
-              {/* 12px is the floor; in capitals with wide tracking it took three lines. */}
-              <small className="text-[12px] font-medium text-white/80">Global settlement engine</small>
-            </span>
-          )}
+          <Image src="/jade/splash-logo-white.png" alt="" width={30} height={30} className="h-[30px] w-[30px] shrink-0" loading="eager" />
+          {!collapsed && <span>Splashz</span>}
         </button>
 
-        <nav id="dashboard-rail" aria-label="Dashboard" className="flex min-h-0 flex-1 flex-col">
-          <div className="flex-1 space-y-3 overflow-y-auto">
+        {!collapsed && <OrgCard session={session} kyb={kyb} />}
+
+        <nav id="dashboard-rail" aria-label="Dashboard" className="mt-4 flex min-h-0 flex-1 flex-col overflow-y-auto">
+          <div className="flex-1 space-y-4">
             <NavSections view={view} pathname={pathname} collapsed={collapsed} locks={locks} scope={launchScope} idPrefix="rail" />
           </div>
 
           <div className="pt-3">
-            {view.setup ? <SetupCard setup={view.setup} pathname={pathname} collapsed={collapsed} /> : null}
-
             {!collapsed && (
-              <p className="mb-2 flex min-h-8 items-center gap-2 rounded-lg border border-white/10 bg-white/[0.07] px-2.5 text-[12px]">
-                <Image src="/isometric/sui-logo-clean.svg" alt="" width={12} height={16} className="h-4 w-3 object-contain" />
-                <span className="whitespace-nowrap font-medium text-white/90">Settlement rail</span>
-                {/* The configured network, never a claim: "Sui mainnet" with
-                    the ok dot only on mainnet (lib/network-label.ts). */}
-                <strong className="ml-auto inline-flex items-center gap-1.5 whitespace-nowrap font-semibold text-white">
-                  <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${network.live ? 'bg-[var(--ok)]' : 'bg-white/60'}`} />
-                  {network.label}
-                </strong>
-              </p>
+              <div className="jd-hold">
+                <ShieldCheck size={16} aria-hidden="true" />
+                <p>
+                  <b>Splashz never holds your money.</b>{' '}
+                  <span className="jd-hold-more">Your owners hold the keys to this wallet.</span>
+                  {/* The configured network, never a claim: "Sui mainnet" with
+                      the ok dot only on mainnet (lib/network-label.ts). */}
+                  <span className="jd-net">
+                    <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${network.live ? 'bg-[var(--ok)]' : 'bg-white/60'}`} />
+                    {network.label}
+                  </span>
+                </p>
+              </div>
             )}
 
-            <div className="border-t border-white/10 pt-3">
-              <UtilityLinks view={view} pathname={pathname} collapsed={collapsed} locks={locks} scope={launchScope} />
-            </div>
+            {view.setup ? <SetupCard setup={view.setup} pathname={pathname} collapsed={collapsed} /> : null}
+
+            <UtilityLinks view={view} pathname={pathname} collapsed={collapsed} locks={locks} scope={launchScope} />
           </div>
         </nav>
-        {/* Log out lives in the profile menu of the header on desktop (and at
-            the foot of the phone drawer); the rail keeps its height for the
-            pages, so all nine fit a 900px window. */}
+        {/* Log out lives in the account menu of the top bar on desktop (and
+            at the foot of the phone drawer). */}
       </aside>
 
       {/* ── Mobile top header ─────────────────────────────────── */}
-      <header className="fixed left-0 right-0 top-0 z-40 flex h-[60px] items-center justify-between bg-[var(--ink)] px-4 md:hidden">
-        <Link href="/dashboard" className="flex min-h-11 items-center gap-3 rounded-lg">
-          <Image
-            src="/splash-main-icon.png"
-            alt=""
-            width={48}
-            height={47}
-            className="h-auto w-7 object-contain"
-            loading="eager"
-            unoptimized
-          />
-          <span className="text-lg font-semibold text-white">
-            Splashz<span className="text-[#bfe6ee]">.</span>
+      <header className="jd-side fixed left-0 right-0 top-0 z-40 flex h-[60px] items-center justify-between px-4 md:hidden">
+        <Link href="/dashboard" className="jd-brand min-h-11 rounded-lg">
+          <Image src="/jade/splash-logo-white.png" alt="" width={28} height={28} className="h-7 w-7" loading="eager" />
+          <span>
+            Splashz
             <span className="sr-only">, Home</span>
           </span>
         </Link>
-        <button
-          ref={toggleRef}
-          type="button"
-          onClick={() => setMobileOpen(true)}
-          className="grid h-11 w-11 place-items-center rounded-lg text-white hover:bg-white/10"
-          aria-label="Open navigation"
-          aria-expanded={mobileOpen}
-          aria-controls="dashboard-drawer"
-          aria-haspopup="dialog"
-        >
-          <Menu size={24} aria-hidden="true" />
-        </button>
+        <div className="flex items-center gap-1">
+          <SecurityButton where="phone" />
+          <button
+            ref={toggleRef}
+            type="button"
+            onClick={() => setMobileOpen(true)}
+            className="grid h-11 w-11 place-items-center rounded-lg text-white hover:bg-white/10"
+            aria-label="Open navigation"
+            aria-expanded={mobileOpen}
+            aria-controls="dashboard-drawer"
+            aria-haspopup="dialog"
+          >
+            <Menu size={24} aria-hidden="true" />
+          </button>
+        </div>
       </header>
+      <SecurityPanel />
 
       {/* ── Phone drawer ──────────────────────────────────────── */}
       {mobileOpen && (
@@ -455,7 +452,7 @@ export default function DashboardShell({ children, session, kyb, locks, setup, s
             type="button"
             tabIndex={-1}
             aria-hidden="true"
-            className="absolute inset-0 bg-[var(--ink)]/55 backdrop-blur-[2px]"
+            className="absolute inset-0 bg-[var(--jd-ink)]/55 backdrop-blur-[2px]"
             onClick={closeDrawer}
           />
           <div
@@ -465,11 +462,12 @@ export default function DashboardShell({ children, session, kyb, locks, setup, s
             aria-modal="true"
             aria-label="Navigation"
             onKeyDown={trapFocus}
-            className="fintech-dashboard-sidebar absolute inset-y-0 left-0 flex w-[min(20rem,86vw)] flex-col bg-[var(--ink)] text-white shadow-2xl"
+            className="fintech-dashboard-sidebar jd-side absolute inset-y-0 left-0 flex w-[min(20rem,86vw)] flex-col shadow-2xl"
           >
             <div className="flex h-[60px] shrink-0 items-center justify-between px-4">
-              <span className="text-lg font-semibold text-white">
-                Splashz<span className="text-[#bfe6ee]">.</span>
+              <span className="jd-brand">
+                <Image src="/jade/splash-logo-white.png" alt="" width={26} height={26} className="h-[26px] w-[26px]" />
+                Splashz
               </span>
               <button
                 ref={closeRef}
@@ -482,19 +480,18 @@ export default function DashboardShell({ children, session, kyb, locks, setup, s
               </button>
             </div>
             <nav aria-label="Dashboard" className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pb-4">
-              <div className="space-y-4">
+              <OrgCard session={session} kyb={kyb} />
+              <div className="mt-4 space-y-4">
                 <NavSections view={view} pathname={pathname} collapsed={false} locks={locks} scope={launchScope} onNavigate={() => setMobileOpen(false)} idPrefix="drawer" />
               </div>
               <div className="mt-5">
                 {view.setup ? <SetupCard setup={view.setup} pathname={pathname} collapsed={false} onNavigate={() => setMobileOpen(false)} /> : null}
-                <div className="border-t border-white/10 pt-3">
-                  <UtilityLinks view={view} pathname={pathname} collapsed={false} locks={locks} scope={launchScope} onNavigate={() => setMobileOpen(false)} />
-                </div>
+                <UtilityLinks view={view} pathname={pathname} collapsed={false} locks={locks} scope={launchScope} onNavigate={() => setMobileOpen(false)} />
               </div>
               <button
                 type="button"
                 onClick={() => { setMobileOpen(false); logout(); }}
-                className="mt-3 flex min-h-11 items-center gap-3 rounded-lg border-t border-white/10 px-2 py-3 text-sm text-white/80 transition-colors hover:bg-white/10 hover:text-[var(--gold-light)]"
+                className="jd-link mt-3 min-h-11 w-full border-t border-white/10"
               >
                 <LogOut size={18} aria-hidden="true" />
                 <span className="font-medium">Log out</span>
@@ -510,8 +507,8 @@ export default function DashboardShell({ children, session, kyb, locks, setup, s
         inert={mobileOpen}
         id="dashboard-content"
         tabIndex={-1}
-        className={`fintech-dashboard-main relative z-0 min-w-0 flex-1 overflow-x-hidden outline-none transition-all duration-300 p-4 pt-[76px] pb-[calc(env(safe-area-inset-bottom)+5rem)] md:px-8 md:pb-8 md:pt-[76px] ${
-          collapsed ? 'md:ml-20' : 'md:ml-60'
+        className={`fintech-dashboard-main relative z-0 min-w-0 flex-1 overflow-x-hidden outline-none transition-all duration-300 p-4 pt-[76px] pb-[calc(env(safe-area-inset-bottom)+5rem)] md:px-8 md:pb-10 md:pt-[96px] ${
+          collapsed ? 'md:ml-20' : 'md:ml-[248px]'
         }`}
       >
         {/* Above the KYB banner and above any page lock: it asks every owner
@@ -520,21 +517,19 @@ export default function DashboardShell({ children, session, kyb, locks, setup, s
         {/* An invitation sent to this signed-in person's verified email: accept, or decline. */}
         <InvitationBanner />
         {kyb?.blocked ? (
-          <div
-            role="status"
-            className="mb-5 flex flex-wrap items-center gap-3 rounded-lg border border-[var(--warn)] bg-[var(--warn-bg)] px-4 py-3"
-          >
-            <ShieldAlert aria-hidden="true" className="h-4 w-4 shrink-0 text-[var(--warn)]" />
+          <div role="status" className="jd-banner">
+            <span className="jd-banner-icon" aria-hidden="true">
+              <ShieldAlert size={18} strokeWidth={2.2} />
+            </span>
             <div className="min-w-0 flex-1">
-              <p className="text-[13px] font-bold text-[var(--warn-ink)]">Read-only workspace</p>
-              <p className="mt-0.5 text-[13px] font-medium text-[var(--slate)]">{kyb.reason}</p>
+              <p className="jd-banner-title">You cannot send money yet</p>
+              <p className="jd-banner-body">{kyb.reason}</p>
             </div>
-            <Link
-              href="/settings/kyb"
-              className="inline-flex min-h-11 items-center rounded-md bg-[var(--ink)] px-3 text-[13px] font-bold text-white"
-            >
-              Verification
-            </Link>
+            {kyb.state === 'KYB_ADMIN_APPROVED' ? (
+              <Link href="/dashboard/wallet" className="jd-btn jd-btn-dark">Open Wallet</Link>
+            ) : (
+              <Link href="/settings/kyb" className="jd-btn jd-btn-dark">Verification</Link>
+            )}
           </div>
         ) : null}
         {pageClosed ? (
@@ -555,7 +550,7 @@ export default function DashboardShell({ children, session, kyb, locks, setup, s
           // the sweep switch the transfer routes also enforce.
           <SweepSwitchContext value={sweepOn ?? false}>
             <CustodyPhaseContext value={locks?.custodyOn ?? false}>
-              <LaunchScopeContext value={launchScope ?? 'full'}>{children}</LaunchScopeContext>
+              <LaunchScopeContext value={launchScope ?? 'full'}><ExchangeOpenContext value={exchangeOpen ?? true}>{children}</ExchangeOpenContext></LaunchScopeContext>
             </CustodyPhaseContext>
           </SweepSwitchContext>
         )}
