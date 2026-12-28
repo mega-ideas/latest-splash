@@ -60,6 +60,15 @@ procedure in [`docs/UPGRADE-POLICY.md`](UPGRADE-POLICY.md).
        `scripts/e2e-testnet.mjs` (through `scripts/v2-end-state.mjs`) checks
        both publishes: each must be exactly those two commands, leave no
        `UpgradeCap` behind, and be version 1 with no later versions.
+4a. [ ] Publish `splash_record_access` the same way: `Publish` and
+       `make_immutable` in one transaction. Record the package ID, the shared
+       `AccessPolicy` and the `GrantCap`. Transfer the `GrantCap` to the
+       governance multisig. Put the package, the policy and the chosen key
+       servers in `config/seal.production.json` and commit it. Neither id can
+       change after the first real payment is sealed.
+       **On testnet, before this:** publish the same package, fill
+       `config/seal.testnet.json`, and `npm run rehearse:records` passes every
+       check. Record the grant's digest.
 5. [ ] Transfer core's `UpgradeCap` to the governance multisig. The multisig
        calls `upgrade_delay::wrap(cap, keys, weights, threshold)` itself,
        which makes the policy additive. Record the `DelayedUpgradeCap` ID.

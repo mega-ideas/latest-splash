@@ -97,10 +97,10 @@ const ALLOWED = {
 
 /* ── 1. The meta-test ─────────────────────────────────────────────────── */
 
-test('no event struct in splash_core, splash_spend or splash_upgrade_delay carries a forbidden field: what is emitted freezes at publish', async () => {
+test('no event struct in splash_core, splash_spend, splash_upgrade_delay or splash_record_access carries a forbidden field: what is emitted freezes at publish', async () => {
   // v2: splash_spend and splash_upgrade_delay publish immutable, so their
   // events freeze too and are held to the same rule.
-  const packages = ['move/splash_core/sources/', 'move/splash_spend/sources/', 'move/splash_upgrade_delay/sources/'];
+  const packages = ['move/splash_core/sources/', 'move/splash_spend/sources/', 'move/splash_upgrade_delay/sources/', 'move/splash_record_access/sources/'];
   const violations = [];
   let events = 0;
   let modules = 0;

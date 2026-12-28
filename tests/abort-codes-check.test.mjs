@@ -22,7 +22,7 @@ import path from 'node:path';
 import test from 'node:test';
 
 const CHECKER = path.resolve('scripts/check-abort-codes.mjs');
-const PACKAGES = ['splash_core', 'splash_custody', 'splash_meter', 'splash_spend', 'splash_upgrade_delay'];
+const PACKAGES = ['splash_core', 'splash_custody', 'splash_meter', 'splash_record_access', 'splash_spend', 'splash_upgrade_delay'];
 const TABLE = 'lib/server/sui-settlement.ts';
 
 /** Add `name` to OUR_MODULES in the table's text. */

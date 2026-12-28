@@ -170,9 +170,10 @@ same public keys — if the address differs, stop.
 
 ### 3.2 Publish the package(s)
 
-⚠️ **v2 (24 Oct 2026) changes this step.** Mainnet publishes three packages, in
-order: `splash_core`, then `splash_spend` and `splash_upgrade_delay`, each of
-the last two made immutable **in its own publish transaction**: one PTB with
+⚠️ **v2 (24 Oct 2026) changes this step.** Mainnet publishes four packages, in
+order: `splash_core`, then `splash_spend`, `splash_upgrade_delay` and
+`splash_record_access` (27 Dec 2026: who may open a sealed payment record),
+each of the last three made immutable **in its own publish transaction**: one PTB with
 `Publish`, then `0x2::package::make_immutable` on the `UpgradeCap` it
 returned. Making it immutable in a later transaction leaves a window in which
 one key can upgrade the package, and the verify step (§3.8, through

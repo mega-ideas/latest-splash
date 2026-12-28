@@ -59,6 +59,7 @@ const PACKAGES = [
   'move/splash_core/sources',
   'move/splash_custody/sources',
   'move/splash_meter/sources',
+  'move/splash_record_access/sources',
   'move/splash_spend/sources',
   'move/splash_upgrade_delay/sources',
 ];

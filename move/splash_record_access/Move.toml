@@ -1,0 +1,31 @@
+# splash_record_access — who may open a sealed payment record, and the log of it.
+#
+# Every payment's details are encrypted with Seal before the payment is sent.
+# Seal's key servers release a key only when a `seal_approve*` function of the
+# package the record was sealed under does not abort. This is that package.
+#
+# The rule: two people of the governance multisig grant ONE record to ONE
+# auditor address for at most seven days. The auditor then opens it, which
+# writes who, which record, when and the hash of the reason on Sui, and only
+# then do the key servers answer, for ten minutes. No Splash key opens a record
+# by itself.
+#
+# It publishes IMMUTABLE. Whoever could upgrade it could rewrite the rule and
+# open every record ever sealed under it, without a log. It holds no money and
+# touches none of the other packages' objects.
+#
+# Depends on splash_core for one pure function: `multisig::assert_quorum_sender`,
+# which proves that whoever grants is a multisig no single member can sign for.
+# Built and tested with Sui CLI mainnet-v1.86.1.
+[package]
+name = "splash_record_access"
+version = "0.0.1"
+edition = "2024"
+license = "Apache-2.0"
+authors = ["Splash Finance"]
+
+[dependencies]
+splash_core = { local = "../splash_core" }
+
+[addresses]
+splash_record_access = "0x0"

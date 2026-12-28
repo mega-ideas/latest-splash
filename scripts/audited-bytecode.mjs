@@ -131,9 +131,10 @@ export const AUDITED_PACKAGES = [
   { label: 'splash_core is the audited build', envKey: 'SPLASH_CORE_PACKAGE_ID', packagePath: 'move/splash_core' },
   { label: 'splash_spend is the audited build', envKey: 'SPLASH_SPEND_PACKAGE_ID', packagePath: 'move/splash_spend' },
   { label: 'upgrade_delay is the audited build', envKey: 'SPLASH_UPGRADE_DELAY_PACKAGE_ID', packagePath: 'move/splash_upgrade_delay' },
+  { label: 'record_access is the audited build', envKey: 'SPLASH_RECORD_ACCESS_PACKAGE_ID', packagePath: 'move/splash_record_access' },
 ];
 
-/** All three records, from the environment. */
+/** All four records, from the environment. */
 export async function checkAuditedPackages(env = process.env, deps) {
   const network = env.SUI_NETWORK?.trim() || 'testnet';
   const records = [];
