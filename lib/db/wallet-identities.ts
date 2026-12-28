@@ -1,8 +1,9 @@
 import { createHash } from 'node:crypto';
 
-import { and, eq } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import type { PgDatabase } from 'drizzle-orm/pg-core';
 
+import { canonicalIssuer, issuerSpellings } from '../auth/zklogin.ts';
 import { organizations, users, walletIdentities } from './schema.ts';
 import type * as schemaModule from './schema.ts';
 
@@ -26,7 +27,9 @@ type DrizzleDb = PgDatabase<any, typeof schemaModule, any>;
 export type WalletIdentityInput = {
   userId: string;
   orgId: string;
-  suiAddress: string;
+  /** Null for a Microsoft identity: Sui's zkLogin takes Microsoft on devnet
+   *  only, so an address derived from one could never sign on mainnet. */
+  suiAddress: string | null;
   oauthIss: string;
   oauthSub: string;
   oauthAud: string;
@@ -63,7 +66,7 @@ export async function upsertWalletIdentity(
     .select()
     .from(walletIdentities)
     .where(and(
-      eq(walletIdentities.oauthIss, input.oauthIss),
+      inArray(walletIdentities.oauthIss, issuerSpellings(input.oauthIss)),
       eq(walletIdentities.oauthSub, input.oauthSub),
       eq(walletIdentities.oauthAud, input.oauthAud),
     ))
@@ -85,7 +88,7 @@ export async function upsertWalletIdentity(
   }
 
   const id = identityId(input);
-  await db.insert(walletIdentities).values({
+  const inserted = await db.insert(walletIdentities).values({
     id,
     userId: input.userId,
     orgId: input.orgId,
@@ -94,9 +97,30 @@ export async function upsertWalletIdentity(
     oauthSub: input.oauthSub,
     oauthAud: input.oauthAud,
     emailAtLogin: input.emailAtLogin ?? null,
-  }).onConflictDoNothing();
+  }).onConflictDoNothing().returning({ id: walletIdentities.id });
+  // The next sign-in is checked against this row. If it was not written, that
+  // check would find nothing and let a different person in, so this one stops.
+  if (inserted.length === 0) throw new Error('the sign-in identity could not be recorded');
 
   return { id, created: true };
+}
+
+/** What a person has signed in with before: the identities on their account. */
+export async function listUserIdentities(db: DrizzleDb, userId: string): Promise<{ iss: string; sub: string }[]> {
+  const rows = await db
+    .select({ iss: walletIdentities.oauthIss, sub: walletIdentities.oauthSub })
+    .from(walletIdentities)
+    .where(eq(walletIdentities.userId, userId));
+  return rows.map((row) => ({ iss: canonicalIssuer(row.iss), sub: row.sub }));
+}
+
+/** Whose account this provider identity is on, whichever client id it came through. */
+export async function findIdentityOwners(db: DrizzleDb, input: { iss: string; sub: string }): Promise<string[]> {
+  const rows = await db
+    .select({ userId: walletIdentities.userId })
+    .from(walletIdentities)
+    .where(and(inArray(walletIdentities.oauthIss, issuerSpellings(input.iss)), eq(walletIdentities.oauthSub, input.sub)));
+  return rows.map((row) => row.userId);
 }
 
 /** Resolve the human behind a signer address — the maker-checker attribution. */

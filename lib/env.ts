@@ -346,9 +346,12 @@ export const envSchema = z.object({
   NEXT_PUBLIC_APP_URL: withDefault(str.url(), 'http://localhost:3000'),
   NEXT_PUBLIC_SUPPORT_EMAIL: opt(str.email()),
 
-  /* zkLogin. lib/auth/zklogin.ts, app/api/auth/zklogin/route.ts. The client
-     ID is part of address derivation: it is decided once per environment and
-     never rotated after users exist. */
+  /* Continue with Google and Continue with Microsoft. lib/auth/zklogin.ts,
+     app/api/auth/zklogin/route.ts, docs/SIGN-IN-GOOGLE-MICROSOFT.md. Either
+     client id may be set alone. Both are decided once per environment and
+     never changed after people have signed in: Google's is part of address
+     derivation, and Microsoft gives a person a different id per client id. The
+     salt is Google's too: a whole number below 2^128, never changed. */
   FEATURE_ZKLOGIN: flag('false'),
   ZKLOGIN_GOOGLE_CLIENT_ID: optional,
   ZKLOGIN_MICROSOFT_CLIENT_ID: optional,
@@ -898,8 +901,19 @@ function productionIssues(env: Env): Issue[] {
     need('SUMSUB_SECRET_KEY', 'FEATURE_KYB_GATE=true');
   }
   if (env.FEATURE_ZKLOGIN) {
-    need('ZKLOGIN_GOOGLE_CLIENT_ID', 'FEATURE_ZKLOGIN=true — and it is part of address derivation, so decide it once per environment');
-    need('ZKLOGIN_USER_SALT', 'FEATURE_ZKLOGIN=true');
+    if (!env.ZKLOGIN_GOOGLE_CLIENT_ID && !env.ZKLOGIN_MICROSOFT_CLIENT_ID) {
+      issues.push({
+        key: 'ZKLOGIN_GOOGLE_CLIENT_ID',
+        message: 'required when FEATURE_ZKLOGIN=true: set ZKLOGIN_GOOGLE_CLIENT_ID, ZKLOGIN_MICROSOFT_CLIENT_ID, or both (docs/SIGN-IN-GOOGLE-MICROSOFT.md)',
+      });
+    }
+    if (env.ZKLOGIN_GOOGLE_CLIENT_ID) {
+      need('ZKLOGIN_USER_SALT', 'ZKLOGIN_GOOGLE_CLIENT_ID is set: every Google person\'s Sui address is made from it, so make it once and never change it');
+      // The same shape lib/auth/zklogin.ts userSaltProblem reads.
+      if (env.ZKLOGIN_USER_SALT && !/^(?:\d+|0x[0-9a-fA-F]+)$/.test(env.ZKLOGIN_USER_SALT)) {
+        issues.push({ key: 'ZKLOGIN_USER_SALT', message: 'must be a whole number, digits only (docs/SIGN-IN-GOOGLE-MICROSOFT.md)' });
+      }
+    }
   }
   if ((env.MEMWAL_PRIVATE_KEY === undefined) !== (env.MEMWAL_ACCOUNT_ID === undefined)) {
     issues.push({ key: 'MEMWAL_PRIVATE_KEY', message: 'MEMWAL_PRIVATE_KEY and MEMWAL_ACCOUNT_ID must be set together or not at all' });

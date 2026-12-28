@@ -3,7 +3,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { and, eq, gt, isNull, lt, sql } from 'drizzle-orm';
 import type { PgDatabase } from 'drizzle-orm/pg-core';
 
-import { emailVerificationTokens, users } from '../db/schema.ts';
+import { emailVerificationTokens, passkeyCredentials, users } from '../db/schema.ts';
 import type * as schemaModule from '../db/schema.ts';
 import { assertPasswordPolicy, hashPassword } from './password.ts';
 
@@ -21,7 +21,8 @@ import { assertPasswordPolicy, hashPassword } from './password.ts';
  * confirms the one on file, *sets* it — and the account's credential version
  * moves, which ends every session minted before that moment. So if someone
  * else registered the address, their password stops working the instant the
- * real owner verifies, and nothing they held survives.
+ * real owner verifies, and nothing they held survives: not a session, and not
+ * a passkey added before the address was proven (26 Dec 2026).
  *
  * The same primitive carries password reset: a link delivered to the mailbox
  * is the same proof, and earns the same three things — a new password, a
@@ -131,35 +132,49 @@ export async function consumeVerificationToken(
 export type ProvenAccount = { userId: string; email: string; name: string; credentialVersion: number };
 
 /**
- * What opening a delivered link earns, in one statement: the password becomes
+ * What opening a delivered link earns, all or nothing: the password becomes
  * the one entered now, the address is marked proven (keeping the first time
  * it was, if it already had been), and the credential version moves so every
  * session minted before this moment is refused on its next read.
+ *
+ * The first time an address is proven, passkeys already on the account go too.
+ * Whoever added them never showed they read this mailbox, and a passkey left
+ * behind could later sign as this person or be made an owner of their wallet.
+ * A proven account keeps its passkeys: a reset must not lock an owner out.
  */
 async function applyMailboxProof(
   db: DrizzleDb,
   input: { userId: string; password: string; now: Date },
 ): Promise<ProvenAccount> {
   const passwordHash = await hashPassword(input.password);
-  const rows = await db
-    .update(users)
-    .set({
-      passwordHash,
-      emailVerifiedAt: sql`coalesce(${users.emailVerifiedAt}, ${input.now}::timestamptz)`,
-      credentialVersion: sql`${users.credentialVersion} + 1`,
-      updatedAt: input.now,
-    })
-    .where(eq(users.id, input.userId))
-    .returning({
-      userId: users.id,
-      email: users.email,
-      name: users.name,
-      credentialVersion: users.credentialVersion,
-    });
-  const row = rows[0];
-  // The token was bound to a user that no longer exists. Nothing to prove.
-  if (!row) throw new VerificationTokenError();
-  return row;
+  return db.transaction(async (tx) => {
+    const [before] = await tx.select({ provenAt: users.emailVerifiedAt }).from(users).where(eq(users.id, input.userId)).limit(1).for('update');
+    if (before && before.provenAt === null) {
+      await tx
+        .update(passkeyCredentials)
+        .set({ revokedAt: input.now })
+        .where(and(eq(passkeyCredentials.userId, input.userId), isNull(passkeyCredentials.revokedAt)));
+    }
+    const rows = await tx
+      .update(users)
+      .set({
+        passwordHash,
+        emailVerifiedAt: sql`coalesce(${users.emailVerifiedAt}, ${input.now}::timestamptz)`,
+        credentialVersion: sql`${users.credentialVersion} + 1`,
+        updatedAt: input.now,
+      })
+      .where(eq(users.id, input.userId))
+      .returning({
+        userId: users.id,
+        email: users.email,
+        name: users.name,
+        credentialVersion: users.credentialVersion,
+      });
+    const row = rows[0];
+    // The token was bound to a user that no longer exists. Nothing to prove.
+    if (!row) throw new VerificationTokenError();
+    return row;
+  });
 }
 
 /**

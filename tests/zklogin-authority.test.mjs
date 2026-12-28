@@ -68,7 +68,10 @@ test('a zkLogin identity, fully persisted, can authorize nothing', async () => {
 test('the zkLogin route grants no membership on any path', async () => {
   const route = code(await readFile(new URL('../app/api/auth/zklogin/route.ts', import.meta.url), 'utf8'));
   // It may create an identity and record a signer; it must not grant a role.
-  assert.match(route, /ensureUserForIdentity/);
+  const signIn = code(await readFile(new URL('../lib/auth/provider-sign-in.ts', import.meta.url), 'utf8'));
+  assert.match(route, /completeProviderSignIn/);
+  assert.match(signIn, /ensureUserForIdentity/);
+  assert.doesNotMatch(signIn, /memberships|grantMembership|provisionOperatorMembership|\brole\b/);
   assert.doesNotMatch(route, /grantMembership/);
   assert.doesNotMatch(route, /provisionOperatorMembership/);
   assert.doesNotMatch(route, /memberships/);
@@ -86,6 +89,8 @@ test('no file added for zkLogin sign-in touches the memberships table', async ()
     '../app/api/auth/zklogin/params/route.ts',
     '../components/auth/ZkLoginButton.tsx',
     '../app/login/zklogin/callback/page.tsx',
+    '../lib/auth/sign-in-providers.ts',
+    '../lib/auth/provider-sign-in.ts',
   ];
   for (const rel of added) {
     const source = code(await readFile(new URL(rel, import.meta.url), 'utf8'));
@@ -183,15 +188,38 @@ test('the session read enforces the window, and a read alone does not extend it'
 
 /* ── the button is honest about what signing in gets you ───────────────── */
 
-test('the sign-in button renders only when the flow can complete', async () => {
+test('a sign-in button renders only when its provider can complete', async () => {
   const button = code(await readFile(new URL('../components/auth/ZkLoginButton.tsx', import.meta.url), 'utf8'));
-  assert.match(button, /params\?\.enabled/);
-  assert.match(button, /return null/);
+  // One button per provider the server lists, and nothing at all with none.
+  assert.match(button, /params\?\.enabled \? params\.providers \?\? \[\] : \[\]/);
+  assert.match(button, /if \(offered\.length === 0\) return null/);
+  assert.match(button, /offered\.map/);
   const params = code(await readFile(new URL('../app/api/auth/zklogin/params/route.ts', import.meta.url), 'utf8'));
-  assert.match(params, /zkLoginEnabled/);
-  assert.match(params, /ZKLOGIN_GOOGLE_CLIENT_ID is not configured/);
+  assert.match(params, /zkLoginEnabled\(\) \? readyProviders\(\) : \[\]/);
   // The user salt is server-side and must never be handed to a browser.
   assert.doesNotMatch(params, /ZKLOGIN_USER_SALT/);
+});
+
+test('both pages offer the same buttons, and only sign-up opens an account, with the terms under them', async () => {
+  const read = async (rel) => code(await readFile(new URL(rel, import.meta.url), 'utf8'));
+  assert.match(await read('../app/login/page.tsx'), /<ZkLoginButton onError=\{setError\} \/>/);
+  assert.match(await read('../app/signup/page.tsx'), /<ZkLoginButton page="signup" onError=\{setError\} \/>/);
+
+  const button = await read('../components/auth/ZkLoginButton.tsx');
+  assert.match(button, /accepted: page === 'signup'/);
+  const terms = button.slice(button.indexOf("{page === 'signup' ? ("), button.indexOf(') : ('));
+  const words = terms.replace(/\{' '\}/g, ' ').replace(/<[^>]*>/g, '').replace(/\s+/g, ' ');
+  assert.match(words, /By continuing you agree to the Splashz terms and confirm you may register this business\./);
+  assert.match(terms, /href="\/terms-of-service"/);
+  assert.ok(button.indexOf('</ul>') < button.indexOf('By continuing'), 'under the buttons');
+
+  // Who each one is for.
+  const { PROVIDER_FOR } = await import('../lib/auth/sign-in-providers.ts');
+  assert.match(PROVIDER_FOR.google, /Gmail.*Google Workspace/);
+  assert.match(PROVIDER_FOR.microsoft, /Outlook, Hotmail.*Microsoft 365/);
+  assert.match(button, /Any other company email uses the form above\./);
+  // The key's secret half is not kept: nothing signs with it.
+  assert.doesNotMatch(button, /getSecretKey|ephemeralSecret/);
 });
 
 test('the callback keeps the id_token out of the URL and clears the ephemeral key', async () => {
@@ -199,4 +227,7 @@ test('the callback keeps the id_token out of the URL and clears the ephemeral ke
   assert.match(cb, /window\.location\.hash/, 'the token arrives in the fragment, not the query string');
   assert.match(cb, /history\.replaceState/, 'and does not stay in history');
   assert.match(cb, /removeItem\('splash\.zklogin\.pending'\)/);
+  // Which provider it is comes from what this tab stored, never the address.
+  assert.match(cb, /provider: pending\.provider/);
+  assert.doesNotMatch(cb, /provider: 'google'|error_description/);
 });

@@ -6976,6 +6976,38 @@ button.iso-product-row {
   text-align: center;
 }
 
+/* One provider under the other, each with its own terms line on the sign-up page. */
+.iso-auth-providers {
+  display: grid;
+  gap: 14px;
+  margin: 18px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.iso-auth-oauth svg { flex: none; }
+
+.iso-auth-oauth-terms {
+  margin: 6px 0 0;
+  color: var(--iso-text-muted);
+  font-size: 13.5px;
+  line-height: 1.5;
+  text-align: center;
+}
+
+.iso-auth-oauth-terms a {
+  color: var(--iso-teal);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* The submit button as a link: the way on from a sign-in that did not complete. */
+.iso-auth-return {
+  margin-top: 18px;
+  text-decoration: none;
+}
+
 .iso-auth-callback {
   display: grid;
   gap: 14px;

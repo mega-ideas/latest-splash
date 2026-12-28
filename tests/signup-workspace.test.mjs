@@ -69,8 +69,9 @@ test('zkLogin files the identity under that workspace, not the demo org', async 
     'utf8',
   );
   assert.match(route, /ensureWorkspaceForEmail\(email\)/);
-  assert.match(route, /orgId: workspace\.orgId/);
-  assert.match(route, /orgId: sessionWorkspace\.orgId/);
+  // Both what is recorded and what the session shows.
+  assert.match(route, /completeProviderSignIn\(db, \{ \.\.\.signIn, orgId: workspace\.orgId, suiAddress \}\)/);
+  assert.match(route, /createCustomerSessionFromIdentity\(\{[^}]*orgId: workspace\.orgId/);
   // The pin is gone entirely.
   assert.doesNotMatch(code(route), /DEFAULT_ORG_ID/);
 });

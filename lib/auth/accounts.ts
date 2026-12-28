@@ -122,7 +122,7 @@ function dummyHash(): Promise<string> {
 /**
  * Mark an address proven.
  *
- * Reached from exactly two places: the zkLogin route, when the provider's
+ * Reached from exactly two places: lib/auth/provider-sign-in.ts, when the provider's
  * token carries the boolean claim `email_verified: true`, and
  * `lib/auth/email-verification.ts`, when a link delivered to the mailbox is
  * opened. The first proof time is kept — proving an address twice does not

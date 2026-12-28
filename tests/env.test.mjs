@@ -143,9 +143,22 @@ test('production: vendor keys are demanded only when mocks and demo mode are bot
   assert.ok(!keys.includes('ENOKI_API_KEY'), 'ENOKI_API_KEY is optional');
 });
 
-test('production: FEATURE_ZKLOGIN=true requires the client id and the salt', () => {
-  const keys = keysOf(() => parseEnv({ ...PROD_OK, FEATURE_ZKLOGIN: 'true' }));
-  assert.deepEqual(keys.sort(), ['ZKLOGIN_GOOGLE_CLIENT_ID', 'ZKLOGIN_USER_SALT']);
+test('production: FEATURE_ZKLOGIN=true needs Google or Microsoft, and a salt with Google only', () => {
+  const GOOGLE = '123-abc.apps.googleusercontent.com';
+  const MICROSOFT = '11111111-2222-3333-4444-555555555555';
+  const keys = (extra) => keysOf(() => parseEnv({ ...PROD_OK, FEATURE_ZKLOGIN: 'true', ...extra }));
+  // Neither: one problem, and it names both ways out.
+  assert.deepEqual(keys({}), ['ZKLOGIN_GOOGLE_CLIENT_ID']);
+  assert.throws(() => parseEnv({ ...PROD_OK, FEATURE_ZKLOGIN: 'true' }), /ZKLOGIN_MICROSOFT_CLIENT_ID, or both/);
+  // Google needs the salt, and one that can be read.
+  assert.deepEqual(keys({ ZKLOGIN_GOOGLE_CLIENT_ID: GOOGLE }), ['ZKLOGIN_USER_SALT']);
+  assert.deepEqual(keys({ ZKLOGIN_GOOGLE_CLIENT_ID: GOOGLE, ZKLOGIN_USER_SALT: 'my salt' }), ['ZKLOGIN_USER_SALT']);
+  assert.doesNotThrow(() => parseEnv({ ...PROD_OK, FEATURE_ZKLOGIN: 'true', ZKLOGIN_GOOGLE_CLIENT_ID: GOOGLE, ZKLOGIN_USER_SALT: '12345' }));
+  // Microsoft alone, and both.
+  assert.doesNotThrow(() => parseEnv({ ...PROD_OK, FEATURE_ZKLOGIN: 'true', ZKLOGIN_MICROSOFT_CLIENT_ID: MICROSOFT }));
+  assert.deepEqual(keys({ ZKLOGIN_MICROSOFT_CLIENT_ID: MICROSOFT, ZKLOGIN_GOOGLE_CLIENT_ID: GOOGLE }), ['ZKLOGIN_USER_SALT']);
+  // Off: nothing is asked for.
+  assert.doesNotThrow(() => parseEnv({ ...PROD_OK }));
 });
 
 test('a Seal key that moved into config/ is refused by name if still set, in any mode', () => {

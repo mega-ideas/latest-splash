@@ -6,6 +6,7 @@ import {
   checkFeeAddress,
   checkPasskeyDomain,
   checkPeg,
+  checkProviderSignIn,
   checkScreening,
   checkTwilio,
   checkUsdyPrice,
@@ -113,6 +114,44 @@ test('Twilio: proven by an account lookup that sends nothing, and the token neve
   }
 });
 
+test('Google and Microsoft sign-in: off is not set up, half set is failing, and the return address is named', () => {
+  const GOOGLE = '123-abc.apps.googleusercontent.com';
+  const MICROSOFT = '11111111-2222-3333-4444-555555555555';
+  const SALT = '129390038577185583942388216820280642146';
+  const run = (extra) => {
+    const check = checkProviderSignIn({
+      FEATURE_ZKLOGIN: 'true', DATABASE_URL: 'postgres://db.invalid/x', NEXT_PUBLIC_APP_URL: 'https://v1.splashz.xyz', ...extra,
+    });
+    consistent(check);
+    assert.ok(!check.detail.includes(SALT), 'the salt is never shown');
+    return check;
+  };
+  assert.equal(run({ FEATURE_ZKLOGIN: 'false' }).status, 'skipped');
+  assert.match(run({}).detail, /neither ZKLOGIN_GOOGLE_CLIENT_ID nor ZKLOGIN_MICROSOFT_CLIENT_ID is set/);
+
+  const both = run({ ZKLOGIN_GOOGLE_CLIENT_ID: GOOGLE, ZKLOGIN_MICROSOFT_CLIENT_ID: MICROSOFT, ZKLOGIN_USER_SALT: SALT });
+  assert.equal(both.status, 'ok');
+  assert.match(both.detail, /Google and Microsoft/);
+  assert.match(both.detail, /https:\/\/v1\.splashz\.xyz\/login\/zklogin\/callback/);
+  assert.match(run({ ZKLOGIN_MICROSOFT_CLIENT_ID: MICROSOFT }).detail, /continue with Microsoft\. .*the Microsoft console/, 'Microsoft alone needs no salt');
+
+  for (const [extra, says] of [
+    [{ ZKLOGIN_GOOGLE_CLIENT_ID: GOOGLE }, /ZKLOGIN_USER_SALT is not set/],
+    [{ ZKLOGIN_GOOGLE_CLIENT_ID: GOOGLE, ZKLOGIN_USER_SALT: 'abc' }, /not a whole number/],
+    [{ ZKLOGIN_GOOGLE_CLIENT_ID: GOOGLE, ZKLOGIN_USER_SALT: (2n ** 128n).toString() }, /2\^128 or more/],
+    [{ ZKLOGIN_GOOGLE_CLIENT_ID: 'GOCSPX-a-secret', ZKLOGIN_USER_SALT: SALT }, /not a Google client id/],
+    [{ ZKLOGIN_MICROSOFT_CLIENT_ID: 'a~secret' }, /not an Application \(client\) ID/],
+    [{ ZKLOGIN_MICROSOFT_CLIENT_ID: MICROSOFT, DATABASE_URL: '' }, /DATABASE_URL/],
+  ]) {
+    const check = run(extra);
+    assert.equal(check.status, 'fail');
+    assert.match(check.detail, says);
+    assert.doesNotMatch(check.detail, /a-secret|a~secret/, 'a value pasted into the wrong line is not repeated');
+  }
+  const closed = run({ ZKLOGIN_MICROSOFT_CLIENT_ID: MICROSOFT, NODE_ENV: 'production' });
+  assert.match(closed.detail, /CUSTOMER_SELF_SIGNUP_ENABLED=true/);
+});
+
 test('the passkey domain: the browser only offers a passkey where it was made', () => {
   assert.equal(checkPasskeyDomain({}).status, 'ok', 'localhost in development');
   const root = checkPasskeyDomain({ PASSKEY_RP_ID: 'splashz.xyz', NEXT_PUBLIC_APP_URL: 'https://v1.splashz.xyz', NODE_ENV: 'production' });
@@ -190,7 +229,7 @@ test('the peg: DeepBook’s reading, or payouts paused, said plainly', async () 
 test('doctor and /api/health both show every go-live check, by name', () => {
   const health = readFileSync(new URL('../lib/server/health-checks.ts', import.meta.url), 'utf8');
   const doctor = readFileSync(new URL('../scripts/doctor.mjs', import.meta.url), 'utf8');
-  for (const key of ['laneNode', 'peg', 'usdyPrice', 'feeAddress', 'twilio', 'passkeyDomain', 'screening', 'launchScope']) {
+  for (const key of ['laneNode', 'peg', 'usdyPrice', 'feeAddress', 'twilio', 'passkeyDomain', 'screening', 'signIn', 'launchScope']) {
     assert.match(health, new RegExp(`\\b${key}\\b`), `${key} in the health report`);
     assert.match(doctor, new RegExp(`\\b${key}: '`), `${key} named in doctor`);
   }

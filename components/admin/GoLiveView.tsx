@@ -27,6 +27,7 @@ const INFRASTRUCTURE: Row[] = [
   { key: 'rpc', name: 'Sui RPC', role: 'The app network the contracts live on' },
   { key: 'package', name: 'Splashz package', role: 'The published Move package' },
   { key: 'db', name: 'Postgres', role: 'Ledger, approvals and the 30-day allowance' },
+  { key: 'signIn', name: 'Google and Microsoft sign-in', role: 'The two buttons on the sign-in and sign-up pages' },
   { key: 'seal', name: 'Seal', role: 'Encrypted records' },
   { key: 'enoki', name: 'Enoki', role: 'Optional gas sponsor, not needed' },
   { key: 'launchScope', name: 'Launch scope', role: 'Which lanes this server opens (LAUNCH_SCOPE)' },

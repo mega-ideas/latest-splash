@@ -318,8 +318,10 @@ export const walletIdentities = pgTable('wallet_identities', {
   id: text('id').primaryKey(),
   userId: text('user_id').notNull().references(() => users.id),
   orgId: text('org_id').notNull().references(() => organizations.id),
-  /** Derived from sub/iss/aud/salt — the address that signs this human's intents. */
-  suiAddress: text('sui_address').notNull(),
+  /** Derived from sub/iss/aud/salt — the address that signs this human's intents.
+   *  Null for a Microsoft sign-in, which has no address: Sui's zkLogin accepts
+   *  Microsoft on devnet only. Wallets are approved by passkeys either way. */
+  suiAddress: text('sui_address'),
   oauthIss: text('oauth_iss').notNull(),
   oauthSub: text('oauth_sub').notNull(),
   /** Our OAuth client id for THIS environment — a separate client per env is
