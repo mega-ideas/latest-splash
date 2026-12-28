@@ -112,7 +112,7 @@ export function notes(schedule: FeeSchedule, { feesOn = true }: { feesOn?: boole
         },
         {
           title: 'Plan for lost keys',
-          blocks: [{ kind: 'callout', title: "Splashz can't recover a wallet for you", text: 'It never had your keys. When you set up, choose enough owners, and name a recovery party in the wallet.' }],
+          blocks: [{ kind: 'callout', title: "Splashz can't recover a wallet for you", text: 'It never had your keys. When you set up, choose enough owners, and keep a backup key with someone you trust, such as your lawyer. It cannot pay anyone. It helps you replace a key that was lost.' }],
         },
       ],
       short: ['Your owners control the business wallet.', 'Splashz can only carry out a payment an owner approved.', 'Every approval has a limit and a deadline.', 'Any one owner can freeze Splashz out.'],

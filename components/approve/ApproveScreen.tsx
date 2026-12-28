@@ -31,6 +31,7 @@ export default function ApproveScreen({
   signed,
   needed,
   withinRule = false,
+  replacing = false,
   declined = null,
 }: {
   review: DeviceReview;
@@ -47,6 +48,8 @@ export default function ApproveScreen({
   needed?: number;
   /** A staff member's own payment under their spending rule: one signer, and it is them. */
   withinRule?: boolean;
+  /** A lost key is being replaced: the keys that are left sign, not every owner. */
+  replacing?: boolean;
   /** Who has declined this request, said in full ("Declined by Aisha (CFO) and Ben (Finance lead)"), when anyone has. */
   declined?: string | null;
 }) {
@@ -110,7 +113,7 @@ export default function ApproveScreen({
             {withinRule ? (
               <p>Within your spending rule, so you sign this yourself with your passkey.{expiresIn ? ` Expires in ${expiresIn}.` : ''}</p>
             ) : signed !== undefined && needed !== undefined ? (
-              <p>{signed} of {needed} signatures so far. Each owner signs on their own device.{expiresIn ? ` Expires in ${expiresIn}.` : ''}</p>
+              <p>{signed} of {needed} signatures so far. {replacing ? 'The keys that are left sign.' : 'Each owner signs on their own device.'}{expiresIn ? ` Expires in ${expiresIn}.` : ''}</p>
             ) : null}
             {declined ? <p>{declined}</p> : null}
           </div>

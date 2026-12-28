@@ -275,7 +275,7 @@ test('the security page enrols a signer and offers no approval control', async (
     assert.doesNotMatch(source, /\bapprove\s*\(|approveIntent|signAndExecute/);
   }
   // The person picks where it is kept (Sky, 28 Dec 2026): this device, their account, or their phone. 'platform' left the phone out.
-  assert.match(widget, /authenticatorAttachment: undefined/);
+  assert.match(widget, /authenticatorAttachment: on === 'phone' \? 'cross-platform' : undefined/);
   assert.doesNotMatch(widget, /authenticatorAttachment: 'platform'/);
   assert.match(widget, /userVerification: 'required'/);
 });

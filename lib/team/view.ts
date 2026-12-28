@@ -10,6 +10,7 @@
 import type { MembershipRole } from '../membership-roles.ts';
 import { whatIsWaiting } from '../approve/wait.ts';
 import { plainTitle } from './declined-by.ts';
+import { isBackupSigner } from '../wallet/key-plan.ts';
 import type { InviteEmailWire } from './invitation-email.ts';
 
 export const FINANCE_LEAD_NAME = 'Finance lead';
@@ -356,6 +357,15 @@ export const TEAM_ACTIONS = [
   'leave_follow_up',
   'approval_lapsed',
   'approval_reminded',
+  'backup_key_made',
+  'backup_key_checked',
+  'lost_key_reported',
+  'lost_key_checked',
+  'lost_key_refused',
+  'lost_key_approved',
+  'lost_key_new_key',
+  'lost_key_replaced',
+  'lost_key_cancelled',
 ] as const;
 
 /** One trail line in plain words: who did what to whom. */
@@ -424,6 +434,25 @@ export function activitySummary(e: { action: string; detail: unknown; actorName:
       const n = typeof d.reminded === 'number' && Number.isFinite(d.reminded) ? d.reminded : null;
       return `${e.actorName} reminded ${n === null ? 'the approvers' : `${n} ${n === 1 ? 'person' : 'people'}`} to approve ${whatIsWaiting(d.kind === 'ask' ? 'ask' : 'signing')}.`;
     }
+    case 'backup_key_made':
+      // The holder's name is what an owner typed, so it is read as plain words again.
+      return d.kind === 'spare' ? `${e.actorName} made a spare key.` : `${e.actorName} made a backup key with ${plainTitle(d.holderName) ?? 'someone they trust'}.`;
+    case 'backup_key_checked':
+      return `${e.actorName} checked that a backup key still works.`;
+    case 'lost_key_reported':
+      return `${e.actorName} said their key is lost. It signs nothing until this is over.`;
+    case 'lost_key_checked':
+      return `Splashz made sure it was really ${who} who asked for a new key.`;
+    case 'lost_key_refused':
+      return `Splashz closed ${who}’s request for a new key. Nothing changed.`;
+    case 'lost_key_approved':
+      return isBackupSigner(String(d.by ?? '')) ? `The backup key said yes to a new key for ${who}.` : `${e.actorName} said yes to a new key for ${who}.`;
+    case 'lost_key_new_key':
+      return `${e.actorName} made a new key.`;
+    case 'lost_key_replaced':
+      return `${who}’s new key is in the wallet. The lost one is out.`;
+    case 'lost_key_cancelled':
+      return e.actorName === who ? `${who} found their key and took the request back.` : `${e.actorName} stopped ${who}’s request for a new key.`;
     default:
       return `${e.actorName} changed the team.`;
   }

@@ -56,6 +56,7 @@ import { publicKeyFromSuiBytes } from '@mysten/sui/verify';
 import { randomUUID } from 'node:crypto';
 
 import { multisigFromBase64 } from '@/lib/wallet/business-multisig';
+import { isBackupSigner, isOwnerSigner, isReplacedSigner, signatureCount } from '@/lib/wallet/key-plan';
 import {
   describeWalletTransaction,
   WalletTxRefused,
@@ -138,7 +139,7 @@ export type SigningDeps = {
    * still be what the server holds (a withdrawal's bank account, say). A
    * reason refuses the signature; null lets it through.
    */
-  beforeSign?: (request: StoredRequest) => Promise<{ code: string; error: string } | null>;
+  beforeSign?: (request: StoredRequest, signerUserId: string) => Promise<{ code: string; error: string } | null>;
   now?: () => Date;
   /** Waits before a digest is read once more (tests pass their own). Default: a real wait. */
   pause?: (ms: number) => Promise<void>;
@@ -166,6 +167,15 @@ export type SignerSpec =
   | { kind: 'single'; userId: string; publicKey: string }
   | { kind: 'multisig'; multisigPublicKey: string; members: Array<{ userId: string; publicKey: string; weight: number }> };
 
+/**
+ * The only requests a backup key may sign: the ones that put a new key in the
+ * place of a lost one, and bring the money along. A payment, a limit or an owner
+ * change never counts it, however it is asked.
+ */
+const KEY_CHANGE_PURPOSES: ReadonlySet<SigningPurpose> = new Set(['rotate_wallet', 'confirm_wallet_rotation', 'cancel_wallet_rotation', 'rotation_transfer']);
+/** Whether this signer's key may count towards this request at all. */
+export const mayCount = (request: Pick<StoredRequest, 'purpose'>, userId: string): boolean => isOwnerSigner(userId) || (isBackupSigner(userId) && KEY_CHANGE_PURPOSES.has(request.purpose));
+
 export type SigningFailure = { ok: false; status: number; code: string; error: string };
 const fail = (status: number, code: string, error: string): SigningFailure => ({ ok: false, status, code, error });
 
@@ -186,6 +196,10 @@ export type ShapeContext = {
   application?: { registrationRef: string; kybRef: string };
   /** The wallet's member addresses (register, nominate). */
   members?: string[];
+  /** The backup keys a nomination or a change of signers may name on the account. */
+  backups?: string[];
+  /** The keys that are no longer in the wallet, which a confirmed change may take off the account. */
+  leaving?: { owners: string[]; backups: string[] };
   /** The address a transfer must pay (migration, rotation transfer). */
   recipient?: string;
   /**
@@ -250,6 +264,14 @@ export function assertPurposeShape(purpose: SigningPurpose, d: WalletTxDescripti
     throw new WalletTxRefused(`this transaction is not a ${purpose.replace(/_/g, ' ')}: ${why}`, 'wrong_shape');
   };
   const sameSet = (a: string[], b: string[]) => [...a].sort().join() === [...b].sort().join();
+  // Commands that change who is on the account beside a wallet step: each names an address the server named for exactly that, once.
+  const onlyNames = (actions: WalletAction[], ownerChange: string, backupChange: string, owners: string[] = [], backups: string[] = []) => {
+    const left = new Set([...owners.map((a) => `${ownerChange}:${normalizeSuiAddress(a)}`), ...backups.map((a) => `${backupChange}:${normalizeSuiAddress(a)}`)]);
+    for (const x of actions) {
+      if (x.type !== ownerChange && x.type !== backupChange) bad(shape);
+      if (!left.delete(`${x.type}:${(x as { address: string }).address}`)) bad('it changes who is on the account for a key that is not part of this wallet change');
+    }
+  };
   // A payment made up from the wallet's coins (the describer's strict reader) is a single plain payment, never any other request.
   if (purpose !== 'wallet_payment' && d.actions.some((x) => x.type === 'withdraw' && x.fromCoins !== undefined)) bad('it gathers the wallet’s coins, which only a single payment does');
   switch (purpose) {
@@ -269,13 +291,7 @@ export function assertPurposeShape(purpose: SigningPurpose, d: WalletTxDescripti
       // register_wallet refuses a member who is not one), then nominates.
       const last = d.actions[d.actions.length - 1];
       if (last?.type !== 'nominate_wallet') bad(shape);
-      const added = d.actions.slice(0, -1);
-      if (!added.every((x) => x.type === 'add_owner')) bad(shape);
-      if (added.length > 0) {
-        if (!context.members) bad('it adds owners, and no wallet members were named');
-        const allowed = new Set((context.members ?? []).map((m) => normalizeSuiAddress(m)));
-        for (const x of added) if (!allowed.has((x as unknown as { address: string }).address)) bad('it adds an owner who is not a wallet member');
-      }
+      onlyNames(d.actions.slice(0, -1), 'add_owner', 'add_backup_signer', context.members, context.backups);
       return;
     }
     case 'register_wallet': {
@@ -285,8 +301,18 @@ export function assertPurposeShape(purpose: SigningPurpose, d: WalletTxDescripti
       if (context.members && !sameSet(a.members.map((m) => m.address), context.members)) bad('the members are not the signers');
       return;
     }
-    case 'rotate_wallet':
-    case 'confirm_wallet_rotation':
+    case 'rotate_wallet': {
+      // The wallet names a new member on the account and proposes them in one transaction. Nothing else may ride along.
+      if (d.actions[d.actions.length - 1]?.type !== 'rotate_wallet') bad(shape);
+      onlyNames(d.actions.slice(0, -1), 'add_owner', 'add_backup_signer', context.members, context.backups);
+      return;
+    }
+    case 'confirm_wallet_rotation': {
+      // The new wallet takes over, and takes the keys that left it off the account.
+      if (d.actions[0]?.type !== 'confirm_wallet_rotation') bad(shape);
+      onlyNames(d.actions.slice(1), 'remove_owner', 'remove_backup_signer', context.leaving?.owners, context.leaving?.backups);
+      return;
+    }
     case 'cancel_wallet_rotation':
     case 'freeze_account':
     case 'unfreeze_account':
@@ -501,7 +527,6 @@ export function assertPurposeShape(purpose: SigningPurpose, d: WalletTxDescripti
       const last = d.actions[d.actions.length - 1];
       const gathering = d.actions.slice(0, -1).every((x) => FUNDS_GATHERING.has(x.type));
       if (last.type !== 'send_funds' || !gathering || d.actions.length < 2) bad(shape);
-      if (purpose === 'rotation_transfer' && shape !== 'withdraw,send_funds') bad('a wallet moves its address balance in one withdrawal');
       const s = last as Extract<WalletAction, { type: 'send_funds' }>;
       if (!context.recipient) bad('no destination wallet was named');
       if (s.recipient !== normalizeSuiAddress(context.recipient as string)) bad('the transfer is not to the business wallet');
@@ -591,11 +616,13 @@ export type RequestView = {
    * renders its own decoding of `transactionBytes`, never `description`.
    */
   expect: PublicExpectations;
+  /** How many signatures it needs and has, counted in people: an owner's key may weigh more than one (lib/wallet/key-plan.ts). */
   threshold: number;
   signedWeight: number;
   expiresAt: string;
   gasMode: 'sponsored' | 'gasless';
-  signers: Array<{ userId: string; address: string; weight: number; signed: boolean; declined: boolean }>;
+  /** `kind`: an owner's key, a backup key (shown only where it may sign), or the lost key being replaced. */
+  signers: Array<{ userId: string; address: string; weight: number; signed: boolean; declined: boolean; kind: 'owner' | 'backup' | 'replaced' }>;
   /**
    * Everyone who declined, by name and title as they were when they declined, in the order they
    * declined (v2 Phase 3). Present only when someone has; read through this business's own record,
@@ -617,7 +644,7 @@ function signedWeight(request: StoredRequest): number {
 }
 
 function reachableWeight(request: StoredRequest): number {
-  return request.signers.filter((s) => s.declinedAt === null).reduce((a, s) => a + s.weight, 0);
+  return request.signers.filter((s) => s.declinedAt === null && mayCount(request, s.userId)).reduce((a, s) => a + s.weight, 0);
 }
 
 function viewOf(request: StoredRequest, expect: WalletTxExpectations, userId: string, declinedBy?: Decliners): RequestView {
@@ -633,6 +660,8 @@ function viewOf(request: StoredRequest, expect: WalletTxExpectations, userId: st
     invalidReason = error instanceof WalletTxRefused ? error.message : 'these bytes could not be read';
   }
   const valid = description !== null;
+  const count = signatureCount(request.signers.map((s) => ({ userId: s.userId, weight: s.weight, signed: s.signedAt !== null })), request.threshold);
+  const kindOf = (id: string) => (isBackupSigner(id) ? 'backup' : isReplacedSigner(id) ? 'replaced' : 'owner') as 'owner' | 'backup' | 'replaced';
   return {
     id: request.id,
     purpose: request.purpose,
@@ -645,11 +674,13 @@ function viewOf(request: StoredRequest, expect: WalletTxExpectations, userId: st
     valid,
     invalidReason,
     expect: expectations,
-    threshold: request.threshold,
-    signedWeight: signedWeight(request),
+    threshold: count.needed,
+    signedWeight: count.signed,
     expiresAt: request.expiresAt.toISOString(),
     gasMode: request.gasMode,
-    signers: request.signers.map((s) => ({ userId: s.userId, address: s.address, weight: s.weight, signed: s.signedAt !== null, declined: s.declinedAt !== null })),
+    signers: request.signers
+      .filter((s) => mayCount(request, s.userId) || isReplacedSigner(s.userId))
+      .map((s) => ({ userId: s.userId, address: s.address, weight: s.weight, signed: s.signedAt !== null, declined: s.declinedAt !== null, kind: kindOf(s.userId) })),
     ...(declinedBy ? { declinedBy } : {}),
     you: {
       mustSign: Boolean(valid && me && me.signedAt === null && me.declinedAt === null && request.status === 'collecting'),
@@ -693,8 +724,12 @@ export async function openSigningRequest(
     recipient?: string;
     /** For opening the business account: the registration number and KYB reference the bytes must carry. */
     application?: ShapeContext['application'];
-    /** For a nomination: the wallet's member addresses it may add as owners. */
+    /** For a nomination or a change of signers: the addresses it may add as owners. */
     members?: string[];
+    /** The same, for the backup keys it may name. */
+    backups?: string[];
+    /** For a confirmed change: the keys that left the wallet, which it may take off the account. */
+    leaving?: ShapeContext['leaving'];
     /** For paying an existing intent: its fields, as the server read them from the chain. */
     openIntent?: OpenIntentExpectation;
     /** For a spending-rule request: the org's policies, allowances and caps it may touch, read from the chain. */
@@ -775,6 +810,8 @@ export async function openSigningRequest(
     const members = input.purpose === 'register_wallet' ? signers.map((s) => s.address) : input.members;
     assertPurposeShape(input.purpose, description, {
       members,
+      backups: input.backups,
+      leaving: input.leaving,
       application: input.application,
       recipient: input.recipient,
       walletTagAllowed: input.walletTagAllowed,
@@ -878,7 +915,7 @@ export async function openSigningRequest(
   if (!stored) throw new Error('the request was not stored');
   if (deps.notifier) {
     try {
-      await deps.notifier.notify({ orgId: input.orgId, request: stored, description, userIds: signers.map((s) => s.userId), now });
+      await deps.notifier.notify({ orgId: input.orgId, request: stored, description, userIds: signers.map((s) => s.userId).filter(isOwnerSigner), now });
     } catch {
       // A notification that did not go out does not undo the request: it is
       // in every signer's inbox in the app.
@@ -914,13 +951,14 @@ export async function readRequestForSigner(
  */
 export async function submitPartialSignature(
   deps: SigningDeps,
-  input: { orgId: string; userId: string; id: string; signature: string; digest: string },
+  input: { orgId: string; /** Whose key signed: a person, or a backup key by its id. */ userId: string; id: string; signature: string; digest: string; /** The person at the screen, when it is a backup key that signed. */ viewer?: string },
 ): Promise<{ ok: true; request: RequestView } | SigningFailure> {
   const now = (deps.now ?? (() => new Date()))();
   const request = await readSigningRequest(deps.db, input.orgId, input.id);
   if (!request) return fail(404, 'not_found', 'no such request');
   const signer = request.signers.find((s) => s.userId === input.userId);
   if (!signer) return fail(403, 'not_a_signer', 'you are not a signer of this request');
+  if (!mayCount(request, signer.userId)) return fail(403, 'key_not_for_this', 'a backup key only helps to replace a lost key; it signs nothing else');
 
   if (request.status !== 'collecting') return fail(409, 'closed', closedWords('request', request.status));
   if (request.expiresAt.getTime() <= now.getTime()) {
@@ -938,7 +976,7 @@ export async function submitPartialSignature(
     return fail(409, 'no_longer_valid', 'this request no longer matches the business account; ask for it again');
   }
   if (deps.beforeSign) {
-    const refused = await deps.beforeSign(request);
+    const refused = await deps.beforeSign(request, signer.userId);
     if (refused) return fail(409, refused.code, refused.error);
   }
 
@@ -961,7 +999,7 @@ export async function submitPartialSignature(
     await submitWhenReady(deps, updated, now);
   }
   const final = (await readSigningRequest(deps.db, input.orgId, request.id)) as StoredRequest;
-  return { ok: true, request: (await viewsOf(deps.db, input.orgId, [final], deps.expect, input.userId))[0] };
+  return { ok: true, request: (await viewsOf(deps.db, input.orgId, [final], deps.expect, input.viewer ?? input.userId))[0] };
 }
 
 /** Close an in-flight request on the chain's answer, and run its follow-up once. */

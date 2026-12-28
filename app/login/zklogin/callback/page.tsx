@@ -6,6 +6,8 @@ import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 
 import SplashLoading from '@/components/SplashLoading';
+import CodeStep, { type CodeWays } from '@/components/auth/CodeStep';
+import SetCodesStep from '@/components/auth/SetCodesStep';
 import IsometricAuthShell from '@/components/auth/IsometricAuthShell';
 import { PENDING_SIGN_IN_KEY } from '@/lib/auth/begin-sign-in';
 import { PROVIDER_NAME, isSignInProvider, type PendingSignIn } from '@/lib/auth/sign-in-providers';
@@ -45,6 +47,10 @@ function readPending(raw: string | null): PendingSignIn | null {
 export default function ZkLoginCallbackPage() {
   const router = useRouter();
   const [failure, setFailure] = useState<Failure | null>(null);
+  /** Google or Microsoft was right, and this device still needs a code. */
+  const [ways, setWays] = useState<CodeWays | null>(null);
+  /** An owner without codes: they are set up before anything opens. */
+  const [setUp, setSetUp] = useState(false);
   // The address and the stored record can be read once. In development React
   // runs an effect twice, and the second run would find both empty and report
   // a sign-in that was going through as incomplete.
@@ -116,7 +122,7 @@ export default function ZkLoginCallbackPage() {
             accepted: pending.accepted === true,
           }),
         });
-        const body = (await res.json().catch(() => ({}))) as { error?: string; code?: string; passwordRemoved?: boolean };
+        const body = (await res.json().catch(() => ({}))) as { error?: string; code?: string; passwordRemoved?: boolean; next?: string; ways?: CodeWays };
 
         if (!res.ok) {
           setFailure({ message: body.error ?? 'Sign-in could not be verified.', code: body.code });
@@ -125,6 +131,15 @@ export default function ZkLoginCallbackPage() {
         if (body.passwordRemoved) {
           // Someone had registered this address and never confirmed it.
           toast.info('This email was registered before but never confirmed, so its old password no longer works. Use Forgot password to set a new one.', { duration: 12_000 });
+        }
+
+        if (body.next === 'set_codes') {
+          setSetUp(true);
+          return;
+        }
+        if (body.next === 'code') {
+          setWays(body.ways ?? { devices: 0, passkey: null });
+          return;
         }
 
         // Identity is established. Authority is not — and neither is the
@@ -171,6 +186,9 @@ export default function ZkLoginCallbackPage() {
       </IsometricAuthShell>
     );
   }
+
+  if (setUp) return <SetCodesStep onDone={() => router.replace('/welcome')} onRestart={() => router.replace('/login')} />;
+  if (ways) return <CodeStep ways={ways} onDone={() => router.replace('/welcome')} onRestart={() => router.replace('/login')} />;
 
   return <SplashLoading label="Verifying your sign-in" />;
 }

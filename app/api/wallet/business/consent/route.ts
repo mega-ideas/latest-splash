@@ -1,6 +1,9 @@
 import { NextResponse } from 'next/server';
 
 import { buildBusinessMultisig } from '@/lib/wallet/business-multisig';
+import { relyingPartyId } from '@/lib/auth/passkey';
+import { backupMembers } from '@/lib/server/backup-keys';
+import { walletMembersFor } from '@/lib/server/business-wallet';
 import { readJsonBody } from '@/lib/server/http';
 import { orgWalletMembers } from '@/lib/server/wallet-deps';
 import { limitWalletRequests, NO_STORE, requireOwner, walletRoute } from '@/lib/server/wallet-route';
@@ -43,11 +46,9 @@ export async function POST(request: Request) {
   const body = await readJsonBody(request);
   let wallet;
   try {
-    wallet = buildBusinessMultisig({
-      members: candidates.map((c) => ({ userId: c.userId, publicKey: c.publicKey })),
-      threshold: Number(body.threshold),
-      singleSignerChosen: true,
-    });
+    // The same keys the founder's request would make, backup keys included, or the address would not be the one shown.
+    const backups = account.backupSigners ? await backupMembers(db, orgId, relyingPartyId()) : [];
+    wallet = buildBusinessMultisig({ ...walletMembersFor({ candidates, threshold: Number(body.threshold), backups }), singleSignerChosen: true });
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : 'That wallet cannot be built.' }, { status: 400, headers: NO_STORE });
   }

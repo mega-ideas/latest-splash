@@ -136,3 +136,32 @@
   .jd .jd-sec-ways li > :last-child { grid-column: 2; justify-self: start; }
 }
 .jd .jd-sec #passkey, .jd .jd-sec #sign-in { scroll-margin-top: 92px; }
+
+/* Codes and trusted devices (components/security/TrustedDevices.tsx). */
+.jd .jd-sec-topline { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.jd #devices h3 { font-size: 17px; line-height: 1.35; font-weight: 800; color: var(--jd-ink); }
+.jd #devices .jd-sec-actions { margin-top: 18px; }
+.jd #devices .jd-sec-restore { margin-top: 24px; }
+.jd #devices .jd-sec-ways { margin-top: 18px; }
+.jd .jd-sec-keep { margin-top: 14px; outline: none; }
+.jd .jd-sec-shown { margin-top: 12px; padding: 16px; border: 1.5px solid var(--jd-line); border-radius: 14px; background: #fff; }
+.jd .jd-sec-digits { margin-bottom: 10px; font-family: var(--font-mono, ui-monospace, monospace); font-size: 38px; line-height: 1.1; font-weight: 700; letter-spacing: 0.06em; font-variant-numeric: tabular-nums; color: var(--jd-ink); }
+.jd .jd-sec-app { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 20px; align-items: center; margin-top: 16px; }
+.jd .jd-sec-app > :only-child { grid-column: 1 / -1; }
+.jd .jd-sec-qr { display: grid; place-items: center; width: 200px; height: 200px; padding: 8px; border: 1.5px solid var(--jd-line); border-radius: 14px; background: #fff; }
+.jd .jd-sec-more { margin-top: 8px; }
+.jd .jd-sec-more summary { min-height: 44px; display: flex; align-items: center; font-size: 15px; font-weight: 700; color: var(--jd-ink); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+/* One of these, not one after another. */
+.jd .jd-sec-more .jd-sec-list { list-style: disc; }
+.jd .jd-sec-more code { overflow-wrap: anywhere; font-size: 15px; }
+.jd .jd-sec-codeform { margin-top: 16px; }
+.jd .jd-sec-codeform label { display: block; margin-bottom: 6px; font-size: 15px; font-weight: 700; color: var(--jd-ink); }
+.jd .jd-sec-codeform > div { display: flex; flex-wrap: wrap; gap: 10px; }
+.jd .jd-sec-codeform input { flex: 1 1 200px; min-width: 0; max-width: 320px; height: 48px; padding: 0 14px; border: 1.5px solid var(--jd-sub); border-radius: 12px; background: #fff; color: var(--jd-ink); font: inherit; font-size: 18px; font-variant-numeric: tabular-nums; letter-spacing: 0.04em; }
+.jd .jd-sec-codeform input:focus-visible { outline: 3px solid var(--jd-ink); outline-offset: 2px; }
+.jd .jd-sec-codes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 16px; margin-top: 14px; padding: 16px; border: 1.5px solid var(--jd-line); border-radius: 14px; background: #fff; }
+.jd .jd-sec-codes code { font-size: 15px; font-weight: 600; color: var(--jd-ink); }
+@media (max-width: 639px) {
+  .jd .jd-sec-app { grid-template-columns: minmax(0, 1fr); }
+  .jd .jd-sec-codes { grid-template-columns: minmax(0, 1fr); }
+}

@@ -79,6 +79,7 @@ function sessionFromIdentity(input: {
   suiAddress?: string;
   orgId?: string;
   credentialVersion?: number;
+  deviceId?: string;
 }): CustomerSession {
   return createCustomerSessionFromIdentity({
     ...input,
@@ -161,8 +162,8 @@ async function readSession(): Promise<{ session: CustomerSession; refresh: boole
   // password route refuses to mint in that state, and a zkLogin session is
   // accepted as-is because there is nothing it could be checked against.
   if (process.env.DATABASE_URL) {
-    const { getDb } = await import('@/lib/db/client');
-    const current = await sessionCredentialIsCurrent(getDb() as never, session);
+    const [{ getDb }, { codesAvailable }] = await Promise.all([import('@/lib/db/client'), import('@/lib/server/sign-in-codes')]);
+    const current = await sessionCredentialIsCurrent(getDb() as never, session, codesAvailable);
     if (!current) return null;
   }
 
@@ -199,6 +200,11 @@ export async function requireCustomerRequest(request: Request): Promise<
   if (read.refresh) {
     try {
       await touchCustomerSessionCookie(read.session);
+      // The list of trusted devices says when each was last used (lib/server/sign-in-codes.ts).
+      if (read.session.deviceId && process.env.DATABASE_URL) {
+        const [{ getDb }, { seenOnDevice }] = await Promise.all([import('@/lib/db/client'), import('@/lib/server/sign-in-codes')]);
+        await seenOnDevice(getDb() as never, read.session.deviceId, new Date());
+      }
     } catch {
       // A context that cannot set cookies keeps its session; it just does
       // not extend the idle window from here.
@@ -229,6 +235,7 @@ export async function setCustomerSessionCookie(
     suiAddress: session.suiAddress,
     orgId: session.orgId,
     credentialVersion: session.credentialVersion,
+    deviceId: session.deviceId,
   });
   const cookieStore = await cookies();
 

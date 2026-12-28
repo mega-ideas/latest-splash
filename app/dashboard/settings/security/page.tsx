@@ -4,13 +4,15 @@ import { ArrowLeft } from 'lucide-react';
 import PasskeyEnrolment from '@/components/auth/PasskeyEnrolment';
 import { WhoLooksAfter } from '@/components/security/SecurityRadar';
 import SecuritySteps from '@/components/security/SecuritySteps';
+import TrustedDevices from '@/components/security/TrustedDevices';
 import WaysToSignIn from '@/components/security/WaysToSignIn';
 import StopAccount from '@/components/wallet/StopAccount';
+import KeysCard from '@/components/wallet/keys/KeysCard';
 import { careLines } from '@/lib/security/status';
 
 /**
  * Security: what is left to do, the passkey that signs this person's approvals and where it is kept, the ways they sign
- * in, what to do when locked out (the wallet's half says what lib/wallet-page/lost-passkey.ts says), and the owner's emergency stop (components/wallet/StopAccount.tsx, shown once
+ * in, the devices they trust, what to do when locked out (the wallet's half opens Lost or changed key), and the owner's emergency stop (components/wallet/StopAccount.tsx, shown once
  * there is an account).
  *
  * No payment is approved here: payments are signed where they are made.
@@ -40,7 +42,11 @@ export default function SecuritySettingsPage() {
         <PasskeyEnrolment />
       </section>
 
+      <KeysCard />
+
       <WaysToSignIn />
+
+      <TrustedDevices />
 
       <section id="lost" className="dash-block jd-sec-card jd-sec-words" aria-labelledby="lost-title">
         <h2 id="lost-title">If you get locked out</h2>
@@ -53,15 +59,18 @@ export default function SecuritySettingsPage() {
             </dd>
           </div>
           <div>
+            <dt>It asks for a code, and you have none of your devices</dt>
+            <dd>Use a recovery code, or your passkey if your Google or Apple account has it. Neither? Write to Support.</dd>
+          </div>
+          <div>
             <dt>You lost your passkey, and it was saved</dt>
             <dd>Sign in to the account you saved it to on a new device. The passkey is there, and nothing else changes.</dd>
           </div>
           <div>
             <dt>You lost it, and it was not saved</dt>
             <dd>
-              With three owners or more, the others can still sign, and they put your new passkey in its place on the{' '}
-              <Link href="/dashboard/wallet#signers">Wallet page</Link>. With one or two owners, no money can leave the wallet without
-              it. Splashz holds no key, so we cannot open it for you. Save yours today.
+              Open <Link href="/dashboard/settings/security/lost-key">Lost or changed key</Link>. We check that it is you, another owner or
+              your backup key says yes, and you make a new one. Splashz holds no key, so without them we cannot open the wallet for you.
             </dd>
           </div>
         </dl>

@@ -210,6 +210,20 @@ export const PUBLIC_ENTRIES: readonly PublicEntry[] = [
 const MORE: readonly HelpEntry[] = [
   // Safety
   {
+    id: 'backup-key',
+    topic: 'safety',
+    status: 'ready',
+    q: {
+      en: ['What is a backup key?', 'Who should keep my backup key?', 'What is a spare key?', 'Can my backup key move money?'],
+      ms: ['Apa itu kunci sandaran?', 'Siapa patut simpan kunci sandaran saya?'],
+      id: ['Apa itu kunci cadangan?', 'Siapa yang harus menyimpan kunci cadangan saya?'],
+      zh: ['什么是备用密钥？', '备用密钥应该给谁保管？'],
+    },
+    keys: [/\b(backup|back-up|spare|third|3rd|recovery) keys?\b/, /kunci (sandaran|simpanan|ketiga)/, /kunci (cadangan|ketiga)/, /(备用|第三).{0,2}(密钥|钥匙)/],
+    answer: () => `A backup key is one more key to your wallet, kept by someone you trust, such as your lawyer, your CFO or a custodian. It cannot pay anyone. Its one job is to help you replace a key that was lost, together with another key of your business. If you are the only owner, make a spare on a second device of yours too, because it takes both of them together. You make them when you open your wallet, or later under Settings, Security, and a lost one is replaced there too. If you do not see them there, they are not open for your account yet.`,
+    link: { href: '/dashboard/settings/security', label: 'Open Security' },
+  },
+  {
     id: 'lost-access',
     topic: 'safety',
     status: 'ready',
@@ -219,9 +233,23 @@ const MORE: readonly HelpEntry[] = [
       id: ['Ponsel saya hilang', 'Saya kehilangan passkey'],
       zh: ['我的手机丢了', '通行密钥丢失了怎么办'],
     },
-    keys: [/(lost|lose|losing|stolen|broke)\b.*\b(passkey|phone|device|laptop|access|sign ?in)/, /(passkey|phone|device).*(lost|stolen|broken)/, /(hilang|kehilangan|curi).*(telefon|ponsel|hp|passkey|peranti|perangkat)|(telefon|ponsel|hp|passkey).*(hilang|dicuri)/, /(手机|通行密钥|设备).*(丢|被盗)|丢.*(手机|密钥)/],
-    answer: (f) => `If your passkey was saved to your Google or Apple account, sign in to that account on a new device and it is there. If it was not, another owner can remove your old account and add your new one under Team and roles. Money can still leave the wallet only if enough of the other owners can sign, and ${BRAND.name} cannot bring a passkey back because it never had your keys. Tell Support at ${f.supportEmail} at once if a device was stolen.`,
-    link: { href: '/dashboard/settings/security', label: 'Open Security' },
+    keys: [/(lost|lose|losing|stolen|broke)\b.*\b(passkey|keys?|phone|device|laptop|access|sign ?in)/, /(passkey|phone|device).*(lost|stolen|broken)/, /(hilang|kehilangan|curi).*(telefon|ponsel|hp|passkey|peranti|perangkat)|(telefon|ponsel|hp|passkey).*(hilang|dicuri)/, /(手机|通行密钥|设备).*(丢|被盗)|丢.*(手机|密钥)/],
+    answer: (f) => `Look in your Google, Apple or Microsoft account first: if your passkey was saved there, sign in to that account on a new device and it is back. If it is gone, open Security and choose Lost or changed key. ${BRAND.name} makes sure it is you, another owner or your backup key says yes, and you make a new key. Your money does not move while that happens. If the keys that are left are not enough, ${BRAND.name} cannot open the wallet, because it never had your keys. Write to Support at ${f.supportEmail} if you are stuck.`,
+    link: { href: '/dashboard/settings/security/lost-key', label: 'Open Lost or changed key' },
+  },
+  {
+    id: 'sign-in-codes',
+    topic: 'safety',
+    status: 'ready',
+    q: {
+      en: ['Can I get a code when someone signs in?', 'How do I add a trusted device?', 'It asks me for a code and I have none'],
+      ms: ['Macam mana nak tambah peranti dipercayai?', 'Ia minta kod tapi saya tiada kod'],
+      id: ['Bagaimana cara menambah perangkat tepercaya?', 'Diminta kode tetapi saya tidak punya'],
+      zh: ['怎么添加受信任的设备？', '登录时要验证码，但我没有'],
+    },
+    keys: [/\b(verification|sign ?in|login|log ?in|6.?digit|security) codes?\b/, /\b(two|2).?(step|factor)\b|\b2fa\b|\bmfa\b/, /\btrust(ed)? (device|laptop|phone)/, /\brecovery codes?\b/, /\b(add|remove) (a |my )?(new )?(device|laptop|phone)\b/, /(peranti|perangkat) (dipercayai|tepercaya)/, /\b(minta|diminta) (kod|kode)\b/, /(验证码|受信任的设备|两步)/],
+    answer: () => `Owners always have codes: they are set up the first time an owner signs in. Everybody else can turn them on in Security, under Codes and trusted devices. After that, a new device needs a 6-digit code as well as your password. The code comes from the code app on your phone (Passwords on an iPhone, or Google Authenticator), or from a device you already trust: press Get a code there. Tick "This is my own device" on your laptop and your phone, and they are not asked again. No device with you? Use one of your recovery codes, or your passkey. Never give a code to anyone, ${BRAND.name} included.`,
+    link: { href: '/dashboard/settings/security#devices', label: 'Open trusted devices' },
   },
   {
     id: 'private-key',

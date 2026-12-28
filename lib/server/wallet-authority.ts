@@ -91,7 +91,18 @@ export type AuthorityAction =
   /** A waiting request ended unpaid because nobody approved it in time (v2 Phase 3, lib/server/approval-wait.ts). */
   | 'approval_lapsed'
   /** The requester or an owner reminded the approvers of a waiting request, by hand. */
-  | 'approval_reminded';
+  | 'approval_reminded'
+  /** Backup keys (lib/server/backup-keys.ts): one was made, or shown to still work. */
+  | 'backup_key_made'
+  | 'backup_key_checked'
+  /** A lost key (lib/server/lost-key.ts), from the request to the new key in the wallet. */
+  | 'lost_key_reported'
+  | 'lost_key_checked'
+  | 'lost_key_refused'
+  | 'lost_key_approved'
+  | 'lost_key_new_key'
+  | 'lost_key_cancelled'
+  | 'lost_key_replaced';
 
 export type AuthorityFailure = { ok: false; status: number; code: string; error: string };
 const fail = (status: number, code: string, error: string): AuthorityFailure => ({ ok: false, status, code, error });

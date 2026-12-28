@@ -3,9 +3,10 @@ import { z } from 'zod';
 
 import { verifyAccountPassword } from '@/lib/auth/accounts';
 import { beginLoginAttempt, clientIp, loginAttemptSucceeded } from '@/lib/auth/login-rate-limit';
-import { setCustomerSessionCookie, sessionForAccount } from '@/lib/server/customer-auth';
+import { sessionForAccount } from '@/lib/server/customer-auth';
 import { readJsonBody } from '@/lib/server/http';
 import { ensureOwnWorkspaceQuietly } from '@/lib/server/own-workspace';
+import { finishSignIn } from '@/lib/server/sign-in-finish';
 
 /**
  * Log in against a real account.
@@ -70,7 +71,6 @@ export async function POST(request: Request) {
   // A proven account in no business gets its own new one (lib/server/own-workspace.ts).
   await ensureOwnWorkspaceQuietly(db, account.email);
 
-  const session = sessionForAccount(account);
-  const refreshedSession = await setCustomerSessionCookie(session, { remember: parsed.data.remember });
-  return NextResponse.json({ session: refreshedSession });
+  // A session, or a question for a code: this person asks for one on a device they do not trust.
+  return NextResponse.json(await finishSignIn(request, db, { userId: account.userId, session: sessionForAccount(account), remember: parsed.data.remember }));
 }

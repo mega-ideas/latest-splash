@@ -10,7 +10,15 @@ export type Overview = {
   /** Other stablecoins on Sui the wallet keeps as they are (lib/funding/sui-stablecoins.ts), each in its own units. Absent on an older server. */
   otherBalances?: Array<{ asset: string; symbol: string; name: string; decimals: number; totalMinor: string; heldMinor: string; availableMinor: string; taken: boolean }>;
   otherBalancesError?: string | null;
-  signers: { threshold: number; totalWeight: number; singleSigner: boolean; members: Array<{ name: string; you: boolean; weight: number }> } | null;
+  /** `members` are the owners. `needed` (how many of them sign) and `backups` (keys that never sign a payment) are absent on an older server. */
+  signers: {
+    threshold: number;
+    totalWeight: number;
+    needed?: number;
+    singleSigner: boolean;
+    members: Array<{ name: string; you: boolean; weight: number }>;
+    backups?: Array<{ kind: 'spare' | 'holder'; name: string | null; role: string }>;
+  } | null;
   canManage: boolean;
   /** What this person may do with Add funds and Withdraw: owners both, others only what an owner granted. */
   access?: { addFunds: boolean; withdraw: boolean };

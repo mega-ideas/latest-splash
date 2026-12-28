@@ -209,4 +209,12 @@ test('owners read what a lost passkey means before they lose one, by how many si
   assert.match(of(1, 1).text, /^If your passkey is lost, no money can leave this wallet again, and Splashz cannot bring the passkey back\./);
   assert.match(of(2, 1, 1).text, /^If one of these passkeys is lost/);
   assert.match(read('components/wallet/SignersCard.tsx'), /lost\.safe \? 'plain' : 'warn'/);
+  // With backup keys (lib/wallet/key-plan.ts) the keys that are left replace a lost one, and the note says where.
+  const kept = (threshold, owners, backups) => lostPasskey({ threshold, totalWeight: [...owners, ...backups].reduce((a, b) => a + b, 0), members: owners.map((weight) => ({ weight })), backups });
+  assert.equal(kept(2, [2], [1, 1]).safe, true);
+  assert.match(kept(2, [2], [1, 1]).text, /Lost or changed key/);
+  assert.equal(kept(2, [1, 1], [1]).safe, true);
+  // One owner with one backup key is not safe: that key alone can do nothing, on purpose.
+  assert.equal(kept(2, [2], [1]).safe, false);
+  assert.match(kept(2, [2], [1]).text, /Make a spare key too/);
 });

@@ -157,7 +157,7 @@ test('through the notifier too: a link in the business name or the holder name i
   };
   const ask = await approvals.walletSigningNotifier({ ...deps, appUrl: 'https://app.splash.example', env: PROD }).notify({
     orgId: 'acme',
-    request: { id: ID, purpose: 'withdrawal', requestedBy: 'u-founder', threshold: 2, signers: [{}, {}, {}], expiresAt: base.expiresAt, summary: { withdrawal: details({ holderName: 'Pay at evil.example' }) } },
+    request: { id: ID, purpose: 'withdrawal', requestedBy: 'u-founder', threshold: 2, signers: ['u-founder', 'u-two', 'u-three'].map((userId) => ({ userId, weight: 1 })), expiresAt: base.expiresAt, summary: { withdrawal: details({ holderName: 'Pay at evil.example' }) } },
     description: withdrawalDescription,
     userIds: ['u-two'],
     now: base.now,

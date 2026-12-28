@@ -160,7 +160,7 @@ export async function signApprovalWithPasskey(
 
 /** A person cancelling a wallet or passkey prompt is not an error worth alarming them with. */
 export function describeSignError(error: unknown): string {
-  if (isSignCancelled(error)) return 'Cancelled — nothing was signed.';
+  if (isSignCancelled(error)) return 'Cancelled. Nothing was signed.';
   return error instanceof Error ? error.message : String(error);
 }
 

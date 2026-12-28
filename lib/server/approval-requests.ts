@@ -22,7 +22,8 @@ import { formatMinor, parseMinor, USD_DECIMALS } from '@/lib/money';
 import type { UnsignedProposal } from '@/lib/agent/types';
 import type { WalletAction, WalletTxDescription } from '@/lib/wallet/wallet-tx-describe';
 import { transactionCode } from '@/lib/wallet/review-on-device';
-import type { SigningNotifier, WithdrawalSigningDetails } from '@/lib/server/wallet-signing';
+import { isBackupSigner, signatureCount } from '@/lib/wallet/key-plan';
+import { mayCount, type SigningNotifier, type WithdrawalSigningDetails } from '@/lib/server/wallet-signing';
 import type { SigningPurpose } from '@/lib/server/wallet-signing-store';
 import { approveLink, LINK_NOTE } from '@/lib/approve/link';
 import { plainText } from '@/lib/approve/plain-text';
@@ -222,16 +223,16 @@ export function walletRequestHeadline(purpose: SigningPurpose, d: WalletTxDescri
       // No registration number in a message: the signing screen shows it, read from the bytes.
       return 'open the business account on Sui, with your passkey as its owner (it holds no money)';
     case 'nominate_wallet': {
-      const n = a[0] as Extract<WalletAction, { type: 'nominate_wallet' }>;
+      const n = a.find((x) => x.type === 'nominate_wallet') as Extract<WalletAction, { type: 'nominate_wallet' }>;
       return `name ${shortAddress(n.wallet)} as the business wallet${n.singleSigner ? ' (one owner can sign alone)' : ''}`;
     }
     case 'register_wallet': {
       const r = a[0] as Extract<WalletAction, { type: 'register_wallet' }>;
-      return `register the business wallet ${shortAddress(r.wallet)}: ${r.threshold} of ${r.members.length} owners sign`;
+      return `register the business wallet ${shortAddress(r.wallet)}, with ${r.members.length} ${r.members.length === 1 ? 'key' : 'keys'}`;
     }
     case 'rotate_wallet': {
-      const r = a[0] as Extract<WalletAction, { type: 'rotate_wallet' }>;
-      return `move the business wallet to ${shortAddress(r.newWallet)}: ${r.threshold} of ${r.members.length} owners sign`;
+      const r = a.find((x) => x.type === 'rotate_wallet') as Extract<WalletAction, { type: 'rotate_wallet' }>;
+      return `change the keys of the business wallet, which moves it to ${shortAddress(r.newWallet)}`;
     }
     case 'confirm_wallet_rotation':
       return 'confirm the new business wallet';
@@ -379,13 +380,15 @@ export function walletSignatureMessage(input: {
   withdrawal?: WithdrawalSigningDetails | null;
   threshold: number;
   signerCount: number;
+  /** A backup key may sign this one too, so the count is in keys, not owners. */
+  withBackup?: boolean;
   expiresAt: Date;
   now: Date;
   /** The Approve screen of this request (approveLink), or none: the message then asks the person to open Splash. */
   link?: string | null;
 }): string {
   const hours = Math.max(1, Math.round((input.expiresAt.getTime() - input.now.getTime()) / 3_600_000));
-  const who = input.signerCount > 1 ? `${input.threshold} of ${input.signerCount} owners must sign.` : 'Only you can sign this.';
+  const who = input.signerCount > 1 ? `${input.threshold} of ${input.signerCount} ${input.withBackup ? 'keys' : 'owners'} must sign.` : 'Only you can sign this.';
   const code = transactionCode(input.description.bytesHash);
   const expires = `This request expires in ${hours} hour${hours === 1 ? '' : 's'}.`;
   // The line breaks are written out, one line to a string: the message's shape
@@ -439,6 +442,7 @@ export function walletSigningNotifier(deps: {
         return { delivered, unreachable: [...userIds] };
       }
       const settings = await (deps.settings ?? readOrgSettings)(orgId).catch(() => null);
+      const able = request.signers.filter((s) => mayCount(request, s.userId));
       // The link to this request's Approve screen: none where it cannot be made safely (approveLink).
       const link = approveLink(deps.appUrl ?? process.env.NEXT_PUBLIC_APP_URL, request.id, deps.env ?? process.env);
       const body = walletSignatureMessage({
@@ -447,13 +451,14 @@ export function walletSigningNotifier(deps: {
         purpose: request.purpose,
         description,
         withdrawal: (request.summary as { withdrawal?: WithdrawalSigningDetails } | null)?.withdrawal ?? null,
-        threshold: request.threshold,
-        signerCount: request.signers.length,
+        threshold: signatureCount(able.map((s) => ({ userId: s.userId, weight: s.weight, signed: false })), request.threshold).needed,
+        signerCount: able.length,
+        withBackup: able.some((s) => isBackupSigner(s.userId)),
         expiresAt: request.expiresAt,
         now,
       });
       for (const userId of userIds) {
-        if (userId === request.requestedBy && request.signers.length > 1) {
+        if (userId === request.requestedBy && able.length > 1) {
           // The person who asked is in the app already; they are not messaged.
           continue;
         }

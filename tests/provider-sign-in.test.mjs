@@ -10,6 +10,7 @@ import { generateNonce, generateRandomness } from '@mysten/sui/zklogin';
 import { drizzle } from 'drizzle-orm/pglite';
 
 import * as schema from '../lib/db/schema.ts';
+import { decodeBase32, hotp } from '../lib/auth/totp.ts';
 
 /**
  * Continue with Google and Continue with Microsoft, through the real route, on
@@ -41,12 +42,14 @@ const ON = {
 Object.assign(process.env, ON);
 for (const key of ['TRUSTED_PROXY_HOPS', 'CLIENT_IP_HEADER', 'CUSTOMER_SELF_SIGNUP_ENABLED', 'ALLOWED_ORIGINS', 'CUSTOMER_ORGANIZATION']) delete process.env[key];
 
-const scope = { cookies: [] };
+// `cookies` is what was set since the test last looked; `jar` is what the browser holds.
+const scope = { cookies: [], jar: new Map() };
 globalThis.__providerSignInScope = scope;
 const NEXT_HEADERS = `data:text/javascript,${encodeURIComponent(`
   export async function cookies() {
-    return { get: () => undefined, getAll: () => [], has: () => false, delete: () => {},
-      set: (name) => { globalThis.__providerSignInScope.cookies.push(name); } };
+    const { cookies, jar } = globalThis.__providerSignInScope;
+    return { get: (name) => (jar.has(name) ? { name, value: jar.get(name) } : undefined), getAll: () => [], has: (name) => jar.has(name), delete: (name) => { jar.delete(name); },
+      set: (name, value) => { cookies.push(name); if (value) jar.set(name, value); else jar.delete(name); } };
   }
   export async function headers() { return new Headers(); }
 `)}`;
@@ -61,7 +64,7 @@ registerHooks({
 const signer = generateKeyPairSync('rsa', { modulusLength: 2048 });
 const jwk = (extra = {}) => ({ ...signer.publicKey.export({ format: 'jwk' }), kid: 'k1', alg: 'RS256', use: 'sig', ...extra });
 
-let client; let db; let POST; let zk; let accounts;
+let client; let db; let POST; let codeStep; let zk; let accounts;
 
 before(async () => {
   client = new PGlite();
@@ -76,6 +79,7 @@ before(async () => {
   zk = await import('../lib/auth/zklogin.ts');
   accounts = await import('../lib/auth/accounts.ts');
   ({ POST } = await import('../app/api/auth/zklogin/route.ts'));
+  ({ POST: codeStep } = await import('../app/api/auth/code/route.ts'));
 });
 
 afterAll(async () => {
@@ -87,6 +91,7 @@ beforeEach(async () => {
   Object.assign(process.env, ON);
   await client.exec('DELETE FROM rate_limit_hits; DELETE FROM passkey_credentials; DELETE FROM wallet_identities; DELETE FROM users; DELETE FROM organizations;');
   scope.cookies.length = 0;
+  scope.jar.clear();
   zk.clearJwksCacheForTesting();
   zk.primeJwksCacheForTesting('google', [jwk()]);
   zk.primeJwksCacheForTesting('microsoft', [jwk({ issuer: 'https://login.microsoftonline.com/{tenantid}/v2.0' })]);
@@ -117,8 +122,32 @@ const microsoft = (over = {}) => ({
   iat: seconds() - 5, exp: seconds() + 3600, ...over,
 });
 
+/**
+ * The step after Google or Microsoft (lib/server/sign-in-codes.ts). Whoever opens a business is its owner, and an owner has
+ * no session without codes: the first time they set them up, and on a device they do not trust they give one.
+ */
+const recovery = new Map();
+async function answer(body) {
+  const response = await codeStep(new Request('https://splash.test/api/auth/code', { method: 'POST', headers: { 'content-type': 'application/json', 'x-forwarded-for': `192.0.2.${(network += 1) % 250}` }, body: JSON.stringify(body) }));
+  const out = await response.json();
+  assert.equal(response.status, 200, JSON.stringify(out));
+  return out;
+}
+async function codes(first) {
+  if (!first.next) return first;
+  assert.equal(first.session, undefined, 'no session before the code');
+  const [{ user_id: id }] = await rows('SELECT user_id FROM sign_in_waiting WHERE closed_at IS NULL ORDER BY created_at DESC LIMIT 1');
+  if (first.next === 'code') return { ...first, ...(await answer({ code: recovery.get(id).pop(), trust: true })) };
+  assert.equal(first.next, 'set_codes');
+  const { secret } = await answer({ setUp: 'start' });
+  const done = await answer({ setUp: 'confirm', code: hotp(decodeBase32(secret.replaceAll(' ', '')), Math.floor(Date.now() / 30_000)) });
+  recovery.set(id, done.recoveryCodes);
+  return { ...first, ...done };
+}
+
 let network = 0;
-async function send(provider, claims, { body = {}, headers = {}, ip, drop = [] } = {}) {
+/** `alone`: only what the provider's route itself answers. */
+async function send(provider, claims, { body = {}, headers = {}, ip, drop = [], alone = false } = {}) {
   const t = tab(provider === 'google' ? 501 : 0);
   const jwt = sign({ ...claims, nonce: t.nonce });
   const payload = { jwt, provider, ...t.material, ...body };
@@ -128,7 +157,8 @@ async function send(provider, claims, { body = {}, headers = {}, ip, drop = [] }
     headers: { 'content-type': 'application/json', 'x-forwarded-for': ip ?? `198.51.100.${(network += 1) % 250}`, ...headers },
     body: JSON.stringify(payload),
   }));
-  return { status: response.status, headers: response.headers, jwt, body: await response.json() };
+  const first = await response.json();
+  return { status: response.status, headers: response.headers, jwt, body: alone ? first : await codes(first) };
 }
 const signUp = (provider, claims, options = {}) => send(provider, claims, { ...options, body: { accepted: true, ...options.body } });
 
@@ -147,11 +177,14 @@ async function refused(result, status, code, words) {
 /* ── A first sign-up ───────────────────────────────────────────────────── */
 
 test('Google: a Gmail address signs up, is proven, gets its own business and a Sui address, and that business is not checked yet', async () => {
-  const result = await signUp('google', google());
-  assert.equal(result.status, 200, JSON.stringify(result.body));
-  assert.equal(result.headers.get('cache-control'), 'no-store');
-  assert.deepEqual(scope.cookies, ['splash_customer_session']);
-  assert.equal(result.body.created, true);
+  // They are the owner of the business it opens, so Google alone is not enough: no session yet.
+  const alone = await signUp('google', google(), { alone: true });
+  assert.equal(alone.status, 200, JSON.stringify(alone.body));
+  assert.equal(alone.headers.get('cache-control'), 'no-store');
+  assert.deepEqual(scope.cookies, ['splash_sign_in']);
+  assert.equal(alone.body.created, true);
+  const result = { body: await codes(alone.body) };
+  assert.ok(scope.jar.has('splash_customer_session'));
   // A business of its own, never one derived from the address (lib/server/own-workspace.ts).
   assert.match(result.body.session.orgId, /^org-own-[0-9a-f-]{36}$/);
   assert.match(result.body.session.suiAddress, /^0x[0-9a-f]{64}$/);

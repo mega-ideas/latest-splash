@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 
 import { planBusinessWallet, startBusinessWallet } from '@/lib/server/business-wallet';
+import { relyingPartyId } from '@/lib/auth/passkey';
+import { backupMembers } from '@/lib/server/backup-keys';
 import { readJsonBody } from '@/lib/server/http';
 import { orgMemberNames } from '@/lib/server/org-member-names';
 import { orgWalletMembers } from '@/lib/server/wallet-deps';
@@ -20,6 +22,8 @@ export const dynamic = 'force-dynamic';
  *       business chose otherwise, and a single-signer wallet only once every
  *       other owner agreed), and asks the founder to sign one transaction
  *       that makes each member an on-chain owner and nominates the wallet.
+ *       The backup keys the business has made go in with them
+ *       (lib/wallet/key-plan.ts), where the contract knows such keys.
  *       An owner without a passkey blocks it until the founder confirms, by
  *       name, that they are left out (`confirmExcluded`).
  */
@@ -73,6 +77,7 @@ export async function POST(request: Request) {
     threshold: body.threshold === undefined ? undefined : Number(body.threshold),
     singleSignerChosen: body.singleSignerChosen === true,
     confirmExcluded: Array.isArray(body.confirmExcluded) ? body.confirmExcluded.map(String) : undefined,
+    backups: account.backupSigners ? await backupMembers(db, orgId, relyingPartyId()) : [],
   };
   let plan = planBusinessWallet(ask);
   if (!plan.ok && plan.code === 'consent_needed') {
@@ -87,7 +92,7 @@ export async function POST(request: Request) {
     requestedBy: authority.userId,
     founder: { userId: founder.userId, passkeyPublicKey: founder.publicKey },
     owners: plan.owners,
-    threshold: ask.threshold,
+    threshold: plan.threshold,
     singleSignerChosen: ask.singleSignerChosen,
   });
   return asResponse(result, result.ok ? { request: result.request } : undefined);

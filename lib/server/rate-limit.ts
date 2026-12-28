@@ -61,6 +61,11 @@ export const RATE_LIMITS = {
    *  token cannot be guessed, so this bounds the work a flood of bad ones
    *  causes. Its own bucket: a flood here must not close the password form. */
   providerSignInIp: { bucket: 'provider-sign-in:ip', limit: 20, windowMs: HOUR },
+  /** Wrong codes at sign-in or on the Security page, whichever sign-in they were for (lib/server/sign-in-codes.ts). A right one is taken back. */
+  signInCodeUser: { bucket: 'sign-in-code:user', limit: 10, windowMs: HOUR },
+  signInCodeIp: { bucket: 'sign-in-code:ip', limit: 60, windowMs: HOUR },
+  /** Changes to a person's own trusted devices and codes, and codes shown. */
+  signInDevicesUser: { bucket: 'sign-in-devices:user', limit: 60, windowMs: HOUR },
   /** Connecting or removing a second way to sign in. */
   signInChangeUser: { bucket: 'sign-in-change:user', limit: 10, windowMs: HOUR },
 

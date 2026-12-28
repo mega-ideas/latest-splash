@@ -1,7 +1,7 @@
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, isNull, sql } from 'drizzle-orm';
 import type { PgDatabase } from 'drizzle-orm/pg-core';
 
-import { users } from '../db/schema.ts';
+import { memberships, signInCodes, signInDevices, users } from '../db/schema.ts';
 import type * as schemaModule from '../db/schema.ts';
 import { hashPassword, needsRehash, verifyPassword } from './password.ts';
 
@@ -186,9 +186,23 @@ export async function readCredentialVersion(db: DrizzleDb, email: string): Promi
  */
 export async function sessionCredentialIsCurrent(
   db: DrizzleDb,
-  session: { email: string; credentialVersion?: number },
+  session: { email: string; credentialVersion?: number; deviceId?: string },
+  /** Whether this site asks every owner for codes. Asked only for an owner who has none. */
+  ownersNeedCodes: () => boolean = () => false,
 ): Promise<boolean> {
   if (typeof session.credentialVersion !== 'number') return false;
-  const current = await readCredentialVersion(db, session.email);
-  return current !== null && current === session.credentialVersion;
+  // One read, on every request. With codes on (lib/server/sign-in-codes.ts) the session also names the device it was made
+  // on: one from before codes, or from a device that was removed since, has ended. An owner has no session without codes:
+  // somebody made an owner today signs in again, and sets them up on the way in.
+  const [row] = await db
+    .select({ version: users.credentialVersion, codesOn: signInCodes.onAt, device: signInDevices.id, role: memberships.role })
+    .from(users)
+    .leftJoin(memberships, eq(memberships.userId, users.id))
+    .leftJoin(signInCodes, eq(signInCodes.userId, users.id))
+    .leftJoin(signInDevices, and(eq(signInDevices.id, session.deviceId ?? ''), eq(signInDevices.userId, users.id), isNull(signInDevices.revokedAt)))
+    .where(eq(users.email, norm(session.email)))
+    .limit(1);
+  if (!row || row.version !== session.credentialVersion) return false;
+  if (row.codesOn) return row.device !== null;
+  return row.role !== 'admin' || !ownersNeedCodes();
 }

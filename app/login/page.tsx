@@ -1,5 +1,7 @@
 'use client';
 
+import CodeStep, { type CodeWays } from '@/components/auth/CodeStep';
+import SetCodesStep from '@/components/auth/SetCodesStep';
 import ZkLoginButton from '@/components/auth/ZkLoginButton';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -20,8 +22,21 @@ export default function LoginPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [authorizing, setAuthorizing] = useState(false);
   const [error, setError] = useState('');
+  /** The password was right, and this device still needs a code (lib/server/sign-in-codes.ts). */
+  const [ways, setWays] = useState<CodeWays | null>(null);
+  /** An owner without codes: they are set up before anything opens. */
+  const [setUp, setSetUp] = useState(false);
 
   const canSubmit = email.trim().length > 0 && password.length >= 6 && !isSubmitting;
+
+  function enter() {
+    toast.success('Signed in securely');
+    setAuthorizing(true);
+    // Linked to one request's Approve screen: back to it. Only that shape; anything else is Home.
+    const returnTo = safeApproveReturn(new URLSearchParams(window.location.search).get('next'));
+    router.push(returnTo ?? '/welcome');
+    router.refresh();
+  }
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -35,18 +50,15 @@ export default function LoginPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email, password, remember }),
       });
-      const body = await response.json().catch(() => ({})) as { error?: string };
+      const body = await response.json().catch(() => ({})) as { error?: string; next?: string; ways?: CodeWays };
 
       if (!response.ok) {
         throw new Error(body.error ?? 'Unable to sign in. Check your credentials and try again.');
       }
 
-      toast.success('Signed in securely');
-      setAuthorizing(true);
-      // Linked to one request's Approve screen: back to it. Only that shape; anything else is Home.
-      const returnTo = safeApproveReturn(new URLSearchParams(window.location.search).get('next'));
-      router.push(returnTo ?? '/welcome');
-      router.refresh();
+      if (body.next === 'set_codes') setSetUp(true);
+      else if (body.next === 'code') setWays(body.ways ?? { devices: 0, passkey: null });
+      else enter();
     } catch (reason) {
       const message = reason instanceof Error ? reason.message : 'Unable to sign in. Check your credentials and try again.';
       setError(message);
@@ -57,6 +69,8 @@ export default function LoginPage() {
   }
 
   if (authorizing) return <SplashLoading label="Securing your session" />;
+  if (setUp) return <SetCodesStep onDone={enter} onRestart={() => { setSetUp(false); setPassword(''); }} />;
+  if (ways) return <CodeStep ways={ways} onDone={enter} onRestart={() => { setWays(null); setPassword(''); }} />;
 
   return (
     <IsometricAuthShell

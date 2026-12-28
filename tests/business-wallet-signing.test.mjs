@@ -532,7 +532,7 @@ test('the WhatsApp request says what the bytes do and carries no link, code or b
     expiresAt: new Date(register.expiresAt),
     now: T0,
   });
-  assert.match(text, /register the business wallet 0x[0-9a-f]{4}…[0-9a-f]{4}: 2 of 3 owners sign/);
+  assert.match(text, /register the business wallet 0x[0-9a-f]{4}…[0-9a-f]{4}, with 3 keys/);
   // 16 hex characters (64 bits) of the hash, in four groups: not 32 bits a
   // brute force could match.
   assert.match(text, new RegExp(register.bytesHash.slice(0, 16).match(/.{4}/g).join(' ')));

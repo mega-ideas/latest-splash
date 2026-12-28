@@ -59,7 +59,8 @@ export type SigningView = {
   threshold: number;
   signedWeight: number;
   expiresAt: string;
-  signers: Array<{ userId: string; address: string; weight: number; signed: boolean; declined: boolean }>;
+  /** `kind`: an owner, a backup key somebody else keeps, or a lost key that is being replaced and is never asked. Absent on an older server. */
+  signers: Array<{ userId: string; address: string; weight: number; signed: boolean; declined: boolean; kind?: 'owner' | 'backup' | 'replaced' }>;
   /** Everyone who declined, by name and title as they were when they declined; present only when someone has. Said by declinedByAllLabel. */
   declinedBy?: Decliners;
   you: { mustSign: boolean; signed: boolean; declined: boolean; requested: boolean };

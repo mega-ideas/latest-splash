@@ -3,6 +3,7 @@ import { createHash, createHmac, randomInt, randomUUID, timingSafeEqual } from '
 import { and, asc, desc, eq, gt, isNull, lt, sql } from 'drizzle-orm';
 
 import { approverChannels, memberships, stepUpCodes, users } from '@/lib/db/schema';
+import { KEY_REPORTED_LOST, keyReportedLost } from '@/lib/server/key-reported-lost';
 
 /**
  * Step-up approval, in the style each workspace chooses in Settings.
@@ -598,8 +599,9 @@ export async function releaseStepUp(
 
 /** Verify a passkey signature over `message` against the approver's ENROLLED
  *  key for this deployment's relying party — never a key the request brings. */
-export function enrolledPasskeyVerifier(d: Db): PasskeyVerifier {
+export function enrolledPasskeyVerifier(d: Db, options: { evenIfReportedLost?: boolean } = {}): PasskeyVerifier {
   return async ({ userId, message, signature }) => {
+    if (!options.evenIfReportedLost && (await keyReportedLost(d, userId))) return { ok: false, reason: KEY_REPORTED_LOST };
     const { findCredential, relyingPartyId, assertCompressedP256, markCredentialUsed } = await import('@/lib/auth/passkey');
     const credential = await findCredential(d, { userId, rpId: relyingPartyId() });
     if (!credential) return { ok: false, reason: 'you have no passkey on this site. Create one in Settings → Security first.' };

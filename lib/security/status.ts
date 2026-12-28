@@ -30,10 +30,14 @@ export type SecurityFacts = {
     unknownSends: number;
     /** Staff spending alerts that are open now. Null for a person who is not shown them. */
     openAlerts: number | null;
+    /** Owners of this business who said their key is lost, and it is not settled. Null for a person who is not shown them. */
+    lostKeys: number | null;
   };
   me: {
     passkey: { set: boolean; backup: PasskeyBackup | null };
     signIn: { password: boolean; google: boolean; microsoft: boolean };
+    /** A new device has to give a code. Null where this site cannot offer it. */
+    codes: boolean | null;
   };
   business: {
     /** People who can approve a payment: owners and approvers. */
@@ -112,6 +116,7 @@ function watchLines(f: SecurityFacts): WatchLine[] {
   const signatures = timed(f.watch.signaturesAt, now, LATE_AFTER_MS.signatures);
   const unknown = f.watch.unknownSends;
   const alerts = f.watch.openAlerts ?? 0;
+  const lost = f.watch.lostKeys ?? 0;
   return [
     {
       id: 'payments',
@@ -173,6 +178,18 @@ function watchLines(f: SecurityFacts): WatchLine[] {
             at: null,
           },
         ]),
+    // Only while there is one: an owner who did not ask for it has to see it.
+    ...(lost > 0
+      ? [
+          {
+            id: 'lost_key',
+            title: 'A lost key',
+            detail: `${lost === 1 ? 'An owner says their key is' : `${lost} owners say their keys are`} lost. Open Lost or changed key under Settings, Security, and stop it if you do not know about it.`,
+            state: 'alert' as WatchState,
+            at: null,
+          },
+        ]
+      : []),
     {
       id: 'contracts',
       title: 'The contracts behind your wallet',
@@ -225,6 +242,18 @@ function safetySteps(f: SecurityFacts): SafetyStep[] {
       href: `${SECURITY}#sign-in`,
       done: waysIn >= 2,
     },
+    ...(f.me.codes === null
+      ? []
+      : [
+          {
+            id: 'codes',
+            title: 'Ask for a code on new devices',
+            why: 'Somebody who knows your password still cannot get in. Your own laptop and phone are asked once.',
+            action: 'Turn codes on',
+            href: `${SECURITY}#devices`,
+            done: f.me.codes,
+          },
+        ]),
   ];
   if (!f.owner) return steps;
   steps.push({
@@ -239,7 +268,7 @@ function safetySteps(f: SecurityFacts): SafetyStep[] {
     steps.push({
       id: 'backup_key',
       title: 'Give a backup key to someone you trust',
-      why: 'Your lawyer, CFO or custodian. It cannot move money alone. It helps you back in if every passkey is lost.',
+      why: 'Your lawyer, CFO or custodian. It cannot pay anyone. It helps you back in if you lose your key.',
       action: 'Add a backup key',
       href: `${SECURITY}#backup-key`,
       done: f.business.backupKeys > 0,

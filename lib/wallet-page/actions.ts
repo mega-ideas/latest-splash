@@ -67,6 +67,11 @@ function cap(r: { window: { kind: string; periodMs?: string; months?: number }; 
 type Renderers = { [K in WalletAction['type']]: (a: WalletAction & { type: K }) => ShownAction };
 const members = (list: Array<{ address: string; weight: number }>): ShownField[] => list.map((m, i) => ({ label: `Signer ${i + 1} (weight ${m.weight})`, value: m.address, address: true }));
 const plain = (line: string): ShownAction => ({ line, fields: [] });
+/** How many keys sign, from the bytes. Keys that count differently are said as they are: the bytes do not say whose they are. */
+const keysSign = (a: { threshold: number; members: Array<{ weight: number }> }): string => {
+  const each = a.members[0]?.weight ?? 1;
+  return a.members.every((m) => m.weight === each) ? `${Math.ceil(a.threshold / each)} of ${a.members.length} keys` : `keys that together count ${a.threshold} or more`;
+};
 
 const RENDER: Renderers = {
   submit_application: (a) => ({
@@ -74,14 +79,16 @@ const RENDER: Renderers = {
     fields: [{ label: 'Company reference', value: a.registrationRef }, { label: 'Business check reference', value: a.kybRef }],
   }),
   nominate_wallet: (a) => ({ line: a.singleSigner ? 'Name the new business wallet on your business account. One signer controls it.' : 'Name the new business wallet on your business account.', fields: [addr('Wallet', a.wallet)] }),
-  register_wallet: (a) => ({ line: `Create your business wallet: ${a.threshold} of ${a.members.length} owners sign every payment.${a.singleSignerAck ? ' One signer controls it.' : ''}`, fields: [addr('Wallet', a.wallet), ...members(a.members)] }),
-  rotate_wallet: (a) => ({ line: `Change who signs for the business wallet: ${a.threshold} of ${a.members.length} owners will sign.${a.singleSignerAck ? ' One signer controls it.' : ''}`, fields: [addr('New wallet', a.newWallet), ...members(a.members)] }),
+  register_wallet: (a) => ({ line: `Create your business wallet, signed by ${keysSign(a)}.${a.singleSignerAck ? ' One signer controls it.' : ''}`, fields: [addr('Wallet', a.wallet), ...members(a.members)] }),
+  rotate_wallet: (a) => ({ line: `Change the keys of the business wallet. From then on it is signed by ${keysSign(a)}.${a.singleSignerAck ? ' One signer controls it.' : ''}`, fields: [addr('New wallet', a.newWallet), ...members(a.members)] }),
   confirm_wallet_rotation: () => plain('Confirm the new set of signers for the business wallet.'),
   cancel_wallet_rotation: () => plain('Withdraw the change of signers that is waiting.'),
   freeze_account: () => plain('Stop the business account. No payment through Splashz can go out until your owners lift the stop. No money moves.'),
   unfreeze_account: () => plain('Lift the stop. Payments through Splashz can go out again. No money moves.'),
   add_owner: (a) => ({ line: 'Make this address an owner of the business account.', fields: [addr('Owner', a.address)] }),
   remove_owner: (a) => ({ line: 'Remove this address as an owner of the business account.', fields: [addr('Owner', a.address)] }),
+  add_backup_signer: (a) => ({ line: 'Put this backup key on the business account. It can never sign alone.', fields: [addr('Backup key', a.address)] }),
+  remove_backup_signer: (a) => ({ line: 'Take this backup key off the business account.', fields: [addr('Backup key', a.address)] }),
   set_recovery_party: (a) => ({ line: 'Set this address as the recovery contact.', fields: [addr('Recovery contact', a.address)] }),
   withdraw: (a) => ({ line: `Take ${usdc(a.amountMinor)} out of the wallet balance.`, fields: [], covered: true }),
   merge_coins: (a) => plain(`Combine ${a.coins} USDC coins into one.`),

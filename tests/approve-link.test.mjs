@@ -124,7 +124,7 @@ test('the signing message carries the link once, says it signs nothing, and keep
   assert.match(text, new RegExp(register.bytesHash.slice(0, 16).match(/.{4}/g).join(' ')));
   assert.match(text, /transaction code/i);
   // Still says what the bytes do, and still carries no bytes and no secret.
-  assert.match(text, /register the business wallet 0x[0-9a-f]{4}…[0-9a-f]{4}: 2 of 3 owners sign/);
+  assert.match(text, /register the business wallet 0x[0-9a-f]{4}…[0-9a-f]{4}, with 3 keys/);
   assert.ok(!text.includes(register.transactionBytes.slice(0, 24)), 'no transaction bytes');
   assert.ok(!/[?#]/.test(link), 'no query string or fragment on the link');
   assert.doesNotMatch(text, /token=|secret=|password/i);
