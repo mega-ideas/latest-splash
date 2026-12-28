@@ -25,7 +25,7 @@ export function signErrorText(error: unknown): string {
  * sign. The person reads it, confirms, and the very same call goes again with
  * the signature. The signature works once, for that one change.
  */
-export function usePasskeyConfirm<T>({ failure, onDone, onRefused }: { failure: string; onDone: (body: T) => void; onRefused?: () => void }) {
+export function usePasskeyConfirm<T>({ failure, onDone, onRefused, sign }: { failure: string; onDone: (body: T) => void; onRefused?: () => void; /** Another key signs instead of this person's own passkey: a backup key, or a key that was just made. */ sign?: (message: string) => Promise<string> }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ChangeError | null>(null);
   const [pending, setPending] = useState<{ change: Change; approval: Approval } | null>(null);
@@ -64,9 +64,12 @@ export function usePasskeyConfirm<T>({ failure, onDone, onRefused }: { failure: 
     setError(null);
     let signature: string;
     try {
-      const key = await call<{ passkey?: { publicKey: string; rpId: string } | null }>('/api/stablecoin/wallet');
-      if (!key.body?.passkey) throw new Error('You have no passkey for Splashz yet. Set one up in Settings, Security, then try again.');
-      signature = await signApprovalWithPasskey(key.body.passkey, approval.message);
+      if (sign) signature = await sign(approval.message);
+      else {
+        const key = await call<{ passkey?: { publicKey: string; rpId: string } | null }>('/api/stablecoin/wallet');
+        if (!key.body?.passkey) throw new Error('You have no passkey for Splashz yet. Set one up in Settings, Security, then try again.');
+        signature = await signApprovalWithPasskey(key.body.passkey, approval.message);
+      }
     } catch (e) {
       // Nothing was used up: the same change can be confirmed again.
       setBusy(false);
@@ -87,17 +90,17 @@ export function usePasskeyConfirm<T>({ failure, onDone, onRefused }: { failure: 
 }
 
 /** What the passkey is about to approve, said in full before the passkey window opens. */
-export function PasskeyConfirm({ step, children, action = 'Confirm with your passkey' }: { step: Pick<ReturnType<typeof usePasskeyConfirm>, 'busy' | 'error' | 'pending' | 'confirm' | 'cancel'>; children?: ReactNode; action?: string }) {
+export function PasskeyConfirm({ step, children, action = 'Confirm with your passkey', whose = 'Your passkey' }: { step: Pick<ReturnType<typeof usePasskeyConfirm>, 'busy' | 'error' | 'pending' | 'confirm' | 'cancel'>; children?: ReactNode; action?: string; /** Whose key signs, at the start of a sentence. */ whose?: string }) {
   const title = useId();
   if (!step.pending) return null;
   return (
     <div role="group" aria-labelledby={title} className="jw-quote space-y-3" aria-live="polite">
       <p id={title} className="jw-h">{step.pending.summary}</p>
       {children}
-      <p className="jw-small">Your passkey approves this one change only. Good until <LocalTime value={step.pending.expiresAt} format="time" options={{ timeStyle: 'short' }} />.</p>
+      <p className="jw-small">{whose} approves this one change only. Good until <LocalTime value={step.pending.expiresAt} format="time" options={{ timeStyle: 'short' }} />.</p>
       {step.error ? <Note tone="error">{step.error.text}</Note> : null}
       <div className="flex flex-wrap gap-2">
-        <PrimaryButton type="button" disabled={step.busy} onClick={() => void step.confirm()}><Fingerprint className="h-4 w-4" aria-hidden="true" />{step.busy ? 'Waiting for your passkey…' : action}</PrimaryButton>
+        <PrimaryButton type="button" disabled={step.busy} onClick={() => void step.confirm()}><Fingerprint className="h-4 w-4" aria-hidden="true" />{step.busy ? 'Waiting for the key…' : action}</PrimaryButton>
         <QuietButton type="button" disabled={step.busy} onClick={step.cancel}>Cancel</QuietButton>
       </div>
     </div>

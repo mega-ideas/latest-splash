@@ -123,9 +123,8 @@ export type HeldConversionRecord = {
 };
 
 export async function listHeldConversions(db: DrizzleDb, orgId: string): Promise<HeldConversionRecord[]> {
-  const rows = await listSigningRequests(db, orgId);
+  const rows = await listSigningRequests(db, orgId, undefined, ['held_conversion']);
   return rows
-    .filter((r) => r.purpose === 'held_conversion')
     .map((r) => {
       const swap = (r.summary as { deepbookSwap?: DeepbookSwapExpectation } | null)?.deepbookSwap;
       return {

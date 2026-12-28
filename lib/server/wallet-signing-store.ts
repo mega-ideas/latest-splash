@@ -331,12 +331,42 @@ export async function signingRequestFor(db: DrizzleDb, orgId: string, purpose: S
 }
 
 /** This org's requests, newest first. */
-export async function listSigningRequests(db: DrizzleDb, orgId: string, statuses?: SigningStatus[]): Promise<StoredRequest[]> {
-  const where = statuses?.length
-    ? and(eq(walletSigningRequests.orgId, orgId), inArray(walletSigningRequests.status, statuses))
-    : eq(walletSigningRequests.orgId, orgId);
+export async function listSigningRequests(
+  db: DrizzleDb,
+  orgId: string,
+  statuses?: SigningStatus[],
+  /** Only requests for these. Whoever looks for one kind names it: the newest hundred of a business that pays often are all payments. */
+  purposes?: readonly SigningPurpose[],
+): Promise<StoredRequest[]> {
+  const where = and(
+    eq(walletSigningRequests.orgId, orgId),
+    ...(statuses?.length ? [inArray(walletSigningRequests.status, statuses)] : []),
+    ...(purposes?.length ? [inArray(walletSigningRequests.purpose, [...purposes])] : []),
+  );
   const rows = await db.select().from(walletSigningRequests).where(where).orderBy(sql`${walletSigningRequests.createdAt} desc`).limit(100);
   return Promise.all(rows.map(async (row) => toRequest(row, await signersOf(db, row.id))));
+}
+
+/**
+ * The executed request that made `address` this business's wallet: its registration, or the confirmation of a change.
+ * Asked for by the address, never looked for in a list of recent requests: a business that has paid many times since
+ * still has its wallet.
+ */
+export async function walletSetupRequest(db: DrizzleDb, orgId: string, address: string): Promise<StoredRequest | null> {
+  const [row] = await db
+    .select()
+    .from(walletSigningRequests)
+    .where(
+      and(
+        eq(walletSigningRequests.orgId, orgId),
+        eq(walletSigningRequests.status, 'executed'),
+        inArray(walletSigningRequests.purpose, ['register_wallet', 'confirm_wallet_rotation']),
+        eq(walletSigningRequests.senderAddress, address),
+      ),
+    )
+    .orderBy(sql`${walletSigningRequests.createdAt} desc`)
+    .limit(1);
+  return row ? toRequest(row, await signersOf(db, row.id)) : null;
 }
 
 /** Requests in this org waiting on this person's signature (not declined). */

@@ -1661,6 +1661,126 @@ export const walletAuthorityEvents = pgTable('wallet_authority_events', {
 ]);
 
 /**
+ * Backup keys (migration 0113, lib/server/backup-keys.ts): an owner's spare, or
+ * the key somebody else keeps. The public half only; a new one of the same kind
+ * retires the one before it, which the wallet may still hold for a while.
+ */
+export const walletBackupKeys = pgTable('wallet_backup_keys', {
+  /** `bk_…`, which is also how a signing request names this signer. */
+  id: text('id').primaryKey(),
+  orgId: text('org_id').notNull().references(() => organizations.id),
+  kind: text('kind').$type<'spare' | 'holder'>().notNull(),
+  /** Whose spare it is, or the owner who made it for the person keeping it. No foreign key: the wallet may hold the key longer than the business has the person. */
+  ownerUserId: text('owner_user_id').notNull(),
+  holderName: text('holder_name'),
+  holderRole: text('holder_role'),
+  /** 33-byte compressed key, base64. */
+  publicKey: text('public_key').notNull(),
+  suiAddress: text('sui_address').notNull(),
+  /** The browser's own id of this passkey, base64url, so it can be asked for by name on any computer. */
+  credentialId: text('credential_id').notNull(),
+  rpId: text('rp_id').notNull(),
+  /** The last time it signed something here, so it is known to work. */
+  checkedAt: timestamp('checked_at', { withTimezone: true }).notNull(),
+  retiredAt: timestamp('retired_at', { withTimezone: true }),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+}, (table) => [
+  uniqueIndex('wallet_backup_keys_public_key').on(table.publicKey),
+  uniqueIndex('wallet_backup_keys_one_holder').on(table.orgId).where(sql`${table.kind} = 'holder' and ${table.retiredAt} is null`),
+  uniqueIndex('wallet_backup_keys_one_spare').on(table.orgId, table.ownerUserId).where(sql`${table.kind} = 'spare' and ${table.retiredAt} is null`),
+  index('wallet_backup_keys_org_idx').on(table.orgId),
+]);
+
+export type LostKeyStatus = 'checking' | 'approving' | 'ready' | 'changing' | 'done' | 'refused' | 'cancelled';
+
+/** One owner's lost key, from the report to the new key in the wallet (migration 0113, lib/server/lost-key.ts). */
+export const lostKeyRequests = pgTable('lost_key_requests', {
+  id: text('id').primaryKey(),
+  orgId: text('org_id').notNull().references(() => organizations.id),
+  userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  reason: text('reason').notNull(),
+  note: text('note'),
+  status: text('status').$type<LostKeyStatus>().notNull(),
+  /** The lost key as the wallet holds it, base64 with its flag byte. */
+  oldPublicKey: text('old_public_key').notNull(),
+  /** `operator:<email>`, and how they checked who it is. For Splashz only. */
+  checkedBy: text('checked_by'),
+  checkedHow: text('checked_how'),
+  checkedAt: timestamp('checked_at', { withTimezone: true }),
+  /** Another owner's user id, or the backup key's id. */
+  approvedBy: text('approved_by'),
+  approvedAt: timestamp('approved_at', { withTimezone: true }),
+  readyUntil: timestamp('ready_until', { withTimezone: true }),
+  newPublicKey: text('new_public_key'),
+  closedBy: text('closed_by'),
+  closedAt: timestamp('closed_at', { withTimezone: true }),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull(),
+}, (table) => [
+  uniqueIndex('lost_key_requests_one_open').on(table.orgId, table.userId).where(sql`${table.status} in ('checking', 'approving', 'ready', 'changing')`),
+  index('lost_key_requests_status_idx').on(table.status, table.createdAt),
+]);
+
+/** A code at sign-in on a new device: one row per person who set it up (migration 0114, lib/server/sign-in-codes.ts). */
+export const signInCodes = pgTable('sign_in_codes', {
+  userId: text('user_id').primaryKey().references(() => users.id, { onDelete: 'cascade' }),
+  /** The code app's secret, sealed. The time step last used is kept, so one code works once. */
+  appSecret: text('app_secret'),
+  appLastStep: integer('app_last_step'),
+  pendingSecret: text('pending_secret'),
+  pendingUntil: timestamp('pending_until', { withTimezone: true }),
+  shownCodeHash: text('shown_code_hash'),
+  shownUntil: timestamp('shown_until', { withTimezone: true }),
+  /** Null while it is off. */
+  onAt: timestamp('on_at', { withTimezone: true }),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull(),
+});
+
+export type DeviceKind = 'computer' | 'phone' | 'tablet';
+
+/** A device that signed in with a code. A trusted one is not asked again (migration 0114). */
+export const signInDevices = pgTable('sign_in_devices', {
+  id: text('id').primaryKey(),
+  userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  tokenHash: text('token_hash').notNull(),
+  name: text('name').notNull(),
+  kind: text('kind').$type<DeviceKind>().notNull(),
+  trusted: boolean('trusted').notNull(),
+  lastSeenAt: timestamp('last_seen_at', { withTimezone: true }).notNull(),
+  revokedAt: timestamp('revoked_at', { withTimezone: true }),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+}, (table) => [uniqueIndex('sign_in_devices_token').on(table.userId, table.tokenHash)]);
+
+export const signInRecoveryCodes = pgTable('sign_in_recovery_codes', {
+  id: text('id').primaryKey(),
+  userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  codeHash: text('code_hash').notNull(),
+  usedAt: timestamp('used_at', { withTimezone: true }),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+}, (table) => [uniqueIndex('sign_in_recovery_codes_code').on(table.userId, table.codeHash)]);
+
+/** A right password (or Google) that still waits for its code: ten minutes, five tries, one use (migration 0114). */
+export const signInWaiting = pgTable('sign_in_waiting', {
+  id: text('id').primaryKey(),
+  userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  tokenHash: text('token_hash').notNull(),
+  credentialVersion: integer('credential_version').notNull(),
+  remember: boolean('remember').notNull(),
+  deviceName: text('device_name').notNull(),
+  deviceKind: text('device_kind').$type<DeviceKind>().notNull(),
+  suiAddress: text('sui_address'),
+  orgId: text('org_id'),
+  tries: integer('tries').notNull().default(0),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  closedAt: timestamp('closed_at', { withTimezone: true }),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+}, (table) => [
+  uniqueIndex('sign_in_waiting_token').on(table.tokenHash),
+  index('sign_in_waiting_user_idx').on(table.userId, table.expiresAt),
+]);
+
+/**
  * One staff login per person (migration 0102, lib/server/staff-accounts.ts).
  * Holds a hash of the password and of an unused link's token, never either one.
  */

@@ -2,7 +2,10 @@
 
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
-import { KeyRound } from 'lucide-react';
+import { KeyRound, Smartphone } from 'lucide-react';
+
+import ComesBack from '@/components/auth/ComesBack';
+import { onPhone } from '@/lib/auth/this-device';
 
 import { passkeyBackupFrom } from '@/lib/auth/passkey-backup';
 import type { PasskeyBackup } from '@/lib/security/status';
@@ -34,7 +37,8 @@ type State =
   /** The device can hold a passkey, but Splash could not be asked whether one is set up. */
   | { kind: 'unreachable' }
   | { kind: 'none'; rpId: string }
-  | { kind: 'enrolled'; rpId: string; suiAddress: string; backup: PasskeyBackup | null };
+  /** `signsWallet`: the business wallet holds this key, so it is replaced with a request and not removed here. */
+  | { kind: 'enrolled'; rpId: string; suiAddress: string; backup: PasskeyBackup | null; signsWallet: boolean };
 
 /**
  * Used in two places: the Security page (Settings › Security, where a passkey
@@ -46,7 +50,7 @@ type State =
 export default function PasskeyEnrolment({ onEnrolled, inDialog = false }: { onEnrolled?: () => void; inDialog?: boolean } = {}) {
   const [state, setState] = useState<State>({ kind: 'loading' });
   // Which action is waiting on the device, so only its button says so.
-  const [busy, setBusy] = useState<null | 'enrol' | 'restore' | 'revoke' | 'check'>(null);
+  const [busy, setBusy] = useState<null | 'enrol' | 'phone' | 'restore' | 'revoke' | 'check'>(null);
   const [error, setError] = useState('');
 
   /** Reads the current state. Pure: it does not touch React state, so the
@@ -63,9 +67,9 @@ export default function PasskeyEnrolment({ onEnrolled, inDialog = false }: { onE
     try {
       const res = await fetch('/api/auth/passkey', { cache: 'no-store' });
       if (!res.ok) return { kind: 'unreachable' };
-      const body = (await res.json()) as { rpId: string; credential: { suiAddress: string; backup: PasskeyBackup | null } | null };
+      const body = (await res.json()) as { rpId: string; signsWallet?: boolean; credential: { suiAddress: string; backup: PasskeyBackup | null } | null };
       return body.credential
-        ? { kind: 'enrolled', rpId: body.rpId, suiAddress: body.credential.suiAddress, backup: body.credential.backup }
+        ? { kind: 'enrolled', rpId: body.rpId, suiAddress: body.credential.suiAddress, backup: body.credential.backup, signsWallet: body.signsWallet === true }
         : { kind: 'none', rpId: body.rpId };
     } catch {
       return { kind: 'unreachable' };
@@ -96,16 +100,17 @@ export default function PasskeyEnrolment({ onEnrolled, inDialog = false }: { onE
     };
   }, [readPasskeyState]);
 
-  async function provider(rpId: string) {
+  async function provider(rpId: string, on: 'here' | 'phone' = 'here') {
     const { BrowserPasskeyProvider } = await import('@mysten/sui/keypairs/passkey');
     return new BrowserPasskeyProvider('Splashz approval signer', {
       rp: { name: 'Splashz', id: rpId },
-      // This device first, then the person's phone.
-      hints: ['client-device', 'hybrid'],
+      // This device first, then the person's phone; or their phone only, by a code it scans.
+      hints: on === 'phone' ? ['hybrid'] : ['client-device', 'hybrid'],
+      ...(on === 'phone' ? { timeout: 180_000 } : {}),
       authenticatorSelection: {
         // Left open: the SDK would otherwise ask for a separate security key,
         // and 'platform' would leave out the person's phone.
-        authenticatorAttachment: undefined,
+        authenticatorAttachment: on === 'phone' ? 'cross-platform' : undefined,
         // A biometric or PIN per approval is the point: possession of an
         // unlocked laptop must not be sufficient to release a payment.
         userVerification: 'required',
@@ -138,15 +143,15 @@ export default function PasskeyEnrolment({ onEnrolled, inDialog = false }: { onE
     return err instanceof Error ? err.message : `${action} failed.`;
   }
 
-  async function enrol() {
+  async function enrol(on: 'here' | 'phone') {
     if (state.kind !== 'none') return;
-    setBusy('enrol');
+    setBusy(on === 'phone' ? 'phone' : 'enrol');
     setError('');
     try {
       const { PasskeyKeypair } = await import('@mysten/sui/keypairs/passkey');
       // Creation returns the public key. This is the only time it exists
       // outside the authenticator.
-      const device = await provider(state.rpId);
+      const device = await provider(state.rpId, on);
       let backup: PasskeyBackup | null = null;
       const keypair = await PasskeyKeypair.getPasskeyInstance({
         create: async () => {
@@ -260,6 +265,7 @@ export default function PasskeyEnrolment({ onEnrolled, inDialog = false }: { onE
   }
 
   const busyNow = busy !== null;
+  const phone = onPhone();
   const problem = error ? (
     <p className="jd-sec-error" role="alert">
       {error}
@@ -334,19 +340,28 @@ export default function PasskeyEnrolment({ onEnrolled, inDialog = false }: { onE
             </dd>
           </div>
         </dl>
-        <BackupState backup={state.backup} busy={busy === 'check'} disabled={busyNow} onCheck={() => void handleCheckBackup()} />
+        <BackupState backup={state.backup} signsWallet={state.signsWallet} busy={busy === 'check'} disabled={busyNow} onCheck={() => void handleCheckBackup()} />
         <p className="jd-sec-text">
           Every approval you sign carries this address. The passkey works only on <strong>{state.rpId}</strong>.
         </p>
-        <p className="jd-sec-text jd-sec-quiet">
-          Removing it here does not delete it from your device. Restore it later and the same address, with anything
-          sent to it, comes back.
-        </p>
-        <div className="jd-sec-actions">
-          <button type="button" className="dash-btn dash-btn-ghost jd-sec-btn" onClick={() => void handleRemove()} disabled={busyNow}>
-            {busy === 'revoke' ? 'Removing…' : 'Remove this passkey'}
-          </button>
-        </div>
+        {state.signsWallet ? (
+          <p className="jd-sec-text jd-sec-quiet">
+            It signs for your business wallet, so nobody can swap it here, not even you. Lost it, or moving to another one? Open{' '}
+            <Link href="/dashboard/settings/security/lost-key" className="font-bold text-[var(--jd-ink)] underline underline-offset-2">Lost or changed key</Link>.
+          </p>
+        ) : (
+          <>
+            <p className="jd-sec-text jd-sec-quiet">
+              Removing it here does not delete it from your device. Restore it later and the same address, with anything
+              sent to it, comes back.
+            </p>
+            <div className="jd-sec-actions">
+              <button type="button" className="dash-btn dash-btn-ghost jd-sec-btn" onClick={() => void handleRemove()} disabled={busyNow}>
+                {busy === 'revoke' ? 'Removing…' : 'Remove this passkey'}
+              </button>
+            </div>
+          </>
+        )}
         {problem}
       </div>
     );
@@ -368,10 +383,22 @@ export default function PasskeyEnrolment({ onEnrolled, inDialog = false }: { onE
         <strong>One account for each person.</strong> If two owners share an account, one of them could approve as both.
       </p>
       <div className="jd-sec-actions">
-        <button type="button" className="dash-btn jd-sec-btn" onClick={() => void enrol()} disabled={busyNow}>
-          {busy === 'enrol' ? 'Waiting for your device…' : 'Set up a passkey'}
+        <button type="button" className="dash-btn jd-sec-btn" onClick={() => void enrol('here')} disabled={busyNow}>
+          {busy === 'enrol' ? 'Waiting for your device…' : phone ? 'Set up on this phone' : 'Set up on this device'}
         </button>
+        {phone ? null : (
+          <button type="button" className="dash-btn dash-btn-ghost jd-sec-btn" onClick={() => void enrol('phone')} disabled={busyNow}>
+            <Smartphone className="h-4 w-4" aria-hidden="true" />
+            {busy === 'phone' ? 'Waiting for your phone…' : 'Set up on my phone'}
+          </button>
+        )}
       </div>
+      {phone ? null : (
+        <p className="jd-sec-text jd-sec-quiet">
+          On your phone: scan the code your browser shows, with Bluetooth on. The phone then approves for this computer too.
+        </p>
+      )}
+      <ComesBack />
       {problem}
 
       <div className="jd-sec-restore">
@@ -389,7 +416,7 @@ export default function PasskeyEnrolment({ onEnrolled, inDialog = false }: { onE
 }
 
 /** Whether the passkey survives losing this device, and what to do when it does not. */
-function BackupState({ backup, busy, disabled, onCheck }: { backup: PasskeyBackup | null; busy: boolean; disabled: boolean; onCheck: () => void }) {
+function BackupState({ backup, signsWallet, busy, disabled, onCheck }: { backup: PasskeyBackup | null; signsWallet: boolean; busy: boolean; disabled: boolean; onCheck: () => void }) {
   return (
     <div id="backup" className="jd-sec-backup" data-state={backup ?? 'unknown'}>
       <h3>
@@ -397,16 +424,21 @@ function BackupState({ backup, busy, disabled, onCheck }: { backup: PasskeyBacku
       </h3>
       {backup === 'synced' ? (
         <p className="jd-sec-text">It is in your Google, Apple, Microsoft or password manager account. Sign in to that account on a new device and the passkey is there.</p>
+      ) : backup === 'this_device' && signsWallet ? (
+        <p className="jd-sec-text">
+          If this device is lost or broken, this passkey is gone. Move to one that comes back while you still have it: open{' '}
+          <Link href="/dashboard/settings/security/lost-key">Lost or changed key</Link>, and make the new one on your phone, or in your work
+          Google, Apple or Microsoft account.
+        </p>
       ) : backup === 'this_device' ? (
         <>
           <p className="jd-sec-text">If this device is lost or broken, this passkey is gone. To make one that comes back:</p>
           <ol className="jd-sec-list">
             <li>Remove this passkey below.</li>
-            <li>Set up a new one, and pick your work Google, Apple or Microsoft account, or your password manager.</li>
+            <li>Set up a new one on your phone, or pick your work Google, Apple or Microsoft account when this device asks.</li>
           </ol>
           <p className="jd-sec-text jd-sec-quiet">
-            Do this before you open your business wallet. If your wallet is already open, change who signs for it first, on
-            the <Link href="/dashboard/wallet#signers">Wallet page</Link>, because a new passkey is a new signer.
+            Do this before you open your business wallet. After that, a new passkey has to be signed into the wallet.
           </p>
         </>
       ) : (

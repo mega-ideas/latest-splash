@@ -17,9 +17,9 @@ import {
   verifyZkLoginJwt,
   zkLoginEnabled,
 } from '@/lib/auth/zklogin';
-import { setCustomerSessionCookie } from '@/lib/server/customer-auth';
 import { readJsonBody } from '@/lib/server/http';
 import { ensureOwnWorkspaceQuietly } from '@/lib/server/own-workspace';
+import { finishSignIn } from '@/lib/server/sign-in-finish';
 import { RATE_LIMITS, deleteHit, rateLimited, reserveHit } from '@/lib/server/rate-limit';
 
 export const runtime = 'nodejs';
@@ -153,17 +153,17 @@ export async function POST(request: Request) {
       credentialVersion: account.credentialVersion,
       fallbackOrganization: process.env.CUSTOMER_ORGANIZATION,
     });
-    const refreshed = await setCustomerSessionCookie(session, { remember });
+    const signedIn = await finishSignIn(request, db, { userId: account.userId, session, remember });
     await deleteHit(db, attempt.hitId);
 
-    console.info('[zklogin] session minted', {
+    console.info('next' in signedIn ? '[zklogin] waits for a code' : '[zklogin] session minted', {
       provider,
       subject: hashSubjectForLog(claims.iss, claims.sub, claims.aud),
       created: account.created,
       passwordRemoved: account.passwordRemoved,
     });
 
-    return reply({ session: refreshed, created: account.created, passwordRemoved: account.passwordRemoved });
+    return reply({ ...signedIn, created: account.created, passwordRemoved: account.passwordRemoved });
   } catch (error) {
     if (error instanceof ProviderSignInError) {
       console.warn('[zklogin] refused', { provider, code: error.code });

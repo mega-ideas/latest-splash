@@ -105,9 +105,9 @@ async function listWalletDigests(env: NodeJS.ProcessEnv, wallet: string, after: 
 async function earlierWallets(db: DrizzleDb, orgId: string, current: () => Promise<string | null>): Promise<string[]> {
   const { listSigningRequests } = await import('@/lib/server/wallet-signing-store');
   const now = await current();
-  const executed = await listSigningRequests(db, orgId, ['executed']);
+  const executed = await listSigningRequests(db, orgId, ['executed'], ['register_wallet', 'confirm_wallet_rotation']);
   const all = executed
-    .filter((r) => (r.purpose === 'register_wallet' || r.purpose === 'confirm_wallet_rotation') && r.senderAddress)
+    .filter((r) => r.senderAddress)
     .map((r) => normalizeSuiAddress(String(r.senderAddress)));
   return [...new Set(all)].filter((a) => !now || a !== normalizeSuiAddress(now));
 }

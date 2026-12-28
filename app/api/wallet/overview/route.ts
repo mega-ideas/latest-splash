@@ -9,7 +9,9 @@ import { orgMemberNames } from '@/lib/server/org-member-names';
 import { requireSessionAccount } from '@/lib/server/session-account';
 import { fundsAccessOf } from '@/lib/server/team-admin';
 import { liveWalletContext } from '@/lib/server/wallet-deps';
+import { backupKeysById } from '@/lib/server/backup-keys';
 import { buildWalletOverview } from '@/lib/server/wallet-overview';
+import { holderRoleWords } from '@/lib/wallet/backup-words';
 import { heldStableBalances } from '@/lib/server/wallet-held-stables';
 import { limitWalletReads, NO_STORE } from '@/lib/server/wallet-route';
 
@@ -76,6 +78,7 @@ export async function GET(request: Request) {
     },
     // Names of members of THIS business only: the membership join keeps another business's people out.
     namesOf: (ids) => orgMemberNames(db, orgId, ids),
+    backupsOf: async (ids) => [...(await backupKeysById(db, orgId, ids)).values()].map((k) => ({ kind: k.kind, name: k.holderName, role: holderRoleWords(k.holderRole) })),
   });
   // What this person may do with Add funds and Withdraw, from the server: owners both, others only what an owner granted.
   const access = await fundsAccessOf(db, orgId, authority.userId);

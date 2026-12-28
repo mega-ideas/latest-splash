@@ -8,6 +8,7 @@
  */
 
 import { SUI_HELD_STABLES, type SuiHeldStable } from '../funding/sui-stablecoins.ts';
+import { isBackupSigner, ownersAsked } from '../wallet/key-plan.ts';
 
 export type WalletState = 'ready' | 'none' | 'pending' | 'unavailable';
 
@@ -36,6 +37,8 @@ export type OverviewDeps = {
   signers(): Promise<{ threshold: number; singleSigner: boolean; members: Array<{ userId: string; weight: number }> } | null>;
   /** Display names for members of THIS business only. */
   namesOf(userIds: string[]): Promise<Map<string, string>>;
+  /** Who keeps each backup key in the wallet, of THIS business only. */
+  backupsOf?(ids: string[]): Promise<Array<{ kind: 'spare' | 'holder'; name: string | null; role: string }>>;
 };
 
 export type WalletOverview = {
@@ -48,7 +51,19 @@ export type WalletOverview = {
   /** One line per other stablecoin the wallet holds, in its own units and decimals. Payments out use USDC only. */
   otherBalances?: Array<{ asset: SuiHeldStable; symbol: string; name: string; decimals: number; totalMinor: string; heldMinor: string; availableMinor: string; taken: boolean }>;
   otherBalancesError?: string | null;
-  signers: { threshold: number; totalWeight: number; singleSigner: boolean; members: Array<{ name: string; you: boolean; weight: number }> } | null;
+  /**
+   * Who signs. `members` are the owners; `backups` the keys other people or devices keep, which never sign a payment.
+   * `needed` is how many owners sign, in people. `threshold` and `totalWeight` are the wallet's own numbers, backup keys
+   * included (lib/wallet/key-plan.ts).
+   */
+  signers: {
+    threshold: number;
+    totalWeight: number;
+    needed: number;
+    singleSigner: boolean;
+    members: Array<{ name: string; you: boolean; weight: number }>;
+    backups: Array<{ kind: 'spare' | 'holder'; name: string | null; role: string }>;
+  } | null;
   canManage: boolean;
 };
 
@@ -113,12 +128,16 @@ export async function buildWalletOverview(deps: OverviewDeps): Promise<WalletOve
   try {
     const recorded = await deps.signers();
     if (recorded) {
-      const names = await deps.namesOf(recorded.members.map((m) => m.userId));
+      const owners = recorded.members.filter((m) => !isBackupSigner(m.userId));
+      const names = await deps.namesOf(owners.map((m) => m.userId));
+      const backupIds = recorded.members.filter((m) => isBackupSigner(m.userId)).map((m) => m.userId);
       signers = {
         threshold: recorded.threshold,
         totalWeight: recorded.members.reduce((sum, m) => sum + m.weight, 0),
+        needed: ownersAsked(recorded.members, recorded.threshold),
         singleSigner: recorded.singleSigner,
-        members: recorded.members.map((m) => ({ name: names.get(m.userId) ?? 'A signer', you: m.userId === deps.userId, weight: m.weight })),
+        backups: backupIds.length > 0 && deps.backupsOf ? await deps.backupsOf(backupIds) : [],
+        members: owners.map((m) => ({ name: names.get(m.userId) ?? 'A signer', you: m.userId === deps.userId, weight: m.weight })),
       };
     }
   } catch {

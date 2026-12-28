@@ -58,7 +58,7 @@ import type { PolicyFacts, StaffRuleFacts } from '../transfer/plan.ts';
 import { buildSpendView, boundTo, DAY_MS, type HeldAllowance, type PolicyState, type SpendView } from './spend-rules-index.ts';
 import { V2_KIND } from './sui-v2-builders.ts';
 import { openSigningRequest, type RequestView, type SigningFailure, type SigningSummaryText } from './wallet-signing.ts';
-import { listSigningRequests, type DrizzleDb, type StoredRequest } from './wallet-signing-store.ts';
+import { signingRequestFor, type DrizzleDb, type StoredRequest } from './wallet-signing-store.ts';
 import { resolveOffboardedSpenders, type StandingOf } from './spend-standing.ts';
 import { recordAuthorityEvent } from './wallet-authority.ts';
 
@@ -89,8 +89,7 @@ const reissueKey = (epoch: bigint) => `spend:reissue:${epoch}`;
 /** Has this wallet generation's reissue executed? It runs once. */
 async function reissuedFor(sc: SpendContext, orgId: string | undefined, epoch: bigint): Promise<boolean> {
   if (!orgId) return false;
-  const done = await listSigningRequests(sc.db, orgId, ['executed']);
-  return done.some((r) => r.purpose === 'spend_rule' && r.dedupeKey === reissueKey(epoch));
+  return (await signingRequestFor(sc.db, orgId, 'spend_rule', reissueKey(epoch)))?.status === 'executed';
 }
 
 type Result = { ok: true; request: RequestView } | SigningFailure;

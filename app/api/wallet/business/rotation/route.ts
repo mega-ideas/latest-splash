@@ -1,10 +1,13 @@
 import { NextResponse } from 'next/server';
 
-import { cancelWalletRotation, currentWalletMembers, planBusinessWallet, startWalletRotation } from '@/lib/server/business-wallet';
+import { cancelWalletRotation, currentWalletMembers, planBusinessWallet, startWalletRotation, walletRegistration } from '@/lib/server/business-wallet';
+import { relyingPartyId } from '@/lib/auth/passkey';
+import { backupMembers } from '@/lib/server/backup-keys';
 import { readJsonBody } from '@/lib/server/http';
 import { orgWalletMembers } from '@/lib/server/wallet-deps';
 import { asResponse, limitWalletRequests, NO_STORE, requireOwner, walletRoute } from '@/lib/server/wallet-route';
 import { singleSignerConsents } from '@/lib/server/wallet-signing-store';
+import { ownersAsked } from '@/lib/wallet/key-plan';
 
 export const dynamic = 'force-dynamic';
 
@@ -17,7 +20,9 @@ export const dynamic = 'force-dynamic';
  *         CURRENT wallet, as the BusinessAccount names it on chain, signs
  *         `rotate_wallet`; when that lands the new wallet's quorum is asked
  *         to confirm, and then the old wallet's quorum to move its USDC to
- *         the new one.
+ *         the new one. The backup keys the business has made go in too.
+ *         `keepRules` keeps how many owners sign as it is now, for a change
+ *         that is only about a backup key.
  * DELETE  the current wallet withdraws a rotation not yet confirmed.
  */
 export async function POST(request: Request) {
@@ -37,13 +42,16 @@ export async function POST(request: Request) {
   }
   const body = await readJsonBody(request);
   const { candidates, missing } = await orgWalletMembers(db, orgId, current.account);
+  const now = walletRegistration(current.members);
+  const keep = body.keepRules === true;
   const ask = {
     requestedBy: authority.userId,
     candidates,
     missing,
     rotation: true,
-    threshold: body.threshold === undefined ? undefined : Number(body.threshold),
-    singleSignerChosen: body.singleSignerChosen === true,
+    threshold: keep ? ownersAsked(current.members.members, now.threshold) : body.threshold === undefined ? undefined : Number(body.threshold),
+    singleSignerChosen: keep ? now.singleSigner : body.singleSignerChosen === true,
+    backups: current.account.backupSigners ? await backupMembers(db, orgId, relyingPartyId()) : [],
     confirmExcluded: Array.isArray(body.confirmExcluded) ? body.confirmExcluded.map(String) : undefined,
   };
   let plan = planBusinessWallet(ask);
@@ -57,7 +65,7 @@ export async function POST(request: Request) {
     requestedBy: authority.userId,
     current: current.members,
     owners: plan.owners,
-    threshold: ask.threshold,
+    threshold: plan.threshold,
     singleSignerChosen: ask.singleSignerChosen,
   });
   return asResponse(result, result.ok ? { request: result.request } : undefined);

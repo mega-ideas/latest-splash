@@ -161,21 +161,24 @@ export function submitApplicationTx(
  */
 export function nominateWalletTx(
   chain: V2Chain,
-  input: { founder: string; account: SharedRef; wallet: string; singleSigner: boolean; gas: SponsoredGas; addOwners?: readonly string[] },
+  input: { founder: string; account: SharedRef; wallet: string; singleSigner: boolean; gas: SponsoredGas; addOwners?: readonly string[]; addBackups?: readonly string[] },
 ): Promise<Uint8Array> {
   const tx = new Transaction();
-  for (const owner of input.addOwners ?? []) {
-    tx.moveCall({
-      target: fn(chain, 'business_account::add_owner'),
-      arguments: [shared(tx, input.account, true), tx.pure.address(normalizeSuiAddress(owner))],
-    });
-  }
+  membershipCalls(tx, chain, input.account, 'add_owner', input.addOwners);
+  membershipCalls(tx, chain, input.account, 'add_backup_signer', input.addBackups);
   tx.moveCall({
     target: fn(chain, 'business_account::nominate_wallet'),
     arguments: [shared(tx, input.account, true), tx.pure.address(normalizeSuiAddress(input.wallet)), tx.pure.bool(input.singleSigner)],
   });
   applyGas(tx, input.founder, input.gas);
   return build(tx);
+}
+
+/** One membership command per address, each on the account. */
+function membershipCalls(tx: Transaction, chain: V2Chain, account: SharedRef, change: 'add_owner' | 'remove_owner' | 'add_backup_signer' | 'remove_backup_signer', addresses: readonly string[] = []) {
+  for (const address of addresses) {
+    tx.moveCall({ target: fn(chain, `business_account::${change}`), arguments: [shared(tx, account, true), tx.pure.address(normalizeSuiAddress(address))] });
+  }
 }
 
 type Members = { keys: Uint8Array[]; weights: number[]; threshold: number; singleSignerAck: boolean };
@@ -204,12 +207,17 @@ export function registerWalletTx(
   return build(tx);
 }
 
-/** Propose a new wallet. Sender: the current wallet. */
+/**
+ * Propose a new wallet. Sender: the current wallet. A new member who is not on
+ * the account yet is named in the same transaction, just before.
+ */
 export function rotateWalletTx(
   chain: V2Chain,
-  input: Members & { currentWallet: string; account: SharedRef; gas: SponsoredGas },
+  input: Members & { currentWallet: string; account: SharedRef; gas: SponsoredGas; addOwners?: readonly string[]; addBackups?: readonly string[] },
 ): Promise<Uint8Array> {
   const tx = new Transaction();
+  membershipCalls(tx, chain, input.account, 'add_owner', input.addOwners);
+  membershipCalls(tx, chain, input.account, 'add_backup_signer', input.addBackups);
   tx.moveCall({
     target: fn(chain, 'business_account::rotate_wallet'),
     arguments: [shared(tx, input.account, true), ...membersArgs(tx, input)],
@@ -218,16 +226,22 @@ export function rotateWalletTx(
   return build(tx);
 }
 
-/** The proposed wallet takes over. Sender: the new wallet. */
+/**
+ * The proposed wallet takes over. Sender: the new wallet. The keys that are not
+ * in it any more come off the account in the same transaction, just after: a lost
+ * key is then an owner of nothing.
+ */
 export function confirmWalletRotationTx(
   chain: V2Chain,
-  input: { newWallet: string; account: SharedRef; gas: SponsoredGas },
+  input: { newWallet: string; account: SharedRef; gas: SponsoredGas; removeOwners?: readonly string[]; removeBackups?: readonly string[] },
 ): Promise<Uint8Array> {
   const tx = new Transaction();
   tx.moveCall({
     target: fn(chain, 'business_account::confirm_wallet_rotation'),
     arguments: [shared(tx, input.account, true), shared(tx, chain.registry, true)],
   });
+  membershipCalls(tx, chain, input.account, 'remove_owner', input.removeOwners);
+  membershipCalls(tx, chain, input.account, 'remove_backup_signer', input.removeBackups);
   applyGas(tx, input.newWallet, input.gas);
   return build(tx);
 }

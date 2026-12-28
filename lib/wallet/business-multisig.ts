@@ -10,7 +10,9 @@
  *   - 1 to 10 members, no key twice, every weight a whole number 1..255;
  *   - a threshold of at least 1 and no more than the sum of the weights;
  *   - "single-signer" means any ONE member's weight reaches the threshold
- *     (`multisig::is_single_signer`), not just `threshold < 2`.
+ *     (`multisig::is_single_signer`), not just `threshold < 2`;
+ *   - a backup key (lib/wallet/key-plan.ts) never reaches the threshold alone,
+ *     and the owners always reach it without one.
  *
  * D1: the default is 2-of-N with every member weighted 1. A wallet one person
  * can sign for alone is built only when the business has chosen it
@@ -27,6 +29,8 @@
 import { PasskeyPublicKey } from '@mysten/sui/keypairs/passkey';
 import { MultiSigPublicKey } from '@mysten/sui/multisig';
 import { fromBase64, toBase64 } from '@mysten/sui/utils';
+
+import { backupRuleBroken } from './key-plan.ts';
 
 /** Sui's own bound on multisig members. */
 export const MAX_WALLET_MEMBERS = 10;
@@ -128,6 +132,14 @@ export function buildBusinessMultisig(input: {
   const threshold = input.threshold ?? Math.min(DEFAULT_WALLET_THRESHOLD, total);
   if (!Number.isInteger(threshold) || threshold < 1 || threshold > total || threshold > 0xffff) {
     throw new BusinessWalletError(`the threshold must be from 1 to ${total}`, 'bad_threshold');
+  }
+
+  const broken = backupRuleBroken(built, threshold);
+  if (broken) {
+    throw new BusinessWalletError(
+      broken === 'backup_signs_alone' ? 'a backup key could sign for this wallet alone, which is never allowed' : 'the owners could not sign for this wallet without a backup key, which is never allowed',
+      broken,
+    );
   }
 
   const singleSigner = isSingleSigner(weights, threshold);

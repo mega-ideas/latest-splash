@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Fingerprint, UserRound } from 'lucide-react';
+import { Fingerprint, KeyRound, UserRound } from 'lucide-react';
 
 import { call, errorText, type SigningView } from '@/components/transfer/api';
 import SignPanel from '@/components/transfer/SignPanel';
@@ -45,7 +45,7 @@ export default function SignersCard({ overview, onChanged }: { overview: Overvie
       ) : (
         <div className="space-y-3">
           <p className="jw-body">
-            <span className="font-mono text-lg font-bold text-[var(--ink-outline)]">{s.threshold} of {s.totalWeight}</span>{' '}
+            <span className="font-mono text-lg font-bold text-[var(--ink-outline)]">{s.needed ?? s.threshold} of {s.members.length}</span>{' '}
             {s.singleSigner ? 'One person can sign alone, because the business chose that.' : 'signatures are needed to move money from this wallet.'}
           </p>
           <ul className="space-y-1.5" aria-label="Signers">
@@ -54,6 +54,13 @@ export default function SignersCard({ overview, onChanged }: { overview: Overvie
                 <UserRound className="h-4 w-4 shrink-0 text-[var(--teal-base)]" aria-hidden="true" />
                 <span className="min-w-0 flex-1 truncate font-semibold">{m.name}{m.you ? ' (you)' : ''}</span>
                 <Pill tone="ok"><Fingerprint className="mr-1 h-3 w-3" aria-hidden="true" />Passkey</Pill>
+              </li>
+            ))}
+            {(s.backups ?? []).map((b) => (
+              <li key={`${b.kind}-${b.name}`} className="flex min-h-11 items-center gap-3 rounded-xl border border-dashed border-[var(--ink-faint)] px-3 text-sm text-[var(--ink-text)]">
+                <KeyRound className="h-4 w-4 shrink-0 text-[var(--teal-base)]" aria-hidden="true" />
+                <span className="min-w-0 flex-1 break-words font-semibold">{b.kind === 'spare' ? 'Your spare key' : `Backup key, ${b.name}`}</span>
+                <span className="text-[13px] text-[var(--ink-body)]">Never pays</span>
               </li>
             ))}
           </ul>

@@ -28,6 +28,7 @@ import { memberships, organizations, passkeyCredentials } from '@/lib/db/schema'
 import { gaslessEnabled, SUI_USDC_COIN_TYPE } from '@/lib/payments/stablecoin-lane';
 import { listApprovers } from '@/lib/server/approver-channels';
 import { walletSigningNotifier } from '@/lib/server/approval-requests';
+import { KEY_REPORTED_LOST, keyReportedLost } from '@/lib/server/key-reported-lost';
 import { collectCoins, continueWalletSteps, type AccountState, type IntentState, type WalletContext } from '@/lib/server/business-wallet';
 import { settleApprovalAsks } from '@/lib/server/payment-approval-asks';
 import { v2ObjectIdsFromEnv, type SharedRef } from '@/lib/server/sui-v2-builders';
@@ -146,6 +147,8 @@ export function parseBusinessAccount(json: Json): AccountState {
     wallet: wallet === null ? null : address(wallet, 'the wallet'),
     nominatedWallet: isObject(nominated) ? address(nominated.wallet, 'the nominated wallet') : null,
     pendingWallet: isObject(pending) ? address(pending.wallet, 'the pending wallet') : null,
+    // Only a contract that knows backup keys has this field; without it none can be named.
+    ...(json.backup_signers !== undefined ? { backupSigners: addressSet(json.backup_signers, 'the backup keys') } : {}),
     ...(json.wallet_epoch !== undefined ? { walletEpoch: u64(json.wallet_epoch, 'the wallet generation') } : {}),
     ...(typeof json.is_verified === 'boolean' ? { verified: json.is_verified } : {}),
     ...(typeof json.frozen === 'boolean' ? { frozen: json.frozen } : {}),
@@ -304,7 +307,9 @@ export async function liveWalletContext(orgId: string): Promise<{ ok: true; ctx:
   // A payment to a wallet or exchange recipient is signed only while its
   // screening is a fresh CLEAR, and an exchange payment only once its Travel
   // Rule message is with the provider (v2 §4.6).
-  signing.beforeSign = async (request) => {
+  signing.beforeSign = async (request, signerUserId) => {
+    // A key somebody told us they lost signs nothing until they take that back (lib/server/lost-key.ts).
+    if (await keyReportedLost(db, signerUserId, request.signers.find((s) => s.userId === signerUserId)?.publicKey)) return { code: 'key_reported_lost', error: `This was not signed: ${KEY_REPORTED_LOST}.` };
     if (request.purpose === 'wallet_batch') {
       // v2 brief 5.6: every payee of the batch is checked again before each signature.
       const { batchBeforeSign } = await import('@/lib/server/payment-compliance-gate');
@@ -342,6 +347,11 @@ export async function liveWalletContext(orgId: string): Promise<{ ok: true; ctx:
   signing.onDecision = liveDecisionHook(db);
   signing.onExecuted = async (request) => {
     await settleApprovalAsks(db, request);
+    if (request.purpose === 'confirm_wallet_rotation') {
+      // The new wallet took over: a lost key whose new one is in it is done, and the owners are told.
+      const [{ lostKeysReplaced }, { tellOwners }] = await Promise.all([import('@/lib/server/lost-key'), import('@/lib/server/owners-notifier')]);
+      await lostKeysReplaced({ db, now: () => new Date(), tellOwners: (message) => tellOwners(db, orgId, message) }, request).catch((error: unknown) => console.error('[lost-key] the request was not closed after the wallet changed', error instanceof Error ? error.message : error));
+    }
     // A refusal here leaves the business between wallet steps, so it is logged,
     // never dropped (20 Dec 2026: a register step was refused unseen).
     const next = await continueWalletSteps(ctx, request).catch((error: unknown) => ({ ok: false as const, error: error instanceof Error ? error.message : String(error) }));

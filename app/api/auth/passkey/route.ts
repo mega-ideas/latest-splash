@@ -13,6 +13,7 @@ import {
   revokePasskey,
 } from '@/lib/auth/passkey';
 import { requireCustomerSession } from '@/lib/server/customer-auth';
+import { walletSignsWithOther } from '@/lib/server/wallet-passkey';
 import { readJsonBody } from '@/lib/server/http';
 
 /**
@@ -22,6 +23,10 @@ import { readJsonBody } from '@/lib/server/http';
  * POST — record a newly created credential's public key.
  * PATCH — what the device now says about where the passkey is kept.
  * DELETE — retire it.
+ *
+ * A passkey that signs for a business wallet is not swapped here: a new one in
+ * its place goes through the lost key request (lib/server/lost-key.ts), where
+ * somebody else has to say yes. The same passkey can always be restored.
  *
  * The POST body carries a public key the browser has just been given by the
  * authenticator. That is the one moment it exists outside the device: WebAuthn
@@ -69,6 +74,9 @@ async function sessionUserId(email: string): Promise<string | null> {
   return row?.id ?? null;
 }
 
+const signsForWallet = () =>
+  NextResponse.json({ error: 'This passkey signs for your business wallet, so it cannot be swapped here. Open Lost or changed key, in Settings, Security.', code: 'signs_for_wallet' }, { status: 409, headers: { 'Cache-Control': 'no-store' } });
+
 export async function GET() {
   const auth = await requireCustomerSession();
   if (auth.response) return auth.response;
@@ -80,11 +88,14 @@ export async function GET() {
 
   const userId = await sessionUserId(auth.session.email);
   const credential = userId ? await findCredential(await db(), { userId, rpId }) : null;
+  const signsWallet = userId ? await walletSignsWithOther(await db(), userId, null) : false;
 
   return NextResponse.json(
     {
       rpId,
       storage: true,
+      /** Their key is in a business wallet: it is replaced with a request, not here. */
+      signsWallet,
       credential: credential
         ? {
             id: credential.id,
@@ -116,6 +127,7 @@ export async function POST(request: Request) {
   const userId = await sessionUserId(auth.session.email);
   if (!userId) return NextResponse.json({ error: 'No account found for this session.' }, { status: 404 });
 
+  if (await walletSignsWithOther(await db(), userId, parsed.data.publicKey)) return signsForWallet();
   try {
     const credential = await enrolPasskey(await db(), {
       userId,
@@ -165,6 +177,7 @@ export async function DELETE() {
   const credential = userId ? await findCredential(database, { userId, rpId }) : null;
   if (!credential) return NextResponse.json({ revoked: false }, { status: 404 });
 
+  if (await walletSignsWithOther(database, credential.userId, null)) return signsForWallet();
   await revokePasskey(database, credential.id);
   return NextResponse.json({ revoked: true });
 }

@@ -36,6 +36,12 @@ export type CustomerSession = {
    * mailbox owner verifies and every earlier session dies" is enforced.
    */
   credentialVersion?: number;
+  /**
+   * The device this session was made on, while the person has codes on
+   * (lib/server/sign-in-codes.ts). Re-read on every session read: a device
+   * that was removed has no session any more.
+   */
+  deviceId?: string;
   issuedAt: string;
   expiresAt: string;
   /**
@@ -101,6 +107,7 @@ export function createCustomerSessionFromIdentity(input: {
   suiAddress?: string;
   orgId?: string;
   credentialVersion?: number;
+  deviceId?: string;
   lastSeenAt?: Date;
 }): CustomerSession {
   const now = input.now ?? new Date();
@@ -117,6 +124,7 @@ export function createCustomerSessionFromIdentity(input: {
     ...(input.suiAddress ? { suiAddress: input.suiAddress } : {}),
     ...(input.orgId ? { orgId: input.orgId } : {}),
     ...(typeof input.credentialVersion === 'number' ? { credentialVersion: input.credentialVersion } : {}),
+    ...(input.deviceId ? { deviceId: input.deviceId } : {}),
     lastSeenAt: (input.lastSeenAt ?? now).toISOString(),
     issuedAt: now.toISOString(),
     expiresAt: expiresAt.toISOString(),
@@ -175,6 +183,7 @@ export function readCustomerSessionToken(
       ...(typeof payload.suiAddress === 'string' && payload.suiAddress ? { suiAddress: payload.suiAddress } : {}),
       ...(typeof payload.orgId === 'string' && payload.orgId ? { orgId: payload.orgId } : {}),
       ...(Number.isInteger(payload.credentialVersion) ? { credentialVersion: payload.credentialVersion as number } : {}),
+      ...(typeof payload.deviceId === 'string' && payload.deviceId ? { deviceId: payload.deviceId } : {}),
       // The idle clock. It was missing from this list, which meant every read
       // saw "no stamp" and the fifteen-minute logout could never fire.
       ...(typeof payload.lastSeenAt === 'string' && payload.lastSeenAt ? { lastSeenAt: payload.lastSeenAt } : {}),

@@ -12,6 +12,7 @@ import { and, count, eq, gt, inArray, isNull, max, min, sql } from 'drizzle-orm'
 import {
   fundingSources,
   governanceWatchState,
+  lostKeyRequests,
   memberships,
   orgSettings,
   organizations,
@@ -19,12 +20,14 @@ import {
   sanctionsListRefreshes,
   spendRuleAlerts,
   users,
+  walletBackupKeys,
   walletDepositSync,
   walletUnknownSends,
   walletWatch,
   walletIdentities,
 } from '../db/schema.ts';
 import type { SecurityFacts } from '../security/status.ts';
+import { codesAvailable, codesOn } from './sign-in-codes.ts';
 import { UNKNOWN_SHOWN_MS } from './wallet-watch.ts';
 import type { DrizzleDb } from './wallet-signing-store.ts';
 
@@ -32,7 +35,7 @@ const iso = (at: Date | string | null | undefined): string | null => (at ? new D
 
 export async function readSecurityFacts(
   db: DrizzleDb,
-  input: { orgId: string; userId: string; owner: boolean; rpId: string; now?: Date },
+  input: { orgId: string; userId: string; owner: boolean; rpId: string; now?: Date; /** The contract here knows backup keys. */ backupKeys?: boolean },
 ): Promise<SecurityFacts> {
   const now = input.now ?? new Date();
   const { owner } = input;
@@ -48,6 +51,14 @@ export async function readSecurityFacts(
     ? await db.select({ n: count() }).from(spendRuleAlerts).where(and(eq(spendRuleAlerts.orgId, input.orgId), gt(spendRuleAlerts.activeUntil, now)))
     : [null];
 
+  const [lost] = owner
+    ? await db.select({ n: count() }).from(lostKeyRequests).where(and(eq(lostKeyRequests.orgId, input.orgId), inArray(lostKeyRequests.status, ['checking', 'approving', 'ready', 'changing'])))
+    : [null];
+  // One with somebody else is the step. A spare helps only a sole owner, and the keys card asks them for it.
+  const [backups] = input.backupKeys
+    ? await db.select({ n: count() }).from(walletBackupKeys).where(and(eq(walletBackupKeys.orgId, input.orgId), eq(walletBackupKeys.kind, 'holder'), isNull(walletBackupKeys.retiredAt)))
+    : [null];
+
   const [passkey] = await db
     .select({ backup: passkeyCredentials.backup })
     .from(passkeyCredentials)
@@ -55,6 +66,9 @@ export async function readSecurityFacts(
     .limit(1);
   const [me] = await db.select({ password: sql<boolean>`${users.passwordHash} is not null` }).from(users).where(eq(users.id, input.userId)).limit(1);
   const identities = await db.select({ iss: walletIdentities.oauthIss }).from(walletIdentities).where(eq(walletIdentities.userId, input.userId));
+
+  // Null where this site cannot keep a code app's secret: it is not offered then.
+  const codes = codesAvailable() ? await codesOn(db, input.userId) : null;
 
   const [approvers] = await db.select({ n: count() }).from(memberships).where(and(eq(memberships.orgId, input.orgId), inArray(memberships.role, ['admin', 'checker'])));
   const [wallets] = await db
@@ -75,17 +89,19 @@ export async function readSecurityFacts(
       signaturesAt: iso(signatures?.at),
       unknownSends: unknown?.n ?? 0,
       openAlerts: owner ? (alerts?.n ?? 0) : null,
+      lostKeys: owner ? (lost?.n ?? 0) : null,
     },
     me: {
       passkey: { set: Boolean(passkey), backup: passkey?.backup ?? null },
       signIn: { password: Boolean(me?.password), google: identities.some((i) => isGoogle(i.iss)), microsoft: identities.some((i) => !isGoogle(i.iss)) },
+      codes,
     },
     business: {
       approvers: approvers?.n ?? 0,
       savedWallets: wallets?.n ?? 0,
       limitsSet: Boolean(limits),
       // Opens with the contract that knows backup keys (business_account::add_backup_signer).
-      backupKeys: null,
+      backupKeys: input.backupKeys ? (backups?.n ?? 0) : null,
     },
   };
 }

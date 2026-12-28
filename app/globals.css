@@ -5164,6 +5164,22 @@ body {
   height: 14px;
 }
 
+/* The code step (components/auth/CodeStep.tsx). */
+.iso-auth-where { display: grid; gap: 4px; font-size: 15px; line-height: 1.5; color: var(--ink-body); }
+.iso-auth-where strong { color: var(--ink-text); }
+.iso-auth-app { display: grid; gap: 14px; }
+@media (min-width: 480px) { .iso-auth-app:has(.iso-auth-qr) { grid-template-columns: auto minmax(0, 1fr); align-items: center; } }
+.iso-auth-qr { display: grid; place-items: center; width: 172px; height: 172px; padding: 6px; border: 1.5px solid var(--auth-line); border-radius: 13px; background: #FFFFFF; }
+.iso-auth-qr img { width: 100%; height: auto; }
+.iso-auth-key summary { display: flex; min-height: 44px; align-items: center; font-size: 15px; font-weight: 700; color: var(--ink-text); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.iso-auth-key p { margin: 0; font-size: 15px; line-height: 1.5; color: var(--ink-body); }
+.iso-auth-key code, .iso-auth-codes code { font-size: 15px; font-weight: 600; color: var(--ink-text); overflow-wrap: anywhere; }
+.iso-auth-codes { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 8px 16px; margin: 0; padding: 16px; border: 1.5px solid var(--auth-line); border-radius: 13px; list-style: none; background: #FFFFFF; }
+.iso-auth-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.iso-auth-other { margin-top: 14px; justify-items: center; }
+.iso-auth-other > .iso-auth-oauth { width: 100%; }
+.iso-auth-plain { min-height: 44px; font-size: 15px; line-height: 1.4; font-weight: 700; color: var(--ink-text); text-decoration: underline; text-underline-offset: 3px; }
+
 .iso-auth-switch {
   margin: 18px 0 0;
   color: var(--auth-muted);

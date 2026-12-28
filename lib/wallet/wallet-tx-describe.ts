@@ -210,6 +210,8 @@ export type WalletAction =
   /** An owner's stop on the account, and lifting it. */
   | { type: 'freeze_account' | 'unfreeze_account' }
   | { type: 'add_owner' | 'remove_owner' | 'set_recovery_party'; address: string }
+  /** A backup key (an owner's spare, or one somebody else keeps) named on the account, or taken off it. */
+  | { type: 'add_backup_signer' | 'remove_backup_signer'; address: string }
   /**
    * An exact amount of the wallet's own USDC, taken for what follows. With
    * `fromCoins`, it is made up from that many of the wallet's coins (and its
@@ -1012,11 +1014,13 @@ export function describeWalletTransaction(input: Uint8Array | string, expect: Wa
       }
       case 'business_account::add_owner':
       case 'business_account::remove_owner':
-      case 'business_account::set_recovery_party': {
+      case 'business_account::set_recovery_party':
+      case 'business_account::add_backup_signer':
+      case 'business_account::remove_backup_signer': {
         need(2);
         account(a[0]);
         const address = normalizeSuiAddress(pure(a[1], bcs.Address, 'the address'));
-        actions.push({ type: call.function as 'add_owner' | 'remove_owner' | 'set_recovery_party', address });
+        actions.push({ type: call.function as 'add_owner' | 'remove_owner' | 'set_recovery_party' | 'add_backup_signer' | 'remove_backup_signer', address });
         return;
       }
       case 'payment_intent::create_for_wallet': {

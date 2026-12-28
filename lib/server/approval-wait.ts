@@ -42,6 +42,7 @@ import { approvalNotices, approvalWaitSteps, memberships, passkeyCredentials, us
 import { APPROVE_PATH, LAPSE_NOTICE_WINDOW_MS, TELLS_REQUESTER, askerIsReminded, MINUTE_MS, NOTICE_SHOWN_MS, REMIND_NOW_COOLDOWN_MS, askedNotice, lapseNotice, manualNotice, reminderNotice, requesterNotice, stepToSend, utcWhen, whatIsWaiting, type LadderStep, type WaitKind, type WaitStep } from '../approve/wait.ts';
 import { approveLink, approveInboxLink, approvePath } from '../approve/link.ts';
 import { memberLabel } from '../team/member-title.ts';
+import { isOwnerSigner } from '../wallet/key-plan.ts';
 import { memberRole, recordAuthorityEvent } from './wallet-authority.ts';
 import type { SigningNotifier } from './wallet-signing.ts';
 import { liveCards, type DrizzleDb } from './wallet-signing-store.ts';
@@ -91,7 +92,8 @@ async function ownersOf(db: DrizzleDb, orgId: string): Promise<string[]> {
 }
 
 async function signingSubject(db: DrizzleDb, row: typeof walletSigningRequests.$inferSelect, now: Date): Promise<WaitSubject> {
-  const signers = await db.select().from(walletSigningSigners).where(eq(walletSigningSigners.requestId, row.id));
+  // People only: a backup key is nobody to remind, and a lost key can never sign.
+  const signers = (await db.select().from(walletSigningSigners).where(eq(walletSigningSigners.requestId, row.id))).filter((s) => isOwnerSigner(s.userId));
   const pending = signers.filter((s) => s.signedAt === null && s.declinedAt === null).map((s) => s.userId);
   const cards = await liveCards(db, row.orgId, pending);
   const approvers = pending.filter((u) => cards.has(u)).sort();
@@ -620,7 +622,7 @@ async function answeredCount(db: DrizzleDb, requestId: string): Promise<number> 
  * read from the registration (or the latest confirmed rotation) Splash executed. A request's signers are fixed to these, so an
  * owner added since cannot sign it until the wallet's signers are updated. Null while the business has no wallet.
  */
-async function walletSignerKeys(db: DrizzleDb, orgId: string): Promise<Map<string, Set<string>> | null> {
+export async function walletSignerKeys(db: DrizzleDb, orgId: string): Promise<Map<string, Set<string>> | null> {
   const [source] = await db
     .select({ id: walletSigningRequests.id })
     .from(walletSigningRequests)

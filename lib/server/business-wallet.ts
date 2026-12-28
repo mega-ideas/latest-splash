@@ -19,6 +19,10 @@
  *   Rotate   The current wallet (read from the BusinessAccount on chain) signs
  *            the rotation, the new wallet's quorum confirms it, and then the
  *            old wallet's quorum is asked to move its USDC to the new one.
+ *   Keys     Backup keys (lib/wallet/key-plan.ts) are named on the account in the
+ *            nomination or the rotation that puts them in the wallet. Replacing a
+ *            lost key is a rotation to the same wallet with one key changed
+ *            (`startKeyReplacement`), signed by the keys that are left.
  *   Members  add_owner / remove_owner / set_recovery_party, wallet-only once a
  *            wallet is registered.
  *   Pay      A new payment: create_for_wallet + confirm_from_business_wallet_balance
@@ -39,6 +43,7 @@
  */
 import { PasskeyPublicKey } from '@mysten/sui/keypairs/passkey';
 import { fromBase64, normalizeStructTag, normalizeSuiAddress, toBase64 } from '@mysten/sui/utils';
+import { publicKeyFromSuiBytes } from '@mysten/sui/verify';
 
 import {
   buildBusinessMultisig,
@@ -66,9 +71,10 @@ import {
   type WalletPayment,
 } from '@/lib/server/sui-v2-builders';
 import { formatUsdc } from '@/lib/fees/copy';
+import { isBackupSigner, planKeys, replacedSignerId, type BackupMember } from '@/lib/wallet/key-plan';
 import { MAX_GATHERED_COINS } from '@/lib/wallet/wallet-tx-describe';
 import { openSigningRequest, type SigningDeps, type SigningFailure, type SigningSummaryText, type RequestView, type WithdrawalSigningDetails } from '@/lib/server/wallet-signing';
-import { listSigningRequests, type DrizzleDb, type StoredRequest } from '@/lib/server/wallet-signing-store';
+import { walletSetupRequest, type DrizzleDb, type StoredRequest } from '@/lib/server/wallet-signing-store';
 import type { KytProvider } from '@/lib/compliance/kyt';
 import { recipientScreeningGate } from '@/lib/server/kyt-screenings';
 import { walletDeliveryGate } from '@/lib/server/wallet-recipients';
@@ -83,6 +89,8 @@ export type AccountState = {
   /** A rotation proposed and not yet confirmed. */
   pendingWallet: string | null;
   nominatedWallet: string | null;
+  /** The backup keys named on the account. Absent when the contract on this network does not know them. */
+  backupSigners?: string[];
   /** How many times a wallet registered or rotated: each SpendPolicy belongs to one generation (§4.2). */
   walletEpoch?: bigint;
   /** `is_verified`: Splash's AdminCap marked the account verified (verify_business). Absent when not read. */
@@ -159,9 +167,12 @@ export type WalletMembers = {
 /** A USDC coin object the wallet holds, and what is in it. */
 export type UsdcCoin = OwnedCoinRef & { balanceMinor: bigint };
 
+/** The addresses that are not in the new wallet, to come off the account when it takes over. */
+type Leaving = { owners: string[]; backups: string[] };
+
 type NextStep =
   | ({ purpose: 'register_wallet'; singleSigner: boolean } & WalletMembers)
-  | ({ purpose: 'confirm_wallet_rotation'; from: WalletMembers } & WalletMembers)
+  | ({ purpose: 'confirm_wallet_rotation'; from: WalletMembers; leaving?: Leaving } & WalletMembers)
   | { purpose: 'rotation_transfer'; from: WalletMembers; to: string };
 
 type Result = { ok: true; request: RequestView } | SigningFailure;
@@ -247,6 +258,7 @@ async function accountNow(ctx: WalletContext): Promise<AccountState | PlanFailur
       wallet: a.wallet ? normalizeSuiAddress(a.wallet) : null,
       pendingWallet: a.pendingWallet ? normalizeSuiAddress(a.pendingWallet) : null,
       nominatedWallet: a.nominatedWallet ? normalizeSuiAddress(a.nominatedWallet) : null,
+      ...(a.backupSigners ? { backupSigners: a.backupSigners.map((b) => normalizeSuiAddress(b)) } : {}),
       ...(a.walletEpoch !== undefined ? { walletEpoch: BigInt(a.walletEpoch) } : {}),
     };
   } catch {
@@ -256,10 +268,30 @@ async function accountNow(ctx: WalletContext): Promise<AccountState | PlanFailur
 
 const isFailure = (x: unknown): x is PlanFailure => typeof x === 'object' && x !== null && (x as { ok?: unknown }).ok === false;
 
+/** Members of a wallet that are not on the account yet, or why they cannot be. */
+function membersToName(account: AccountState, members: Array<{ userId: string; address: string }>): { addOwners: string[]; addBackups: string[] } | PlanFailure {
+  const owners = members.filter((m) => !isBackupSigner(m.userId)).map((m) => normalizeSuiAddress(m.address));
+  const backups = members.filter((m) => isBackupSigner(m.userId)).map((m) => normalizeSuiAddress(m.address));
+  if (backups.length > 0 && !account.backupSigners) return refuse(409, 'backup_not_ready', 'Backup keys are not open on this network yet.');
+  return { addOwners: owners.filter((a) => !account.owners.includes(a)), addBackups: backups.filter((a) => !account.backupSigners?.includes(a)) };
+}
+
 // ─── Who is in the wallet ───────────────────────────────────────────────────
 
 /** An owner who can be a wallet member: one active passkey on this site. */
 export type WalletCandidate = { userId: string; publicKey: string; address: string; founder: boolean };
+
+/** The keys of the wallet these owners and these backup keys make, with what each counts (lib/wallet/key-plan.ts). `threshold` is how many owners sign. */
+export function walletMembersFor(input: { candidates: ReadonlyArray<{ userId: string; publicKey: string }>; threshold?: number; backups?: readonly BackupMember[] }): { members: WalletMemberInput[]; threshold: number } {
+  const keys = planKeys({ ownerIds: input.candidates.map((c) => c.userId), asked: input.threshold, backups: input.backups ?? [] });
+  return {
+    members: [
+      ...input.candidates.map((c) => ({ userId: c.userId, publicKey: c.publicKey, weight: keys.ownerWeight })),
+      ...keys.backups.map((b) => ({ userId: b.id, publicKey: b.publicKey, weight: 1 })),
+    ],
+    threshold: keys.threshold,
+  };
+}
 
 /**
  * Who the new wallet is made of, or why it cannot be built yet.
@@ -281,7 +313,9 @@ export function planBusinessWallet(input: {
   confirmExcluded?: string[];
   /** A rotation: any owner who is a member may propose it; there is no nomination. */
   rotation?: boolean;
-}): { ok: true; founder: WalletCandidate | null; owners: WalletMemberInput[]; wallet: BusinessMultisig } | PlanFailure {
+  /** The backup keys the business has made. Which of them go in, and what each counts, is planKeys' (lib/wallet/key-plan.ts). */
+  backups?: readonly BackupMember[];
+}): { ok: true; founder: WalletCandidate | null; owners: WalletMemberInput[]; threshold: number; wallet: BusinessMultisig } | PlanFailure {
   const founder = input.candidates.find((c) => c.founder) ?? null;
   const proposer = input.rotation ? input.candidates.find((c) => c.userId === input.requestedBy) : founder;
   if (input.rotation) {
@@ -306,10 +340,10 @@ export function planBusinessWallet(input: {
     }
   }
 
-  const owners = input.candidates.map((c) => ({ userId: c.userId, publicKey: c.publicKey }));
+  const { members: owners, threshold } = walletMembersFor(input);
   let wallet: BusinessMultisig;
   try {
-    wallet = buildBusinessMultisig({ members: owners, threshold: input.threshold, singleSignerChosen: input.singleSignerChosen });
+    wallet = buildBusinessMultisig({ members: owners, threshold, singleSignerChosen: input.singleSignerChosen });
   } catch (error) {
     const e = error as { code?: string; message?: string };
     return refuse(400, e.code ?? 'bad_wallet', e.message ?? 'the wallet could not be built');
@@ -326,7 +360,7 @@ export function planBusinessWallet(input: {
       });
     }
   }
-  return { ok: true, founder, owners, wallet };
+  return { ok: true, founder, owners, threshold, wallet };
 }
 
 // ─── Create ─────────────────────────────────────────────────────────────────
@@ -363,16 +397,15 @@ export async function startBusinessWallet(
   }
   const gas = await sponsoredGas(ctx);
   if (!gas) return refuse(503, 'no_sponsor', 'business wallet transactions need a gas sponsor, and none is configured');
-  const memberAddresses = wallet.members.map((m) => normalizeSuiAddress(m.address));
-  const onChain = new Set(account.owners);
-  const addOwners = memberAddresses.filter((a) => !onChain.has(a));
+  const naming = membersToName(account, wallet.members);
+  if (isFailure(naming)) return naming;
   const bytes = await nominateWalletTx(ctx.chain, {
     founder: founder.address,
     account: ctx.account,
     wallet: wallet.address,
     singleSigner: wallet.singleSigner,
     gas,
-    addOwners,
+    ...naming,
   });
   const next: NextStep = { purpose: 'register_wallet', singleSigner: wallet.singleSigner, ...asMembers(wallet) };
   return openSigningRequest(ctx.signing, {
@@ -383,7 +416,8 @@ export async function startBusinessWallet(
     transactionBytes: bytes,
     signer: { kind: 'single', userId: input.founder.userId, publicKey: founder.suiKey },
     gasMode: 'sponsored',
-    members: memberAddresses,
+    members: naming.addOwners,
+    backups: naming.addBackups,
     nextStep: next,
   });
 }
@@ -424,7 +458,7 @@ export async function continueWalletSteps(ctx: WalletContext, executed: StoredRe
       gasMode: 'sponsored',
     });
   }
-  const bytes = await confirmWalletRotationTx(ctx.chain, { newWallet: reg.address, account: ctx.account, gas });
+  const bytes = await confirmWalletRotationTx(ctx.chain, { newWallet: reg.address, account: ctx.account, gas, removeOwners: next.leaving?.owners, removeBackups: next.leaving?.backups });
   const after: NextStep = { purpose: 'rotation_transfer', from: next.from, to: reg.address };
   return openSigningRequest(ctx.signing, {
     orgId: executed.orgId,
@@ -434,6 +468,7 @@ export async function continueWalletSteps(ctx: WalletContext, executed: StoredRe
     transactionBytes: bytes,
     signer: { kind: 'multisig', multisigPublicKey: next.multisigPublicKey, members: next.members },
     gasMode: 'sponsored',
+    leaving: next.leaving,
     nextStep: after,
   });
 }
@@ -452,8 +487,7 @@ export async function currentWalletMembers(
   const account = await accountNow(ctx);
   if (isFailure(account)) return account;
   if (!account.wallet) return refuse(409, 'no_wallet', 'register the business wallet first');
-  const executed = await listSigningRequests(db, orgId, ['executed']);
-  const source = executed.find((r) => (r.purpose === 'register_wallet' || r.purpose === 'confirm_wallet_rotation') && r.senderAddress === account.wallet);
+  const source = await walletSetupRequest(db, orgId, account.wallet);
   const members = source ? membersOf(source) : null;
   if (!members) return refuse(409, 'wallet_unknown', 'the business account names a wallet Splashz has no record of setting up, so nothing is built for it');
   return { ok: true, address: account.wallet, members, account };
@@ -470,10 +504,7 @@ export function walletRegistration(members: WalletMembers) {
  * confirmation that made it the business's. Null if Splash has no record.
  */
 export async function recordedWalletMembers(db: DrizzleDb, orgId: string, address: string): Promise<WalletMembers | null> {
-  const executed = await listSigningRequests(db, orgId, ['executed']);
-  const source = executed.find(
-    (r) => (r.purpose === 'register_wallet' || r.purpose === 'confirm_wallet_rotation') && r.senderAddress === normalizeSuiAddress(address),
-  );
+  const source = await walletSetupRequest(db, orgId, normalizeSuiAddress(address));
   return source ? membersOf(source) : null;
 }
 
@@ -491,6 +522,14 @@ export async function startWalletRotation(
   }
   const current = registration(input.current);
   if (wallet.address === current.address) return refuse(400, 'same_wallet', 'these are the signers the wallet has already');
+  const account = await accountNow(ctx);
+  if (isFailure(account)) return account;
+  const naming = membersToName(account, wallet.members);
+  if (isFailure(naming)) return naming;
+  // Who is in the wallet now and not in the next one: their key comes off the account when the next one takes over.
+  const staying = new Set(wallet.members.map((m) => normalizeSuiAddress(m.address)));
+  const gone = input.current.members.map((m) => normalizeSuiAddress(publicKeyFromSuiBytes(fromBase64(m.publicKey)).toSuiAddress())).filter((a) => !staying.has(a));
+  const leaving: Leaving = { owners: gone.filter((a) => account.owners.includes(a)), backups: gone.filter((a) => account.backupSigners?.includes(a)) };
   const gas = await sponsoredGas(ctx);
   if (!gas) return refuse(503, 'no_sponsor', 'business wallet transactions need a gas sponsor, and none is configured');
   const bytes = await rotateWalletTx(ctx.chain, {
@@ -501,8 +540,9 @@ export async function startWalletRotation(
     threshold: wallet.threshold,
     singleSignerAck: wallet.singleSigner,
     gas,
+    ...naming,
   });
-  const next: NextStep = { purpose: 'confirm_wallet_rotation', from: input.current, ...asMembers(wallet) };
+  const next: NextStep = { purpose: 'confirm_wallet_rotation', from: input.current, leaving, ...asMembers(wallet) };
   return openSigningRequest(ctx.signing, {
     orgId: input.orgId,
     requestedBy: input.requestedBy,
@@ -511,7 +551,33 @@ export async function startWalletRotation(
     transactionBytes: bytes,
     signer: { kind: 'multisig', ...input.current },
     gasMode: 'sponsored',
+    members: naming.addOwners,
+    backups: naming.addBackups,
     nextStep: next,
+  });
+}
+
+/**
+ * The same wallet with one key changed: a lost key goes out and the same
+ * person's new one comes in, at the same weight. The keys that are left sign it
+ * (another owner with a backup key, say), then the new wallet confirms, then the
+ * old one hands its USDC over. The lost key keeps its place in the old wallet
+ * under a name nobody signs in with, so nobody is asked for it.
+ */
+export async function startKeyReplacement(
+  ctx: WalletContext,
+  input: { orgId: string; requestedBy: string; current: WalletMembers; lostUserId: string; /** 33-byte compressed key, base64. */ newPublicKey: string },
+): Promise<Result> {
+  const lost = input.current.members.find((m) => m.userId === input.lostUserId);
+  if (!lost) return refuse(409, 'not_a_signer', 'this person’s key is not in the business wallet');
+  const { threshold, singleSigner } = registration(input.current);
+  return startWalletRotation(ctx, {
+    orgId: input.orgId,
+    requestedBy: input.requestedBy,
+    current: { ...input.current, members: input.current.members.map((m) => (m === lost ? { ...m, userId: replacedSignerId(m.userId) } : m)) },
+    owners: input.current.members.map((m) => ({ userId: m.userId, weight: m.weight, publicKey: m === lost ? input.newPublicKey : toBase64(fromBase64(m.publicKey).slice(1)) })),
+    threshold,
+    singleSignerChosen: singleSigner,
   });
 }
 
@@ -532,9 +598,10 @@ export async function cancelWalletRotation(ctx: WalletContext, input: { orgId: s
 }
 
 /**
- * After a rotation is confirmed, the old wallet still holds whatever sat in
- * its address balance. Its own quorum moves all of it to the new wallet in
- * one plain transfer (gasless when STABLECOIN_GASLESS is on). Nothing is
+ * After a rotation is confirmed, the old wallet still holds its USDC, in its
+ * address balance and in coins. Its own quorum moves all of it to the new wallet
+ * in one plain transfer (gasless when STABLECOIN_GASLESS is on). A wallet with
+ * more coins than one transfer gathers is asked again for the rest. Nothing is
  * asked for when it holds nothing. Allowances the old wallet funded name it
  * as funder and are revoked and reissued with the spending rules (§4.2).
  * Held and blocked USDC moves with the rest, and stays held: holds count by
@@ -548,7 +615,8 @@ export async function requestRotationTransfer(
   if (!ctx.readUsdc || !ctx.validity) return refuse(503, 'no_chain', 'the chain cannot be read, so no transfer can be built');
   const from = registration(input.from).address;
   const held = await ctx.readUsdc(from);
-  if (held.addressBalanceMinor <= 0n) return null;
+  const { coins, more } = held.coinMinor > 0n && ctx.listUsdcCoins ? await ctx.listUsdcCoins(from) : { coins: [], more: false };
+  if (held.addressBalanceMinor <= 0n && coins.length === 0) return null;
   const gasless = ctx.gasless ? ctx.gasless() : true;
   const sponsor = gasless ? undefined : (await sponsoredGas(ctx)) ?? undefined;
   if (!gasless && !sponsor) return refuse(503, 'no_sponsor', 'gasless transfers are off and no gas sponsor is configured');
@@ -556,11 +624,12 @@ export async function requestRotationTransfer(
     member: from,
     wallet: input.to,
     usdcType: ctx.chain.usdcType,
-    coins: [],
+    coins,
     addressBalanceMinor: held.addressBalanceMinor,
     validity: await ctx.validity(),
     sponsor,
   });
+  const again: NextStep | null = more ? { purpose: 'rotation_transfer', from: input.from, to: input.to } : null;
   return openSigningRequest(ctx.signing, {
     orgId: input.orgId,
     requestedBy: input.requestedBy,
@@ -570,6 +639,7 @@ export async function requestRotationTransfer(
     signer: { kind: 'multisig', ...input.from },
     gasMode: gasless ? 'gasless' : 'sponsored',
     recipient: input.to,
+    ...(again ? { nextStep: again } : {}),
   });
 }
 

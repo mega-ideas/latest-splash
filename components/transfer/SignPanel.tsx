@@ -9,6 +9,8 @@ import { usePhone } from '@/components/dashboard/Device';
 import { approveFacts } from '@/lib/approve/facts';
 import { SIGNING_CHANGED_EVENT } from '@/lib/dashboard/phone';
 import { describeSignError, signWithPasskey } from '@/lib/wallet/sui-signers';
+import { signTransactionWith } from '@/lib/wallet/other-key';
+import { useKeys, type KeyWire } from '@/components/wallet/keys/useKeys';
 import { reviewOnDevice, type DeviceReview } from '@/lib/wallet/review-on-device';
 import { formatUsdc } from '@/lib/fees/copy';
 import { groupAddress } from '@/lib/transfer/addresses';
@@ -62,6 +64,12 @@ export default function SignPanel({ initial, expected = null, expectedBatch = nu
   const headingId = useId();
   const phone = usePhone();
   const autoOpened = useRef(false);
+  const isOpen = !['executed', 'failed', 'expired', 'cancelled'].includes(view.status);
+  // A change of the wallet's keys may be signed by a backup key, on this screen, by whoever keeps it (lib/wallet/key-plan.ts).
+  // The server names one here only where it may sign, so a payment never offers it. Only owners can read the keys.
+  const backupIds = isOpen ? view.signers.filter((s) => s.kind === 'backup' && !s.signed).map((s) => s.userId) : [];
+  const ring = useKeys(backupIds.length > 0);
+  const backups = (ring.data?.keys ?? []).filter((k) => backupIds.includes(k.id));
 
   const refresh = useCallback(async () => {
     const answer = await call<{ request?: SigningView }>(`/api/wallet/signing-requests/${encodeURIComponent(initial.id)}`);
@@ -111,7 +119,7 @@ export default function SignPanel({ initial, expected = null, expectedBatch = nu
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoReview, view.you.mustSign, view.you.signed, view.status]);
 
-  async function sign() {
+  async function sign(backup: KeyWire | null = null) {
     if (!reviewed) return;
     // The button is off for a blocked request; this is the same rule where the signing is, in case it is reached another way.
     if (approveFacts(reviewed.review).blocked) {
@@ -121,16 +129,20 @@ export default function SignPanel({ initial, expected = null, expectedBatch = nu
     setBusy(true);
     setError(null);
     try {
-      const key = await call<{ passkey?: { publicKey: string; rpId: string } | null }>('/api/stablecoin/wallet');
-      const passkey = key.body?.passkey;
-      if (!passkey && onNeedPasskey) {
-        // The review stays open: once the passkey is set up, the person signs with their own tap.
-        onNeedPasskey();
-        return;
+      let signature: string;
+      if (backup) signature = await signTransactionWith(backup.sign, reviewed.transactionBytes);
+      else {
+        const key = await call<{ passkey?: { publicKey: string; rpId: string } | null }>('/api/stablecoin/wallet');
+        const passkey = key.body?.passkey;
+        if (!passkey && onNeedPasskey) {
+          // The review stays open: once the passkey is set up, the person signs with their own tap.
+          onNeedPasskey();
+          return;
+        }
+        if (!passkey) throw new Error('Your passkey is not set up on this device yet. Set it up in Settings, then sign.');
+        signature = (await signWithPasskey(passkey, reviewed.transactionBytes)).signature;
       }
-      if (!passkey) throw new Error('Your passkey is not set up on this device yet. Set it up in Settings, then sign.');
-      const signed = await signWithPasskey(passkey, reviewed.transactionBytes);
-      const answer = await call<{ request?: SigningView }>(`/api/wallet/signing-requests/${encodeURIComponent(view.id)}/signatures`, { body: { signature: signed.signature, digest: reviewed.digest } });
+      const answer = await call<{ request?: SigningView }>(`/api/wallet/signing-requests/${encodeURIComponent(view.id)}/signatures`, { body: { signature, digest: reviewed.digest, ...(backup ? { signer: backup.id } : {}) } });
       if (!answer.ok || !answer.body?.request) throw new Error(errorText(answer, 'The signature was not accepted.'));
       setView(answer.body.request);
       reviewedDigest.current = null;
@@ -182,6 +194,17 @@ export default function SignPanel({ initial, expected = null, expectedBatch = nu
 
   // Every signature needed is in (or the request is with the network): it is being sent, never "waiting for the others".
   const sending = !finished && !dead && (view.status === 'submitting' || view.status === 'unknown' || view.signedWeight >= view.threshold);
+  const youSign = view.you.mustSign && !view.you.signed;
+  const canSign = youSign || backups.length > 0;
+  const replacing = view.signers.some((s) => s.kind === 'replaced');
+  const ownerNumber = new Map(view.signers.filter((s) => (s.kind ?? 'owner') === 'owner').map((s, i) => [s.userId, i + 1]));
+  const signerName = (s: SigningView['signers'][number]) => {
+    if (underRule) return 'You';
+    if (s.kind === 'replaced') return 'The lost key';
+    if (s.kind !== 'backup') return `Owner ${ownerNumber.get(s.userId)}`;
+    const k = ring.data?.keys.find((x) => x.id === s.userId);
+    return k ? (k.kind === 'spare' ? 'Spare key' : `Backup key, ${k.holderName}`) : 'Backup key';
+  };
   const sendingNote = view.status === 'unknown' ? 'Sent to Sui. Splashz is waiting for the network to confirm it; nothing else is needed from you.' : 'Sending to Sui…';
   // On a phone an open review is the whole screen (v2 brief 5.10): who is paid comes first, and where the signatures stand is one line of it.
   if (phone && review && !finished && !dead && view.you.mustSign && !view.you.signed) {
@@ -202,6 +225,7 @@ export default function SignPanel({ initial, expected = null, expectedBatch = nu
           signed={view.signedWeight}
           needed={view.threshold}
           withinRule={underRule}
+          replacing={replacing}
           declined={view.declinedBy ? declinedByAllLabel(view.declinedBy) : null}
         />
       </section>
@@ -219,17 +243,17 @@ export default function SignPanel({ initial, expected = null, expectedBatch = nu
             {finished ? labels.done : dead ? (view.status === 'expired' ? 'The request expired' : 'This did not go through') : view.status === 'submitting' || view.status === 'unknown' ? labels.working : underRule ? 'Waiting for your signature' : 'Waiting for signatures'}
           </h3>
           <p className="text-[13px] text-[var(--jd-sub)]">
-            {finished ? labels.doneNote : dead ? labels.deadNote : sending ? sendingNote : underRule ? 'This is within your spending rule, so you sign it yourself with your passkey. No one else has to.' : `${view.signedWeight} of ${view.threshold} needed. Each owner signs on their own device.`}
+            {finished ? labels.doneNote : dead ? labels.deadNote : sending ? sendingNote : underRule ? 'This is within your spending rule, so you sign it yourself with your passkey. No one else has to.' : `${view.signedWeight} of ${view.threshold} needed. ${replacing ? 'The keys that are left sign.' : 'Each owner signs on their own device.'}`}
           </p>
         </div>
       </div>
 
       <ul className="grid gap-2 sm:grid-cols-2">
-        {view.signers.map((s, i) => (
+        {view.signers.map((s) => (
           <li key={s.userId} className="flex min-h-11 items-center gap-2 rounded-lg bg-[var(--jd-mint-bg)] px-3 text-sm text-[var(--jd-text)]">
             {s.signed ? <Check className="h-4 w-4 text-[var(--jd-teal)]" aria-hidden="true" /> : <Clock3 className="h-4 w-4 text-[var(--jd-sub)]" aria-hidden="true" />}
-            <span className="font-semibold">{underRule ? 'You' : `Owner ${i + 1}`}</span>
-            <span className="text-[13px] text-[var(--jd-sub)]">{s.signed ? 'signed' : s.declined ? 'declined' : 'not yet'}</span>
+            <span className="min-w-0 break-words font-semibold">{signerName(s)}</span>
+            <span className="text-[13px] text-[var(--jd-sub)]">{s.kind === 'replaced' ? 'is not asked' : s.signed ? 'signed' : s.declined ? 'declined' : 'not yet'}</span>
           </li>
         ))}
       </ul>
@@ -240,7 +264,7 @@ export default function SignPanel({ initial, expected = null, expectedBatch = nu
       {/* A staff member's exchange payment: whether its Travel Rule message has gone, read from the server each time the payment is shown, with the way to send it again. */}
       {underRule && !finished && !dead && view.you.requested ? <ExchangeMessage signingId={view.id} /> : null}
 
-      {!finished && !dead && view.you.mustSign && !view.you.signed ? (
+      {!finished && !dead && canSign ? (
         review ? (
           <div className="space-y-3 rounded-xl border border-[var(--jd-teal)]/30 bg-[var(--jd-mint-bg)] p-4">
             <p className="flex items-center gap-2 text-sm font-bold text-[var(--jd-ink)]"><ShieldCheck className="h-4 w-4" aria-hidden="true" />Checked on this device</p>
@@ -343,10 +367,21 @@ export default function SignPanel({ initial, expected = null, expectedBatch = nu
             {blocked ? <p role="alert" className="text-sm font-semibold text-[var(--error)]">{blockedReason} Do not sign it.</p> : null}
             {error ? <p role="alert" className="text-sm font-medium text-[var(--error)]">{error}</p> : null}
             <div className="flex flex-wrap gap-2">
-              <PrimaryButton type="button" disabled={busy || blocked} onClick={() => void sign()}>
-                <Fingerprint className="h-4 w-4" aria-hidden="true" />
-                {busy ? 'Waiting for your passkey…' : 'Sign with your passkey'}
-              </PrimaryButton>
+              {youSign ? (
+                <PrimaryButton type="button" disabled={busy || blocked} onClick={() => void sign()}>
+                  <Fingerprint className="h-4 w-4" aria-hidden="true" />
+                  {busy ? 'Waiting for your passkey…' : 'Sign with your passkey'}
+                </PrimaryButton>
+              ) : null}
+              {backups.map((k, i) => {
+                const Button = !youSign && i === 0 ? PrimaryButton : QuietButton;
+                return (
+                  <Button key={k.id} type="button" disabled={busy || blocked} onClick={() => void sign(k)}>
+                    <Fingerprint className="h-4 w-4" aria-hidden="true" />
+                    {k.kind === 'spare' ? 'Sign with your spare key' : `Sign with ${k.holderName}’s key`}
+                  </Button>
+                );
+              })}
               <QuietButton type="button" onClick={() => { reviewedDigest.current = null; setReviewed(null); }}>Cancel</QuietButton>
             </div>
           </div>
@@ -360,7 +395,7 @@ export default function SignPanel({ initial, expected = null, expectedBatch = nu
           </div>
         )
       ) : null}
-      {!finished && !dead && !sending && !view.you.mustSign && !underRule ? <p className="text-sm text-[var(--jd-text)]">The owners have been told on WhatsApp and in their Splashz inbox. This page updates when they sign.</p> : null}
+      {!finished && !dead && !sending && !view.you.mustSign && !underRule && backups.length === 0 ? <p className="text-sm text-[var(--jd-text)]">The owners have been told on WhatsApp and in their Splashz inbox. This page updates when they sign.</p> : null}
       {!finished && !dead && view.you.signed && !sending ? <p className="text-sm font-semibold text-[var(--jd-teal)]">{underRule ? 'You have signed. Sending the payment.' : 'You have signed. Waiting for the others.'}</p> : null}
       {dead ? <QuietButton type="button" onClick={onRestart}>{labels.restart}</QuietButton> : null}
     </section>

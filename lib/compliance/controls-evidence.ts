@@ -32,6 +32,7 @@
 import { createHash } from 'node:crypto';
 
 import type { Pacs008Evidence } from '../payments/iso20022.ts';
+import { isBackupSigner } from '../wallet/key-plan.ts';
 import { renderTextPdf, type PdfLine } from './pdf-text.ts';
 
 export type EvidencePaymentKind = 'withdrawal' | 'supplier_payout' | 'wallet_payment';
@@ -342,7 +343,7 @@ export function evidencePdf(e: ControlsEvidence): Uint8Array {
       { kind: 'field', label: 'Threshold', value: String(e.approval.threshold) },
     );
     for (const s of e.approval.signers) {
-      L.push({ kind: 'field', label: `Signer ${s.userId}`, value: `${s.address}, weight ${s.weight}, ${s.declined ? 'declined' : s.signedAt ? `signed ${s.signedAt}` : 'did not sign'}` });
+      L.push({ kind: 'field', label: isBackupSigner(s.userId) ? 'Backup key (never signs a payment)' : `Signer ${s.userId}`, value: `${s.address}, weight ${s.weight}, ${s.declined ? 'declined' : s.signedAt ? `signed ${s.signedAt}` : 'did not sign'}` });
     }
     L.push({ kind: 'field', label: 'Spending rule', value: e.approval.spendingRule ? `allowances ${e.approval.spendingRule.allowanceIds.join(', ') || 'none'}; policies ${e.approval.spendingRule.policyIds.join(', ') || 'none'}` : 'None: the owners signed' });
     L.push({ kind: 'field', label: 'Second approval', value: e.approval.secondApproval ? `policy ${e.approval.secondApproval.policy}, payer ${e.approval.secondApproval.payer}` : 'None' });

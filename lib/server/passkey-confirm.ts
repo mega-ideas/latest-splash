@@ -1,7 +1,8 @@
 /**
  * One person confirms one change with their own passkey, whatever style the
  * workspace approves payments in: saving or removing a wallet, and turning on
- * money out to it (lib/server/saved-wallets.ts).
+ * money out to it (lib/server/saved-wallets.ts), or a colleague's new key
+ * (lib/server/lost-key.ts).
  *
  *   ask      without a confirmation the answer is 428 `passkey_required`, with
  *            the exact text to sign. Nothing has changed.
@@ -38,9 +39,10 @@ export function passkeyAnswerFrom(body: Record<string, unknown>): PasskeyAnswer 
 
 export async function confirmWithPasskey(
   deps: { db: DrizzleDb; now: () => Date; verifyPasskey: PasskeyVerifier },
-  input: { orgId: string; userId: string; subjectId: string; subject: Record<string, unknown>; summary: string; answer: PasskeyAnswer },
+  input: { orgId: string; userId: string; subjectId: string; subject: Record<string, unknown>; summary: string; answer: PasskeyAnswer; purpose?: 'SAVED_WALLET' | 'LOST_KEY' },
 ): Promise<{ ok: true } | PasskeyRefusal> {
   const now = deps.now();
+  const purpose = input.purpose ?? 'SAVED_WALLET';
   const digest = subjectDigest({ ...input.subject, orgId: input.orgId, userId: input.userId });
   if (!input.answer) {
     const [row] = await deps.db
@@ -51,7 +53,7 @@ export async function confirmWithPasskey(
         method: 'PASSKEY',
         approverUserId: input.userId,
         requestedBy: input.userId,
-        purpose: 'SAVED_WALLET',
+        purpose,
         subjectId: input.subjectId,
         subjectDigest: digest,
         summary: input.summary,
@@ -74,7 +76,7 @@ export async function confirmWithPasskey(
     eq(stepUpCodes.id, input.answer.id),
     eq(stepUpCodes.orgId, input.orgId),
     eq(stepUpCodes.approverUserId, input.userId),
-    eq(stepUpCodes.purpose, 'SAVED_WALLET'),
+    eq(stepUpCodes.purpose, purpose),
     eq(stepUpCodes.method, 'PASSKEY'),
     isNull(stepUpCodes.consumedAt),
     gt(stepUpCodes.expiresAt, now),
