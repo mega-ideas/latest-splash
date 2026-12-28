@@ -11,6 +11,8 @@ import { drizzle } from 'drizzle-orm/pglite';
 import * as schema from '../lib/db/schema.ts';
 import { decodeBase32, hotp, TOTP_STEP_SECONDS } from '../lib/auth/totp.ts';
 
+import { laptopOf, withCodes } from './fixtures/owner-codes.mjs';
+
 /**
  * An approved payout is paid once, on the real transfers route.
  *
@@ -178,6 +180,7 @@ async function seed() {
       person.orgId,
       person.role,
     ]);
+    await withCodes(client, person.id);
   }
   for (const [orgId, userId] of [['acme', PEOPLE.maker.id], ['northwind', PEOPLE.northwind.id]]) {
     await client.query(`INSERT INTO terms_acceptances (id, user_id, org_id, version) VALUES ($1, $2, $3, $4)`, [
@@ -217,7 +220,7 @@ function freshStore() {
 
 /** Make `person` the one whose session the next request carries. */
 function signIn(person) {
-  const session = app.createCustomerSessionFromIdentity({ email: person.email, credentialVersion: 1 });
+  const session = app.createCustomerSessionFromIdentity({ email: person.email, credentialVersion: 1, deviceId: laptopOf(person.id) });
   const token = app.createCustomerSessionToken(session, process.env.CUSTOMER_SESSION_SECRET);
   scope.cookies = new Map([[app.CUSTOMER_SESSION_COOKIE, token]]);
   return { session, token };

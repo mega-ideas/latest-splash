@@ -51,7 +51,7 @@ scope: the server refuses them.
 - [ ] **Do not publish `splash_core` before the backup-key change is in.** Sky
       decided that an owner can give a backup key to a lawyer or a CFO, and that
       it can never move money alone. It changes `business_account.move` and
-      `multisig.move`, so it has its own small pull request and must be part of
+      `multisig.move`. It is pull request 64, on top of 58, and must be part of
       what the outside review reads. The "lost key" request in part 10 needs it too.
 - [ ] The third multisig signer is chosen (Sky).
 - [ ] The passkey check on three devices has passed (Sky), and its record is in
@@ -120,7 +120,7 @@ settings as the site.
 |---|---|---|
 | Day 1 | `npm run governance -- wrap --members members.json --upgrade-cap 0x…` | Core changes need 24 hours of public notice from now on |
 | Day 1 | `npm run governance -- propose --members members.json` | Our prices, the finance multisig, and `splash_spend` as the settlement app |
-| Day 2 | `npm run governance -- apply --members members.json` | The same, in one transaction. Fees are on from here |
+| Day 2 | `npm run governance -- apply --members members.json` | The same, in one transaction. Fees are on from here, with `STABLECOIN_ANCHOR_FEE=on` for the older single-wallet send page |
 | After | `npm run governance -- check` | Compares what is live with our price list |
 
 The contract starts with older prices. `apply` sets ours **before** the fee
@@ -171,6 +171,7 @@ ids, a local database and a different passkey domain.
 | `SPLASH_GOVERNANCE_ADDRESS`, `SPLASH_ADMIN_CAP_ID` | Approved companies cannot be turned on |
 | `SPLASH_UPGRADE_DELAY_PACKAGE_ID`, `SPLASH_UPGRADE_WRAPPER_ID` | No alert to owners about contract changes |
 | `WALLET_MAINNET_ENABLED=true` with `WALLET_HARDWARE_CHECK_REF` | No wallets on mainnet. Only after Sky's three-device check |
+| `STABLECOIN_ANCHOR_FEE=on` | USDC sent from a person's older single wallet stays free. The business wallet does not need it. Nothing is charged until day 2 of part 3 |
 | `WALLET_GAS_SPONSOR=operator` | No wallet transaction. The operator's SUI **address balance** pays the network fees, so put SUI there |
 | `PASSKEY_RP_ID=splashz.xyz` | Uses the site's host. **Never change it later:** every wallet would be lost |
 | `ANTHROPIC_API_KEY` | Zeke answers from his own sheet only. See part 7b |
@@ -204,7 +205,8 @@ IDRX or MYRC when the change would lose more than 2.5%.
 
 - [ ] Every migration, in order, on the new database: `npm run db:migrate:run`.
       Merge first, then migrate: a database that already has 0104 may skip 0099
-      and 0100.
+      and 0100. **Migrate before you deploy:** every page checks the session against
+      the tables of 0114, so nobody can sign in without them.
 - [ ] One restore drill (`docs/W1-BACKUPS.md`).
 - [ ] Timers. Each call needs `Authorization: Bearer <CRON_SECRET>`:
 
@@ -388,9 +390,23 @@ them, not a private one, and one account for each person.
 Decided on 28 December: we never show a private key. A passkey has none to show, and
 holding a copy would make us hold our customers' keys.
 
-Instead, Sky's side builds a "lost key" request. The owner says why, our staff check who
-they are, the second owner or the backup key approves, and the owner gets 30 minutes to
-add a new passkey. It needs the backup-key change in part 1. **It is not built yet.**
+It is built. The code and the rules are in `docs/v2/backup-and-lost-keys.md` and
+`docs/v2/sign-in-codes.md`.
+
+- **Three keys.** The owner's own, a spare on another device, and a backup key that a
+  lawyer, a CFO or a custodian keeps. The spare and the backup key cannot pay. The
+  screens stay hidden until the contract that knows backup keys is published (part 1).
+- **A lost key.** The owner says why under **Settings, Security**. Our staff check who
+  they are on the **Lost keys** page. Then another owner, or the backup key, says yes,
+  and the owner has 30 minutes to make a new passkey. The lost key signs nothing from
+  the first minute, and the request itself moves no money.
+- **Codes at sign-in.** Owners must have them, everybody else can. An owner sets them up
+  the first time they sign in, with a code app on their phone. **When this goes live
+  every owner is signed out once** and sets codes up, so tell them the day before.
+- [ ] Somebody looks at the **Lost keys** page every day, as with the KYB page. They call
+      the person on a number we already have, never one from the request.
+- [ ] Not built yet: a way for staff to turn codes off for a person who has lost every
+      device, the passkey and the recovery codes. Until then that person cannot get in.
 
 ## 11. The first customer, end to end
 

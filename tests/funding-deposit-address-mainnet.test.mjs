@@ -9,6 +9,8 @@ import { Ed25519Keypair } from '@mysten/sui/keypairs/ed25519';
 
 import { attachDb, migratedDb } from './helpers/store-db.mjs';
 
+import { laptopOf, withCodes } from './fixtures/owner-codes.mjs';
+
 /**
  * D1: Splash has no key to a business's funds. D3: Splash never owns an
  * account that receives client money.
@@ -175,7 +177,7 @@ const ORIGIN = 'http://localhost:3000';
 
 before(async () => {
   const session = await import('@/lib/auth/customer-session');
-  const s = session.createCustomerSessionFromIdentity({ email: 'ana@acme.example', credentialVersion: 1 });
+  const s = session.createCustomerSessionFromIdentity({ email: 'ana@acme.example', credentialVersion: 1, deviceId: laptopOf('u_ana') });
   scope.cookies = new Map([[session.CUSTOMER_SESSION_COOKIE, session.createCustomerSessionToken(s, process.env.CUSTOMER_SESSION_SECRET)]]);
 });
 
@@ -186,6 +188,7 @@ async function asMember(network, run) {
     INSERT INTO users (id, email, name, email_verified_at) VALUES ('u_ana', 'ana@acme.example', 'Ana Cruz', now());
     INSERT INTO memberships (id, user_id, org_id, role) VALUES ('m_ana', 'u_ana', 'acme', 'admin');
   `);
+  await withCodes(client, 'u_ana');
   const undo = attachDb(db);
   const previous = process.env.SUI_NETWORK;
   process.env.SUI_NETWORK = network;

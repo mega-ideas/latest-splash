@@ -94,3 +94,23 @@ test('wallets that are off, or a business with no account on Sui yet, answer as 
   assert.match(route, /wallet: null, balance: null/, 'when the context cannot be built no wallet and no balance are named');
   assert.match(route, /businessAccount: live\.status === 409 \? 'none' : null/, 'no account on Sui yet: the page offers opening it first');
 });
+
+test('backup keys are never counted or named as owners: how many sign is said in people, and each key by who keeps it', async () => {
+  const asked = [];
+  const o = await buildWalletOverview(
+    deps({
+      signers: async () => ({ threshold: 2, singleSigner: true, members: [{ userId: 'u_1', weight: 2 }, { userId: 'bk_spare', weight: 1 }, { userId: 'bk_holder', weight: 1 }] }),
+      backupsOf: async (ids) => {
+        asked.push(...ids);
+        return [{ kind: 'spare', name: null, role: 'your spare key' }, { kind: 'holder', name: 'Farah Aziz', role: 'your lawyer' }];
+      },
+    }),
+  );
+  assert.deepEqual(o.signers.members.map((m) => m.name), ['Name u_1']);
+  assert.equal(o.signers.needed, 1);
+  assert.deepEqual(asked, ['bk_spare', 'bk_holder']);
+  assert.deepEqual(o.signers.backups.map((b) => b.name), [null, 'Farah Aziz']);
+  const three = await buildWalletOverview(deps());
+  assert.equal(three.signers.needed, 2);
+  assert.deepEqual(three.signers.backups, []);
+});

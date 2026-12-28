@@ -13,6 +13,10 @@
  *                        (E_SIGNER_NOT_AN_OWNER otherwise)
  *   rotate_wallet        the current wallet, no rotation pending
  *   confirm/cancel       the pending wallet / the current wallet
+ *   add/remove_backup_signer   as add_owner; never also an owner, never while
+ *                        the wallet (or the pending one) still holds the key.
+ *                        Only with `world({ backups: true })`: the contract
+ *                        on testnet today does not know backup keys.
  *   pay_intent           the current wallet; an existing intent must be pending
  *
  * It does not verify signatures (the tests check those themselves), and it
@@ -66,10 +70,13 @@ function intentExpectation(i) {
 }
 
 /** The BusinessAccount rules, on a model of its state. */
-export function modelChain({ founder, simulateOk = true }) {
+export function modelChain({ founder, simulateOk = true, backups = false }) {
   const state = {
     owner: normalizeSuiAddress(founder),
     owners: new Set([normalizeSuiAddress(founder)]),
+    /** Null where the contract does not know backup keys. */
+    backups: backups ? new Set() : null,
+    signers: [],
     wallet: null,
     nominated: null,
     pending: null,
@@ -111,19 +118,43 @@ export function modelChain({ founder, simulateOk = true }) {
     } catch (error) {
       return { success: false, error: `the model chain cannot read it: ${error.message}` };
     }
-    const s = { ...state, owners: new Set(state.owners), intents: new Map(state.intents) };
+    const s = { ...state, owners: new Set(state.owners), backups: state.backups ? new Set(state.backups) : null, intents: new Map(state.intents) };
     const abort = (code) => ({ success: false, error: `MoveAbort(${code})` });
+    // business_account::assert_signers: known keys, no backup key that signs alone, owners who never need one.
+    const signersProblem = (a) => {
+      if (!a.members.every((m) => s.owners.has(m.address) || s.backups?.has(m.address))) return 'E_SIGNER_NOT_AN_OWNER';
+      if (a.members.some((m) => s.backups?.has(m.address) && m.weight >= a.threshold)) return 'E_BACKUP_SIGNS_ALONE';
+      return a.members.filter((m) => s.owners.has(m.address)).reduce((sum, m) => sum + m.weight, 0) >= a.threshold ? null : 'E_OWNERS_NEED_BACKUP';
+    };
+    const held = (address) => s.signers.includes(address) || Boolean(s.pending?.signers.includes(address));
     for (const a of d.actions) {
       switch (a.type) {
         case 'add_owner':
           if (s.wallet ? d.sender !== s.wallet : !s.owners.has(d.sender)) return abort('E_NOT_AUTHORIZED');
-          if (s.owners.has(a.address)) return abort('E_ALREADY_A_MEMBER');
+          if (s.owners.has(a.address) || s.backups?.has(a.address)) return abort('E_ALREADY_A_MEMBER');
           s.owners.add(a.address);
+          break;
+        case 'add_backup_signer':
+        case 'remove_backup_signer':
+          if (!s.backups) return abort('the contract has no such function');
+          if (s.wallet ? d.sender !== s.wallet : !s.owners.has(d.sender)) return abort('E_NOT_AUTHORIZED');
+          if (a.type === 'add_backup_signer') {
+            if (s.owners.has(a.address)) return abort('E_BACKUP_IS_INSIDER');
+            if (s.backups.has(a.address)) return abort('E_ALREADY_A_BACKUP');
+            s.backups.add(a.address);
+          } else {
+            if (!s.backups.has(a.address)) return abort('E_NOT_A_BACKUP');
+            if (held(a.address)) return abort('E_BACKUP_IS_A_SIGNER');
+            s.backups.delete(a.address);
+          }
           break;
         case 'remove_owner':
         case 'set_recovery_party':
           if (s.wallet ? d.sender !== s.wallet : !s.owners.has(d.sender)) return abort('E_NOT_AUTHORIZED');
-          if (a.type === 'remove_owner') s.owners.delete(a.address);
+          if (a.type === 'remove_owner') {
+            if (held(a.address)) return abort('E_OWNER_IS_A_SIGNER');
+            s.owners.delete(a.address);
+          }
           break;
         case 'nominate_wallet':
           if (d.sender !== s.owner) return abort('E_NOT_THE_FOUNDER');
@@ -133,19 +164,21 @@ export function modelChain({ founder, simulateOk = true }) {
         case 'register_wallet':
           if (s.wallet) return abort('E_WALLET_ALREADY_REGISTERED');
           if (!s.nominated || s.nominated.wallet !== d.sender) return abort('E_WALLET_NOT_NOMINATED');
-          if (!a.members.every((m) => s.owners.has(m.address))) return abort('E_SIGNER_NOT_AN_OWNER');
+          if (signersProblem(a)) return abort(signersProblem(a));
           s.wallet = d.sender;
+          s.signers = a.members.map((m) => m.address);
           s.nominated = null;
           break;
         case 'rotate_wallet':
           if (d.sender !== s.wallet) return abort('E_NOT_THE_WALLET');
           if (s.pending) return abort('E_ROTATION_PENDING');
-          if (!a.members.every((m) => s.owners.has(m.address))) return abort('E_SIGNER_NOT_AN_OWNER');
-          s.pending = { wallet: a.newWallet };
+          if (signersProblem(a)) return abort(signersProblem(a));
+          s.pending = { wallet: a.newWallet, signers: a.members.map((m) => m.address) };
           break;
         case 'confirm_wallet_rotation':
           if (!s.pending || s.pending.wallet !== d.sender) return abort('E_NOT_THE_PENDING_WALLET');
           s.wallet = d.sender;
+          s.signers = s.pending.signers;
           s.pending = null;
           break;
         case 'cancel_wallet_rotation':
@@ -179,7 +212,7 @@ export function modelChain({ founder, simulateOk = true }) {
   }
 
   const commit = (next) => {
-    for (const k of ['owner', 'owners', 'wallet', 'nominated', 'pending', 'intents', 'frozen']) state[k] = next[k];
+    for (const k of ['owner', 'owners', 'backups', 'signers', 'wallet', 'nominated', 'pending', 'intents', 'frozen']) state[k] = next[k];
   };
 
   const chain = {
@@ -215,6 +248,7 @@ export function modelChain({ founder, simulateOk = true }) {
     readAccount: async () => ({
       owner: state.owner,
       owners: [...state.owners],
+      ...(state.backups ? { backupSigners: [...state.backups] } : {}),
       wallet: state.wallet,
       pendingWallet: state.pending?.wallet ?? null,
       nominatedWallet: state.nominated?.wallet ?? null,
@@ -225,7 +259,7 @@ export function modelChain({ founder, simulateOk = true }) {
   };
 }
 
-export async function world({ simulateOk = true, sponsor: withSponsor = true, sponsorDailyBudgetMist } = {}) {
+export async function world({ simulateOk = true, sponsor: withSponsor = true, sponsorDailyBudgetMist, backups = false } = {}) {
   const { client, db } = await migratedDb();
   for (const [id, email, org] of [
     ['u-founder', 'founder@acme.test', 'acme'],
@@ -246,7 +280,7 @@ export async function world({ simulateOk = true, sponsor: withSponsor = true, sp
     sign: async (bytes) => (await sponsorKey.signTransaction(bytes)).signature,
   };
 
-  const model = modelChain({ founder: keys.founder.address, simulateOk });
+  const model = modelChain({ founder: keys.founder.address, simulateOk, backups });
   const balances = new Map();
 
   let now = T0;
