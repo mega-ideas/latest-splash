@@ -9,6 +9,7 @@ import { createPortal } from 'react-dom';
 import { ArrowRight, Bell, Camera, ChevronDown, LogOut, Plus, Search, Settings, UserRound, X } from 'lucide-react';
 
 import LocalTime from '@/components/LocalTime';
+import { GuideButton } from '@/components/guide/Guide';
 import { SecurityButton } from '@/components/security/SecurityRadar';
 import type { CustomerSession } from '@/lib/auth/customer-session';
 import type { CustomerWorkspaceRole } from '@/lib/auth/customer-session';
@@ -255,6 +256,7 @@ export default function DashboardHeader({ collapsed, session, onLogout, launchSc
 
       {/* ── Right controls ─────────────────────────────────── */}
       <div className="flex items-center gap-3">
+        <GuideButton />
         <SecurityButton />
 
         <Link href="/queue" className={`jd-btn ${pathname === '/queue' ? 'jd-btn-mint' : 'jd-btn-white'}`} aria-current={pathname === '/queue' ? 'page' : undefined}>

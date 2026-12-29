@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { CirclePause, Loader2, ShieldAlert } from 'lucide-react';
 
+import { GuideMark } from '@/components/guide/Guide';
 import { call, errorText, type SigningView } from '@/components/transfer/api';
 import type { SignLabels } from '@/components/transfer/SignPanel';
 import { PrimaryButton, QuietButton } from '@/components/transfer/ui';
@@ -63,11 +64,14 @@ export default function StopAccount() {
   };
 
   return (
-    <section className="dash-block jd-sec-card" aria-labelledby="stop-title">
+    <section id="stop" className="dash-block jd-sec-card" aria-labelledby="stop-title">
       <div className="jd-sec-head">
         <span className="jd-sec-icon" aria-hidden="true">{stopped ? <ShieldAlert /> : <CirclePause />}</span>
         <div>
-          <h2 id="stop-title">{stopped ? 'Your account is stopped' : 'Stop the account'}</h2>
+          <div className="flex items-center">
+            <h2 id="stop-title">{stopped ? 'Your account is stopped' : 'Stop the account'}</h2>
+            <GuideMark id="stop" />
+          </div>
           <p className="jd-sec-lede">
             {s?.state === 'held'
               ? 'Splashz stopped payments from this account. Contact support. Your USDC is still in your wallet.'

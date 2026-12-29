@@ -93,7 +93,7 @@ export default function PhoneHome({ workspace, summary, summaryFailed, onRetrySu
 
       {waiting ? null : <NextUp next={next} />}
 
-      <nav aria-label="Quick actions">
+      <nav data-guide="phone-actions" aria-label="Quick actions">
         <ul className={cn('grid gap-2', quick.length === 4 ? 'grid-cols-4' : 'grid-cols-3')}>
           {quick.map(({ href, label, icon: Icon }) => (
             <li key={href}>

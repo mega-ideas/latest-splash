@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import {
@@ -30,6 +30,7 @@ import MemWalBehaviorCard from '@/components/MemWalBehaviorCard';
 import { ZekeRulesCard, ZekeRulesView } from '@/components/oxwal/ZekeCountryRules';
 import { MemWalStores, ZEKE_CARD, ZekeCanDo, ZekeRecent } from '@/components/oxwal/ZekeDeskCards';
 import { ZEKE_LIMIT, deskSubtitle } from '@/lib/agent/zeke-desk';
+import { takeForZeke } from '@/lib/oxwal/ask';
 import { formatUsdc } from '@/lib/payments/stablecoin-lane';
 import { useOxwalThread } from '@/lib/oxwal/use-oxwal-thread';
 import { useWalletUsdc, useZekeDesk } from '@/lib/oxwal/use-zeke-desk';
@@ -164,6 +165,14 @@ export default function OxwalDeskPage() {
   const topic = thread.find((item) => item.kind === 'user');
   // One question on every screen size (the phone and the desk said it two ways).
   const agenda = firstName ? `What's on the agenda today, ${firstName}?` : "What's on the agenda today?";
+
+  // A question the guides handed over on a phone: it waits in the box, and the person sends it.
+  useEffect(() => {
+    const question = takeForZeke();
+    if (!question) return;
+    const timer = window.setTimeout(() => setInput(question), 0);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   function ask(prompt: string) {
     void submitPrompt(prompt);

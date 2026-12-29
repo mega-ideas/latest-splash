@@ -275,7 +275,7 @@ export default function StepReview({ flow, ctx, balance, reload, back, made, onM
   );
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" data-guide="pay-review">
       <div>
         <h2 className="text-[22px] font-extrabold text-[var(--jd-ink)]">Is this payment right?</h2>
         <p className="mt-1 text-sm text-[var(--jd-sub)]">The amount, who is paid and the fee below are what {ruleRoute ? 'you sign' : 'the approvers sign'}. If anything changes, you are asked again.</p>

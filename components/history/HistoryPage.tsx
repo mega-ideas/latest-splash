@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { ArrowLeft, ArrowRight, Check, ChevronDown, Download, FileSpreadsheet, FileText, RefreshCw, Search } from 'lucide-react';
 
 import LocalTime from '@/components/LocalTime';
+import { GuideMark } from '@/components/guide/Guide';
 import RunWindow from '@/components/schedule/RunWindow';
 import { call, errorText } from '@/components/transfer/api';
 import { Loading, Note, Pill } from '@/components/wallet/parts';
@@ -404,7 +405,10 @@ function ExportPanel({ entries, onBack, onMade }: { entries: HistoryEntry[]; onB
         History
       </button>
       <div>
-        <h2 id="hx-export-h" ref={heading} tabIndex={-1} className="jd-hx-h2">Export</h2>
+        <div className="flex items-center">
+          <h2 id="hx-export-h" ref={heading} tabIndex={-1} className="jd-hx-h2">Export</h2>
+          <GuideMark id="history-export" />
+        </div>
         <p className="jd-hx-lead">For your accountant or auditor.</p>
       </div>
 

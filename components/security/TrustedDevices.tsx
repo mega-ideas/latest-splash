@@ -6,6 +6,7 @@ import { Fingerprint, Laptop, Smartphone, Tablet } from 'lucide-react';
 
 import LocalTime from '@/components/LocalTime';
 import CodeQr from '@/components/auth/CodeQr';
+import { GuideMark } from '@/components/guide/Guide';
 import { downloadRecovery, recoveryText } from '@/lib/auth/recovery-file';
 import { post, withPasskey, type SecondAnswer, type SecondBody } from '@/lib/auth/second-thing';
 import { onPhone } from '@/lib/auth/this-device';
@@ -184,7 +185,10 @@ export default function TrustedDevices() {
   return (
     <section id="devices" className="dash-block jd-sec-card" aria-labelledby="devices-title">
       <div className="jd-sec-topline">
-        <h2 id="devices-title" className="jd-sec-h2">Codes and trusted devices</h2>
+        <div className="flex items-center">
+          <h2 id="devices-title" className="jd-sec-h2">Codes and trusted devices</h2>
+          <GuideMark id="device" />
+        </div>
         {card ? <span className={`jd-pill ${card.on ? 'jd-pill-ok' : 'jd-pill-wait'}`}>{card.on ? 'On' : 'Off'}</span> : null}
       </div>
       {body}

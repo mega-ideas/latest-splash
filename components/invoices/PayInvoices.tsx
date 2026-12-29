@@ -34,6 +34,7 @@ import { toast } from 'sonner';
 
 import JadeStepper from '@/components/dashboard/JadeStepper';
 import LocalTime from '@/components/LocalTime';
+import { GuideMark } from '@/components/guide/Guide';
 import { cn } from '@/lib/utils';
 import { formatMicros, toMicros } from '@/lib/bills/amount';
 import { BILL_CURRENCIES, BILL_FIELDS, CONFIDENCE_LABEL, COUNTRY_CODES, type BillField, type Confidence } from '@/lib/bills/extract';
@@ -236,7 +237,10 @@ export default function PayInvoices({ mode, onCounts, initialBillId = null, onOp
       <div className="space-y-5">
         <section className="dash-block jd-inv-block p-4 sm:p-6" aria-labelledby="intake-title">
           <JadeStepper steps={FLOW_STEPS} step={1} />
-          <h2 id="intake-title" className="jd-inv-h2 mt-6">Upload a supplier invoice</h2>
+          <div className="mt-6 flex items-center">
+            <h2 id="intake-title" className="jd-inv-h2">Upload a supplier invoice</h2>
+            <GuideMark id="invoice-pay" />
+          </div>
           <p className="jd-inv-lead">Bring in an invoice as a PDF or a text file, or paste its text. Zeke reads it; you check every field before anything is paid.</p>
           {listError ? (
             <LoadProblem message={listError} onRetry={() => void load()} className="mt-4" />

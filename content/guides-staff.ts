@@ -1,0 +1,216 @@
+/**
+ * The step-by-step guides of the staff console: the same rules and the same shape as the customers' (content/guides.ts). Kept in a
+ * file of its own so that nothing about how staff work reaches a customer's browser.
+ */
+import type { Guide } from './guides.ts';
+
+const ASK_TWICE = 'If you are not sure, do not press anything. Ask another staff member first.';
+
+export const STAFF_GUIDES: readonly Guide[] = [
+  {
+    id: 'staff-overview',
+    group: 'Overview',
+    name: 'Start my day',
+    start: '/admin',
+    steps: [
+      { title: 'Look at Businesses to check', body: 'These companies sent their papers and wait for us. They cannot move money until we answer.', look: ['#staff-content [aria-labelledby]', '#staff-content h2'] },
+      { title: 'Then look at Customer messages', body: 'Answer the oldest one first.', look: ['#staff-content h1'] },
+      { title: 'Use the menu for the rest', body: 'The menu has groups: New customers, Account problems, Money, and Splashz itself.', look: ['nav[aria-label="Staff console"]'] },
+    ],
+    from: ['app/admin/(console)/page.tsx', 'components/admin/AdminNav.tsx'],
+  },
+  {
+    id: 'staff-kyb',
+    group: 'New customers',
+    name: 'Check a new company',
+    start: '/admin/kyb',
+    steps: [
+      { title: 'Choose a case', body: 'Press a company in the list Cases. Take the one that has waited longest.', look: ['#staff-content h2'] },
+      { title: 'Compare the names', body: 'The name on the registration paper must be the same as the name they typed. Check the number too.', look: ['#staff-content h2'] },
+      { title: 'Open every document', body: 'Press each file and read it. Look for the date, the name, and anything that looks changed.', look: ['#staff-content h2'] },
+      { title: 'Check the owners', body: 'Every director and owner needs an ID. The three checks must say All three made.', look: ['#staff-content h2'] },
+      { title: 'Decide', body: `Approve: everything is right. Ask for more: something is missing, and you say what. Reject: we cannot serve them, and you say why. ${ASK_TWICE}`, press: ['Approve', 'Ask for more'], missing: { text: 'You see the buttons after you choose a case.' } },
+      { title: 'Turn the account on', body: 'After you approve, open Turn on approved accounts and press Make it for signing. The signers send it. Then press Check Sui and turn on.', press: ['Make it for signing', 'Check Sui and turn on'], missing: { text: 'You see this when an approved business waits.' } },
+    ],
+    from: ['components/admin/AdminCompanyChecks.tsx', 'components/admin/AdminVerifyAccounts.tsx'],
+  },
+  {
+    id: 'staff-access',
+    group: 'New customers',
+    name: 'Read who asked to join',
+    start: '/admin/access-requests',
+    steps: [
+      { title: 'Read the list', body: 'Newest first. You see the company, the work email and which countries they pay.', look: ['#staff-content table', '#staff-content h1'] },
+      { title: 'Check the company', body: 'Look at their website. The email should end with the same name as the website.', away: true },
+      { title: 'Write to them', body: 'Use your own work email. Send them the link to open an account. Never ask for papers by email.', away: true },
+    ],
+    from: ['app/admin/(console)/access-requests/page.tsx'],
+  },
+  {
+    id: 'staff-lost-codes',
+    group: 'Account problems',
+    name: 'Help somebody who lost their codes',
+    start: '/admin/lost-codes',
+    steps: [
+      { title: 'Read the request', body: 'Read What happened and Asked from. Does it look strange? A new country, the middle of the night, or a hurry are bad signs.', look: ['[aria-label="Requests for new sign-in codes"]', '#staff-content h1'] },
+      { title: 'Call them yourself', body: 'Use a phone number you already have, from their company papers. Never use a number from the request. Ask them to read the request number to you.', away: true },
+      { title: 'Ask another owner too', body: 'The list Other owners you can ask shows who else can tell you it is true.', look: ['[aria-label="Other owners you can ask"]', '#staff-content h1'] },
+      { title: 'Say what you found', body: 'Choose how you made sure, type the request number, and write what you saw. Then press Save: it is them.', press: ['It is them', 'Save: it is them'], missing: { text: 'You see this only when a request waits.' } },
+      { title: 'If something does not fit', body: 'Press Stop this request and write why. The person can ask again. You never turn codes off for anybody.', press: ['Stop this request'], missing: { text: 'You see this only when a request waits.' } },
+    ],
+    from: ['components/admin/AdminLostCodes.tsx', 'components/admin/IdentityDecision.tsx'],
+  },
+  {
+    id: 'staff-lost-keys',
+    group: 'Account problems',
+    name: 'Help somebody who lost their key',
+    start: '/admin/lost-keys',
+    steps: [
+      { title: 'Read the request', body: 'Read What happened. Their money does not move while you check.', look: ['[aria-label="Lost key requests"]', '#staff-content h1'] },
+      { title: 'Call them yourself', body: 'Use a phone number from their company papers, never one from the request. Ask them to read the request number to you.', away: true },
+      { title: 'Say what you found', body: 'Choose how you made sure, then press Save: it is them. After you, another owner or the keeper of the backup key must also say yes.', press: ['It is them', 'Save: it is them'], missing: { text: 'You see this only when a request waits.' } },
+      { title: 'You are finished', body: 'We cannot open the wallet for them, and we never ask for a passkey or a code. The person makes a new key on their own device.', look: ['#staff-content h1'] },
+    ],
+    from: ['components/admin/AdminLostKeys.tsx', 'components/admin/IdentityDecision.tsx'],
+  },
+  {
+    id: 'staff-profile',
+    group: 'Account problems',
+    name: 'Check a change of details',
+    start: '/admin/profile-requests',
+    steps: [
+      { title: 'Compare old and new', body: 'Each request shows what it was and what it becomes.', look: ['#staff-content h1'] },
+      { title: 'Be careful with a new phone or email', body: 'A thief changes these first. Call the old number before you say yes.', away: true },
+      { title: 'Decide', body: 'Press Approve or Reject. Write a short note. The customer can read it.', press: ['Approve', 'Reject'], missing: { text: 'You see the buttons only when a request waits.' } },
+    ],
+    from: ['components/admin/AdminProfileRequests.tsx'],
+  },
+  {
+    id: 'staff-membership',
+    group: 'Account problems',
+    name: 'Give or take away access to a business',
+    start: '/admin/memberships',
+    steps: [
+      { title: 'Check who asked', body: 'Normally an owner adds their own team in Settings. Use this page only when no owner can.', look: ['#staff-content h1'] },
+      { title: 'Choose the person, the business and the role', body: 'Type the email of their account. Choose the smallest role that is enough.', field: 'Account email', example: 'aina@yourcompany.com' },
+      { title: 'Give it', body: 'Press Grant membership.', press: ['Grant membership'] },
+      { title: 'Take it away', body: 'Press Revoke beside the person. They lose access at once.', press: ['Revoke'], missing: { text: 'You see Revoke when somebody has access.' } },
+    ],
+    from: ['components/admin/AdminMemberships.tsx'],
+  },
+  {
+    id: 'staff-support',
+    group: 'Support',
+    name: 'Answer a customer',
+    start: '/admin/support',
+    steps: [
+      { title: 'Choose a ticket', body: 'Press one in the Ticket inbox. Open means nobody has answered yet.', look: ['#staff-content h2'] },
+      { title: 'Tell the others you have it', body: 'Press Mark in review. Then two people do not answer the same ticket.', press: ['Mark in review'], missing: { text: 'You see this after you choose a ticket.' } },
+      { title: 'Write the answer', body: 'Short words. Say what you did and what happens next. Never ask for a password, a code or a passkey.', field: 'Reply to the customer', missing: { text: 'You see this after you choose a ticket.' } },
+      { title: 'Send it, then close it', body: 'Press Send reply. When the customer is happy, press Close ticket.', press: ['Send reply'], missing: { text: 'You see this after you choose a ticket.' } },
+    ],
+    from: ['components/admin/AdminSupportConsole.tsx'],
+  },
+  {
+    id: 'staff-held',
+    group: 'Money',
+    name: 'Decide about held money',
+    start: '/admin/deposits',
+    steps: [
+      { title: 'Read why it is held', body: 'Most of the time the money came from a wallet the business did not save. The box Why it is held says it.', look: ['[aria-label="Held money waiting for a decision"]', '#staff-content h1'] },
+      { title: 'Look at Screening', body: 'Clear: no problem found. Needs a closer look: read more first. Blocked: you cannot release it.', look: ['[aria-label="Screening"]', '#staff-content h1'] },
+      { title: 'Ask the business', body: 'Ask who sent it, and why. Ask for an invoice if the amount is large.', away: true },
+      { title: 'Decide and write what you checked', body: `Release lets the business use the money. Refuse keeps it held. Your note stays with your name on it. ${ASK_TWICE}`, press: ['Release', 'Refuse'], missing: { text: 'You see the buttons only when money waits.' } },
+    ],
+    from: ['components/admin/AdminHeldDeposits.tsx'],
+  },
+  {
+    id: 'staff-limits',
+    group: 'Money',
+    name: 'Decide about a higher limit',
+    start: '/admin/limits',
+    steps: [
+      { title: 'Read what they asked for', body: 'Compare the new number with Last 30 days. A number ten times larger than normal needs a good reason.', look: ['[aria-label="Requests waiting for a decision"]', '#staff-content h1'] },
+      { title: 'Read what they told us', body: 'Does the reason fit their business? If not, ask them.', look: ['#staff-content h1'] },
+      { title: 'Decide', body: 'Press Approve or Decline and write why. A very large limit needs two people: one from Compliance and one from Operations.', press: ['Approve', 'Decline'], missing: { text: 'You see the buttons only when a request waits.' } },
+    ],
+    from: ['components/admin/AdminLimitRequests.tsx'],
+  },
+  {
+    id: 'staff-transactions',
+    group: 'Money',
+    name: 'Look up a payment',
+    start: '/admin/transactions',
+    steps: [
+      { title: 'Find it in the list', body: 'Newest first. The customer can give you the transfer ID from their receipt.', look: ['#staff-content h2', '#staff-content h1'] },
+      { title: 'Read the state', body: 'It says if the payment is finished, on its way, or did not go through.', look: ['#staff-content h2', '#staff-content h1'] },
+      { title: 'See it on Sui', body: 'Press the link beside it. The public record of the Sui network opens in a new tab.', away: true },
+      { title: 'Be careful with Pause settlement', body: 'It stops payments for every customer. Use it only when something is very wrong, and tell the team first.', look: ['#staff-content h1'] },
+    ],
+    from: ['app/admin/(console)/transactions/page.tsx', 'components/admin/ComplianceControlForm.tsx'],
+  },
+  {
+    id: 'staff-audit',
+    group: 'Money',
+    name: 'Check the audit batches',
+    start: '/admin/audit-batches',
+    steps: [
+      { title: 'Look at the newest batch', body: 'A batch is a sealed summary of what happened. It proves that nobody changed the records later.', look: ['#staff-content h1'] },
+      { title: 'Open its public record', body: 'Press Open anchor transaction. It opens in a new tab.', press: ['Open anchor transaction'], missing: { text: 'You see this after the first batch is written.' } },
+    ],
+    from: ['components/admin/AdminAuditBatches.tsx'],
+  },
+  {
+    id: 'staff-golive',
+    group: 'Splashz',
+    name: 'Read the go-live list',
+    start: '/admin/go-live',
+    steps: [
+      { title: 'Read the top line', body: 'It says how many things are left before real money can move.', look: ['[data-guide="golive-count"]', '#staff-content h1'] },
+      { title: 'Find your own lines', body: 'Press Sky or Sebastian. Only the lines of that person stay.', look: ['.ja-live-tab', '#go-live-must'] },
+      { title: 'Read one line at a time', body: 'It says what stays closed without it, and what to do. Press Copy the list to send all of it to a chat.', press: ['Copy the list'] },
+      { title: 'Check again after a change', body: 'Press Run the checks again. Lines that Splashz can check by itself change to Done.', press: ['Run the checks again'] },
+    ],
+    from: ['components/admin/GoLiveView.tsx', 'components/admin/GoLiveList.tsx'],
+  },
+  {
+    id: 'staff-contracts',
+    group: 'Splashz',
+    name: 'Change a contract address',
+    start: '/admin/contracts',
+    steps: [
+      { title: 'Stop and read', body: 'These addresses tell Splashz which contracts to use. A wrong one stops every payment. Only an engineer changes them.', look: ['#staff-content h1'] },
+      { title: 'Paste the new address', body: 'Copy it from the publish record. Do not type it by hand. Check the first and the last six letters.', look: ['#staff-content form', '#staff-content input'] },
+      { title: 'Save, then look at Go-live', body: 'Press Save changes. Then open Go-live and see that nothing is failing.', press: ['Save changes'] },
+    ],
+    from: ['components/admin/ContractConfigForm.tsx'],
+  },
+  {
+    id: 'staff-people',
+    group: 'Splashz',
+    name: 'Give a new staff member a login',
+    start: '/admin/staff',
+    steps: [
+      { title: 'Type their name and their own work email', body: 'One login for each person. Never share one.', field: 'Name', example: 'Aina Rahman' },
+      { title: 'Choose the role', body: 'Compliance checks companies and people. Operations looks after money and settings. A very large limit needs one of each.', press: ['Compliance', 'Operations'] },
+      { title: 'Send it', body: 'They get a link to choose their own password. The link works once, for 48 hours. You do not see it.', press: ['Add and send the link', 'Ask for approval'] },
+      { title: 'A second person says yes', body: 'Somebody else on the staff presses Approve. This stops one person from adding a stranger alone.', press: ['Approve'], missing: { text: 'You see Approve when somebody else asked.' } },
+      { title: 'When a person leaves', body: 'Press Remove beside the name on the same day. They are signed out at once.', press: ['Remove'], missing: { text: 'You cannot remove yourself.' } },
+    ],
+    from: ['components/admin/AdminStaff.tsx', 'lib/staff/view.ts'],
+  },
+  {
+    id: 'staff-log',
+    group: 'Splashz',
+    name: 'See who changed what',
+    start: '/admin/log',
+    steps: [
+      { title: 'Look at who is here', body: 'The line at the top of every page shows who is signed in now, and which page they have open.', look: ['[aria-label="Signed in now"]'] },
+      { title: 'Choose a person', body: 'Press a name to see only their changes. Press Everybody to see all of them.', press: ['Everybody'] },
+      { title: 'Choose a page', body: 'You see only the changes made on that page.', field: 'Page' },
+      { title: 'Read the lines', body: 'Newest first. Each line has the time, the name and what was done.', look: ['.ja-log', '#staff-content h1'] },
+      { title: 'If a line looks strange', body: 'Ask that person at once. If it was not them, remove their login on the Staff page.', away: true },
+    ],
+    from: ['components/admin/StaffLog.tsx', 'components/admin/StaffHere.tsx'],
+  },
+];

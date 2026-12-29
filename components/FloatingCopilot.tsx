@@ -6,7 +6,7 @@ import '@/styles/jade-zeke-cards.css';
 import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useEffectEvent, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { ArrowRight, ChevronDown, Maximize2, Minus, Sparkles, X } from 'lucide-react';
 
 import { cn } from '../lib/utils';
@@ -19,7 +19,9 @@ import {
 import { stashThreadHandoff } from '../lib/oxwal/thread-handoff';
 import { useOxwalThread } from '../lib/oxwal/use-oxwal-thread';
 import { useZekeDesk } from '../lib/oxwal/use-zeke-desk';
+import { ASK_ZEKE_EVENT } from '../lib/oxwal/ask';
 import { useLaunchScope } from './dashboard/CustodyPhaseContext';
+import { useGuide } from './guide/Guide';
 import SafetyReminder from './security/SafetyReminder';
 import OxWalComposer from './oxwal/OxWalComposer';
 import SheetStatus from './oxwal/SheetStatus';
@@ -99,6 +101,7 @@ const STARTERS = [
 
 export default function FloatingCopilot() {
   const usdcOnly = useLaunchScope() === 'stablecoin';
+  const guide = useGuide();
   const pathname = usePathname();
   const panelId = useId();
   const [open, setOpen] = useState(false);
@@ -246,6 +249,20 @@ export default function FloatingCopilot() {
     setInput('');
   }
 
+  // A question from another part of the dashboard (the guides): Zeke opens and answers it here.
+  const takeQuestion = useEffectEvent((event: Event) => {
+    event.preventDefault();
+    setOpen(true);
+    setMinimised(false);
+    send((event as CustomEvent<string>).detail);
+  });
+  useEffect(() => {
+    if (onZekePage) return;
+    const onAsk = (event: Event) => takeQuestion(event);
+    window.addEventListener(ASK_ZEKE_EVENT, onAsk);
+    return () => window.removeEventListener(ASK_ZEKE_EVENT, onAsk);
+  }, [onZekePage]);
+
   if (pathname === '/dashboard/zeke') return null;
   if (onZekePage) return null;
 
@@ -378,8 +395,9 @@ export default function FloatingCopilot() {
       </div>
 
       {/* ── Launcher: Zeke's face in the Jade pill (handoff 19 Dec 2026) ── */}
-      <div className={cn('fz-dock', open && 'is-open')}>
-        {!open && <SafetyReminder name={assistantName} />}
+      {/* The guide's card takes this corner while it is open, and its offer comes before the safety reminder. */}
+      <div className={cn('fz-dock', open && 'is-open')} hidden={guide?.showing && !open}>
+        {!open && !guide?.offering && <SafetyReminder name={assistantName} />}
         <button
           ref={triggerRef}
           type="button"
