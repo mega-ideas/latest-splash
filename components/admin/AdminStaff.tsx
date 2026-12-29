@@ -1,11 +1,15 @@
 'use client';
 
 import { useCallback, useState } from 'react';
+import Link from 'next/link';
 import { BadgeCheck, CircleAlert, Clock3, Loader2, Mail, UserPlus } from 'lucide-react';
 
 import AdminPageHead from '@/components/admin/AdminPageHead';
+import { staffPageName } from '@/components/admin/AdminNav';
+import { useStaffHere } from '@/components/admin/StaffHere';
 import { stampWords } from '@/lib/schedule/rules';
-import { STAFF_LINK_HOURS, STAFF_ROLES, STAFF_ROLE_WORDS, staffEventWords, type StaffPageWire, type StaffPersonWire, type StaffRole } from '@/lib/staff/view';
+import { STAFF_LINK_HOURS, STAFF_ROLES, STAFF_ROLE_WORDS, type StaffPageWire, type StaffPersonWire, type StaffRole } from '@/lib/staff/view';
+import { agoWords } from '@/lib/staff/log';
 
 const FOCUS = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--jd-teal)]';
 const QUIET = 'dash-btn dash-btn-ghost ja-btn-sm';
@@ -25,6 +29,7 @@ export default function AdminStaff({ initial }: { initial: StaffPageWire | null 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
+  const { linkTo } = useStaffHere();
 
   const act = useCallback(async (url: string, method: 'POST' | 'PATCH', body: unknown, words: string, to: string): Promise<boolean> => {
     setBusy(true);
@@ -107,15 +112,16 @@ export default function AdminStaff({ initial }: { initial: StaffPageWire | null 
 
       {page.events.length > 0 ? (
         <section aria-labelledby="staff-events">
-          <h2 id="staff-events" className="text-[19px] font-black tracking-tight text-[var(--jd-ink)]">What changed lately</h2>
+          <h2 id="staff-events" className="text-[19px] font-black tracking-tight text-[var(--jd-ink)]">Who was added or removed lately</h2>
           <ul className="mt-3 divide-y divide-[var(--jd-line)] dash-surface">
             {page.events.map((e) => (
-              <li key={e.id} className="flex flex-wrap justify-between gap-x-4 px-4 py-3 text-[13px] leading-5 text-[var(--jd-ink)]">
-                <span>{staffEventWords(e)}</span>
+              <li key={e.seq} className="flex flex-wrap justify-between gap-x-4 px-4 py-3 text-[13px] leading-5 text-[var(--jd-ink)]">
+                <span>{e.words}</span>
                 <span className="text-[var(--jd-sub)]">{stampWords(Date.parse(e.at))}</span>
               </li>
             ))}
           </ul>
+          <p className="mt-3 text-[15px] text-[var(--jd-ink)]">Every other change is in the <Link href={linkTo('/admin/log')} className="font-bold underline underline-offset-4">Staff log</Link>.</p>
         </section>
       ) : null}
     </div>
@@ -131,8 +137,17 @@ function Person({ p }: { p: StaffPersonWire }) {
         {p.status === 'invited' ? <span className="inline-flex items-center gap-1 rounded-full bg-[var(--gold-tint)] px-2.5 py-1 text-[13px] font-bold text-[var(--gold-ink)]"><Clock3 className="h-3 w-3" aria-hidden="true" />{p.linkEnded ? 'Link ended' : 'No password yet'}</span> : null}
       </p>
       <p className="mt-0.5 break-all text-[13px] text-[var(--jd-ink)]">{p.email}</p>
+      {p.status === 'active' ? <Seen id={p.id} /> : null}
     </>
   );
+}
+
+/** Whether this person has the console open now, and when they last had. */
+function Seen({ id }: { id: string }) {
+  const { answer, now } = useStaffHere();
+  const seen = answer.people.find((one) => one.key === `staff:${id}`);
+  const words = !seen ? 'Not signed in.' : seen.here ? `Signed in now${seen.page ? `, on ${staffPageName(seen.page)}` : ''}.` : `Not signed in. Last here ${agoWords(Date.parse(seen.seenAt), now) ?? `at ${stampWords(Date.parse(seen.seenAt))}`}.`;
+  return <p className="mt-0.5 text-[13px] font-semibold text-[var(--jd-ink)]">{words}</p>;
 }
 
 function Row({ p, busy, onChange }: { p: StaffPersonWire; busy: boolean; onChange: (p: StaffPersonWire, action: string, words: string) => Promise<boolean> }) {

@@ -9,10 +9,25 @@ import type { ReactNode } from 'react';
 
 import AdminLogoutButton from '@/components/admin/AdminLogoutButton';
 import { AdminPhoneNav, AdminRailNav } from '@/components/admin/AdminNav';
+import { StaffHereBar, StaffHereProvider } from '@/components/admin/StaffHere';
+import StaffGuides from '@/components/guide/StaffGuides';
 import { adminConsolePath } from '@/lib/admin-routing';
-import { getAdminSession } from '@/lib/server/admin-auth';
+import { getAdminSession, type AdminSession } from '@/lib/server/admin-auth';
+import { peopleHere } from '@/lib/server/staff-log';
+import type { DrizzleDb } from '@/lib/server/wallet-signing-store';
 
 const ROLE_WORDS: Record<string, string> = { compliance: 'Compliance', operations: 'Operations', support: 'Support' };
+
+/** Who has the console open now. The strip asks again by itself, so a page never waits or fails for it. */
+async function peopleNow(session: AdminSession) {
+  if (!process.env.DATABASE_URL) return [];
+  try {
+    const { getDb } = await import('@/lib/db/client');
+    return await peopleHere(getDb() as unknown as DrizzleDb, session);
+  } catch {
+    return [];
+  }
+}
 
 /** The staff console in the Jade frame the customer dashboard uses (styles/jade-dashboard.css, styles/jade-admin.css). */
 export default async function AdminConsoleLayout({ children }: { children: ReactNode }) {
@@ -26,6 +41,8 @@ export default async function AdminConsoleLayout({ children }: { children: React
 
   return (
     <div className="fintech-admin-shell jd min-h-screen">
+    <StaffGuides hostname={hostname}>
+    <StaffHereProvider hostname={hostname} first={await peopleNow(session)} now={new Date().getTime()}>
       <a
         href="#staff-content"
         className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[60] focus:rounded-lg focus:bg-white focus:px-4 focus:py-3 focus:text-sm focus:font-semibold focus:text-[var(--jd-ink)]"
@@ -67,8 +84,11 @@ export default async function AdminConsoleLayout({ children }: { children: React
       </header>
 
       <main id="staff-content" className="fintech-admin-main min-h-screen p-4 pt-6 lg:ml-[248px] lg:p-8">
+        <StaffHereBar />
         {children}
       </main>
+    </StaffHereProvider>
+    </StaffGuides>
     </div>
   );
 }

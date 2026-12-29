@@ -15,6 +15,7 @@ import { NextResponse } from 'next/server';
 
 import { subscriptionBillingEnabled } from '@/lib/billing/subscription';
 import { getAdminSession } from '@/lib/server/admin-auth';
+import { noteStaff } from '@/lib/server/staff-note';
 import { readJsonBody } from '@/lib/server/http';
 import { submitPullForStaff } from '@/lib/server/subscription-billing';
 import type { DrizzleDb } from '@/lib/server/wallet-signing-store';
@@ -42,5 +43,6 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const chain = liveChain();
   const result = await submitPullForStaff({ ...deps, execute: (bytes, sigs) => chain.execute(bytes, sigs) }, { pullId: id, signatures });
   if (!result.ok) return NextResponse.json({ error: result.error, code: result.code }, { status: result.status });
+  await noteStaff(session, 'pull_sent', { ref: id });
   return NextResponse.json({ status: result.status });
 }

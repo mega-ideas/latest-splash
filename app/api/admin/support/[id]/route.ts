@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 
 import { getAdminSession } from '@/lib/server/admin-auth';
+import { noteStaff } from '@/lib/server/staff-note';
 import { readJsonBody } from '@/lib/server/http';
 import { readSupportTicketForStaff, updateSupportTicketForStaff, type SupportTicketStatus } from '@/lib/server/support';
 
@@ -38,6 +39,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     return NextResponse.json({ error: 'Unsupported ticket status' }, { status: 400 });
   }
 
+  const before = await readSupportTicketForStaff(id);
   const record = await updateSupportTicketForStaff(id, {
     status,
     actor: session.email,
@@ -49,5 +51,9 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     return NextResponse.json({ error: 'Support ticket not found' }, { status: 404 });
   }
 
+  // An answer is the news; a status on its own is a change. Saving it as it was is neither.
+  const answered = typeof body.replyMessage === 'string' && body.replyMessage.trim() !== '';
+  if (answered) await noteStaff(session, 'ticket_replied', { orgId: record.orgId, ref: id });
+  else if (before?.status !== record.status || before.assignedTo !== record.assignedTo) await noteStaff(session, 'ticket_changed', { orgId: record.orgId, ref: id, note: `now ${record.status.toLowerCase().replaceAll('_', ' ')}` });
   return NextResponse.json({ ticket: record });
 }

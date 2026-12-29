@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 
 import { getAdminSession } from '@/lib/server/admin-auth';
+import { noteStaff } from '@/lib/server/staff-note';
 import { readJsonBody } from '@/lib/server/http';
 import { decideLostKeyForStaff } from '@/lib/server/lost-key';
 import { tellOwners } from '@/lib/server/owners-notifier';
@@ -29,5 +30,6 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   const db = getDb() as unknown as DrizzleDb;
   const result = await decideLostKeyForStaff({ db, now: () => new Date(), tellOwners: (orgId, message) => tellOwners(db, orgId, message) }, { id, staff: { email: session.email, role: session.role }, action: body.action, method: body.method, reason: body.reason });
   if (!result.ok) return NextResponse.json({ error: result.error, code: result.code }, { status: result.status });
+  await noteStaff(session, result.status === 'approving' ? 'key_checked' : 'key_refused', { orgId: result.orgId, userId: result.userId, ref: id });
   return NextResponse.json({ status: result.status });
 }

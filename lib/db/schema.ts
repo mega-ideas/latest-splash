@@ -1850,7 +1850,7 @@ export const staffAccounts = pgTable('staff_accounts', {
   uniqueIndex('staff_accounts_link_unique').on(table.linkTokenHash).where(sql`${table.linkTokenHash} is not null`),
 ]);
 
-/** Who added, approved or removed whom. Added to, never changed. */
+/** The staff log: every change a staff member made (lib/staff/log.ts). Added to, never changed: the database refuses it (0117). */
 export const staffEvents = pgTable('staff_events', {
   id: text('id').primaryKey(),
   seq: bigserial('seq', { mode: 'number' }).notNull(),
@@ -1861,7 +1861,15 @@ export const staffEvents = pgTable('staff_events', {
   createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
 }, (table) => [
   index('staff_events_action_idx').on(table.action, table.seq),
+  index('staff_events_actor_idx').on(table.actor, table.seq),
 ]);
+
+/** When each staff login's console last said it was open, and on which page (0117). Overwritten all the time: not a record. */
+export const staffHere = pgTable('staff_here', {
+  actor: text('actor').primaryKey(),
+  page: text('page').notNull(),
+  seenAt: timestamp('seen_at', { withTimezone: true }).notNull(),
+});
 
 /**
  * The person in charge: an off-chain role an owner appoints and revokes, per

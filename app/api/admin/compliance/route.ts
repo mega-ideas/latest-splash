@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 
 import { getAdminSession } from '@/lib/server/admin-auth';
+import { noteStaff } from '@/lib/server/staff-note';
 import { readJsonBody } from '@/lib/server/http';
 import { readComplianceControls, updateComplianceControls } from '@/lib/server/sui-settlement';
 
@@ -26,11 +27,13 @@ export async function GET() {
 }
 
 export async function PUT(request: Request) {
-  if (!(await getAdminSession())) return NextResponse.json({ error: 'Staff authentication required' }, { status: 401 });
+  const session = await getAdminSession();
+  if (!session) return NextResponse.json({ error: 'Staff authentication required' }, { status: 401 });
   const parsed = schema.safeParse(await readJsonBody(request));
   if (!parsed.success) return NextResponse.json({ error: 'Invalid bounded compliance thresholds' }, { status: 400 });
   try {
     const result = await updateComplianceControls(parsed.data);
+    await noteStaff(session, 'controls_changed', { ref: result.digest, note: parsed.data.paused ? 'payments paused' : 'payments on' });
     return NextResponse.json({ ...(await readComplianceControls()), digest: result.digest });
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : 'Compliance update failed' }, { status: 500 });

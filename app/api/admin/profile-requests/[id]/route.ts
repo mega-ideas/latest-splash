@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 
 import { getAdminSession } from '@/lib/server/admin-auth';
+import { noteStaff } from '@/lib/server/staff-note';
 import { readJsonBody } from '@/lib/server/http';
 import { decideProfileRequestForStaff } from '@/lib/server/customer-profile';
 
@@ -28,6 +29,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       actor: session.email,
       reason: typeof body.reason === 'string' ? body.reason : undefined,
     });
+    await noteStaff(session, action === 'approve' ? 'profile_approved' : 'profile_rejected', { email: decided.email, ref: id });
     return NextResponse.json({ request: decided });
   } catch (error) {
     return NextResponse.json(

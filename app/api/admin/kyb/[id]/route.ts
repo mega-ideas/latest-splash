@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 
 import { getAdminSession } from '@/lib/server/admin-auth';
+import { noteStaff } from '@/lib/server/staff-note';
 import { readJsonBody } from '@/lib/server/http';
 import { readKybCaseForStaff, reviewKybCase, type KybReviewState } from '@/lib/server/kyb';
 import { approveOrgKybOnChain, readOrgKybState, riskScoreForTier, setOrgKybState } from '@/lib/compliance/org-kyb';
@@ -61,6 +62,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   if (!record) {
     return NextResponse.json({ error: 'KYB case not found' }, { status: 404 });
   }
+  await noteStaff(session, 'case_changed', { orgId: record.orgId, ref: id, note: `now ${state.toLowerCase().replaceAll('_', ' ')}` });
 
   // Wallet spec §3.3 — the accountable human decision is the ONLY thing that
   // touches the chain. The Sumsub webhook can never reach this path; it only

@@ -257,7 +257,7 @@ export async function listLostKeysForStaff(db: DrizzleDb, staff: LostKeyStaff, n
 export async function decideLostKeyForStaff(
   deps: { db: DrizzleDb; now: () => Date; tellOwners: (orgId: string, message: OwnersMessage) => Promise<unknown> },
   input: { id: string; staff: LostKeyStaff; action: unknown; method: unknown; reason: unknown },
-): Promise<{ ok: true; status: 'approving' | 'refused' } | PasskeyRefusal> {
+): Promise<{ ok: true; status: 'approving' | 'refused'; orgId: string; userId: string } | PasskeyRefusal> {
   if (!canCheckLostKeys(input.staff.role)) return NOT_STAFF();
   if (input.action !== 'approve' && input.action !== 'refuse') return refuse(400, 'bad_action', 'Choose yes or no.');
   if (input.action === 'approve' && !isCheckMethod(input.method)) return refuse(400, 'method', 'Choose how you made sure who it is.');
@@ -286,7 +286,7 @@ export async function decideLostKeyForStaff(
       ? mail(`Say yes to a new key for ${who}?`, `Splashz checked who is asking, and it is ${who}. Now another owner, or the person who keeps your backup key, has to say yes with their own key. Then ${who} has 30 minutes to make a new one.\n\nIf you do not agree, open the request and stop it.`)
       : mail(`The lost key request of ${who} was closed`, `Splashz could not make sure who was asking, so the request is closed. Nothing changed: the old key is in the wallet as before. Write to Support if this was real.`),
   );
-  return { ok: true, status };
+  return { ok: true, status, orgId: row.orgId, userId: row.userId };
 }
 
 // ─── 3. Another owner, or the backup key, says yes ──────────────────────────

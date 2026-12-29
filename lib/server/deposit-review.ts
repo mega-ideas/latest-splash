@@ -201,7 +201,7 @@ export type ReviewInput = {
  */
 export async function decideHeldDepositForStaff(
   input: { db: DrizzleDb; depsFor: (orgId: string) => Promise<FundingDeps | Refusal> } & ReviewInput,
-): Promise<{ ok: true; status: 'released' | 'refused' } | ReviewFailure> {
+): Promise<{ ok: true; status: 'released' | 'refused'; orgId: string } | ReviewFailure> {
   if (!canReviewDeposits(input.staff.role)) return NOT_ALLOWED();
   if (input.action !== 'release' && input.action !== 'refuse') return fail(400, 'bad_action', 'Choose release or refuse.');
   const problems = reasonProblems(input.reason, DECLINE_REASON_MIN);
@@ -235,7 +235,7 @@ export async function decideHeldDepositForStaff(
       const out = await store.moveDeposit(tx, { ...write, to: 'held', holdReasons: [...held, 'review_refused'], screening: row.screening as KytScreening });
       if (!out) return changed();
       await recordAuthorityEvent(tx, { orgId: deps.orgId, actorUserId: by, action: REFUSED, ref: row.id, detail: { ...facts, holds: held, screening: evidence(row.screening as KytScreening) }, now: deps.now });
-      return { ok: true as const, status: 'refused' as const };
+      return { ok: true as const, status: 'refused' as const, orgId: deps.orgId };
     });
   }
 
@@ -258,7 +258,7 @@ export async function decideHeldDepositForStaff(
     const out = await store.moveDeposit(tx, { ...write, sourceId, to: 'cleared', holdReasons: [], screening: now.screening });
     if (!out) return changed();
     await recordAuthorityEvent(tx, { orgId: deps.orgId, actorUserId: by, action: RELEASED, ref: row.id, detail: { ...facts, holds: held, screening: evidence(now.screening) }, now: deps.now });
-    return { ok: true as const, status: 'released' as const };
+    return { ok: true as const, status: 'released' as const, orgId: deps.orgId };
   });
   if (done.ok && row.intentId) await refreshIntent(deps, row.intentId, row.id, held.includes('delivery_short'));
   return done;
