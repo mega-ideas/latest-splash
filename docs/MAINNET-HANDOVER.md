@@ -29,8 +29,9 @@ scope: the server refuses them.
 
 - [ ] Merge the open pull requests in this order: 41, 42, 43, 44, 49, 57. Tell
       Sky, who brings `main` into the rest. Then 48, 52, 53, 54, 55, 56, 59,
-      60, 61, 62 and the newer ones. Each one shows its base. 58 is the contracts:
-      merge it any time after the first six, and always before you publish.
+      60, 61, 62, 63, 65, 66 and the guides and staff log on top of it. Each one
+      shows its base. The contracts are 58, 64 and 67, in that order: merge them
+      any time after the first six, and always before you publish.
       - The red check on 41, 42, 43, 44 and 49 is old. It is the `mumbai` folder,
         which is already gone from `main`. Press **Update branch** on each one
         and it goes green.
