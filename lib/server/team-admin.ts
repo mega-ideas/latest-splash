@@ -33,6 +33,10 @@
  * change and everything that follows from it (the Finance lead role, access
  * grants, place in charge, the trail line) commit together or not at all.
  *
+ * Nobody is removed while the business wallet cannot be signed for without
+ * them (lib/server/wallet-lock.ts): with two owners that would lock the money
+ * for good. Their role can still be changed at any time.
+ *
  * The Finance lead may not end what an owner granted by moving or removing
  * the person who holds it: someone who is in charge, or who holds Add funds or
  * Withdraw, is an owner's to move (`holdsGrantedAuthority`).
@@ -54,6 +58,7 @@ import { plainTitle } from '../team/declined-by.ts';
 import { isRoleWord, TITLE_ROLE_REFUSAL, titleFromInput } from '../team/member-title.ts';
 import { TEAM_ACTIONS, activitySummary, maskEmail, type MemberAccessKind, type Manager, type TeamActivityWire, type TeamMemberWire } from '../team/view.ts';
 import { endFinanceLead, endMemberHolds, memberRole, offboardMember, passkeyAddressesOf, recordAuthorityEvent } from './wallet-authority.ts';
+import { oldWalletLock, walletLock, type ReadWalletUsdc } from './wallet-lock.ts';
 import type { DrizzleDb } from './wallet-signing-store.ts';
 
 type Clock = () => Date;
@@ -279,11 +284,15 @@ export function changeTeamMemberRole(
   });
 }
 
-/** Remove a member. Their place in charge, Finance lead role, access and sign-offs end with it; spending rules they hold are shown as orphaned. */
-export function removeTeamMember(
+/**
+ * Remove a member. Their place in charge, Finance lead role, access and sign-offs end with it; spending rules they hold are shown as
+ * orphaned. Refused while the business wallet cannot be signed for without them (lib/server/wallet-lock.ts).
+ */
+export async function removeTeamMember(
   db: DrizzleDb,
-  input: { orgId: string; actorUserId: string; userId: string; now?: Clock },
+  input: { orgId: string; actorUserId: string; userId: string; now?: Clock; readUsdc?: ReadWalletUsdc },
 ): Promise<{ ok: true } | TeamFailure> {
+  const oldWallet = await oldWalletLock(db, input.orgId, input.userId, input.readUsdc);
   return inTransaction(db, async (tx) => {
     const owners = await lockOwners(tx, input.orgId);
     const manager = await teamManager(tx, input.orgId, input.actorUserId);
@@ -296,6 +305,8 @@ export function removeTeamMember(
     if (manager === 'finance_lead' && current === 'admin') return OWNER_ONLY('remove an owner');
     if (manager === 'finance_lead' && (await holdsGrantedAuthority(tx, input.orgId, input.userId))) return GRANTED('remove');
     if (current === 'admin' && !owners.some((id) => id !== input.userId)) return LAST_OWNER();
+    const lock = (await walletLock(tx, input.orgId, input.userId)) ?? oldWallet;
+    if (lock) return fail(409, lock.code, lock.error);
 
     const now = clock(input.now);
     const addresses = await passkeyAddressesOf(tx, input.userId);

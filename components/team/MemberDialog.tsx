@@ -11,6 +11,11 @@ import { memberTitle } from '@/lib/team/member-title';
 import { EXCHANGE_ALONE_LABEL, EXCHANGE_ALONE_WORDS, FINANCE_LEAD_NAME, ROLE_NAME, ROLE_SENTENCE, holdsGrantedAuthority, roleChangeNote, rowControls, titleEditor, type MemberAccessKind, type Manager, type TeamMemberWire } from '@/lib/team/view';
 import '@/styles/jade-team.css';
 
+/** A refusal is the last line of a long window: bring it into view, or the button looks as if it did nothing. */
+const intoView = (el: HTMLElement | null) => {
+  el?.scrollIntoView({ block: 'nearest' });
+};
+
 /**
  * One person on the team: their role, what they may do with Add funds and
  * Withdraw, whether they are the Finance lead, and removing them. It offers
@@ -224,7 +229,7 @@ export default function MemberDialog({
         ) : null}
 
         <div aria-live="polite">{busy !== null ? <Note>Saving…</Note> : done ? <Note>{done}</Note> : null}</div>
-        {error ? <Note tone="error">{error}</Note> : null}
+        {error ? <div ref={intoView} className="scroll-mb-4"><Note tone="error">{error}</Note></div> : null}
       </div>
     </Modal>
   );

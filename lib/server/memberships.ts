@@ -6,6 +6,7 @@ import type * as schemaModule from '../db/schema.ts';
 import { GrantRefusedError, grantMembership } from '../auth/authority.ts';
 import type { AccountRow, MembershipRole } from '../membership-roles.ts';
 import { releaseUnusedOwnWorkspace } from './own-workspace.ts';
+import { oldWalletLock, walletLock, type ReadWalletUsdc, type WalletLock } from './wallet-lock.ts';
 
 /**
  * Reading and writing memberships for the staff console.
@@ -191,20 +192,23 @@ export async function grantRole(
  */
 export async function revokeRole(
   db: DrizzleDb,
-  input: { email: string; by?: string; now?: () => Date },
+  input: { email: string; by?: string; now?: () => Date; readUsdc?: ReadWalletUsdc },
 ): Promise<{ offboarded: Array<{ orgId: string; addresses: string[] }> }> {
   const email = input.email.trim().toLowerCase();
   const rows = await db.select({ id: users.id }).from(users).where(eq(users.email, email)).limit(1);
   if (rows.length === 0) throw new MembershipAdminError(`no account exists for ${email}`, 'no_account');
   const userId = rows[0].id;
   const { offboardMember, passkeyAddressesOf } = await import('./wallet-authority.ts');
+  // A removal here must not lock a customer's wallet either (lib/server/wallet-lock.ts). An old wallet's balance is read before the transaction.
+  const memberOf = await db.select({ orgId: memberships.orgId }).from(memberships).where(eq(memberships.userId, userId));
+  const oldWallets = new Map<string, WalletLock | null>();
+  for (const m of memberOf) oldWallets.set(m.orgId, await oldWalletLock(db as never, m.orgId, userId, input.readUsdc));
 
   // One transaction: the removal and the offboarding are kept together or not at all, and a business never loses its last owner.
   return db.transaction(async (txn) => {
     const tx = txn as unknown as DrizzleDb;
     const held = await tx.select({ orgId: memberships.orgId, role: memberships.role }).from(memberships).where(eq(memberships.userId, userId));
     for (const m of held) {
-      if (m.role !== 'admin') continue;
       // Lock the business's owners, as the team change does, so a removal here and an owner's change there cannot both leave none.
       const owners = await tx
         .select({ userId: memberships.userId })
@@ -212,12 +216,14 @@ export async function revokeRole(
         .where(and(eq(memberships.orgId, m.orgId), eq(memberships.role, 'admin')))
         .orderBy(memberships.id)
         .for('update');
-      if (!owners.some((o) => o.userId !== userId)) {
+      if (m.role === 'admin' && !owners.some((o) => o.userId !== userId)) {
         throw new MembershipAdminError(
           `${email} is the only owner of ${m.orgId}. Make someone else an owner first, then remove this person.`,
           'last_owner',
         );
       }
+      const lock = (await walletLock(tx as never, m.orgId, userId)) ?? oldWallets.get(m.orgId);
+      if (lock) throw new MembershipAdminError(`${email} was not removed. ${lock.error}`, lock.code);
     }
     await tx.delete(memberships).where(eq(memberships.userId, userId));
     const addresses = await passkeyAddressesOf(tx as never, userId);

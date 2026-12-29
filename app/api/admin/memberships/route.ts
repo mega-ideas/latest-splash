@@ -12,6 +12,7 @@ import {
   revokeRole,
 } from '@/lib/server/memberships';
 import { readJsonBody } from '@/lib/server/http';
+import { liveWalletUsdc } from '@/lib/server/wallet-lock';
 
 /**
  * Staff console: read accounts, grant a membership, revoke one.
@@ -117,7 +118,7 @@ export async function DELETE(request: Request) {
     // Offboarding goes with it: the person-in-charge appointment and usable
     // sign-offs end now, and any spending rule their addresses hold on chain
     // is shown to the owners as orphaned until their quorum takes it back.
-    ({ offboarded } = await revokeRole(await db(), { email: parsed.data.email, by: `operator:${session.email}` }));
+    ({ offboarded } = await revokeRole(await db(), { email: parsed.data.email, by: `operator:${session.email}`, readUsdc: liveWalletUsdc }));
   } catch (error) {
     if (error instanceof MembershipAdminError) {
       return NextResponse.json({ error: error.message, code: error.code }, { status: 409 });
