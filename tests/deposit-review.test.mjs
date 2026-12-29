@@ -72,7 +72,7 @@ test('released: the business can spend it, its top-up arrives, and the trail say
     await w.held('x', reasons, { intentId, amountMinor: reasons.includes('delivery_short') ? 11_500_000_000n : 12_000_000_000n });
     const whole = reasons.includes('delivery_short') ? '11500000000' : '12000000000';
     assert.equal(await heldUsdcMinor(w.db, { orgId: 'acme', walletAddress: WALLET, usdcType: USDC }), BigInt(whole));
-    assert.deepEqual(await w.decide('x', 'release'), { ok: true, status: 'released' }, reasons.join());
+    assert.deepEqual(await w.decide('x', 'release'), { ok: true, status: 'released', orgId: 'acme' }, reasons.join());
     const d = await w.row('x');
     assert.deepEqual([d.status, d.holdReasons, d.screening.verdict, w.s.asked], ['cleared', [], 'CLEAR', 1], 'the payer was screened again');
     assert.equal(await heldUsdcMinor(w.db, { orgId: 'acme', walletAddress: WALLET, usdcType: USDC }), 0n);
@@ -97,7 +97,7 @@ test('a short delivery that came in two parts is over only when both are release
 test('refused: it stays held whatever is proven or looked at later, and a person can still release it', async () => {
   const w = await world();
   await w.held('x', ['source_unknown', 'screening_review']);
-  assert.deepEqual(await w.decide('x', 'refuse'), { ok: true, status: 'refused' });
+  assert.deepEqual(await w.decide('x', 'refuse'), { ok: true, status: 'refused', orgId: 'acme' });
   await w.prove();
   await recheckDeposit(w.deps(), 'dep_x');
   await recheckHeldMoneyForStaff({ db: w.db, depsFor: async (o) => w.deps(o), now: () => new Date(T0.getTime() + 60 * 86_400_000) });
