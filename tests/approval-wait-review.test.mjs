@@ -154,25 +154,28 @@ test('the requester’s update says who was asked, and the page shows the whole 
 test('the approver count counts owners who sign for the wallet that exists, and says how many owners do not yet', async () => {
   const { client, db } = await seeded();
   let n = 0;
+  // As they are really stored (29 Dec 2026): a passkey is 33 bytes, and a wallet puts its scheme byte in front.
+  const saved = (name) => Buffer.from(name.padEnd(33, '.')).toString('base64');
+  const inWallet = (name) => Buffer.concat([Buffer.from([6]), Buffer.from(name.padEnd(33, '.'))]).toString('base64');
   const passkey = (userId, publicKey) => {
     n += 1;
     return { id: `pk-${n}`, userId, credentialId: `cred-${n}`, publicKey, suiAddress: `0x${String(n).padStart(64, '0')}`, rpId: 'splash.test' };
   };
-  for (const u of ['u-owner', 'u-owner2', 'u-owner3']) await db.insert(schema.passkeyCredentials).values(passkey(u, `key-${u}`));
+  for (const u of ['u-owner', 'u-owner2', 'u-owner3']) await db.insert(schema.passkeyCredentials).values(passkey(u, saved(`key-${u}`)));
   // No wallet yet: nothing to be a signer of, so owners with a working passkey are the people who will sign.
   assert.deepEqual(await approversOf(db, 'acme', 'splash.test'), { count: 3, ownersNotSigning: 0, walletKnown: false });
 
   // A wallet of two signers is registered; the third owner was added after, and cannot sign its requests until it is rotated.
-  await signing(db, { purpose: 'register_wallet', status: 'executed', signers: ['u-owner', 'u-owner2'], keys: { 'u-owner': 'key-u-owner', 'u-owner2': 'key-u-owner2' }, requestedBy: 'u-owner' });
+  await signing(db, { purpose: 'register_wallet', status: 'executed', signers: ['u-owner', 'u-owner2'], keys: { 'u-owner': inWallet('key-u-owner'), 'u-owner2': inWallet('key-u-owner2') }, requestedBy: 'u-owner' });
   assert.deepEqual(await approversOf(db, 'acme', 'splash.test'), { count: 2, ownersNotSigning: 1, walletKnown: true });
 
   // A rotation that took the third owner in makes three; the older registration no longer counts.
-  await signing(db, { purpose: 'confirm_wallet_rotation', status: 'executed', createdAt: at(HOUR), signers: ['u-owner', 'u-owner2', 'u-owner3'], keys: { 'u-owner': 'key-u-owner', 'u-owner2': 'key-u-owner2', 'u-owner3': 'key-u-owner3' }, requestedBy: 'u-owner' });
+  await signing(db, { purpose: 'confirm_wallet_rotation', status: 'executed', createdAt: at(HOUR), signers: ['u-owner', 'u-owner2', 'u-owner3'], keys: { 'u-owner': inWallet('key-u-owner'), 'u-owner2': inWallet('key-u-owner2'), 'u-owner3': inWallet('key-u-owner3') }, requestedBy: 'u-owner' });
   assert.deepEqual(await approversOf(db, 'acme', 'splash.test'), { count: 3, ownersNotSigning: 0, walletKnown: true });
 
   // An owner whose passkey is not the key the wallet holds (a new passkey since) cannot sign either.
   await db.update(schema.passkeyCredentials).set({ revokedAt: T0 }).where(eq(schema.passkeyCredentials.userId, 'u-owner3'));
-  await db.insert(schema.passkeyCredentials).values(passkey('u-owner3', 'a-different-key'));
+  await db.insert(schema.passkeyCredentials).values(passkey('u-owner3', saved('a-different-key')));
   assert.deepEqual(await approversOf(db, 'acme', 'splash.test'), { count: 2, ownersNotSigning: 1, walletKnown: true });
   await client.close();
 });

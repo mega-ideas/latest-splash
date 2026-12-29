@@ -38,6 +38,7 @@ import type { MembershipRole } from '../membership-roles.ts';
 import { LAST_OWNER_SENTENCE, LEAVE_DECLINED_SHOWN_DAYS, LEAVE_WHY_NOT, leaveDecisionRefusal, leaveSentence, type LeaveDecisionRefusal, type LeaveRequestWire, type LeaveStatusWire, type Manager } from '../team/view.ts';
 import { fail, inTransaction, lockOwners, teamManager, type TeamFailure } from './team-admin.ts';
 import { memberRole, offboardMember, passkeyAddressesOf, recordAuthorityEvent } from './wallet-authority.ts';
+import { oldWalletLock, walletLock, type ReadWalletUsdc } from './wallet-lock.ts';
 import type { DrizzleDb } from './wallet-signing-store.ts';
 
 type Clock = () => Date;
@@ -179,11 +180,20 @@ async function gate(tx: DrizzleDb, input: { orgId: string; actorUserId: string; 
   return { row, role: '', manager, owners };
 }
 
-/** Approve: the person leaves, in one transaction. Returns who left and the addresses the rule revoke needs. */
-export function approveLeaveRequest(
+/**
+ * Approve: the person leaves, in one transaction. Returns who left and the addresses the rule revoke needs. Refused, with the request
+ * still open, while the business wallet cannot be signed for without them (lib/server/wallet-lock.ts).
+ */
+export async function approveLeaveRequest(
   db: DrizzleDb,
-  input: { orgId: string; actorUserId: string; requestId: string; now?: Clock },
+  input: { orgId: string; actorUserId: string; requestId: string; now?: Clock; readUsdc?: ReadWalletUsdc },
 ): Promise<{ ok: true; changed: boolean; leaver: { userId: string; role: MembershipRole; addresses: string[] } | null } | TeamFailure> {
+  const [asked] = await db
+    .select({ userId: teamLeaveRequests.userId })
+    .from(teamLeaveRequests)
+    .where(and(eq(teamLeaveRequests.id, input.requestId), eq(teamLeaveRequests.orgId, input.orgId), eq(teamLeaveRequests.status, 'pending')))
+    .limit(1);
+  const oldWallet = asked ? await oldWalletLock(db, input.orgId, asked.userId, input.readUsdc) : null;
   return inTransaction(db, async (tx) => {
     const owners = await lockOwners(tx, input.orgId);
     const g = await gate(tx, input, owners);
@@ -201,6 +211,8 @@ export function approveLeaveRequest(
     const refusal = leaveDecisionRefusal({ manager, actorUserId: input.actorUserId, leaver: { userId: row.userId } });
     if (refusal) return refusalFailure(refusal);
     if (role === 'admin' && !owners.some((id) => id !== row.userId)) return LAST_OWNER();
+    const lock = (await walletLock(tx, input.orgId, row.userId)) ?? oldWallet;
+    if (lock) return fail(409, lock.code, lock.error);
 
     const closed = await tx
       .update(teamLeaveRequests)

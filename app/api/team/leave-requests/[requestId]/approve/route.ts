@@ -4,6 +4,7 @@ import { approveLeaveRequest } from '@/lib/server/team-leave';
 import { runLeaveFollowUp } from '@/lib/server/team-leave-followup';
 import { leaveFollowUpDeps } from '@/lib/server/team-leave-rules';
 import { limitTeamChanges, NO_STORE, teamResponse, teamRoute } from '@/lib/server/team-route';
+import { liveWalletUsdc } from '@/lib/server/wallet-lock';
 
 export const dynamic = 'force-dynamic';
 
@@ -22,7 +23,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ req
   const limited = await limitTeamChanges(gate.route);
   if (limited) return limited;
   const { requestId } = await params;
-  const result = await approveLeaveRequest(gate.route.db, { orgId: gate.route.orgId, actorUserId: gate.route.authority.userId, requestId });
+  const result = await approveLeaveRequest(gate.route.db, { orgId: gate.route.orgId, actorUserId: gate.route.authority.userId, requestId, readUsdc: liveWalletUsdc });
   if (!result.ok) return teamResponse(result);
   if (!result.changed || !result.leaver) return NextResponse.json({ changed: result.changed, rules: null, signer: null, note: null }, { headers: NO_STORE });
   const who = { orgId: gate.route.orgId, actorUserId: gate.route.authority.userId, leaverUserId: result.leaver.userId };

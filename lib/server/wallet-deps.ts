@@ -37,6 +37,7 @@ import { walletNetworkGate } from '@/lib/server/wallet-network-gate';
 import type { ChainResult, SigningDeps, WalletChain } from '@/lib/server/wallet-signing';
 import type { DrizzleDb } from '@/lib/server/wallet-signing-store';
 import { walletSponsorFromEnv } from '@/lib/server/wallet-sponsor';
+import { openWhenReady } from '@/lib/wallet/wallet-steps';
 
 export type WalletDepsRefusal = { ok: false; status: number; error: string };
 
@@ -67,6 +68,8 @@ export function liveChain(): WalletChain & { read(digest: string): Promise<Chain
     async execute(bytes, signatures) {
       const [{ suiClient }, { observe }] = await Promise.all([import('@/lib/sui'), import('@/lib/server/stablecoin-chain')]);
       const result = observe(await suiClient.core.executeTransaction({ transaction: bytes, signatures, include: { effects: true, balanceChanges: true, transaction: true } }));
+      // What follows reads the chain (the next wallet step, the account just opened), so wait until the node shows this transaction. If it does not in time, the outcome is still what the chain said.
+      if (result.success && result.digest) await suiClient.core.waitForTransaction({ digest: result.digest, timeout: 8_000 }).catch(() => undefined);
       return { digest: result.digest, success: result.success, error: result.error };
     },
     async read(digest) {
@@ -354,7 +357,7 @@ export async function liveWalletContext(orgId: string): Promise<{ ok: true; ctx:
     }
     // A refusal here leaves the business between wallet steps, so it is logged,
     // never dropped (20 Dec 2026: a register step was refused unseen).
-    const next = await continueWalletSteps(ctx, request).catch((error: unknown) => ({ ok: false as const, error: error instanceof Error ? error.message : String(error) }));
+    const next = await openWhenReady(() => continueWalletSteps(ctx, request));
     if (next && !next.ok) console.error(`[wallet-steps] the step after ${request.id} (${request.purpose}) was not opened: ${'error' in next ? next.error : 'refused'}`);
     // A spending-rule change that took a removed member off the policy
     // closes that offboarding to-do (Postgres only).

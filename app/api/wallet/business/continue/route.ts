@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 
-import { resumeWalletSteps, stalledStepOf } from '@/lib/server/wallet-continue';
+import { missingStepOf, resumeWalletSteps } from '@/lib/server/wallet-continue';
 import { asResponse, limitWalletRequests, NO_STORE, requireOwner, walletRoute } from '@/lib/server/wallet-route';
 
 export const dynamic = 'force-dynamic';
@@ -21,9 +21,8 @@ export const dynamic = 'force-dynamic';
 export async function GET(request: Request) {
   const gate = await walletRoute(request);
   if (gate.response) return gate.response;
-  const { db, orgId } = gate.route;
-  const stalled = await stalledStepOf(db, orgId);
-  return NextResponse.json({ stalled: stalled ? { purpose: stalled.purpose, next: stalled.next } : null }, { headers: NO_STORE });
+  const { ctx, db, orgId } = gate.route;
+  return NextResponse.json({ stalled: await missingStepOf(ctx, db, orgId) }, { headers: NO_STORE });
 }
 
 export async function POST(request: Request) {

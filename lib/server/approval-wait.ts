@@ -44,6 +44,7 @@ import { approveLink, approveInboxLink, approvePath } from '../approve/link.ts';
 import { memberLabel } from '../team/member-title.ts';
 import { isOwnerSigner } from '../wallet/key-plan.ts';
 import { memberRole, recordAuthorityEvent } from './wallet-authority.ts';
+import { isWalletKey } from './wallet-lock.ts';
 import type { SigningNotifier } from './wallet-signing.ts';
 import { liveCards, type DrizzleDb } from './wallet-signing-store.ts';
 
@@ -659,7 +660,8 @@ export async function approversOf(db: DrizzleDb, orgId: string, relyingPartyId: 
   const withPasskey = new Set(rows.map((r) => r.userId));
   const wallet = await walletSignerKeys(db, orgId);
   if (wallet === null) return { count: withPasskey.size, ownersNotSigning: 0, walletKnown: false };
-  const signing = new Set(rows.filter((r) => wallet.get(r.userId)?.has(r.publicKey)).map((r) => r.userId));
+  const held = (userId: string, publicKey: string) => [...(wallet.get(userId) ?? [])].some((k) => isWalletKey(k, publicKey));
+  const signing = new Set(rows.filter((r) => held(r.userId, r.publicKey)).map((r) => r.userId));
   return { count: signing.size, ownersNotSigning: withPasskey.size - signing.size, walletKnown: true };
 }
 

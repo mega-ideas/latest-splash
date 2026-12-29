@@ -7,7 +7,7 @@ import { call, errorText, type SigningView } from '@/components/transfer/api';
 import SignPanel from '@/components/transfer/SignPanel';
 import { PrimaryButton, QuietButton } from '@/components/transfer/ui';
 import { lostPasskey } from '@/lib/wallet-page/lost-passkey';
-import { Card, Note, Pill } from './parts';
+import { Card, Note, Pill, useLoad } from './parts';
 import { WALLET_LABELS } from './SetupWallet';
 import type { Overview } from './types';
 
@@ -24,6 +24,23 @@ export default function SignersCard({ overview, onChanged }: { overview: Overvie
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [request, setRequest] = useState<SigningView | null>(null);
+  // A change the owners signed whose next step never opened: it is opened from here, or nothing on the page would say it is waiting.
+  const stalled = useLoad<{ stalled: { purpose: string; next: string } | null }>(overview.canManage ? '/api/wallet/business/continue' : null, 'The change of signers could not be read. Nothing was changed.');
+  const waiting = stalled.data?.stalled?.next ?? null;
+
+  async function openNext() {
+    setBusy(true);
+    setError(null);
+    const answer = await call<{ request?: SigningView }>('/api/wallet/business/continue', { method: 'POST', body: {} });
+    setBusy(false);
+    if (!answer.ok || !answer.body?.request) {
+      setError(errorText(answer, 'The next step could not be opened. Nothing was changed. Try again in a moment.'));
+      return;
+    }
+    stalled.reload();
+    setRequest(answer.body.request);
+    onChanged();
+  }
 
   async function change() {
     setBusy(true);
@@ -70,6 +87,12 @@ export default function SignersCard({ overview, onChanged }: { overview: Overvie
       {request ? (
         <div className="mt-3">
           <SignPanel initial={request} labels={WALLET_LABELS} onExecuted={onChanged} onRestart={() => setRequest(null)} />
+        </div>
+      ) : overview.canManage && waiting ? (
+        <div className="mt-3 space-y-2">
+          <Note tone="warn">{waiting === 'rotation_transfer' ? 'Your new wallet is ready. The money in the old one still has to be moved to it.' : 'Your owners approved a change of signers, but its next step did not open. Nothing was lost, and nothing moved.'} Open it, then the owners sign.</Note>
+          {error ? <Note tone="error">{error}</Note> : null}
+          <PrimaryButton type="button" disabled={busy} aria-busy={busy} onClick={() => void openNext()}>{busy ? 'Opening…' : 'Open the next step'}</PrimaryButton>
         </div>
       ) : overview.canManage ? (
         <div className="mt-3 space-y-2">

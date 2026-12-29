@@ -1,6 +1,7 @@
 import { readJsonBody } from '@/lib/server/http';
 import { changeTeamMemberRole, removeTeamMember } from '@/lib/server/team-admin';
 import { limitTeamChanges, teamResponse, teamRoute } from '@/lib/server/team-route';
+import { liveWalletUsdc } from '@/lib/server/wallet-lock';
 
 export const dynamic = 'force-dynamic';
 
@@ -11,7 +12,8 @@ export const dynamic = 'force-dynamic';
  * PATCH   { role } an owner (or the Finance lead, for viewers, staff and
  *         approvers) changes the role. The same role again changes nothing.
  * DELETE  removes the member; their place in charge, Finance lead role,
- *         Add funds and Withdraw access and sign-offs end with it.
+ *         Add funds and Withdraw access and sign-offs end with it. Refused
+ *         while the business wallet cannot be signed for without them.
  */
 export async function PATCH(request: Request, { params }: { params: Promise<{ userId: string }> }) {
   const gate = await teamRoute(request);
@@ -30,6 +32,6 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ u
   const limited = await limitTeamChanges(gate.route);
   if (limited) return limited;
   const { userId } = await params;
-  const result = await removeTeamMember(gate.route.db, { orgId: gate.route.orgId, actorUserId: gate.route.authority.userId, userId });
+  const result = await removeTeamMember(gate.route.db, { orgId: gate.route.orgId, actorUserId: gate.route.authority.userId, userId, readUsdc: liveWalletUsdc });
   return teamResponse(result);
 }
