@@ -8,6 +8,7 @@ import ComesBack from '@/components/auth/ComesBack';
 import { onPhone } from '@/lib/auth/this-device';
 
 import { passkeyBackupFrom } from '@/lib/auth/passkey-backup';
+import { onlyThisPasskey, toBase64Url } from '@/lib/auth/passkey-id';
 import type { PasskeyBackup } from '@/lib/security/status';
 import { securityChanged } from '@/lib/security/use-security';
 
@@ -39,7 +40,7 @@ type State =
   /** `email`: what the device lists the passkey under, so two accounts on one phone can be told apart. */
   | { kind: 'none'; rpId: string; email: string }
   /** `signsWallet`: the business wallet holds this key, so it is replaced with a request and not removed here. */
-  | { kind: 'enrolled'; rpId: string; suiAddress: string; backup: PasskeyBackup | null; signsWallet: boolean };
+  | { kind: 'enrolled'; rpId: string; suiAddress: string; backup: PasskeyBackup | null; browserId: string | null; signsWallet: boolean };
 
 /**
  * Used in two places: the Security page (Settings › Security, where a passkey
@@ -68,9 +69,9 @@ export default function PasskeyEnrolment({ onEnrolled, inDialog = false }: { onE
     try {
       const res = await fetch('/api/auth/passkey', { cache: 'no-store' });
       if (!res.ok) return { kind: 'unreachable' };
-      const body = (await res.json()) as { rpId: string; email: string; signsWallet?: boolean; credential: { suiAddress: string; backup: PasskeyBackup | null } | null };
+      const body = (await res.json()) as { rpId: string; email: string; signsWallet?: boolean; credential: { suiAddress: string; backup: PasskeyBackup | null; browserId: string | null } | null };
       return body.credential
-        ? { kind: 'enrolled', rpId: body.rpId, suiAddress: body.credential.suiAddress, backup: body.credential.backup, signsWallet: body.signsWallet === true }
+        ? { kind: 'enrolled', rpId: body.rpId, suiAddress: body.credential.suiAddress, backup: body.credential.backup, browserId: body.credential.browserId, signsWallet: body.signsWallet === true }
         : { kind: 'none', rpId: body.rpId, email: body.email };
     } catch {
       return { kind: 'unreachable' };
@@ -120,7 +121,7 @@ export default function PasskeyEnrolment({ onEnrolled, inDialog = false }: { onE
     } as ConstructorParameters<typeof BrowserPasskeyProvider>[1]);
   }
 
-  async function save(publicKey: { toSuiAddress(): string; toBase64(): string }, backup: PasskeyBackup | null) {
+  async function save(publicKey: { toSuiAddress(): string; toBase64(): string }, backup: PasskeyBackup | null, browserId: string | null) {
     const res = await fetch('/api/auth/passkey', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -128,6 +129,7 @@ export default function PasskeyEnrolment({ onEnrolled, inDialog = false }: { onE
         credentialId: publicKey.toSuiAddress(),
         publicKey: publicKey.toBase64(),
         backup,
+        browserId,
       }),
     });
     if (!res.ok) {
@@ -154,15 +156,17 @@ export default function PasskeyEnrolment({ onEnrolled, inDialog = false }: { onE
       // outside the authenticator.
       const device = await provider(state.rpId, state.email, on);
       let backup: PasskeyBackup | null = null;
+      let browserId: string | null = null;
       const keypair = await PasskeyKeypair.getPasskeyInstance({
         create: async () => {
           const made = await device.create();
           backup = passkeyBackupFrom((made.response as AuthenticatorAttestationResponse).getAuthenticatorData?.());
+          browserId = toBase64Url(made.rawId);
           return made;
         },
         get: (challenge, credentialId) => device.get(challenge, credentialId),
       });
-      await save(keypair.getPublicKey(), backup);
+      await save(keypair.getPublicKey(), backup, browserId);
       await load();
       securityChanged();
       onEnrolled?.();
@@ -190,11 +194,13 @@ export default function PasskeyEnrolment({ onEnrolled, inDialog = false }: { onE
       const { PasskeyKeypair, findCommonPublicKey } = await import('@mysten/sui/keypairs/passkey');
       const real = await provider(state.rpId, state.email);
       let backup: PasskeyBackup | null = null;
+      let browserId: string | null = null;
       const device = {
         create: () => real.create(),
         get: async (challenge: Uint8Array, credentialId?: Uint8Array) => {
           const answer = await real.get(challenge, credentialId);
           backup = passkeyBackupFrom((answer.response as AuthenticatorAssertionResponse).authenticatorData);
+          browserId = toBase64Url(answer.rawId);
           return answer;
         },
       };
@@ -208,7 +214,7 @@ export default function PasskeyEnrolment({ onEnrolled, inDialog = false }: { onE
           throw new Error('The two prompts used different passkeys. Try again and pick the same one both times.');
         }
       })();
-      await save(publicKey, backup);
+      await save(publicKey, backup, browserId);
       await load();
       securityChanged();
       onEnrolled?.();
@@ -226,7 +232,7 @@ export default function PasskeyEnrolment({ onEnrolled, inDialog = false }: { onE
     setError('');
     try {
       const answer = (await navigator.credentials.get({
-        publicKey: { challenge: crypto.getRandomValues(new Uint8Array(32)), rpId: state.rpId, userVerification: 'required', timeout: 120_000 },
+        publicKey: { challenge: crypto.getRandomValues(new Uint8Array(32)), rpId: state.rpId, userVerification: 'required', timeout: 120_000, ...onlyThisPasskey(state.browserId) },
       })) as PublicKeyCredential | null;
       const backup = answer ? passkeyBackupFrom((answer.response as AuthenticatorAssertionResponse).authenticatorData) : null;
       if (!backup) {

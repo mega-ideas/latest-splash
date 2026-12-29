@@ -254,7 +254,7 @@ export async function receivingProof(deps: FundingDeps, userId: string) {
   } catch (error) {
     return refusalOf(error);
   }
-  return { ok: true as const, payload, challenge: webauthnChallenge(payload), rpId: passkey.rpId };
+  return { ok: true as const, payload, challenge: webauthnChallenge(payload), rpId: passkey.rpId, browserId: passkey.credential.browserId ?? null };
 }
 
 async function permanentAddresses(route: ReceivingRoute, session: string, accountId: string): Promise<unknown[] | null> {
@@ -507,7 +507,7 @@ async function moveOf(deps: FundingDeps, userId: string, intentId: string) {
   return { ok: true as const, row, origin, account, passkey, deposit: instructions.deposit ?? null, move: instructions.move ?? null, payer: detail.payer ?? null, slippageBps: Number.isInteger(detail.slippageBps) ? Number(detail.slippageBps) : 50 };
 }
 
-const signRequest = (payload: string, passkey: Passkey) => ({ payload, challenge: webauthnChallenge(payload), rpId: passkey.rpId });
+const signRequest = (payload: string, passkey: Passkey) => ({ payload, challenge: webauthnChallenge(payload), rpId: passkey.rpId, browserId: passkey.credential.browserId ?? null });
 
 /** A move sent after Splash's own deadline would be refunded, not converted, however long the route's message stays signable. */
 const moveInTime = (deposit: StoredDeposit, now: Date) => new Date(deposit.deadline).getTime() > now.getTime();

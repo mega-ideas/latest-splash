@@ -310,7 +310,7 @@ test('opening: the passkey proves the account, the route agrees, and only then a
   assert.deepEqual(JSON.parse(proof.payload).intents, []);
   assert.equal(JSON.parse(proof.payload).signer_id, w.owner.accountId);
   // No passkey id: what is stored under that name is a Sui address, and a browser given it offers no passkey.
-  assert.deepEqual(Object.keys(proof).sort(), ['challenge', 'ok', 'payload', 'rpId']);
+  assert.deepEqual(Object.keys(proof).sort(), ['browserId', 'challenge', 'ok', 'payload', 'rpId']);
 
   // A message that carries an action is not a proof, whoever signed it.
   const withAction = JSON.stringify({ ...JSON.parse(proof.payload), intents: [{ intent: 'transfer', receiver_id: 'thief.near', tokens: { [TRON_USDT]: '1' } }] });
@@ -654,7 +654,7 @@ test('an owner who removes their passkey and restores the same one can move the 
   const made = await w.start();
   const move = await prepareReceivingMove(w.deps, 'u', made.intent.id);
   assert.equal(move.ok, true, JSON.stringify(move));
-  assert.deepEqual(Object.keys(move.sign).sort(), ['challenge', 'payload', 'rpId']);
+  assert.deepEqual(Object.keys(move.sign).sort(), ['browserId', 'challenge', 'payload', 'rpId']);
 });
 
 test('an owner made an employee keeps a key that can move the money until it is removed; the last working key is never removed', async () => {

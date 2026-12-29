@@ -206,7 +206,8 @@ IDRX or MYRC when the change would lose more than 2.5%.
 - [ ] Every migration, in order, on the new database: `npm run db:migrate:run`.
       Merge first, then migrate: a database that already has 0104 may skip 0099
       and 0100. **Migrate before you deploy:** every page checks the session against
-      the tables of 0114 and 0115, so nobody can sign in without them.
+      the tables of 0114 and 0115, and every passkey is read with the column of 0116,
+      so nobody can sign in without them.
 - [ ] One restore drill (`docs/W1-BACKUPS.md`).
 - [ ] Timers. Each call needs `Authorization: Bearer <CRON_SECRET>`:
 

@@ -341,7 +341,7 @@ export async function approveLostKey(
 /** The new key is saved as this person's passkey, and the change of the wallet is opened for the keys that are left. */
 export async function saveNewKey(
   deps: LostKeyDeps,
-  input: { orgId: string; userId: string; id: string; publicKey: unknown; backup: PasskeyBackup | null; answer: PasskeyAnswer },
+  input: { orgId: string; userId: string; id: string; publicKey: unknown; browserId?: string | null; backup: PasskeyBackup | null; answer: PasskeyAnswer },
 ): Promise<{ ok: true; request: RequestView | null; problem: string | null } | Failure> {
   const { db, rpId } = deps;
   const now = deps.now();
@@ -379,7 +379,7 @@ export async function saveNewKey(
       if (old?.publicKey !== publicKey) {
         if (old) await revokePasskey(tx, old.id);
         // The stored name of a passkey is its Sui address (passkey_credentials.credential_id).
-        await enrolPasskey(tx, { userId: input.userId, credentialId: suiAddress, publicKey, rpId, backup: input.backup });
+        await enrolPasskey(tx, { userId: input.userId, credentialId: suiAddress, publicKey, rpId, browserId: input.browserId, backup: input.backup });
       }
       await recordAuthorityEvent(tx, { orgId: input.orgId, actorUserId: input.userId, action: 'lost_key_new_key', subjectUserId: input.userId, ref: row.id, detail: { address: suiAddress }, now: deps.now });
       return true;

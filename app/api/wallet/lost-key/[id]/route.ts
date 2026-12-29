@@ -37,7 +37,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     body.action === 'approve'
       ? await approveLostKey(deps, { ...who, answer, backupKeyId: typeof body.backupKeyId === 'string' ? body.backupKeyId : null })
       : body.action === 'new_key'
-        ? await saveNewKey(deps, { ...who, answer, publicKey: body.publicKey, backup: body.backup === 'synced' || body.backup === 'this_device' ? body.backup : null })
+        ? await saveNewKey(deps, { ...who, answer, publicKey: body.publicKey, browserId: typeof body.browserId === 'string' ? body.browserId : null, backup: body.backup === 'synced' || body.backup === 'this_device' ? body.backup : null })
         : body.action === 'change'
           ? await openKeyChange(deps, who)
           : body.action === 'cancel'

@@ -813,6 +813,13 @@
       "when": 1799456400000,
       "tag": "0115_new_codes_when_all_are_lost",
       "breakpoints": true
+    },
+    {
+      "idx": 116,
+      "version": "7",
+      "when": 1799457000000,
+      "tag": "0116_passkey_browser_id",
+      "breakpoints": true
     }
   ]
 }

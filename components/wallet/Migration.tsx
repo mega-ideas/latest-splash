@@ -8,6 +8,7 @@ import SignPanel from '@/components/transfer/SignPanel';
 import { Field, PrimaryButton, QuietButton, SelectInput } from '@/components/transfer/ui';
 import { shortAddress } from '@/lib/payments/stablecoin-lane';
 import { titleAndRole } from '@/lib/team/member-title';
+import type { OwnPasskey } from '@/lib/auth/passkey-id';
 import { describeSignError, signApprovalWithPasskey } from '@/lib/wallet/sui-signers';
 import { personsInChargeView, type Member } from '@/lib/wallet-page/members';
 import { migrationRows, type Authority, type FundsRow, type MigrationRow } from '@/lib/wallet-page/migration';
@@ -84,7 +85,7 @@ export default function Migration({ onChanged }: { onChanged: () => void }) {
     setBusy(pending.row.address);
     setError(null);
     try {
-      const key = await call<{ passkey?: { publicKey: string; rpId: string } | null }>('/api/stablecoin/wallet');
+      const key = await call<{ passkey?: OwnPasskey | null }>('/api/stablecoin/wallet');
       const passkey = key.body?.passkey;
       if (!passkey) throw new Error('Your passkey is not set up on this device yet. Set it up in Settings, then sign off.');
       const signature = await signApprovalWithPasskey(passkey, pending.message);

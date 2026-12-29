@@ -54,8 +54,9 @@ later, if nobody reads the messages. Money still needs the passkey.
 
 ## Before it can be used
 
-- **The database first.** `drizzle/0114_codes_and_trusted_devices.sql` and `drizzle/0115_new_codes_when_all_are_lost.sql`
-  have to be applied before this code runs: every session is checked against the new tables.
+- **The database first.** `drizzle/0114_codes_and_trusted_devices.sql`, `drizzle/0115_new_codes_when_all_are_lost.sql` and
+  `drizzle/0116_passkey_browser_id.sql` have to be applied before this code runs: every session is checked against the new
+  tables, and every passkey is read with the new column.
 - **`KYB_DOCUMENT_KEY`** also protects the code apps' secrets. Without it the feature is not offered, and owners are not
   asked, because they could not finish. The launch settings (`LAUNCH_SCOPE=stablecoin`) refuse to start without the key. If
   the key is lost, the code apps stop working. Passkeys and recovery codes still do.

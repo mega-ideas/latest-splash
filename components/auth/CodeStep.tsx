@@ -5,10 +5,11 @@ import { ArrowRight, Fingerprint, ShieldCheck } from 'lucide-react';
 
 import AskForCodes from '@/components/auth/AskForCodes';
 import IsometricAuthShell from '@/components/auth/IsometricAuthShell';
+import type { OwnPasskey } from '@/lib/auth/passkey-id';
 import { post, withPasskey, type SecondAnswer, type SecondBody } from '@/lib/auth/second-thing';
 import type { HelpWire } from '@/lib/server/code-resets';
 
-export type CodeWays = { devices: number; passkey: { publicKey: string; rpId: string } | null; help?: HelpWire | null };
+export type CodeWays = { devices: number; passkey: OwnPasskey | null; help?: HelpWire | null };
 
 /**
  * The second question at sign-in, on a device this person does not trust yet. The same screen after a password and after

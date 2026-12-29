@@ -303,7 +303,7 @@ function NewKey({ r, rpId, email, onChanged }: { r: LostKeyWire; rpId: string; e
       return;
     }
     setBusy(null);
-    await step.ask({ url: `${URL}/${r.id}`, body: { action: 'new_key', publicKey: made.current.publicKey, backup: made.current.backup } });
+    await step.ask({ url: `${URL}/${r.id}`, body: { action: 'new_key', publicKey: made.current.publicKey, browserId: made.current.credentialId, backup: made.current.backup } });
   }
 
   return (

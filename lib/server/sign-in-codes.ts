@@ -28,6 +28,7 @@ import { createHash, createHmac, hkdfSync, randomBytes, randomInt, randomUUID } 
 import { and, desc, eq, gt, isNull, lt, or, sql } from 'drizzle-orm';
 
 import { findCredential } from '../auth/passkey.ts';
+import type { OwnPasskey } from '../auth/passkey-id.ts';
 import { decodeBase32, matchTotpStep } from '../auth/totp.ts';
 import { memberships, signInCodes, signInDevices, signInRecoveryCodes, signInWaiting, users, type DeviceKind } from '../db/schema.ts';
 import { askForNewCodes, closeUsedReset, openResetOf, resetIsOpen, resetOfBrowser, stopCodeReset, type HelpWire, type ResetNews } from './code-resets.ts';
@@ -132,17 +133,17 @@ export async function seenOnDevice(db: DrizzleDb, deviceId: string, now: Date): 
 
 // ─── Signing in ─────────────────────────────────────────────────────────────
 
-export type WaysToAnswer = { devices: number; passkey: { publicKey: string; rpId: string } | null; /** What this browser asked Splashz for, when it had no way to answer. */ help: HelpWire | null };
+export type WaysToAnswer = { devices: number; passkey: OwnPasskey | null; /** What this browser asked Splashz for, when it had no way to answer. */ help: HelpWire | null };
 
 async function waysToAnswer(deps: CodeDeps, userId: string, help: HelpWire | null): Promise<WaysToAnswer> {
   const devices = await deps.db.select({ id: signInDevices.id }).from(signInDevices).where(and(eq(signInDevices.userId, userId), eq(signInDevices.trusted, true), isNull(signInDevices.revokedAt)));
   return { devices: devices.length, passkey: await usablePasskey(deps, userId), help };
 }
 
-async function usablePasskey(deps: CodeDeps, userId: string): Promise<{ publicKey: string; rpId: string } | null> {
+async function usablePasskey(deps: CodeDeps, userId: string): Promise<OwnPasskey | null> {
   const mine = await findCredential(deps.db, { userId, rpId: deps.rpId });
   if (!mine || (await keyReportedLost(deps.db, userId))) return null;
-  return { publicKey: mine.publicKey, rpId: mine.rpId };
+  return { publicKey: mine.publicKey, rpId: mine.rpId, browserId: mine.browserId };
 }
 
 /** The password, or Google, was right. Is that enough on this device? */
@@ -329,7 +330,7 @@ export type CodesCard = {
   must: boolean;
   devices: DeviceWire[];
   recoveryLeft: number;
-  passkey: { publicKey: string; rpId: string } | null;
+  passkey: OwnPasskey | null;
   /** Somebody gave the right password on a new device and has no code yet. */
   waiting: Array<{ name: string; at: string }>;
   /** Somebody asked Splashz for new codes in this person's name (lib/server/code-resets.ts). */

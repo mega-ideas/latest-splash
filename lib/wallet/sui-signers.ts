@@ -2,6 +2,8 @@
 
 import { fromBase64 } from '@mysten/sui/utils';
 
+import { fromBase64Url, type OwnPasskey } from '@/lib/auth/passkey-id';
+
 /**
  * The signers the stablecoin lane accepts, in the browser.
  *
@@ -125,7 +127,7 @@ export async function signMessageWithWallet(accepted: AcceptedWallet, account: S
 
 // ─── The Splash wallet: the business's own passkey ──────────────────────────
 
-async function passkeyKeypair(passkey: { publicKey: string; rpId: string }) {
+async function passkeyKeypair(passkey: OwnPasskey) {
   const { BrowserPasskeyProvider, PasskeyKeypair } = await import('@mysten/sui/keypairs/passkey');
   const provider = new BrowserPasskeyProvider('Splashz', {
     rp: { name: 'Splashz', id: passkey.rpId },
@@ -136,12 +138,13 @@ async function passkeyKeypair(passkey: { publicKey: string; rpId: string }) {
       residentKey: 'required',
     },
   });
-  return new PasskeyKeypair(fromBase64(passkey.publicKey), provider);
+  // Asked for by its own id, so the phone cannot offer an old passkey or another account's.
+  return new PasskeyKeypair(fromBase64(passkey.publicKey), provider, passkey.browserId ? fromBase64Url(passkey.browserId) : undefined);
 }
 
 /** Sign a transfer with the Splash wallet's passkey. */
 export async function signWithPasskey(
-  passkey: { publicKey: string; rpId: string },
+  passkey: OwnPasskey,
   transactionBytesB64: string,
 ): Promise<{ bytes: string; signature: string }> {
   const keypair = await passkeyKeypair(passkey);
@@ -150,7 +153,7 @@ export async function signWithPasskey(
 
 /** Confirm an approval: the passkey signs the text the server asked for. */
 export async function signApprovalWithPasskey(
-  passkey: { publicKey: string; rpId: string },
+  passkey: OwnPasskey,
   message: string,
 ): Promise<string> {
   const keypair = await passkeyKeypair(passkey);

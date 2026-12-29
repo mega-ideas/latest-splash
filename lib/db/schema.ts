@@ -272,8 +272,11 @@ export const passkeyCredentials = pgTable('passkey_credentials', {
   userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
   /** What enrolment sends to name the passkey: its Sui address, one to one with
    *  its key. NOT the browser's own passkey id, so never pass it to WebAuthn's
-   *  allowCredentials: the browser would find no passkey (lib/auth/ask-passkey.ts). */
+   *  allowCredentials: the browser would find no passkey. That one is `browserId`. */
   credentialId: text('credential_id').notNull(),
+  /** The browser's own id for the passkey, to ask for this one and no other (migration 0116, lib/auth/passkey-id.ts).
+   *  Null for one saved before it was kept. */
+  browserId: text('browser_id'),
   /** 33-byte compressed secp256r1 point, base64. Captured at creation because
    *  the authenticator will never send it again. */
   publicKey: text('public_key').notNull(),

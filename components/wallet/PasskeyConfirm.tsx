@@ -6,6 +6,7 @@ import { Fingerprint } from 'lucide-react';
 import LocalTime from '@/components/LocalTime';
 import { call, errorText, type Answer } from '@/components/transfer/api';
 import { PrimaryButton, QuietButton } from '@/components/transfer/ui';
+import type { OwnPasskey } from '@/lib/auth/passkey-id';
 import { describeSignError, isSignCancelled, signApprovalWithPasskey } from '@/lib/wallet/sui-signers';
 import { Note } from './parts';
 
@@ -66,7 +67,7 @@ export function usePasskeyConfirm<T>({ failure, onDone, onRefused, sign }: { fai
     try {
       if (sign) signature = await sign(approval.message);
       else {
-        const key = await call<{ passkey?: { publicKey: string; rpId: string } | null }>('/api/stablecoin/wallet');
+        const key = await call<{ passkey?: OwnPasskey | null }>('/api/stablecoin/wallet');
         if (!key.body?.passkey) throw new Error('You have no passkey for Splashz yet. Set one up in Settings, Security, then try again.');
         signature = await signApprovalWithPasskey(key.body.passkey, approval.message);
       }

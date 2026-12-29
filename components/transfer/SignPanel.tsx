@@ -8,6 +8,7 @@ import ApproveScreen from '@/components/approve/ApproveScreen';
 import { usePhone } from '@/components/dashboard/Device';
 import { approveFacts } from '@/lib/approve/facts';
 import { SIGNING_CHANGED_EVENT } from '@/lib/dashboard/phone';
+import type { OwnPasskey } from '@/lib/auth/passkey-id';
 import { describeSignError, signWithPasskey } from '@/lib/wallet/sui-signers';
 import { signTransactionWith } from '@/lib/wallet/other-key';
 import { useKeys, type KeyWire } from '@/components/wallet/keys/useKeys';
@@ -132,7 +133,7 @@ export default function SignPanel({ initial, expected = null, expectedBatch = nu
       let signature: string;
       if (backup) signature = await signTransactionWith(backup.sign, reviewed.transactionBytes);
       else {
-        const key = await call<{ passkey?: { publicKey: string; rpId: string } | null }>('/api/stablecoin/wallet');
+        const key = await call<{ passkey?: OwnPasskey | null }>('/api/stablecoin/wallet');
         const passkey = key.body?.passkey;
         if (!passkey && onNeedPasskey) {
           // The review stays open: once the passkey is set up, the person signs with their own tap.
