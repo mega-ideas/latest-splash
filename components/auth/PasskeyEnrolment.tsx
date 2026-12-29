@@ -36,7 +36,8 @@ type State =
   | { kind: 'unsupported' }
   /** The device can hold a passkey, but Splash could not be asked whether one is set up. */
   | { kind: 'unreachable' }
-  | { kind: 'none'; rpId: string }
+  /** `email`: what the device lists the passkey under, so two accounts on one phone can be told apart. */
+  | { kind: 'none'; rpId: string; email: string }
   /** `signsWallet`: the business wallet holds this key, so it is replaced with a request and not removed here. */
   | { kind: 'enrolled'; rpId: string; suiAddress: string; backup: PasskeyBackup | null; signsWallet: boolean };
 
@@ -67,10 +68,10 @@ export default function PasskeyEnrolment({ onEnrolled, inDialog = false }: { onE
     try {
       const res = await fetch('/api/auth/passkey', { cache: 'no-store' });
       if (!res.ok) return { kind: 'unreachable' };
-      const body = (await res.json()) as { rpId: string; signsWallet?: boolean; credential: { suiAddress: string; backup: PasskeyBackup | null } | null };
+      const body = (await res.json()) as { rpId: string; email: string; signsWallet?: boolean; credential: { suiAddress: string; backup: PasskeyBackup | null } | null };
       return body.credential
         ? { kind: 'enrolled', rpId: body.rpId, suiAddress: body.credential.suiAddress, backup: body.credential.backup, signsWallet: body.signsWallet === true }
-        : { kind: 'none', rpId: body.rpId };
+        : { kind: 'none', rpId: body.rpId, email: body.email };
     } catch {
       return { kind: 'unreachable' };
     }
@@ -100,9 +101,9 @@ export default function PasskeyEnrolment({ onEnrolled, inDialog = false }: { onE
     };
   }, [readPasskeyState]);
 
-  async function provider(rpId: string, on: 'here' | 'phone' = 'here') {
+  async function provider(rpId: string, email: string, on: 'here' | 'phone' = 'here') {
     const { BrowserPasskeyProvider } = await import('@mysten/sui/keypairs/passkey');
-    return new BrowserPasskeyProvider('Splashz approval signer', {
+    return new BrowserPasskeyProvider(email, {
       rp: { name: 'Splashz', id: rpId },
       // This device first, then the person's phone; or their phone only, by a code it scans.
       hints: on === 'phone' ? ['hybrid'] : ['client-device', 'hybrid'],
@@ -151,7 +152,7 @@ export default function PasskeyEnrolment({ onEnrolled, inDialog = false }: { onE
       const { PasskeyKeypair } = await import('@mysten/sui/keypairs/passkey');
       // Creation returns the public key. This is the only time it exists
       // outside the authenticator.
-      const device = await provider(state.rpId, on);
+      const device = await provider(state.rpId, state.email, on);
       let backup: PasskeyBackup | null = null;
       const keypair = await PasskeyKeypair.getPasskeyInstance({
         create: async () => {
@@ -187,7 +188,7 @@ export default function PasskeyEnrolment({ onEnrolled, inDialog = false }: { onE
     setError('');
     try {
       const { PasskeyKeypair, findCommonPublicKey } = await import('@mysten/sui/keypairs/passkey');
-      const real = await provider(state.rpId);
+      const real = await provider(state.rpId, state.email);
       let backup: PasskeyBackup | null = null;
       const device = {
         create: () => real.create(),

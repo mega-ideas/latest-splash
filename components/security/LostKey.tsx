@@ -33,7 +33,7 @@ const LOOK_AGAIN_MS = 20_000;
 const NOT_OWNER = 'not-owner';
 const NO_WALLET = 'no-wallet';
 /** A business that has not opened its account on Sui yet (409): it has no wallet, so nothing can be locked. */
-const NOTHING_YET: LostKeyPage = { you: 'no_wallet', requests: [], owners: [], holder: null, change: null, rpId: '', last: null };
+const NOTHING_YET: LostKeyPage = { you: 'no_wallet', requests: [], owners: [], holder: null, change: null, rpId: '', email: '', last: null };
 const explain = (status: number, text: string) => (status === 403 ? NOT_OWNER : status === 409 ? NO_WALLET : text || 'This page could not be read just now.');
 
 /**
@@ -214,7 +214,7 @@ function Mine({ r, p, onChanged }: { r: LostKeyWire; p: LostKeyPage; onChanged: 
         </Part>
       ) : null}
       {r.status === 'approving' ? <NeedsYes r={r} p={p} onChanged={onChanged} /> : null}
-      {r.status === 'ready' ? <NewKey r={r} rpId={p.rpId} onChanged={onChanged} /> : null}
+      {r.status === 'ready' ? <NewKey r={r} rpId={p.rpId} email={p.email} onChanged={onChanged} /> : null}
       {r.status === 'changing' ? <Change r={r} change={p.change} alone={p.owners.length === 0} onChanged={onChanged} /> : null}
       {r.takeBack ? <TakeBack r={r} onChanged={onChanged} /> : null}
       <p className="jd-sec-text jd-sec-quiet">Your money stays where it is. The key you lost signs nothing here.</p>
@@ -278,7 +278,7 @@ function NeedsYes({ r, p, onChanged }: { r: LostKeyWire; p: LostKeyPage; onChang
   );
 }
 
-function NewKey({ r, rpId, onChanged }: { r: LostKeyWire; rpId: string; onChanged: () => void }) {
+function NewKey({ r, rpId, email, onChanged }: { r: LostKeyWire; rpId: string; email: string; onChanged: () => void }) {
   const made = useRef<MadeKey | null>(null);
   const phone = onPhone();
   const [busy, setBusy] = useState<null | 'this_device' | 'another_device'>(null);
@@ -296,7 +296,7 @@ function NewKey({ r, rpId, onChanged }: { r: LostKeyWire; rpId: string; onChange
     setBusy(on);
     setError(null);
     try {
-      made.current = await makeKey({ rpId, on, label: 'Splashz approval signer' });
+      made.current = await makeKey({ rpId, on, label: email });
     } catch (e) {
       setBusy(null);
       setError((e as { name?: string })?.name === 'NotAllowedError' ? 'You closed the window, so no key was made.' : signErrorText(e));

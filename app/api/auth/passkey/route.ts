@@ -19,7 +19,8 @@ import { readJsonBody } from '@/lib/server/http';
 /**
  * Passkey enrolment.
  *
- * GET  — what this account has on this origin, and the rpId to enrol against.
+ * GET  — what this account has on this origin, the rpId to enrol against, and
+ *        the email a new passkey is named with.
  * POST — record a newly created credential's public key.
  * PATCH — what the device now says about where the passkey is kept.
  * DELETE — retire it.
@@ -82,17 +83,19 @@ export async function GET() {
   if (auth.response) return auth.response;
 
   const rpId = relyingPartyId();
+  const { email } = auth.session;
   if (!process.env.DATABASE_URL) {
-    return NextResponse.json({ rpId, credential: null, storage: false }, { headers: { 'Cache-Control': 'no-store' } });
+    return NextResponse.json({ rpId, email, credential: null, storage: false }, { headers: { 'Cache-Control': 'no-store' } });
   }
 
-  const userId = await sessionUserId(auth.session.email);
+  const userId = await sessionUserId(email);
   const credential = userId ? await findCredential(await db(), { userId, rpId }) : null;
   const signsWallet = userId ? await walletSignsWithOther(await db(), userId, null) : false;
 
   return NextResponse.json(
     {
       rpId,
+      email,
       storage: true,
       /** Their key is in a business wallet: it is replaced with a request, not here. */
       signsWallet,
