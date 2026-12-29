@@ -74,6 +74,23 @@ owner; to replace one, add the new owner first. The test database serialises
 transactions, so `tests/team-roles-hardening.test.mjs` proves the rule and the
 rollback; the row lock is what protects a deployment with several connections.
 
+**Nobody leaves while the wallet needs them** (Sky, 29 Dec 2026,
+`lib/server/wallet-lock.ts`). With two owners the wallet needs both signatures,
+so removing one before the signers are changed locks the money, and Splashz has
+no key to open it. An owner removing a person, an owner approving a request to
+leave and the staff console are all refused with 409 and a sentence that says
+what to do first. Nothing is changed and no line is written.
+
+| Code | When |
+|---|---|
+| `locks_wallet` | The wallet can be signed for today and could not be without this person. Counted: people still in the business, with any role, whose passkey is the key the wallet holds and is not reported lost. Backup keys are not counted, because they never pay |
+| `locks_old_wallet` | After a change of signers the old wallet still holds 1 USDC or more, and moving it needs this person. Less than that keeps nobody: anyone can send a few cents to an address |
+| `old_wallet_unread` | The old wallet needs this person and its balance could not be read. Try again |
+
+Changing a role is never refused for this. A person who becomes a Viewer still
+signs what waits for their key, and can do nothing else, so an owner can always
+limit somebody at once.
+
 **The Finance lead and what an owner granted.** The lead may not change Add
 funds or Withdraw access or the person in charge, and moving or removing the
 person who holds one ends it. So the lead cannot change the role of, or remove,

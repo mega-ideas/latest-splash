@@ -29,8 +29,8 @@ scope: the server refuses them.
 
 - [ ] Merge the open pull requests in this order: 41, 42, 43, 44, 49, 57. Tell
       Sky, who brings `main` into the rest. Then 48, 52, 53, 54, 55, 56, 59,
-      60, 61, 62, 63, 65, 66 and the guides and staff log on top of it. Each one
-      shows its base. The contracts are 58, 64 and 67, in that order: merge them
+      60, 61, 62, 63, 65, 66, the guides and staff log on top of it, and the
+      wallet that cannot be locked on top of that. Each one shows its base. The contracts are 58, 64 and 67, in that order: merge them
       any time after the first six, and always before you publish.
       - The red check on 41, 42, 43, 44 and 49 is old. It is the `mumbai` folder,
         which is already gone from `main`. Press **Update branch** on each one
@@ -424,15 +424,18 @@ It is built. The code and the rules are in `docs/v2/backup-and-lost-keys.md` and
    documents. Sign-up is closed to everybody until then, us too: set
    `CUSTOMER_SELF_SIGNUP_ENABLED=true` for those few minutes, then empty it again.
 3. Staff approve it (KYB page).
-4. The governance multisig turns it on: **KYB, "Turn on approved accounts"**.
+4. The owner who signed up opens **Wallet**, makes a passkey and opens the business
+   account. The company shows in the staff list of step 5 only after this.
+5. The governance multisig turns it on: **KYB, "Turn on approved accounts"**.
    The page makes the transaction and shows the commands. Up to 25 at once.
-5. The owner makes a passkey and a wallet, and saves an own wallet.
-6. Add 5 USDC, pay 1 USDC, withdraw 1 USDC. Withdrawing starts 24 hours after
+6. The other owner makes a passkey too. Then the first owner creates the wallet, both
+   sign, and they save an own wallet.
+7. Add 5 USDC, pay 1 USDC, withdraw 1 USDC. Withdrawing starts 24 hours after
    the wallet was approved.
-7. Send 1 USDC from a wallet that is **not** saved. It must show as held.
-8. Settings, Security: press "Stop the account". A payment must be refused. Then
+8. Send 1 USDC from a wallet that is **not** saved. It must show as held.
+9. Settings, Security: press "Stop the account". A payment must be refused. Then
    the owners lift it.
-9. All of this passed? Then, and not before, open sign-up and tell people.
+10. All of this passed? Then, and not before, open sign-up and tell people.
 
 ## 12. Not in this launch
 
