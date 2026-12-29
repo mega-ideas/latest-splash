@@ -15,6 +15,8 @@ import '@/styles/jade-approvals.css';
 import Image from 'next/image';
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
 import FloatingCopilot from '@/components/FloatingCopilot';
+import CustomerGuides from '@/components/guide/CustomerGuides';
+import { GuideButton } from '@/components/guide/Guide';
 import DashboardHeader from '@/components/DashboardHeader';
 import { CustodyPhaseContext, ExchangeOpenContext, LaunchScopeContext, SweepSwitchContext } from '@/components/dashboard/CustodyPhaseContext';
 import { DeviceProvider, OffPhone, OnPhone } from '@/components/dashboard/Device';
@@ -356,6 +358,7 @@ export default function DashboardShell({ children, session, kyb, locks, setup, s
   return (
     <DeviceProvider phoneHint={phoneHint} modalOpen={mobileOpen}>
     <div className="fintech-dashboard-shell jd flex min-h-screen">
+    <CustomerGuides locks={locks} scope={launchScope}>
       <a
         href="#dashboard-content"
         className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[60] focus:rounded-lg focus:bg-white focus:px-4 focus:py-3 focus:text-sm focus:font-semibold focus:text-[var(--ink)] focus:shadow-lg"
@@ -428,6 +431,7 @@ export default function DashboardShell({ children, session, kyb, locks, setup, s
           </span>
         </Link>
         <div className="flex items-center gap-1">
+          <GuideButton where="phone" />
           <SecurityButton where="phone" />
           <button
             ref={toggleRef}
@@ -572,6 +576,7 @@ export default function DashboardShell({ children, session, kyb, locks, setup, s
           <FloatingCopilot />
         </div>
       </OffPhone>
+    </CustomerGuides>
     </div>
     </DeviceProvider>
   );

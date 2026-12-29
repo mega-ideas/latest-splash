@@ -1,0 +1,201 @@
+/* The step-by-step guides (components/guide/Guide.tsx), in Jade.
+
+   Peach is the guide's own colour: the Guide button, the numbers and the ring
+   are the same peach, so a person learns that peach means "the guide is
+   talking". Every word is ink on peach (8.9:1), ink on white or white on ink.
+   Nothing here loops. Each movement happens once, when something appears, and
+   none happens for people who asked their device for less movement. */
+
+.jd { --gd-ease: cubic-bezier(.2, .8, .2, 1); }
+.gd-top { display: contents; }
+
+/* ── The question mark ───────────────────────────────────────────────── */
+
+.jd .gd-q {
+  display: grid; place-items: center; flex: none;
+  width: 26px; height: 26px;
+  border: 2px solid var(--jd-ink); border-radius: 50%;
+  background: #fff; color: var(--jd-ink);
+  font-size: 16px; font-weight: 900; line-height: 1;
+}
+
+.jd .gd-btn {
+  display: inline-flex; align-items: center; gap: 8px; flex: none;
+  min-height: 44px; padding: 0 14px 0 9px;
+  border: 2px solid var(--jd-ink); border-radius: 12px;
+  background: var(--jd-peach); color: var(--jd-ink);
+  font-size: 15px; font-weight: 800; white-space: nowrap;
+  transition: transform .15s ease, box-shadow .15s ease;
+}
+.jd .gd-btn:hover { transform: translate(1px, -1px); box-shadow: -3px 3px 0 var(--jd-ink); }
+.jd .gd-btn:active { transform: none; box-shadow: none; }
+.jd .gd-btn.is-bar { box-shadow: -3px 3px 0 var(--jd-ink); }
+.jd .gd-btn.is-phone { min-width: 44px; justify-content: center; padding: 0 10px 0 7px; border-color: var(--jd-peach); }
+
+/* Small beside a title, but 44px to press. */
+.jd .gd-mark {
+  position: relative; display: inline-grid; place-items: center; flex: none;
+  width: 28px; height: 28px; margin-left: 8px; vertical-align: middle;
+  border: 2px solid var(--jd-ink); border-radius: 50%;
+  background: var(--jd-peach); color: var(--jd-ink);
+  font-size: 16px; font-weight: 900; line-height: 1; letter-spacing: 0;
+}
+.jd .gd-mark::before { content: ''; position: absolute; inset: -10px; }
+.jd .gd-mark:hover { background: #fff; }
+
+.jd :is(.gd-btn, .gd-mark, .gd-card button, .gd-card summary, .gd-offer button, .gd-pill):focus-visible {
+  outline: 3px solid var(--jd-teal); outline-offset: 2px;
+}
+
+/* ── The offer ───────────────────────────────────────────────────────── */
+
+.jd .gd-offer {
+  position: fixed; z-index: 51; right: 20px; bottom: calc(84px + env(safe-area-inset-bottom));
+  width: min(340px, calc(100vw - 24px)); padding: 16px 18px 8px;
+  border: 2px solid var(--jd-ink); border-radius: 18px 18px 4px 18px;
+  background: #fff; color: var(--jd-ink); box-shadow: -4px 4px 0 var(--jd-shadow);
+  animation: gd-up .26s var(--gd-ease);
+}
+.jd .gd-face {
+  position: absolute; top: -22px; left: 16px;
+  display: grid; place-items: end center; overflow: hidden;
+  width: 44px; height: 44px; border: 2px solid var(--jd-ink); border-radius: 50%; background: var(--jd-mint-bg);
+}
+.jd .gd-face img { width: auto; height: 36px; }
+.jd .gd-offer-title { padding-left: 56px; margin-top: -6px; font-size: 19px; font-weight: 900; line-height: 1.3; letter-spacing: -.01em; }
+.jd .gd-offer-text { margin-top: 8px; font-size: 16px; line-height: 1.5; color: var(--jd-text); }
+.jd .gd-offer-row { display: flex; gap: 8px; margin-top: 12px; }
+.jd .gd-offer-row > * { flex: 1; }
+.jd .gd-tick { display: flex; align-items: center; gap: 10px; min-height: 44px; margin-top: 4px; font-size: 15px; font-weight: 600; color: var(--jd-text); cursor: pointer; }
+.jd .gd-tick input { flex: none; width: 20px; height: 20px; accent-color: var(--jd-teal); }
+.jd .gd-tick.is-switch { margin-top: 14px; padding-top: 6px; border-top: 1px solid var(--jd-line); }
+
+/* ── Buttons inside the guide ────────────────────────────────────────── */
+
+.jd .gd-go, .jd .gd-quiet {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 48px; padding: 0 16px; border: 2px solid var(--jd-ink); border-radius: 12px;
+  font-size: 16px; font-weight: 800; white-space: nowrap;
+}
+.jd .gd-go { background: var(--jd-teal-deep); color: #fff; }
+.jd .gd-go:hover { background: var(--jd-ink); }
+.jd .gd-quiet { background: #fff; color: var(--jd-ink); }
+.jd .gd-quiet:hover { background: var(--jd-mint-bg); }
+.jd .gd-quiet:disabled { visibility: hidden; }
+.jd .gd-link {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 44px;
+  font-size: 15px; font-weight: 800; color: var(--jd-ink); text-decoration: underline; text-underline-offset: 3px;
+}
+.jd .gd-icon { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 12px; color: var(--jd-ink); }
+.jd .gd-icon:hover { background: rgba(255, 255, 255, .55); }
+
+/* ── The card ────────────────────────────────────────────────────────── */
+
+.jd .gd-card {
+  position: fixed; z-index: 90; right: 20px; bottom: 20px;
+  display: flex; flex-direction: column; overflow: hidden;
+  width: 372px; max-height: calc(100dvh - 104px);
+  border: 2px solid var(--jd-ink); border-radius: 20px;
+  background: #fff; color: var(--jd-ink); box-shadow: -5px 5px 0 var(--jd-ink);
+  animation: gd-up .28s var(--gd-ease);
+}
+.jd .gd-card[data-side='left'] { right: auto; left: 268px; }
+.jd .gd-head { display: flex; align-items: center; gap: 10px; flex: none; padding: 6px 6px 6px 16px; border-bottom: 2px solid var(--jd-ink); background: var(--jd-peach); }
+.jd .gd-head h2 { flex: 1; min-width: 0; padding: 6px 0; font-size: 17px; font-weight: 900; line-height: 1.25; letter-spacing: -.01em; outline: none; }
+
+.jd .gd-dots { display: flex; flex-wrap: wrap; gap: 5px; flex: none; margin: 0; padding: 14px 16px 0; list-style: none; }
+.jd .gd-dots button {
+  display: grid; place-items: center; width: 29px; height: 29px;
+  border: 2px solid var(--jd-ink); border-radius: 50%; background: #fff; color: var(--jd-ink);
+  font-size: 14px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums;
+}
+.jd .gd-dots .is-now { background: var(--jd-peach); }
+.jd .gd-dots .is-done { background: var(--jd-teal); border-color: var(--jd-teal); color: #fff; }
+
+.jd .gd-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 12px 16px 14px; }
+.jd .gd-count { font-size: 14px; font-weight: 700; color: var(--jd-sub); }
+.jd .gd-title { margin-top: 2px; font-size: 22px; font-weight: 900; line-height: 1.2; letter-spacing: -.015em; }
+.jd .gd-text { margin-top: 8px; font-size: 16.5px; line-height: 1.55; color: var(--jd-text); }
+.jd .gd-example { margin-top: 10px; padding: 9px 12px; border: 2px dashed var(--jd-teal); border-radius: 10px; font-size: 15px; color: var(--jd-text); overflow-wrap: anywhere; }
+.jd .gd-example b { color: var(--jd-ink); }
+.jd .gd-note { display: flex; align-items: flex-start; gap: 8px; margin-top: 12px; padding: 10px 12px; border-radius: 10px; background: var(--jd-mint-bg); font-size: 15px; font-weight: 600; line-height: 1.45; color: var(--jd-ink); }
+.jd .gd-note svg { flex: none; margin-top: 1px; }
+.jd .gd-note.is-wait { display: block; background: var(--jd-gold-bg); }
+.jd .gd-foot { display: grid; grid-template-columns: auto 1fr; gap: 8px; flex: none; padding: 12px 16px 0; border-top: 1px solid var(--jd-line); }
+.jd .gd-more { display: flex; justify-content: space-between; gap: 12px; flex: none; padding: 4px 16px 8px; }
+
+.jd .gd-sub { margin-top: 16px; font-size: 15px; font-weight: 800; color: var(--jd-sub); }
+.jd .gd-sub:first-child { margin-top: 0; }
+.jd .gd-rows { display: grid; gap: 8px; margin: 8px 0 0; padding: 0; list-style: none; }
+.jd .gd-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 56px; padding: 8px 14px; border: 2px solid var(--jd-ink); border-radius: 12px; background: #fff; color: var(--jd-ink); text-align: left; }
+.jd .gd-row:hover { background: var(--jd-peach-soft); }
+.jd .gd-row b { display: block; font-size: 16px; font-weight: 800; line-height: 1.3; }
+.jd .gd-row small { display: block; margin-top: 1px; font-size: 14px; color: var(--jd-sub); }
+.jd .gd-row svg { flex: none; }
+.jd .gd-fold { margin-top: 4px; }
+.jd .gd-fold summary { display: flex; align-items: center; justify-content: space-between; min-height: 44px; list-style: none; font-size: 16px; font-weight: 800; cursor: pointer; }
+.jd .gd-fold summary::-webkit-details-marker { display: none; }
+.jd .gd-fold summary svg { flex: none; margin-right: 14px; transition: transform .15s ease; }
+.jd .gd-fold[open] summary svg { transform: rotate(180deg); }
+.jd .gd-fold[open] { padding-bottom: 10px; }
+
+/* Made small, beside Zeke. */
+.jd .gd-pill {
+  position: fixed; z-index: 51; right: 208px; bottom: calc(16px + env(safe-area-inset-bottom));
+  display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 4px 16px 4px 10px;
+  border: 2px solid var(--jd-ink); border-radius: 999px; background: var(--jd-peach); color: var(--jd-ink);
+  font-size: 15px; font-weight: 800; line-height: 1.2; text-align: left; box-shadow: -3px 3px 0 var(--jd-ink);
+}
+.jd .gd-pill small { display: block; font-size: 13px; font-weight: 600; }
+
+/* ── The numbers on the page ─────────────────────────────────────────── */
+
+.jd .gd-ring, .jd .gd-spot { position: fixed; top: 0; left: 0; pointer-events: none; visibility: hidden; }
+.jd .gd-ring { box-sizing: border-box; outline: 3px solid var(--jd-ink); outline-offset: 3px; box-shadow: 0 0 0 11px var(--jd-peach); }
+.jd .gd-num {
+  position: absolute; top: -15px; left: -15px;
+  display: grid; place-items: center; width: 28px; height: 28px;
+  border: 2px solid var(--jd-ink); border-radius: 50%; background: #fff; color: var(--jd-ink);
+  font-size: 15px; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums;
+  animation: gd-pop .28s cubic-bezier(.175, .885, .32, 1.275) both;
+}
+.jd .gd-num.is-now { top: -26px; left: -22px; width: 40px; height: 40px; background: var(--jd-peach); font-size: 20px; }
+.jd [data-beside='yes'] .gd-num { top: calc(var(--gd-mid) - 14px); left: var(--gd-in); }
+.jd [data-beside='yes'] .gd-num.is-now { top: calc(var(--gd-mid) - 20px); }
+
+@keyframes gd-up { from { transform: translateY(12px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes gd-pop { from { transform: scale(.4); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* Room to scroll a thing above the card. The frame sets its own space with !important on a laptop. */
+body.gd-open .jd main { padding-bottom: 60dvh !important; }
+
+/* ── Phone: the card is a sheet over the tab bar ─────────────────────── */
+
+@media (max-width: 767px) {
+  .jd .gd-btn.is-phone .gd-btn-word { font-size: 14px; }
+  .jd .gd-offer { right: 12px; bottom: calc(68px + env(safe-area-inset-bottom)); width: calc(100vw - 24px); }
+  .jd .gd-card, .jd .gd-card[data-side='left'] {
+    right: 8px; left: 8px; bottom: calc(64px + env(safe-area-inset-bottom)); width: auto; max-height: 52dvh; box-shadow: 0 -3px 0 var(--jd-ink);
+  }
+  .jd .gd-dots { padding-top: 10px; }
+  .jd .gd-title { font-size: 20px; }
+  .jd .gd-pill { right: 12px; bottom: calc(68px + env(safe-area-inset-bottom)); }
+  /* While paying, the bar at the bottom has a button and is taller than the tab bar. */
+  body:has([data-phone-bar]:not([hidden])) .jd :is(.gd-card, .gd-card[data-side='left']) { bottom: calc(92px + env(safe-area-inset-bottom)); max-height: 50dvh; }
+  body:has([data-phone-bar]:not([hidden])) .jd :is(.gd-offer, .gd-pill) { bottom: calc(96px + env(safe-area-inset-bottom)); }
+}
+/* The staff console has no tab bar, and its rail is there from 1024px. */
+body:has(.fintech-admin-shell) .jd .gd-pill { right: 20px; }
+@media (max-width: 767px) {
+  body:has(.fintech-admin-shell) .jd .gd-card, body:has(.fintech-admin-shell) .jd .gd-card[data-side='left'] { bottom: calc(8px + env(safe-area-inset-bottom)); }
+  body:has(.fintech-admin-shell) .jd .gd-pill { right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); }
+}
+@media (min-width: 768px) and (max-width: 1023px) {
+  body:has(.fintech-admin-shell) .jd .gd-card[data-side='left'] { left: 20px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .jd :is(.gd-offer, .gd-card, .gd-num) { animation: none; }
+  .jd :is(.gd-btn, .gd-fold summary svg) { transition: none; }
+}
+@media print { .jd :is(.gd-offer, .gd-card, .gd-pill, .gd-ring, .gd-spot, .gd-mark, .gd-btn) { display: none; } }

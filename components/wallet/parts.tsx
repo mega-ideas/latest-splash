@@ -9,7 +9,9 @@ import { useCallback, useEffect, useEffectEvent, useRef, useState, useSyncExtern
 import { ArrowLeft, Check, ChevronDown, CircleAlert, Copy, Loader2 } from 'lucide-react';
 
 import { usePhone } from '@/components/dashboard/Device';
+import { GuideMark } from '@/components/guide/Guide';
 import { call, errorText } from '@/components/transfer/api';
+import { GUIDE_OF_PART } from '@/lib/guide/pages';
 import { OPEN_SECTION_EVENT, foldsOnPhone, sectionFromHash } from '@/lib/wallet-page/phone';
 import { loadView, type LoadState } from '@/lib/settings-page/load-state';
 import type { Tone } from '@/lib/wallet-page/labels';
@@ -23,7 +25,10 @@ export function Card({ id, title, aside, children, className = '', unfolded = fa
   return (
     <section id={id} aria-labelledby={heading} className={`dash-surface scroll-mt-24 p-4 sm:p-5 ${className}`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id={heading} className={unfolded ? 'jw-title-lg' : 'jw-title'}>{title}</h2>
+        <div className="flex items-center">
+          <h2 id={heading} className={unfolded ? 'jw-title-lg' : 'jw-title'}>{title}</h2>
+          {id && GUIDE_OF_PART[id] ? <GuideMark id={GUIDE_OF_PART[id]} /> : null}
+        </div>
         {aside}
       </div>
       <div className={unfolded ? 'mt-4' : 'mt-3'}>{children}</div>

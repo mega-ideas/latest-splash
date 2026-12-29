@@ -5,6 +5,7 @@ import { setAdminSessionCookie, validateAdminCredentials } from '@/lib/server/ad
 import { readJsonBody } from '@/lib/server/http';
 import { recordSharedLogin, sharedLoginOpen, signInStaff } from '@/lib/server/staff-accounts';
 import { sendOperatorAlert } from '@/lib/server/operator-alerts';
+import { noteStaff } from '@/lib/server/staff-note';
 import type { DrizzleDb } from '@/lib/server/wallet-signing-store';
 
 /** One message for every wrong pair. Which half was wrong is not the caller's
@@ -114,6 +115,8 @@ export async function POST(request: Request) {
     await recordSharedLogin(db as unknown as DrizzleDb);
     await sendOperatorAlert({ kind: 'staff_access_changed', severity: 'warning', what: 'shared_login_used', staffId: null, by: null });
   }
+
+  if (own) await noteStaff(own.person, 'signed_in');
 
   // Cookie is `secure` in production (HTTPS) and non-secure only in local dev,
   // derived from NODE_ENV inside setAdminSessionCookie — never from the

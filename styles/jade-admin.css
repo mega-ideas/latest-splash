@@ -94,3 +94,66 @@
 
 /* Nothing here yet, and what would put something here. */
 .jd .ja-empty { border: 2px dashed rgba(12, 47, 55, .4); border-radius: 18px; background: rgba(255, 255, 255, .72); }
+
+/* ── The staff menu on a phone: each group with its name in front ────── */
+.jd .ja-phone-group { display: flex; align-items: center; gap: 6px; flex: none; }
+.jd .ja-phone-group + .ja-phone-group { margin-left: 8px; padding-left: 14px; border-left: 1px solid rgba(255, 255, 255, .45); }
+.jd .ja-phone-group-name { flex: none; font-size: 13px; font-weight: 800; white-space: nowrap; color: var(--jd-mint); }
+
+/* ── Go-live: what is left, line by line ─────────────────────────────── */
+.jd .ja-live-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 24px; padding: 18px 22px; border: 2px solid var(--jd-ink); border-radius: 18px; background: var(--jd-peach-soft); }
+.jd .ja-live-top p { flex: 1 1 320px; max-width: 70ch; }
+.jd .ja-live-tab { min-height: 44px; padding: 0 16px; border: 2px solid var(--jd-ink); border-radius: 12px; background: #fff; color: var(--jd-ink); font-size: 15px; font-weight: 800; }
+.jd .ja-live-tab[aria-pressed='true'] { background: var(--jd-teal-deep); color: #fff; }
+.jd .ja-live-tab:focus-visible, .jd .ja-live-fold > summary:focus-visible { outline: 3px solid var(--jd-teal); outline-offset: 2px; }
+.jd .ja-live-row { display: grid; grid-template-columns: 104px minmax(0, 1fr) 176px; align-items: start; gap: 6px 18px; padding: 18px 0; }
+.jd .ja-live-who { font-size: 15px; font-weight: 800; line-height: 1.5; text-align: right; color: var(--jd-ink); }
+.jd .ja-live-why { display: grid; gap: 6px; max-width: 72ch; margin: 8px 0 0; }
+.jd .ja-live-why > div { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 12px; font-size: 15.5px; line-height: 1.5; }
+.jd .ja-live-why dt { font-weight: 700; color: var(--jd-sub); }
+.jd .ja-live-why dd { margin: 0; color: var(--jd-text); }
+.jd .ja-live-fold { padding: 0 24px; }
+.jd .ja-live-fold > summary { padding: 18px 0; font-size: 19px; font-weight: 900; color: var(--jd-ink); cursor: pointer; }
+.jd .ja-live-fold > summary small { display: block; margin-top: 2px; font-size: 15px; font-weight: 500; line-height: 1.5; color: var(--jd-text); }
+.jd .ja-live-fold[open] { padding-bottom: 24px; }
+@media (max-width: 767px) {
+  .jd .ja-live-row { grid-template-columns: auto minmax(0, 1fr); }
+  .jd .ja-live-row > div { grid-column: 1 / -1; grid-row: 2; }
+  .jd .ja-live-why > div { grid-template-columns: 1fr; gap: 0; }
+  .jd .ja-live-fold { padding: 0 18px; }
+}
+
+/* ── Who is signed in now, above every page ──────────────────────────── */
+.jd .ja-here { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; min-height: 44px; margin-bottom: 20px; color: var(--jd-ink); }
+.jd .ja-here > p { font-size: 15px; font-weight: 800; }
+.jd .ja-here ul { display: flex; flex: 1 1 auto; flex-wrap: wrap; gap: 8px; min-width: 0; }
+.jd .ja-here-one { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 4px 14px 4px 5px; border: 1.5px solid var(--jd-ink); border-radius: 999px; background: #fff; font-size: 15px; line-height: 1.35; }
+.jd .ja-here-one[data-together] { background: var(--jd-peach-soft); }
+.jd .ja-here-chip { display: grid; flex: none; width: 28px; height: 28px; place-items: center; border-radius: 50%; background: var(--jd-teal-deep); color: #fff; font-size: 13px; font-weight: 800; }
+.jd .ja-here-log, .jd .ja-last a, .jd .ja-log a { font-weight: 800; color: var(--jd-ink); text-decoration: underline; text-underline-offset: 3px; }
+.jd .ja-here-log { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-size: 15px; }
+.jd .ja-here-log:focus-visible, .jd .ja-last a:focus-visible, .jd .ja-log a:focus-visible, .jd .ja-log-part select:focus-visible { outline: 3px solid var(--jd-teal); outline-offset: 2px; border-radius: 6px; }
+
+/* Under a title: who changed this page last. It keeps its line while the answer is on its way. */
+.jd .ja-last { display: flex; align-items: flex-start; gap: 8px; min-height: 24px; margin-top: 10px; max-width: 86ch; font-size: 15px; line-height: 24px; color: var(--jd-ink); }
+.jd .ja-last > svg { flex: none; margin-top: 4px; }
+
+/* ── The staff log ───────────────────────────────────────────────────── */
+.jd .ja-log-part { display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 800; color: var(--jd-ink); }
+.jd .ja-log-part select { min-height: 44px; padding: 0 12px; border: 2px solid var(--jd-ink); border-radius: 12px; background: #fff; color: var(--jd-ink); font-size: 16px; font-weight: 600; }
+.jd .ja-log { padding: 6px 24px 14px; }
+.jd .ja-log[aria-busy='true'] ol { opacity: .55; }
+.jd .ja-log h2 { padding: 20px 0 6px; font-size: 19px; font-weight: 900; letter-spacing: -.01em; color: var(--jd-ink); }
+.jd .ja-log section + section { border-top: 1px solid var(--jd-line); }
+.jd .ja-log li { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; align-items: baseline; gap: 4px 18px; padding: 9px 0; font-size: 16px; line-height: 1.5; color: var(--jd-ink); }
+.jd .ja-log time { font-size: 15px; font-variant-numeric: tabular-nums; color: var(--jd-sub); }
+.jd .ja-log a, .jd .ja-log small { font-size: 15px; }
+.jd .ja-log small { color: var(--jd-sub); }
+@media (max-width: 767px) {
+  .jd .ja-here { gap: 0 14px; }
+  .jd .ja-here ul { flex-basis: 100%; order: 3; }
+  .jd .ja-here-log { margin-left: auto; }
+  .jd .ja-log { padding: 4px 18px 12px; }
+  .jd .ja-log li { grid-template-columns: minmax(0, 1fr) auto; }
+  .jd .ja-log li > span { grid-column: 1 / -1; grid-row: 2; }
+}

@@ -15,7 +15,7 @@ import { eq } from 'drizzle-orm';
 import * as schema from '../lib/db/schema.ts';
 import { signAdminToken, readAdminToken } from '../lib/server/admin-token.ts';
 import { addStaff, decideStaff, newStaffLink, removeStaff, setStaffPassword, sharedLoginOpen, signInStaff, staffPage } from '../lib/server/staff-accounts.ts';
-import { staffEventWords } from '../lib/staff/view.ts';
+import { isStaffAction } from '../lib/staff/log.ts';
 import { migratedDb } from './helpers/store-db.mjs';
 
 const SECRET = 'staff-logins-session-secret-0123456789abcdef0123456789';
@@ -93,7 +93,7 @@ test('setting up: the shared login adds two people, and closes by itself once bo
   assert.equal((await signIn('shared@splash.test', 'wrong')).status, 401);
   assert.equal((await signIn(' AISHA@splash.test ', PASSWORD)).status, 200);
   assert.deepEqual(await getAdminSession(), { id: a.link.staffId, email: 'aisha@splash.test', name: 'Aisha R', role: 'compliance', shared: false });
-  assert.deepEqual(await actions(), ['shared_login_used', 'added', 'added', 'password_set', 'password_set', 'setup_finished']);
+  assert.deepEqual(await actions(), ['shared_login_used', 'added', 'added', 'password_set', 'password_set', 'setup_finished', 'signed_in']);
 });
 
 test('two people choosing a password at the same moment still close the shared login, once', async () => {
@@ -233,6 +233,6 @@ test('an address nobody has, and a wrong password, get the same answer', async (
 test('every line of the record reads as a sentence, and the sign-in page names no setting or address', () => {
   const sql = readFileSync(new URL('../drizzle/0102_staff_logins.sql', import.meta.url), 'utf8');
   const listed = [...sql.match(/staff_events_action_check" CHECK \("action" IN \(([^)]*)\)/)[1].matchAll(/'(\w+)'/g)].map((m) => m[1]);
-  for (const action of listed.filter((a) => a !== 'setup_finished')) assert.notEqual(staffEventWords({ action, by: 'A', about: 'B' }), 'The staff list changed', action);
+  for (const action of listed.filter((a) => a !== 'setup_finished')) assert.ok(isStaffAction(action), action);
   assert.doesNotMatch(readFileSync(new URL('../app/admin/login/page.tsx', import.meta.url), 'utf8'), /ADMIN_|staff@/);
 });

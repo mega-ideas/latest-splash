@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { KeyRound, Smartphone } from 'lucide-react';
 
 import ComesBack from '@/components/auth/ComesBack';
+import { GuideMark } from '@/components/guide/Guide';
 import { onPhone } from '@/lib/auth/this-device';
 
 import { passkeyBackupFrom } from '@/lib/auth/passkey-backup';
@@ -482,7 +483,10 @@ function PasskeyHead({ pill, inDialog = false }: { pill: ReactNode; inDialog?: b
         <KeyRound />
       </span>
       <div className="jd-sec-head-text">
-        <h2 id="passkey-title">Your passkey</h2>
+        <div className="flex items-center">
+          <h2 id="passkey-title">Your passkey</h2>
+          <GuideMark id="passkey" />
+        </div>
         <p className="jd-sec-lede">It protects your payment approvals: only your own device can sign one in your name.</p>
       </div>
       <div className="jd-sec-status" aria-live="polite">

@@ -21,7 +21,7 @@ scope: the server refuses them.
 | 5 | The two multisigs | You, Sky and the third signer | 2 |
 | 6 | Publish the contracts, set the prices (two days) | You publish, two people sign | 3 |
 | 7 | Sealed records, settings, database changes, timers | You | 4, 5, 7 |
-| 8 | One real company, with 5 USDC | You and Sky | 11 |
+| 8 | The real test: our own company, with 5 USDC. Only then we tell people | You and Sky | 11 |
 
 3 and 4 need nothing else first. You can start them today.
 
@@ -29,8 +29,9 @@ scope: the server refuses them.
 
 - [ ] Merge the open pull requests in this order: 41, 42, 43, 44, 49, 57. Tell
       Sky, who brings `main` into the rest. Then 48, 52, 53, 54, 55, 56, 59,
-      60, 61, 62 and the newer ones. Each one shows its base. 58 is the contracts:
-      merge it any time after the first six, and always before you publish.
+      60, 61, 62, 63, 65, 66 and the guides and staff log on top of it. Each one
+      shows its base. The contracts are 58, 64 and 67, in that order: merge them
+      any time after the first six, and always before you publish.
       - The red check on 41, 42, 43, 44 and 49 is old. It is the `mumbai` folder,
         which is already gone from `main`. Press **Update branch** on each one
         and it goes green.
@@ -195,11 +196,13 @@ Sky sends one secret, in a password manager: the NEAR Intents key.
 | Tron, Solana, Arbitrum (NEAR Intents) | Real mainnet, but no top-up through the site yet. NEAR has a temporary $100 minimum for USDT on Tron | `FUNDING_NEAR_INTENTS_ENABLED`, `NEAR_INTENTS_API_KEY` |
 | BNB Chain | Real mainnet. $1 to $2 sent both ways on 22 December, outside the site | plus `FUNDING_NEAR_BSC_ENABLED` |
 | Base, Ethereum | Quotes only | plus `FUNDING_NEAR_BASE_ENABLED`, `FUNDING_NEAR_ETHEREUM_ENABLED` |
-| IDRX on Base | **Quotes only. No real swap yet** | plus `FUNDING_NEAR_BASE_ENABLED`, `FUNDING_IDRX_ENABLED` |
-| MYRC on Arbitrum | **Quotes only. No real swap yet** | plus `FUNDING_MYRC_ENABLED` |
+| IDRX on Base | Real mainnet. One small change passed on 29 December, all the way to USDC on Sui, outside the site | plus `FUNDING_NEAR_BASE_ENABLED`, `FUNDING_IDRX_ENABLED` |
+| MYRC on Arbitrum | Real mainnet. One small change passed on 29 December, all the way to USDC on Sui, outside the site | plus `FUNDING_MYRC_ENABLED` |
 
 Keep a route off until one small real swap has gone through. The site refuses
-IDRX or MYRC when the change would lose more than 2.5%.
+a MYRC change that loses more than 2.5% against Bank Negara's rate, and an IDRX
+change that loses more than 1.5%. The MYRC fix of 29 December is in PR 61: before
+it, a second check at 1% refused every amount.
 
 ## 7. Database and timers
 
@@ -207,7 +210,8 @@ IDRX or MYRC when the change would lose more than 2.5%.
       Merge first, then migrate: a database that already has 0104 may skip 0099
       and 0100. **Migrate before you deploy:** every page checks the session against
       the tables of 0114 and 0115, and every passkey is read with the column of 0116,
-      so nobody can sign in without them.
+      so nobody can sign in without them. Without 0117 the staff log loses every line, and
+      each lost one sends a `staff_log_missing` alert.
 - [ ] One restore drill (`docs/W1-BACKUPS.md`).
 - [ ] Timers. Each call needs `Authorization: Bearer <CRON_SECRET>`:
 
@@ -331,8 +335,9 @@ can sign at all.
 
 Please do not build these again: a strict page policy, HTTPS only, no framing, limits
 on sign-in, sign-up, codes, uploads and every costly call, a same-site check on
-changes, encrypted company papers, separate staff logins, and an alert when a wallet
-signs something its owners did not approve on Splashz.
+changes, encrypted company papers, separate staff logins, a staff log that names who
+changed what and that the database only adds to, and an alert when a wallet signs
+something its owners did not approve on Splashz.
 
 ### 8f. Watching it
 
@@ -413,8 +418,11 @@ It is built. The code and the rules are in `docs/v2/backup-and-lost-keys.md` and
 
 ## 11. The first customer, end to end
 
-1. Two staff logins: one compliance, one operations.
-2. Sky or a friend's company signs up and sends its documents.
+1. Two staff logins: one compliance, one operations. The staff log can only name a person
+   who has their own login, and the shared one closes once both of you have a password.
+2. Our own company signs up, with Sky and Sebastian as its two owners, and sends its
+   documents. Sign-up is closed to everybody until then, us too: set
+   `CUSTOMER_SELF_SIGNUP_ENABLED=true` for those few minutes, then empty it again.
 3. Staff approve it (KYB page).
 4. The governance multisig turns it on: **KYB, "Turn on approved accounts"**.
    The page makes the transaction and shows the commands. Up to 25 at once.
@@ -424,6 +432,7 @@ It is built. The code and the rules are in `docs/v2/backup-and-lost-keys.md` and
 7. Send 1 USDC from a wallet that is **not** saved. It must show as held.
 8. Settings, Security: press "Stop the account". A payment must be refused. Then
    the owners lift it.
+9. All of this passed? Then, and not before, open sign-up and tell people.
 
 ## 12. Not in this launch
 

@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 
+import { LIMIT_WORDS } from '@/lib/limits/rules';
 import { getAdminSession } from '@/lib/server/admin-auth';
+import { noteStaff } from '@/lib/server/staff-note';
 import { decideLimitRequestForStaff, sendLimitNotices } from '@/lib/server/business-limits';
 import { readJsonBody } from '@/lib/server/http';
 import { tellOwners } from '@/lib/server/owners-notifier';
@@ -38,6 +40,11 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   const db = getDb() as unknown as DrizzleDb;
   const result = await decideLimitRequestForStaff(db, { requestId: id, staff: { email: session.email, role: session.role, shared: session.shared }, action: body.action, granted: body.granted, reason: body.reason });
   if (!result.ok) return NextResponse.json({ error: result.error, code: result.code, ...(result.details ? { details: result.details } : {}) }, { status: result.status });
+  // The same decision again changes nothing, so it is not a line.
+  if (!result.replayed) {
+    const action = result.stage === 'first_approval' ? 'limit_first_yes' : result.request.phase === 'declined' ? 'limit_declined' : 'limit_approved';
+    await noteStaff(session, action, { orgId: result.orgId, ref: id, note: `${LIMIT_WORDS[result.request.kind].label}, ${result.request.grantedWords ?? result.request.requestedWords}` });
+  }
   // The owners are told when a request is decided. The first of two approvals decides nothing, so nobody is told.
   if (!result.replayed && result.stage === 'decided') {
     await sendLimitNotices(db, {

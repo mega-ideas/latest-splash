@@ -15,6 +15,7 @@ import { NextResponse } from 'next/server';
 
 import { subscriptionBillingEnabled } from '@/lib/billing/subscription';
 import { getAdminSession } from '@/lib/server/admin-auth';
+import { noteStaff } from '@/lib/server/staff-note';
 import { readJsonBody } from '@/lib/server/http';
 import { listPlansForStaff, upsertPlanForStaff } from '@/lib/server/subscription-billing';
 import type { DrizzleDb } from '@/lib/server/wallet-signing-store';
@@ -63,6 +64,7 @@ export async function PUT(request: Request) {
   const db = await database();
   if (!db) return NextResponse.json({ error: 'DATABASE_URL is not set' }, { status: 503 });
   await upsertPlanForStaff(db, { id, name, priceMinor, lifetimeCapMinor, ...(termMonths !== undefined ? { termMonths } : {}), ...(typeof body.active === 'boolean' ? { active: body.active } : {}) });
+  await noteStaff(session, 'plan_saved', { ref: id, note: name });
   const result = await listPlansForStaff({ db });
   if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
   return NextResponse.json({ plans: result.plans });

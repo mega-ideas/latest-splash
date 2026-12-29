@@ -739,7 +739,7 @@ export type DecideStage = 'first_approval' | 'decided';
  * person, for the same figure, decides it, and the 24 hour notice runs from then. One person never approves twice:
  * the same person again is a replay (a double click), not a second approval. Any decider can decline at any time.
  */
-export async function decideLimitRequestForStaff(db: DrizzleDb, input: DecideInput): Promise<{ ok: true; request: RequestWire; replayed: boolean; stage: DecideStage } | LimitFailure> {
+export async function decideLimitRequestForStaff(db: DrizzleDb, input: DecideInput): Promise<{ ok: true; request: RequestWire; replayed: boolean; stage: DecideStage; orgId: string } | LimitFailure> {
   if (!isDecider(input.staff.role)) return fail(403, 'role_not_allowed', 'Deciding a limit request is for compliance and operations staff.');
   const action = input.action;
   if (action !== 'approve' && action !== 'approve_smaller' && action !== 'decline') return fail(400, 'bad_action', 'Choose approve, approve a smaller figure, or decline.');
@@ -756,7 +756,7 @@ export async function decideLimitRequestForStaff(db: DrizzleDb, input: DecideInp
     const wireOf = (r: RequestRow) => requestWire(r, values[kind], at.getTime());
     const done = (r: RequestRow, stage: DecideStage, replayed: boolean) => {
       const wire = wireOf(r);
-      return wire ? { ok: true as const, request: wire, replayed, stage } : fail(500, 'unreadable', 'The request could not be read.');
+      return wire ? { ok: true as const, request: wire, replayed, stage, orgId: r.orgId } : fail(500, 'unreadable', 'The request could not be read.');
     };
 
     // Decide once. The same decision again is a replay; a different one is refused, and nothing is rewritten.

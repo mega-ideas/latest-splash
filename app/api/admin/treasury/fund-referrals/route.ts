@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 
 import { getAdminSession } from '@/lib/server/admin-auth';
+import { noteStaff } from '@/lib/server/staff-note';
 import {
   listFundReferralHistoryForStaff,
   listFundReferralsForStaff,
@@ -76,5 +77,6 @@ export async function POST(request: Request) {
     const error = released.code === 'reason_required' ? 'Say why the link is released.' : 'That business has no linked account.';
     return NextResponse.json({ error, code: released.code }, { status: released.code === 'reason_required' ? 400 : 409, headers: NO_STORE });
   }
+  await noteStaff(session, 'fund_link_released', { orgId });
   return NextResponse.json({ released: true }, { headers: NO_STORE });
 }

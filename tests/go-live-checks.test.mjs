@@ -254,3 +254,49 @@ test('the admin Go-live page shows every check in the report, staff-only, and ne
   // Each status has a word next to its colour.
   for (const word of ["word: 'Working'", "word: 'Not set up'", "word: 'Failing'"]) assert.ok(view.includes(word), word);
 });
+
+test('the Go-live list says who, what stays closed and what to do, and only claims what the server sees', async () => {
+  const { GO_LIVE_LATER, GO_LIVE_MUST } = await import('../lib/admin/go-live-items.ts');
+  const { goLiveList, goLiveStates, goLiveText } = await import('../lib/server/go-live-list.ts');
+  const items = [...GO_LIVE_MUST, GO_LIVE_LATER].flatMap((g) => g.items);
+  assert.equal(new Set(items.map((i) => i.id)).size, items.length);
+  for (const i of items) {
+    assert.match(i.who, /^(Sky|Sebastian|Sky and Sebastian)$/);
+    for (const text of [i.title, i.without, i.todo]) {
+      assert.ok(text.length > 0 && text.length < 200, `${i.id}: ${text.length}`);
+      assert.doesNotMatch(text, /[\u2013\u2014]|[A-Z]+_[A-Z_]+/, `${i.id}: plain words, no names of settings`);
+    }
+  }
+
+  const names = ['rpc', 'db', 'package', 'seal', 'enoki', 'signIn', 'laneNode', 'peg', 'usdyPrice', 'feeAddress', 'twilio', 'passkeyDomain', 'screening', 'launchScope'];
+  const checks = (status, detail = 'x') => Object.fromEntries(names.map((name) => [name, { ok: status === 'ok', status, detail }]));
+
+  // A fresh server: nothing is done. No line invents a state for a thing that is not on the list.
+  const empty = goLiveStates({ env: {}, checks: checks('fail'), staffReady: false });
+  for (const [id, state] of Object.entries(empty)) {
+    assert.equal(state, 'todo', id);
+    assert.ok(items.some((i) => i.id === id), `${id} is on the list`);
+  }
+
+  // Everything answers, but on the test network: the real network's lines still wait.
+  const test = goLiveStates({ env: { SUI_NETWORK: 'testnet', NEXT_PUBLIC_APP_URL: 'http://localhost:3000' }, checks: checks('ok'), staffReady: true });
+  for (const id of ['multisigs', 'publish', 'fee', 'seal', 'address', 'database', 'google', 'timers']) assert.equal(test[id], 'todo', id);
+  assert.equal(test.staff, 'done');
+
+  // A fee that is switched on with nobody to receive it is not done.
+  const env = { SUI_NETWORK: 'mainnet', NEXT_PUBLIC_APP_URL: 'https://splashz.xyz', WALLET_GAS_SPONSOR: 'operator' };
+  assert.equal(goLiveStates({ env, checks: checks('ok', 'the FeeConfig has no fee recipient yet: fees are off'), staffReady: true }).fee, 'todo');
+  assert.equal(goLiveStates({ env, checks: checks('ok'), staffReady: true }).fee, 'done');
+  // The switch is not the money: a person looks whether there is SUI.
+  assert.equal(goLiveStates({ env, checks: checks('ok'), staffReady: true }).gas, 'ask');
+
+  // What only a person knows is never shown as done, and no value of a setting reaches the page or the copied text.
+  const secret = 'do-not-show-me';
+  const list = goLiveList({ env: { ...env, KYB_DOCUMENT_KEY: secret, EMAIL_API_KEY: secret, NEAR_INTENTS_API_KEY: secret, OPERATOR_ALERT_WEBHOOK_URL: secret }, checks: checks('ok'), staffReady: true }, 'splashz.xyz');
+  const rows = [...list.must, list.later].flatMap((g) => g.items);
+  for (const id of ['merge', 'review', 'signer', 'attacks', 'lawyer', 'first']) assert.equal(rows.find((r) => r.id === id).state, 'ask', id);
+  const text = goLiveText(list, '2026-12-29T01:02:03.000Z');
+  assert.match(text, /^Splashz go-live list, 2026-12-29, splashz\.xyz, real network/);
+  assert.match(text, /\[\?\] Merge the open pull requests \(Sebastian\)/);
+  assert.doesNotMatch(JSON.stringify(list) + text, new RegExp(secret));
+});

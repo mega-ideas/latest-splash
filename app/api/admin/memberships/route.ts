@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 
 import { getAdminSession } from '@/lib/server/admin-auth';
+import { noteStaff } from '@/lib/server/staff-note';
 import {
   MEMBERSHIP_ROLES,
   MembershipAdminError,
@@ -98,6 +99,8 @@ export async function POST(request: Request) {
     role: parsed.data.role,
   });
 
+  await noteStaff(session, 'access_given', { orgId: parsed.data.orgId, email: parsed.data.email, note: `as ${parsed.data.role}` });
+
   return NextResponse.json({ granted: true }, { status: 201 });
 }
 
@@ -123,5 +126,6 @@ export async function DELETE(request: Request) {
   }
 
   console.info('[memberships] revoked', { staffId: session.id, orgs: offboarded.map((o) => o.orgId) });
+  await noteStaff(session, 'access_taken', { orgId: offboarded[0]?.orgId ?? null, email: parsed.data.email });
   return NextResponse.json({ revoked: true, offboarded });
 }

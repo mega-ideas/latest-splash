@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 
 import { getAdminSession } from '@/lib/server/admin-auth';
+import { noteStaff } from '@/lib/server/staff-note';
 import {
   CONTRACT_CONFIG_FIELDS,
   type ContractConfig,
@@ -97,7 +98,11 @@ export async function PUT(request: Request) {
   }
 
   try {
+    const before = getContractConfig();
     const updated = saveContractConfig(sanitized);
+    // Saving the page as it was changes nothing. The names of the settings are kept, never their values.
+    const changed = CONTRACT_CONFIG_FIELDS.filter((field) => (before[field] ?? '') !== (updated[field] ?? ''));
+    if (changed.length > 0) await noteStaff(session, 'contracts_changed', { note: changed.map((field) => field.replace(/([A-Z])/g, ' $1').toLowerCase()).join(', ') });
     return NextResponse.json({
       config: updated,
       meta: getContractConfigMeta(),

@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 
 import { getAdminSession } from '@/lib/server/admin-auth';
+import { noteStaff } from '@/lib/server/staff-note';
 import { decideCodeResetForStaff } from '@/lib/server/code-resets';
 import { readJsonBody } from '@/lib/server/http';
 import { tellAboutReset } from '@/lib/server/sign-in-finish';
@@ -28,6 +29,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   const db = getDb() as unknown as DrizzleDb;
   const result = await decideCodeResetForStaff(db, { id, staff: { email: session.email, role: session.role }, action: body.action, method: body.method, number: body.number, reason: body.reason, now: new Date() });
   if (!result.ok) return NextResponse.json({ error: result.error, code: result.code }, { status: result.status });
+  await noteStaff(session, result.status === 'waiting' ? 'codes_checked' : 'codes_refused', { orgId: result.news.orgId, userId: result.news.person.userId, ref: id });
   await tellAboutReset(db, result.news);
   return NextResponse.json({ status: result.status });
 }

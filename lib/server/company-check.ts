@@ -32,8 +32,10 @@ import {
 } from '../compliance/company-check.ts';
 import { assertTransition, coarseKybStatus, toKybLifecycleState, type KybActor, type KybLifecycleState } from '../compliance/kyb-state.ts';
 import { companyCheckDocuments, companyCheckEvents, companyChecks, memberships, organizations, staffEvents, users } from '../db/schema.ts';
+import type { StaffAction } from '../staff/log.ts';
 import { open, seal } from './kyb-crypto.ts';
 import { staffSetUp } from './staff-accounts.ts';
+import { actorOf } from './staff-log.ts';
 import type { DrizzleDb } from './wallet-signing-store.ts';
 
 export type CheckStatus = 'draft' | 'submitted' | 'more_needed' | 'approved' | 'rejected';
@@ -76,8 +78,6 @@ type Row = typeof companyChecks.$inferSelect;
 
 const EDITABLE: readonly string[] = ['draft', 'more_needed', 'rejected'];
 const DECIDED: readonly KybLifecycleState[] = ['KYB_ADMIN_APPROVED', 'ACTIVE', 'SUSPENDED'];
-const SHARED_ACTOR = 'operator:shared-login';
-const actorOf = (staff: Staff) => (staff.id === null ? SHARED_ACTOR : `staff:${staff.id}`);
 const clock = (deps: CheckDeps) => (deps.now ?? (() => new Date()))();
 const peopleLabel = (checkId: string) => `check:${checkId}:people`;
 const documentLabelFor = (checkId: string, documentId: string) => `check:${checkId}:document:${documentId}`;
@@ -108,8 +108,8 @@ async function event(db: DrizzleDb, input: { orgId: string; checkId: string | nu
   });
 }
 
-/** The staff log (Staff page): the decisions and pauses, with the business's name. */
-async function staffLog(db: DrizzleDb, staff: Staff, action: string, business: string, at: Date): Promise<void> {
+/** The staff log: the decisions and pauses, with the business's name, in the transaction that makes them. */
+async function staffLog(db: DrizzleDb, staff: Staff, action: StaffAction, business: string, at: Date): Promise<void> {
   await db.insert(staffEvents).values({ id: `sev_${randomUUID()}`, actor: actorOf(staff), action, staffId: null, detail: { business }, createdAt: at });
 }
 

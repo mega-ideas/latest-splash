@@ -122,6 +122,14 @@ export type OperatorAlert =
       what: 'asked' | 'added' | 'approved' | 'declined' | 'link_sent' | 'removed' | 'shared_login_used';
       staffId: string | null;
       by: string | null;
+    }
+  | {
+      /** A staff member changed something and its line in the staff log could not be written (lib/server/staff-note.ts). Ids only. */
+      kind: 'staff_log_missing';
+      severity: 'warning';
+      action: string;
+      by: string | null;
+      ref: string | null;
     };
 
 export type OperatorAlertSink = (alert: OperatorAlert) => Promise<void>;

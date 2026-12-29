@@ -6,6 +6,7 @@ import { verifyOpenedAccount } from '@/lib/server/business-account-opening';
 import { liveAccountOpening } from '@/lib/server/business-account-deps';
 import { guarded } from '@/lib/server/company-check-route';
 import { companyStaffRoute } from '@/lib/server/company-check-staff-route';
+import { noteStaff } from '@/lib/server/staff-note';
 import { businessesWaiting, finishVerified, governanceIds, prepareVerification, stillWaiting, type VerifyDeps } from '@/lib/server/governance-verify';
 import { readJsonBody } from '@/lib/server/http';
 import { readBusinessAccount } from '@/lib/server/wallet-deps';
@@ -58,12 +59,16 @@ export async function POST(request: Request) {
       await route.deps.db.insert(companyCheckEvents).values(
         made.businesses.map((b) => ({ id: `cce_${randomUUID()}`, orgId: b.orgId, checkId: null, actor: route.staff.id === null ? 'operator:shared-login' : `staff:${route.staff.id}`, action: 'verify_prepared', detail: { by: route.staff.email, note: made.digest }, createdAt: at })),
       );
+      await noteStaff(route.staff, 'accounts_prepared', { note: `${made.businesses.length} ${made.businesses.length === 1 ? 'company' : 'companies'}` });
       return answer(made);
     }
     if (body.action === 'check') {
       const live = await liveAccountOpening();
       if (!live.ok) return answer({ error: 'The connection to Sui is not set up on this site, so nothing could be checked.' }, 503);
-      return answer(await finishVerified(deps, async (orgId) => (await stillWaiting(route.deps.db, orgId)) && (await verifyOpenedAccount(live.deps, { orgId })).ok));
+      const done = await finishVerified(deps, async (orgId) => (await stillWaiting(route.deps.db, orgId)) && (await verifyOpenedAccount(live.deps, { orgId })).ok);
+      // Looking and finding nothing new changes nothing.
+      if (done.live.length > 0) await noteStaff(route.staff, 'accounts_checked', { note: done.live.join(', ') });
+      return answer(done);
     }
     return answer({ error: 'Choose what to do.' }, 400);
   });

@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 
 import { getAdminSession } from '@/lib/server/admin-auth';
+import { noteStaff } from '@/lib/server/staff-note';
 import { decideHeldDepositForStaff } from '@/lib/server/deposit-review';
 import { readJsonBody } from '@/lib/server/http';
 import { fundingDepsForOrg } from '@/lib/server/wallet-funding-deps';
@@ -38,5 +39,6 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     seen: body.seen,
   });
   if (!result.ok) return NextResponse.json({ error: result.error, code: result.code }, { status: result.status });
+  await noteStaff(session, result.status === 'released' ? 'deposit_released' : 'deposit_refused', { orgId: result.orgId, ref: id });
   return NextResponse.json({ status: result.status });
 }

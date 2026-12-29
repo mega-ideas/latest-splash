@@ -22,11 +22,12 @@
  */
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 
-import { and, asc, desc, eq, gt, inArray, ne, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, sql } from 'drizzle-orm';
 
 import { hashPassword, verifyPassword } from '../auth/password.ts';
 import { staffAccounts, staffEvents } from '../db/schema.ts';
 import { STAFF_LINK_HOURS, isStaffRole, type StaffPageWire, type StaffPersonWire, type StaffRole } from '../staff/view.ts';
+import { SHARED_LOGIN as SHARED, SHARED_LOGIN_NAME, actorOf, readStaffLog } from './staff-log.ts';
 import { inTransaction } from './team-admin.ts';
 import type { DrizzleDb } from './wallet-signing-store.ts';
 
@@ -40,14 +41,12 @@ type Row = typeof staffAccounts.$inferSelect;
 type Clock = () => Date;
 type Action = 'asked' | 'added' | 'approved' | 'declined' | 'link_sent' | 'password_set' | 'removed' | 'setup_finished' | 'shared_login_used';
 
-const SHARED = 'operator:shared-login';
 const LIVE = ['requested', 'invited', 'active'] as const;
 /** The people the shared login sets up before it closes. */
 const FIRST_PEOPLE = 2;
 const NAME_MAX = 80;
 
 const fail = (status: number, code: string, error: string): StaffFailure => ({ ok: false, status, code, error });
-const actorOf = (m: StaffMember): string => (m.id === null ? SHARED : `staff:${m.id}`);
 const hashToken = (token: string): string => createHash('sha256').update(token).digest('hex');
 const cleanEmail = (raw: unknown): string => (typeof raw === 'string' ? raw.trim().toLowerCase() : '');
 const cleanName = (raw: unknown): string => (typeof raw === 'string' ? raw.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, ' ').replace(/\s+/g, ' ').trim() : '');
@@ -219,8 +218,7 @@ export async function setStaffPassword(db: DrizzleDb, input: { token: unknown; p
 export async function staffPage(db: DrizzleDb, me: StaffMember, now = new Date()): Promise<StaffPageWire> {
   const rows = await db.select().from(staffAccounts).orderBy(asc(staffAccounts.requestedAt));
   const nameOf = new Map(rows.map((r) => [`staff:${r.id}`, r.name]));
-  const who = (actor: string | null): string => (actor === SHARED ? 'The shared login' : (actor && nameOf.get(actor)) || 'Someone');
-  const events = await db.select().from(staffEvents).where(ne(staffEvents.action, 'setup_finished')).orderBy(desc(staffEvents.seq)).limit(20);
+  const who = (actor: string | null): string => (actor === SHARED ? SHARED_LOGIN_NAME : (actor && nameOf.get(actor)) || 'Someone');
   const wire = (r: Row): StaffPersonWire => ({
     id: r.id, name: r.name, email: r.email, role: r.role as StaffRole, status: r.status as StaffPersonWire['status'],
     me: r.id === me.id,
@@ -231,6 +229,6 @@ export async function staffPage(db: DrizzleDb, me: StaffMember, now = new Date()
     shared: me.id === null,
     setUp: await staffSetUp(db),
     people: rows.filter((r) => (LIVE as readonly string[]).includes(r.status)).map(wire),
-    events: events.map((e) => ({ id: e.id, action: e.action, by: who(e.actor), about: e.staffId ? nameOf.get(`staff:${e.staffId}`) ?? null : (e.detail as { business?: string } | null)?.business ?? null, at: e.createdAt.toISOString() })),
+    events: (await readStaffLog(db, { part: 'staff', limit: 10 })).lines,
   };
 }
