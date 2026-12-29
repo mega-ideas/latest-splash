@@ -272,8 +272,11 @@ export const passkeyCredentials = pgTable('passkey_credentials', {
   userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
   /** What enrolment sends to name the passkey: its Sui address, one to one with
    *  its key. NOT the browser's own passkey id, so never pass it to WebAuthn's
-   *  allowCredentials: the browser would find no passkey (lib/auth/ask-passkey.ts). */
+   *  allowCredentials: the browser would find no passkey. That one is `browserId`. */
   credentialId: text('credential_id').notNull(),
+  /** The browser's own id for the passkey, to ask for this one and no other (migration 0116, lib/auth/passkey-id.ts).
+   *  Null for one saved before it was kept. */
+  browserId: text('browser_id'),
   /** 33-byte compressed secp256r1 point, base64. Captured at creation because
    *  the authenticator will never send it again. */
   publicKey: text('public_key').notNull(),
@@ -1771,6 +1774,8 @@ export const signInWaiting = pgTable('sign_in_waiting', {
   deviceKind: text('device_kind').$type<DeviceKind>().notNull(),
   suiAddress: text('sui_address'),
   orgId: text('org_id'),
+  /** Set when this sign-in may put new codes in place of the old ones (migration 0115). */
+  resetId: text('reset_id'),
   tries: integer('tries').notNull().default(0),
   expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
   closedAt: timestamp('closed_at', { withTimezone: true }),
@@ -1778,6 +1783,37 @@ export const signInWaiting = pgTable('sign_in_waiting', {
 }, (table) => [
   uniqueIndex('sign_in_waiting_token').on(table.tokenHash),
   index('sign_in_waiting_user_idx').on(table.userId, table.expiresAt),
+]);
+
+export type CodeResetStatus = 'checking' | 'waiting' | 'done' | 'refused' | 'stopped';
+
+/** Somebody with no way left to answer the code asks for new ones (migration 0115, lib/server/code-resets.ts). */
+export const signInCodeResets = pgTable('sign_in_code_resets', {
+  id: text('id').primaryKey(),
+  userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  /** The password it was asked with. A new password ends the request. */
+  credentialVersion: integer('credential_version').notNull(),
+  /** What the browser that asked holds. Only that browser can set the new codes. */
+  tokenHash: text('token_hash').notNull(),
+  /** The number the person reads to staff on the call. */
+  numberHash: text('number_hash').notNull(),
+  numberTries: integer('number_tries').notNull().default(0),
+  deviceName: text('device_name').notNull(),
+  note: text('note').notNull(),
+  status: text('status').$type<CodeResetStatus>().notNull(),
+  checkedBy: text('checked_by'),
+  checkedHow: text('checked_how'),
+  checkedAt: timestamp('checked_at', { withTimezone: true }),
+  opensAt: timestamp('opens_at', { withTimezone: true }),
+  endsAt: timestamp('ends_at', { withTimezone: true }),
+  closedBy: text('closed_by'),
+  closedAt: timestamp('closed_at', { withTimezone: true }),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull(),
+}, (table) => [
+  uniqueIndex('sign_in_code_resets_one_open').on(table.userId).where(sql`${table.status} in ('checking', 'waiting')`),
+  uniqueIndex('sign_in_code_resets_token').on(table.tokenHash),
+  index('sign_in_code_resets_status_idx').on(table.status, table.createdAt),
 ]);
 
 /**

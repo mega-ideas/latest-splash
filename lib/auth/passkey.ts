@@ -6,6 +6,7 @@ import type { PgDatabase } from 'drizzle-orm/pg-core';
 import { passkeyCredentials } from '../db/schema.ts';
 import type * as schemaModule from '../db/schema.ts';
 import type { PasskeyBackup } from '../security/status.ts';
+import { PASSKEY_ID } from './passkey-id.ts';
 
 /**
  * Passkey authority: enrolment, lookup, and verification of a signed approval.
@@ -54,6 +55,8 @@ export type EnrolledCredential = {
   publicKey: string;
   suiAddress: string;
   rpId: string;
+  /** The browser's own id for it, to ask for this one and no other. Null for one saved before it was kept. */
+  browserId?: string | null;
   /** Kept in their Google, Apple or password manager account, or on one device only. Null until the device said. */
   backup?: PasskeyBackup | null;
 };
@@ -131,7 +134,7 @@ export async function suiAddressForPasskey(publicKeyB64: string): Promise<string
  */
 export async function enrolPasskey(
   db: DrizzleDb,
-  input: { userId: string; credentialId: string; publicKey: string; rpId: string; backup?: PasskeyBackup | null },
+  input: { userId: string; credentialId: string; publicKey: string; rpId: string; browserId?: string | null; backup?: PasskeyBackup | null },
 ): Promise<EnrolledCredential> {
   const suiAddress = await suiAddressForPasskey(input.publicKey);
 
@@ -159,7 +162,7 @@ export async function enrolPasskey(
     if (known.userId !== input.userId || known.rpId !== input.rpId || known.publicKey !== input.publicKey) {
       throw new PasskeyError('That passkey is already used by another Splashz account. Pick another one, or set up a new passkey.', 'passkey_in_use');
     }
-    await db.update(passkeyCredentials).set({ revokedAt: null, updatedAt: new Date(), ...seenBackup(input.backup) }).where(eq(passkeyCredentials.id, known.id));
+    await db.update(passkeyCredentials).set({ revokedAt: null, updatedAt: new Date(), ...seenBackup(input.backup), ...seenId(input.browserId) }).where(eq(passkeyCredentials.id, known.id));
     return { id: known.id, userId: known.userId, credentialId: known.credentialId, publicKey: known.publicKey, suiAddress: known.suiAddress, rpId: known.rpId };
   }
 
@@ -178,6 +181,7 @@ export async function enrolPasskey(
     suiAddress,
     rpId: input.rpId,
     ...seenBackup(input.backup),
+    ...seenId(input.browserId),
   });
 
   return { id, userId: input.userId, credentialId: input.credentialId, publicKey: input.publicKey, suiAddress, rpId: input.rpId };
@@ -208,10 +212,14 @@ export async function findCredential(
         publicKey: row.publicKey,
         suiAddress: row.suiAddress,
         rpId: row.rpId,
+        browserId: row.browserId,
         backup: row.backup,
       }
     : null;
 }
+
+/** An id that cannot be one is left out: the passkey still works, it is only asked for less exactly. */
+const seenId = (browserId: string | null | undefined) => (browserId && PASSKEY_ID.test(browserId) ? { browserId } : {});
 
 const seenBackup = (backup: PasskeyBackup | null | undefined) => (backup ? { backup, backupSeenAt: new Date() } : {});
 

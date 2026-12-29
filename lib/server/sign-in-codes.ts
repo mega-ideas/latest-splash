@@ -14,6 +14,8 @@
  *                  brings to a new device. Not one they told us is lost
  *   a recovery code  one of eight they wrote down, each good once
  *
+ * With none of them left, they ask Splashz for new codes, and the old ones work until those are set (code-resets.ts).
+ *
  * What it protects: the sign-in. A payment is signed with a passkey whatever
  * this says, and a code never approves one.
  *
@@ -26,8 +28,10 @@ import { createHash, createHmac, hkdfSync, randomBytes, randomInt, randomUUID } 
 import { and, desc, eq, gt, isNull, lt, or, sql } from 'drizzle-orm';
 
 import { findCredential } from '../auth/passkey.ts';
+import type { OwnPasskey } from '../auth/passkey-id.ts';
 import { decodeBase32, matchTotpStep } from '../auth/totp.ts';
 import { memberships, signInCodes, signInDevices, signInRecoveryCodes, signInWaiting, users, type DeviceKind } from '../db/schema.ts';
+import { askForNewCodes, closeUsedReset, openResetOf, resetIsOpen, resetOfBrowser, stopCodeReset, type HelpWire, type ResetNews } from './code-resets.ts';
 import { keyReportedLost } from './key-reported-lost.ts';
 import { proveKey } from './key-proof.ts';
 import { kybDocumentKey, open, seal } from './kyb-crypto.ts';
@@ -52,6 +56,7 @@ export const RECOVERY_CODES = 8;
 
 const refuse = (status: number, code: string, error: string): PasskeyRefusal => ({ ok: false, status, code, error });
 const NO_CODES = () => refuse(409, 'codes_off', 'Codes are not on for your account.');
+const NOT_AVAILABLE = () => refuse(503, 'not_available', 'Codes are not available on this site yet.');
 const WRONG = () => refuse(400, 'wrong_code', 'That code is not right. Check it, then try again.');
 
 export type Device = { name: string; kind: DeviceKind };
@@ -128,29 +133,34 @@ export async function seenOnDevice(db: DrizzleDb, deviceId: string, now: Date): 
 
 // ─── Signing in ─────────────────────────────────────────────────────────────
 
-export type WaysToAnswer = { devices: number; passkey: { publicKey: string; rpId: string } | null };
+export type WaysToAnswer = { devices: number; passkey: OwnPasskey | null; /** What this browser asked Splashz for, when it had no way to answer. */ help: HelpWire | null };
 
-async function waysToAnswer(deps: CodeDeps, userId: string): Promise<WaysToAnswer> {
+async function waysToAnswer(deps: CodeDeps, userId: string, help: HelpWire | null): Promise<WaysToAnswer> {
   const devices = await deps.db.select({ id: signInDevices.id }).from(signInDevices).where(and(eq(signInDevices.userId, userId), eq(signInDevices.trusted, true), isNull(signInDevices.revokedAt)));
-  return { devices: devices.length, passkey: await usablePasskey(deps, userId) };
+  return { devices: devices.length, passkey: await usablePasskey(deps, userId), help };
 }
 
-async function usablePasskey(deps: CodeDeps, userId: string): Promise<{ publicKey: string; rpId: string } | null> {
+async function usablePasskey(deps: CodeDeps, userId: string): Promise<OwnPasskey | null> {
   const mine = await findCredential(deps.db, { userId, rpId: deps.rpId });
   if (!mine || (await keyReportedLost(deps.db, userId))) return null;
-  return { publicKey: mine.publicKey, rpId: mine.rpId };
+  return { publicKey: mine.publicKey, rpId: mine.rpId, browserId: mine.browserId };
 }
 
 /** The password, or Google, was right. Is that enough on this device? */
 export async function beginSignIn(
   deps: CodeDeps,
-  input: { userId: string; credentialVersion: number; remember: boolean; suiAddress?: string | null; orgId?: string | null; deviceToken: string | null; device: Device },
-): Promise<{ open: true; deviceId: string | null } | { open: false; token: string; ways: WaysToAnswer } | { open: false; token: string; setUp: true }> {
+  input: { userId: string; credentialVersion: number; remember: boolean; suiAddress?: string | null; orgId?: string | null; deviceToken: string | null; /** What a browser that asked for new codes holds. */ helpToken?: string | null; device: Device },
+): Promise<{ open: true; deviceId: string | null } | { open: false; token: string; ways: WaysToAnswer } | { open: false; token: string; setUp: true; /** They have codes, and set new ones in their place. */ again: boolean }> {
   const { db, now } = deps;
   const on = await codesOn(db, input.userId);
   if (!on && !(await mustHaveCodes(db, input.userId))) return { open: true, deviceId: null };
   const known = on ? await trustedDevice(db, input.userId, input.deviceToken, now) : null;
-  if (known) return { open: true, deviceId: known };
+  if (known) {
+    // A device they trust: nothing is lost, whoever asked for new codes.
+    await stopCodeReset(db, input.userId, now);
+    return { open: true, deviceId: known };
+  }
+  const reset = on ? await resetOfBrowser(db, { userId: input.userId, credentialVersion: input.credentialVersion, token: input.helpToken ?? null, now }) : null;
   const token = newToken();
   await db.delete(signInWaiting).where(and(eq(signInWaiting.userId, input.userId), lt(signInWaiting.expiresAt, new Date(now.getTime() - DAY))));
   await db.insert(signInWaiting).values({
@@ -163,10 +173,12 @@ export async function beginSignIn(
     deviceKind: input.device.kind,
     suiAddress: input.suiAddress ?? null,
     orgId: input.orgId ?? null,
+    resetId: reset?.open ? reset.id : null,
     expiresAt: new Date(now.getTime() + WAITING_MS),
     createdAt: now,
   });
-  return on ? { open: false, token, ways: await waysToAnswer(deps, input.userId) } : { open: false, token, setUp: true };
+  if (!on || reset?.open) return { open: false, token, setUp: true, again: on };
+  return { open: false, token, ways: await waysToAnswer(deps, input.userId, reset?.open === false ? reset.help : null) };
 }
 
 type Waiting = typeof signInWaiting.$inferSelect;
@@ -195,20 +207,33 @@ async function countTry(db: DrizzleDb, id: string): Promise<boolean> {
   return counted.length === 1;
 }
 
-/** An owner's first sign-in, step one: the secret for their code app. Only while they have no codes, so it never replaces any. */
+/** Codes are set up at sign-in by a person who has none, and in place of the old ones only under a request that staff said yes to. */
+async function maySetUp(db: DrizzleDb, w: Waiting, now: Date): Promise<boolean> {
+  return w.resetId ? resetIsOpen(db, { id: w.resetId, userId: w.userId, credentialVersion: w.credentialVersion, now }) : !(await codesOn(db, w.userId));
+}
+
+/** An owner's first sign-in, step one: the secret for their code app. The codes somebody has stay as they are until step two. */
 export async function startAtSignIn(deps: CodeDeps, token: string | null): Promise<{ ok: true; secret: string; uri: string } | PasskeyRefusal> {
   const waiting = await readWaiting(deps.db, token, deps.now);
-  if (!waiting || (await codesOn(deps.db, waiting.userId))) return OVER();
-  return startCodeApp(deps, { userId: waiting.userId, email: waiting.email, deviceId: null, signedInAt: waiting.createdAt }, null);
+  if (!waiting || !(await maySetUp(deps.db, waiting, deps.now))) return OVER();
+  if (!codesAvailable()) return NOT_AVAILABLE();
+  return newAppSecret(deps, waiting);
+}
+
+/** No device, no code app, no passkey, no recovery code: ask Splashz for new codes, from the sign-in this browser is in the middle of. */
+export async function askAtSignIn(deps: CodeDeps, input: { token: string | null; helpToken: string | null; note: unknown }): Promise<{ ok: true; help: HelpWire; token: string; news: ResetNews | null } | PasskeyRefusal> {
+  const waiting = await readWaiting(deps.db, input.token, deps.now);
+  if (!waiting || !(await codesOn(deps.db, waiting.userId))) return OVER();
+  return askForNewCodes(deps.db, { userId: waiting.userId, credentialVersion: waiting.credentialVersion, deviceName: waiting.deviceName, note: input.note, token: input.helpToken, now: deps.now });
 }
 
 /** Step two: a code from the app. Codes are on, this device is the first one trusted, and the sign-in is finished. */
 export async function confirmAtSignIn(deps: CodeDeps, input: { token: string | null; code: string }): Promise<(SignedIn & { recoveryCodes: string[] }) | PasskeyRefusal> {
   const { db, now } = deps;
   const waiting = await readWaiting(db, input.token, now);
-  if (!waiting || (await codesOn(db, waiting.userId))) return OVER();
+  if (!waiting || !(await maySetUp(db, waiting, now))) return OVER();
   if (!(await countTry(db, waiting.id))) return refuse(429, 'start_again', 'Too many wrong codes. Sign in again.');
-  const done = await confirmCodeApp(deps, { userId: waiting.userId, email: waiting.email, deviceId: null, signedInAt: waiting.createdAt }, { code: input.code, device: { name: waiting.deviceName, kind: waiting.deviceKind } });
+  const done = await confirmCodeApp(deps, { userId: waiting.userId, email: waiting.email, deviceId: null, signedInAt: waiting.createdAt }, { code: input.code, device: { name: waiting.deviceName, kind: waiting.deviceKind } }, waiting.resetId ? { id: waiting.resetId, credentialVersion: waiting.credentialVersion } : null);
   if (!done.ok) return done;
   if (!done.device) return OVER();
   await db.update(signInWaiting).set({ closedAt: now }).where(eq(signInWaiting.id, waiting.id));
@@ -231,10 +256,12 @@ export async function answerSignIn(
     return closed.length === 1 ? addDevice(tx, { userId: waiting.userId, device: { name: waiting.deviceName, kind: waiting.deviceKind }, trusted: input.trust, now }) : null;
   });
   if (!device) return OVER();
+  // They could answer, so nothing is lost: a request for new codes ends here, whoever made it.
+  const stopped = await stopCodeReset(db, waiting.userId, now);
   const left = proof.by === 'recovery' ? ` You used a recovery code, so ${await recoveryLeft(db, waiting.userId)} are left.` : '';
   return signedIn(waiting, device, {
     subject: `New sign-in: ${waiting.deviceName}`,
-    text: `Somebody signed in to your Splashz account on a new device: ${waiting.deviceName}.${left}\n\nIf it was you, there is nothing to do. If it was not, open Security, remove that device, and change your password now.`,
+    text: `Somebody signed in to your Splashz account on a new device: ${waiting.deviceName}.${left}${stopped ? ' That ended the request for new sign-in codes.' : ''}\n\nIf it was you, there is nothing to do. If it was not, open Security, remove that device, and change your password now.`,
   });
 }
 
@@ -303,9 +330,11 @@ export type CodesCard = {
   must: boolean;
   devices: DeviceWire[];
   recoveryLeft: number;
-  passkey: { publicKey: string; rpId: string } | null;
+  passkey: OwnPasskey | null;
   /** Somebody gave the right password on a new device and has no code yet. */
   waiting: Array<{ name: string; at: string }>;
+  /** Somebody asked Splashz for new codes in this person's name (lib/server/code-resets.ts). */
+  reset: { device: string; at: string; opensAt: string | null } | null;
 };
 
 export async function codesCard(deps: CodeDeps, me: Me): Promise<CodesCard> {
@@ -313,7 +342,7 @@ export async function codesCard(deps: CodeDeps, me: Me): Promise<CodesCard> {
   const on = await codesOn(db, me.userId);
   const passkey = await usablePasskey(deps, me.userId);
   const must = await mustHaveCodes(db, me.userId);
-  if (!on) return { available: codesAvailable(), on, must, devices: [], recoveryLeft: 0, passkey, waiting: [] };
+  if (!on) return { available: codesAvailable(), on, must, devices: [], recoveryLeft: 0, passkey, waiting: [], reset: null };
   const devices = await db
     .select()
     .from(signInDevices)
@@ -334,13 +363,14 @@ export async function codesCard(deps: CodeDeps, me: Me): Promise<CodesCard> {
     recoveryLeft: await recoveryLeft(db, me.userId),
     passkey,
     waiting: waiting.map((w) => ({ name: w.name, at: w.at.toISOString() })),
+    reset: await openResetOf(db, me.userId, now),
   };
 }
 
 /** A new secret for the code app. Nothing changes until a code from it is typed in. */
 export async function startCodeApp(deps: CodeDeps, me: Me, second: SecondThing | null): Promise<{ ok: true; secret: string; uri: string } | PasskeyRefusal> {
   const { db, now } = deps;
-  if (!codesAvailable()) return refuse(503, 'not_available', 'Codes are not available on this site yet.');
+  if (!codesAvailable()) return NOT_AVAILABLE();
   if (await codesOn(db, me.userId)) {
     if (!second) return refuse(400, 'code_needed', 'Give a code from your code app, or a recovery code, first.');
     const proof = await proveSecondThing(deps, { userId: me.userId, second, shownCounts: false, subject: { change: 'app' }, summary: 'Move my codes to another code app.' });
@@ -348,6 +378,11 @@ export async function startCodeApp(deps: CodeDeps, me: Me, second: SecondThing |
   } else if (now.getTime() - me.signedInAt.getTime() > FRESH_MS) {
     return refuse(403, 'sign_in_again', 'For your safety, sign in again first, then turn codes on within 15 minutes.');
   }
+  return newAppSecret(deps, me);
+}
+
+/** Who may have one is settled by the caller. */
+async function newAppSecret({ db, now }: CodeDeps, me: Pick<Me, 'userId' | 'email'>): Promise<{ ok: true; secret: string; uri: string }> {
   const secret = letters(32);
   const pending = { pendingSecret: sealSecret(me.userId, secret), pendingUntil: new Date(now.getTime() + PENDING_MS), updatedAt: now };
   await db.insert(signInCodes).values({ userId: me.userId, ...pending, createdAt: now }).onConflictDoUpdate({ target: signInCodes.userId, set: pending });
@@ -355,8 +390,11 @@ export async function startCodeApp(deps: CodeDeps, me: Me, second: SecondThing |
   return { ok: true, secret: (secret.match(/.{4}/g) as string[]).join(' '), uri };
 }
 
-/** The first code from the app: it works. Codes are on from here, and this device is the first one trusted. */
-export async function confirmCodeApp(deps: CodeDeps, me: Me, input: { code: string; device: Device }): Promise<{ ok: true; first: boolean; recoveryCodes: string[]; device: { id: string; token: string } | null; notice: Notice } | PasskeyRefusal> {
+/**
+ * The first code from the app: it works. Codes are on from here, and this device is the first one trusted. Under a request
+ * for new codes (`reset`) the old app, recovery codes and devices end in the same moment, and the request is used up.
+ */
+export async function confirmCodeApp(deps: CodeDeps, me: Me, input: { code: string; device: Device }, reset: { id: string; credentialVersion: number } | null = null): Promise<{ ok: true; first: boolean; recoveryCodes: string[]; device: { id: string; token: string } | null; notice: Notice } | PasskeyRefusal> {
   const { db, now } = deps;
   const [row] = await db.select().from(signInCodes).where(eq(signInCodes.userId, me.userId)).limit(1);
   if (!row?.pendingSecret || !row.pendingUntil || row.pendingUntil <= now) return refuse(410, 'start_again', 'That took longer than 15 minutes. Start again.');
@@ -365,15 +403,20 @@ export async function confirmCodeApp(deps: CodeDeps, me: Me, input: { code: stri
   const step = matchTotpStep(openSecret(me.userId, row.pendingSecret), input.code.replace(/\s/g, ''), now.getTime());
   if (step === null) return refuse(400, 'wrong_code', 'That code is not right. Use the newest one in the app, and check that your phone sets its clock by itself.');
   await deleteHit(db, hit.hitId);
-  const first = !row.onAt;
+  const first = !row.onAt || reset !== null;
   const done = await inTransaction(db, async (tx) => {
+    if (reset && !(await resetIsOpen(tx, { ...reset, userId: me.userId, now, lock: true }))) return null;
     const out = await tx
       .update(signInCodes)
-      .set({ appSecret: row.pendingSecret, appLastStep: step, pendingSecret: null, pendingUntil: null, onAt: row.onAt ?? now, updatedAt: now })
+      .set({ appSecret: row.pendingSecret, appLastStep: step, pendingSecret: null, pendingUntil: null, onAt: reset ? now : (row.onAt ?? now), ...(reset ? { shownCodeHash: null, shownUntil: null } : {}), updatedAt: now })
       .where(and(eq(signInCodes.userId, me.userId), eq(signInCodes.pendingSecret, row.pendingSecret as string)))
       .returning({ id: signInCodes.userId });
     if (out.length !== 1) return null;
     if (!first) return { recoveryCodes: [], device: null };
+    if (reset) {
+      await tx.update(signInDevices).set({ revokedAt: now }).where(and(eq(signInDevices.userId, me.userId), isNull(signInDevices.revokedAt)));
+      await closeUsedReset(tx, { id: reset.id, userId: me.userId, now });
+    }
     return { recoveryCodes: await writeRecoveryCodes(tx, me.userId, now), device: await addDevice(tx, { userId: me.userId, device: input.device, trusted: true, now }) };
   });
   if (!done) return refuse(409, 'changed', 'This changed while you were looking at it. Look again.');
@@ -381,7 +424,9 @@ export async function confirmCodeApp(deps: CodeDeps, me: Me, input: { code: stri
     ok: true,
     first,
     ...done,
-    notice: first
+    notice: reset
+      ? { subject: 'You have new sign-in codes', text: `New codes were set up on ${input.device.name}, as you asked Splashz. The old code app, recovery codes and devices stopped working.\n\nIs the key you sign payments with lost too? Open Security and choose Lost or changed key.\n\nIf you did not do this, write to Support now.` }
+      : first
       ? { subject: 'Codes are on for your sign-in', text: `From now on, signing in to Splashz on a new device takes a 6-digit code as well. ${input.device.name} is the first device you trust. Other devices were signed out.\n\nIf you did not do this, write to Support now.` }
       : { subject: 'Your codes moved to another app', text: 'The codes for your Splashz sign-in now come from another code app. The old one stopped.\n\nIf you did not do this, write to Support now.' },
   };

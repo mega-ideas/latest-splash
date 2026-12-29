@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Fingerprint, Inbox, KeyRound, Loader2 } from 'lucide-react';
 
+import type { OwnPasskey } from '@/lib/auth/passkey-id';
 import { describeSignError, signApprovalWithPasskey } from '@/lib/wallet/sui-signers';
 
 /**
@@ -114,7 +115,7 @@ function InboxItem({ item, onDone }: { item: Pending; onDone: () => void }) {
     setError('');
     try {
       const walletRes = await fetch('/api/stablecoin/wallet', { cache: 'no-store' });
-      const wallet = (await walletRes.json()) as { passkey?: { publicKey: string; rpId: string } | null; reason?: string };
+      const wallet = (await walletRes.json()) as { passkey?: OwnPasskey | null; reason?: string };
       if (!wallet.passkey) throw new Error(wallet.reason ?? 'Create a passkey in Settings → Security first.');
       const signature = await signApprovalWithPasskey(wallet.passkey, message);
       const res = await fetch('/api/step-up/passkey', {

@@ -64,6 +64,8 @@ export const RATE_LIMITS = {
   /** Wrong codes at sign-in or on the Security page, whichever sign-in they were for (lib/server/sign-in-codes.ts). A right one is taken back. */
   signInCodeUser: { bucket: 'sign-in-code:user', limit: 10, windowMs: HOUR },
   signInCodeIp: { bucket: 'sign-in-code:ip', limit: 60, windowMs: HOUR },
+  /** Asking Splashz for new codes, with none left (lib/server/code-resets.ts). Each one is a call for staff and a message to every owner. */
+  codeResetUser: { bucket: 'code-reset:user', limit: 3, windowMs: 24 * HOUR },
   /** Changes to a person's own trusted devices and codes, and codes shown. */
   signInDevicesUser: { bucket: 'sign-in-devices:user', limit: 60, windowMs: HOUR },
   /** Connecting or removing a second way to sign in. */

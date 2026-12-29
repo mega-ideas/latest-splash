@@ -136,7 +136,15 @@ export default function TrustedDevices() {
     const here = card.devices.find((d) => d.here);
     return (
       <>
-        {card.waiting.length > 0 && !shown ? (
+        {card.reset ? (
+          <div className="jd-sec-restore" role="status">
+            <h3>Somebody asked us for new codes in your name</h3>
+            <p className="jd-sec-text">From {card.reset.device}, <LocalTime value={card.reset.at} options={{ dateStyle: 'medium', timeStyle: 'short' }} />, with your password or your Google account. {card.reset.opensAt ? <>New codes can be set from <LocalTime value={card.reset.opensAt} options={{ dateStyle: 'medium', timeStyle: 'short' }} />.</> : 'We make sure who it is before anything changes.'}</p>
+            <p className="jd-sec-text"><strong>Not you, or not needed any more?</strong> Stop it. If it was not you, change your password too.</p>
+            <div className="jd-sec-actions"><button type="button" className="dash-btn jd-sec-btn" disabled={busy !== null} onClick={() => void run('stop', () => post(URL_, { action: 'stop_reset' }), () => rest())}>{busy === 'stop' ? 'Stopping…' : 'Stop the request'}</button></div>
+          </div>
+        ) : null}
+        {card.waiting.length > 0 && !shown && !card.reset ? (
           <p className="jd-sec-tip" role="status"><strong>{card.waiting[0].name} is signing in as you now.</strong> Is it you? Press Get a code. If it is not, somebody knows your password: change it.</p>
         ) : null}
         <ul className="jd-sec-ways" aria-label="Your devices">
@@ -160,7 +168,7 @@ export default function TrustedDevices() {
 
         <div className="jd-sec-restore">
           <h3>If you lose all your devices</h3>
-          <p className="jd-sec-text">{card.recoveryLeft === 0 ? 'You have no recovery codes left. Make new ones now.' : `You have ${card.recoveryLeft} recovery ${card.recoveryLeft === 1 ? 'code' : 'codes'} left. Each signs you in once.`}</p>
+          <p className="jd-sec-text">{card.recoveryLeft === 0 ? 'You have no recovery codes left. Make new ones now.' : `You have ${card.recoveryLeft} recovery ${card.recoveryLeft === 1 ? 'code' : 'codes'} left. Each signs you in once.`} If those are gone too, you ask us at sign-in, and new codes take more than a day.</p>
           <div className="jd-sec-actions">
             <button type="button" className="dash-btn dash-btn-ghost jd-sec-btn" disabled={busy !== null} onClick={() => { setError(null); setStep({ kind: 'prove', action: 'new_recovery' }); }}>Make new recovery codes</button>
             <button type="button" className="dash-btn dash-btn-ghost jd-sec-btn" disabled={busy !== null} onClick={() => { setError(null); setStep({ kind: 'prove', action: 'start' }); }}>Change my code app</button>

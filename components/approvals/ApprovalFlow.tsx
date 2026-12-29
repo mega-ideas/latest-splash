@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { CheckCircle2, Fingerprint, Hourglass, KeyRound, Loader2, MessageCircle, MousePointerClick, RefreshCw } from 'lucide-react';
 
+import type { OwnPasskey } from '@/lib/auth/passkey-id';
 import { describeSignError, signApprovalWithPasskey } from '@/lib/wallet/sui-signers';
 import '@/styles/jade-profile.css';
 
@@ -137,7 +138,7 @@ export default function ApprovalFlow({
   const confirmPasskey = () => run('passkey', async () => {
     if (!approvalId || !passkeyMessage) throw new Error('Enter the WhatsApp code first.');
     const res = await fetch('/api/stablecoin/wallet', { cache: 'no-store' });
-    const wallet = (await res.json()) as { passkey?: { publicKey: string; rpId: string } | null; reason?: string };
+    const wallet = (await res.json()) as { passkey?: OwnPasskey | null; reason?: string };
     if (!wallet.passkey) throw new Error(wallet.reason ?? 'Create a passkey in Settings → Security first.');
     const signature = await signApprovalWithPasskey(wallet.passkey, passkeyMessage);
     const r = await post('/api/step-up/passkey', { approvalId, signature });

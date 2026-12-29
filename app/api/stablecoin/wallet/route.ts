@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 
 import { resolveAuthorityForSession, UnauthorizedError } from '@/lib/auth/authority';
+import type { OwnPasskey } from '@/lib/auth/passkey-id';
 import { normaliseSuiAddress, StablecoinLaneError, SUI_USDC_COIN_TYPE, STABLECOIN_NETWORK } from '@/lib/payments/stablecoin-lane';
 import { requireCustomerRequest } from '@/lib/server/customer-auth';
 import { RATE_LIMITS, enforceRateLimit } from '@/lib/server/rate-limit';
@@ -33,7 +34,7 @@ export async function GET(request: Request) {
   // For signing in the browser: a passkey signature embeds its public key, and
   // the authenticator never hands it out again after enrolment. A public key
   // is not a secret — the private half never leaves the device.
-  let passkey: { publicKey: string; rpId: string } | null = null;
+  let passkey: OwnPasskey | null = null;
   if (asked) {
     try {
       address = normaliseSuiAddress(asked);
@@ -65,7 +66,7 @@ export async function GET(request: Request) {
     }
     address = normaliseSuiAddress(credential.suiAddress);
     source = 'SPLASH_PASSKEY';
-    passkey = { publicKey: credential.publicKey, rpId: credential.rpId };
+    passkey = { publicKey: credential.publicKey, rpId: credential.rpId, browserId: credential.browserId };
   }
 
   try {

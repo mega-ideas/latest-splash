@@ -21,7 +21,7 @@ function facts(over = {}) {
   return {
     owner: true,
     now: NOW,
-    watch: { sanctionsAt: ago(HOUR), contractsAt: ago(HOUR), depositsAt: ago(60_000), hasWallet: true, signaturesAt: ago(60_000), unknownSends: 0, openAlerts: 0, lostKeys: 0, ...over.watch },
+    watch: { sanctionsAt: ago(HOUR), contractsAt: ago(HOUR), depositsAt: ago(60_000), hasWallet: true, signaturesAt: ago(60_000), unknownSends: 0, openAlerts: 0, lostKeys: 0, codeResets: 0, ...over.watch },
     me: { passkey: { set: true, backup: 'synced' }, signIn: { password: true, google: true, microsoft: false }, codes: true, ...over.me },
     business: { approvers: 2, savedWallets: 1, limitsSet: true, backupKeys: null, ...over.business },
     ...(over.owner === undefined ? {} : { owner: over.owner }),
@@ -85,6 +85,13 @@ test('a key an owner reported lost is an alert for the owners until it is settle
   assert.equal(line(status, 'lost_key').state, 'alert');
   assert.match(line(status, 'lost_key').detail, /stop it if you do not know about it/);
   assert.equal(line(securityStatus(facts({ owner: false, watch: { openAlerts: null, lostKeys: null } })), 'lost_key'), undefined);
+});
+
+test('somebody who asked for new sign-in codes is an alert for the owners, who can have it stopped', () => {
+  assert.equal(line(securityStatus(facts()), 'lost_codes'), undefined);
+  const status = securityStatus(facts({ watch: { codeResets: 1 } }));
+  assert.equal(status.level, 'alert');
+  assert.match(line(status, 'lost_codes').detail, /^One person in your business says .* write to Support and we stop it/);
 });
 
 test('a passkey counts as saved only when the device said it is', () => {
@@ -220,7 +227,7 @@ const read = (over = {}) => readSecurityFacts(db, { orgId: 'acme', userId: 'u1',
 
 test('an empty site: nothing was looked at, and nothing is claimed', async () => {
   const f = await read();
-  assert.deepEqual(f.watch, { sanctionsAt: null, contractsAt: null, depositsAt: null, hasWallet: false, signaturesAt: null, unknownSends: 0, openAlerts: 0, lostKeys: 0 });
+  assert.deepEqual(f.watch, { sanctionsAt: null, contractsAt: null, depositsAt: null, hasWallet: false, signaturesAt: null, unknownSends: 0, openAlerts: 0, lostKeys: 0, codeResets: 0 });
   assert.deepEqual(f.me, { passkey: { set: false, backup: null }, signIn: { password: true, google: false, microsoft: false }, codes: false });
   assert.deepEqual(f.business, { approvers: 1, savedWallets: 0, limitsSet: false, backupKeys: null });
 });

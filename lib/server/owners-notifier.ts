@@ -33,7 +33,7 @@ export function ownersNotifier(db: DrizzleDb, orgId: string, env: NodeJS.Process
 }
 
 /** A message to a business's owners: the words, the signed-in page it points at, and what the e-mail and WhatsApp say about opening it. */
-export type OwnersMessage = { subject: string; text: string; path: string; emailLead: string; whatsappTail: string };
+export type OwnersMessage = { subject: string; text: string; path: string; emailLead: string; whatsappTail: string; /** The person it is about, when they are told in their own words. */ notTo?: string };
 
 /**
  * Tell this business's owners, and only this business's: by e-mail and, where an owner
@@ -44,7 +44,7 @@ export async function tellOwners(db: DrizzleDb, orgId: string, message: OwnersMe
   const { subject, text } = message;
   const appUrl = (env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000').replace(/\/+$/, '');
   const link = `${appUrl}${message.path}`;
-  const owners = await listOrgOwners(db, orgId);
+  const owners = (await listOrgOwners(db, orgId)).filter((o) => o.userId !== message.notTo);
   const reached = new Set<string>();
 
   let transport: EmailTransport | null = null;

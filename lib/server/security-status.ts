@@ -27,6 +27,7 @@ import {
   walletIdentities,
 } from '../db/schema.ts';
 import type { SecurityFacts } from '../security/status.ts';
+import { openResetsOfBusiness } from './code-resets.ts';
 import { codesAvailable, codesOn } from './sign-in-codes.ts';
 import { UNKNOWN_SHOWN_MS } from './wallet-watch.ts';
 import type { DrizzleDb } from './wallet-signing-store.ts';
@@ -90,6 +91,7 @@ export async function readSecurityFacts(
       unknownSends: unknown?.n ?? 0,
       openAlerts: owner ? (alerts?.n ?? 0) : null,
       lostKeys: owner ? (lost?.n ?? 0) : null,
+      codeResets: owner ? await openResetsOfBusiness(db, input.orgId, now) : null,
     },
     me: {
       passkey: { set: Boolean(passkey), backup: passkey?.backup ?? null },

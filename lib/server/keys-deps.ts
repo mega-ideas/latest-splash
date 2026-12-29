@@ -2,10 +2,10 @@
 import 'server-only';
 
 import { relyingPartyId } from '@/lib/auth/passkey';
-import { resolveEmailTransport } from '@/lib/auth/email-transport';
 import type { BackupKeyDeps } from '@/lib/server/backup-keys';
 import type { LostKeyDeps } from '@/lib/server/lost-key';
 import { tellOwners } from '@/lib/server/owners-notifier';
+import { tellStaff } from '@/lib/server/staff-notifier';
 import { enrolledPasskeyVerifier } from '@/lib/server/step-up';
 import type { WalletRoute } from '@/lib/server/wallet-route';
 
@@ -19,18 +19,6 @@ export function lostKeyDeps(route: WalletRoute): LostKeyDeps {
     ctx: route.ctx,
     verifyPasskey: enrolledPasskeyVerifier(route.db),
     verifyFoundPasskey: enrolledPasskeyVerifier(route.db, { evenIfReportedLost: true }),
-    tellStaff,
+    tellStaff: (message) => tellStaff({ ...message, path: '/admin/lost-keys' }),
   };
-}
-
-/** The staff address, when there is one. An e-mail that cannot be sent undoes nothing: the console lists the request. */
-async function tellStaff(message: { subject: string; text: string }): Promise<void> {
-  const to = (process.env.ADMIN_EMAIL ?? '').trim();
-  if (!to) return;
-  const link = `${(process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000').replace(/\/+$/, '')}/admin/lost-keys`;
-  try {
-    await resolveEmailTransport(process.env).sendMessage({ to, subject: message.subject, text: `${message.text}\n\n${link}`, link });
-  } catch (error) {
-    console.warn('[lost-key] the staff e-mail could not be sent', error instanceof Error ? error.name : 'unknown');
-  }
 }

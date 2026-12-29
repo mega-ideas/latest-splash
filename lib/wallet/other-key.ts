@@ -6,9 +6,10 @@
  * the place of a lost one. Each is a passkey for this site. Only its public half
  * ever leaves the device it was made on.
  */
-import { fromBase64, toBase64 } from '@mysten/sui/utils';
+import { fromBase64 } from '@mysten/sui/utils';
 
 import { passkeyBackupFrom } from '@/lib/auth/passkey-backup';
+import { fromBase64Url, toBase64Url } from '@/lib/auth/passkey-id';
 import type { PasskeyBackup } from '@/lib/security/status';
 
 /** What the browser needs to ask for one key by name. All of it is public. */
@@ -17,9 +18,6 @@ export type MadeKey = OtherKey & { backup: PasskeyBackup | null };
 
 /** Fetching a phone and reading a QR code takes longer than a fingerprint. */
 const WAIT_MS = 180_000;
-
-const toBase64Url = (bytes: Uint8Array) => toBase64(bytes).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-const fromBase64Url = (text: string) => fromBase64(text.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(text.length / 4) * 4, '='));
 
 /** Made on the very device it should be a backup for. */
 export class SameDeviceError extends Error {}

@@ -25,7 +25,7 @@ export default function LoginPage() {
   /** The password was right, and this device still needs a code (lib/server/sign-in-codes.ts). */
   const [ways, setWays] = useState<CodeWays | null>(null);
   /** An owner without codes: they are set up before anything opens. */
-  const [setUp, setSetUp] = useState(false);
+  const [setUp, setSetUp] = useState<null | 'first' | 'again'>(null);
 
   const canSubmit = email.trim().length > 0 && password.length >= 6 && !isSubmitting;
 
@@ -50,13 +50,13 @@ export default function LoginPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email, password, remember }),
       });
-      const body = await response.json().catch(() => ({})) as { error?: string; next?: string; ways?: CodeWays };
+      const body = await response.json().catch(() => ({})) as { error?: string; next?: string; again?: boolean; ways?: CodeWays };
 
       if (!response.ok) {
         throw new Error(body.error ?? 'Unable to sign in. Check your credentials and try again.');
       }
 
-      if (body.next === 'set_codes') setSetUp(true);
+      if (body.next === 'set_codes') setSetUp(body.again ? 'again' : 'first');
       else if (body.next === 'code') setWays(body.ways ?? { devices: 0, passkey: null });
       else enter();
     } catch (reason) {
@@ -69,7 +69,7 @@ export default function LoginPage() {
   }
 
   if (authorizing) return <SplashLoading label="Securing your session" />;
-  if (setUp) return <SetCodesStep onDone={enter} onRestart={() => { setSetUp(false); setPassword(''); }} />;
+  if (setUp) return <SetCodesStep again={setUp === 'again'} onDone={enter} onRestart={() => { setSetUp(null); setPassword(''); }} />;
   if (ways) return <CodeStep ways={ways} onDone={enter} onRestart={() => { setWays(null); setPassword(''); }} />;
 
   return (

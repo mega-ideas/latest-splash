@@ -3,10 +3,13 @@
 import { useState, type FormEvent } from 'react';
 import { ArrowRight, Fingerprint, ShieldCheck } from 'lucide-react';
 
+import AskForCodes from '@/components/auth/AskForCodes';
 import IsometricAuthShell from '@/components/auth/IsometricAuthShell';
+import type { OwnPasskey } from '@/lib/auth/passkey-id';
 import { post, withPasskey, type SecondAnswer, type SecondBody } from '@/lib/auth/second-thing';
+import type { HelpWire } from '@/lib/server/code-resets';
 
-export type CodeWays = { devices: number; passkey: { publicKey: string; rpId: string } | null };
+export type CodeWays = { devices: number; passkey: OwnPasskey | null; help?: HelpWire | null };
 
 /**
  * The second question at sign-in, on a device this person does not trust yet. The same screen after a password and after
@@ -19,6 +22,8 @@ export default function CodeStep({ ways, onDone, onRestart }: { ways: CodeWays; 
   const [busy, setBusy] = useState<null | 'code' | 'passkey'>(null);
   const [error, setError] = useState('');
   const [over, setOver] = useState(false);
+  /** Asking Splashz for new codes, or looking at how far that is. A request on its way is the first thing to see. */
+  const [asking, setAsking] = useState(ways.help?.state === 'checking' || ways.help?.state === 'waiting');
 
   const send = (second: SecondBody) => post('/api/auth/code', { ...second, trust });
   const ready = recovery ? code.replace(/[\s-]/g, '').length === 16 : /^\d{6}$/.test(code.replace(/\s/g, ''));
@@ -42,8 +47,10 @@ export default function CodeStep({ ways, onDone, onRestart }: { ways: CodeWays; 
     if (ready && !busy) void run('code', () => send({ code }));
   }
 
+  if (asking) return <AskForCodes help={ways.help ?? null} onBack={() => setAsking(false)} onRestart={onRestart} />;
+
   return (
-    <IsometricAuthShell eyebrow="One more step" title="Enter your code" description="This device is new to us, so a password alone is not enough here." story="signin" art="machine">
+    <IsometricAuthShell key="code" eyebrow="One more step" title="Enter your code" description="This device is new to us, so a password alone is not enough here." story="signin" art="machine">
       <form onSubmit={submit} className="iso-auth-form">
         {over ? null : (
           <>
@@ -108,6 +115,9 @@ export default function CodeStep({ ways, onDone, onRestart }: { ways: CodeWays; 
           <button type="button" className="iso-auth-plain" onClick={() => { setRecovery(!recovery); setCode(''); setError(''); }}>
             {recovery ? 'Use a 6-digit code' : 'I have none of my devices: use a recovery code'}
           </button>
+          {recovery || ways.help ? (
+            <button type="button" className="iso-auth-plain" onClick={() => setAsking(true)}>No recovery code either? Ask us</button>
+          ) : null}
         </div>
       )}
     </IsometricAuthShell>

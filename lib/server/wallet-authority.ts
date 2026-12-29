@@ -102,7 +102,13 @@ export type AuthorityAction =
   | 'lost_key_approved'
   | 'lost_key_new_key'
   | 'lost_key_cancelled'
-  | 'lost_key_replaced';
+  | 'lost_key_replaced'
+  /** New sign-in codes for somebody who lost every way to give one (lib/server/code-resets.ts). */
+  | 'code_reset_asked'
+  | 'code_reset_checked'
+  | 'code_reset_refused'
+  | 'code_reset_stopped'
+  | 'code_reset_done';
 
 export type AuthorityFailure = { ok: false; status: number; code: string; error: string };
 const fail = (status: number, code: string, error: string): AuthorityFailure => ({ ok: false, status, code, error });

@@ -50,6 +50,8 @@ const enrolSchema = z.object({
   publicKey: z.string().trim().min(1).max(256),
   /** What the device says about where the passkey is kept (lib/auth/passkey-backup.ts). */
   backup: z.enum(['synced', 'this_device']).nullish(),
+  /** The browser's own id for it, so it can be asked for by name next time (lib/auth/passkey-id.ts). */
+  browserId: z.string().nullish(),
 });
 const backupSchema = z.object({ backup: z.enum(['synced', 'this_device']) });
 
@@ -104,6 +106,7 @@ export async function GET() {
             id: credential.id,
             suiAddress: credential.suiAddress,
             backup: credential.backup ?? null,
+            browserId: credential.browserId ?? null,
             // The public key is not returned. Nothing client-side needs it —
             // verification happens here — and it is the value the design
             // depends on retaining.
@@ -138,6 +141,7 @@ export async function POST(request: Request) {
       publicKey: parsed.data.publicKey,
       rpId: relyingPartyId(),
       backup: parsed.data.backup,
+      browserId: parsed.data.browserId,
     });
     return NextResponse.json(
       { enrolled: true, suiAddress: credential.suiAddress, rpId: credential.rpId },

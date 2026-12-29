@@ -14,9 +14,10 @@ const URL_ = '/api/auth/code';
 /**
  * An owner's first sign-in: codes are set up before anything opens (lib/server/sign-in-codes.ts). Two screens: the code
  * app, then the recovery codes. The session starts with the first right code; the second screen only makes sure the
- * recovery codes are kept.
+ * recovery codes are kept. `again` is somebody who lost them all and whom Splashz made sure of (lib/server/code-resets.ts):
+ * the same two screens, and the old codes end with the first right one.
  */
-export default function SetCodesStep({ onDone, onRestart }: { onDone: () => void; onRestart: () => void }) {
+export default function SetCodesStep({ again = false, onDone, onRestart }: { again?: boolean; onDone: () => void; onRestart: () => void }) {
   const [app, setApp] = useState<{ secret: string; uri: string } | null>(null);
   const [kept, setKept] = useState<string[] | null>(null);
   const [code, setCode] = useState('');
@@ -73,7 +74,7 @@ export default function SetCodesStep({ onDone, onRestart }: { onDone: () => void
 
   const phone = onPhone();
   return (
-    <IsometricAuthShell key="app" eyebrow="One time only" title="Protect your sign-in" description="An owner can move company money, so a password alone is not enough. Your phone gives you a 6-digit code." story="signin" art="keys">
+    <IsometricAuthShell key="app" eyebrow={again ? 'We know it is you' : 'One time only'} title={again ? 'Set up new codes' : 'Protect your sign-in'} description={again ? 'We made sure it is you. When this works, your old codes and your old devices stop.' : 'An owner can move company money, so a password alone is not enough. Your phone gives you a 6-digit code.'} story="signin" art="keys">
       <form onSubmit={submit} className="iso-auth-form">
         {over ? null : app ? (
           <>
