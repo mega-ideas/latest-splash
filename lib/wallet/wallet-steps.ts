@@ -13,6 +13,30 @@
 export const WALLET_FOLLOW_UPS = ['register_wallet', 'confirm_wallet_rotation', 'rotation_transfer'] as const;
 const CLOSED = ['failed', 'expired', 'cancelled'];
 
+/** How long to wait before each new try: the node that is asked can be a moment behind the one that executed the step before. */
+const NEXT_STEP_WAITS_MS = [700, 1500, 3000];
+const TOO_EARLY = ['simulation_failed', 'not_opened'];
+
+type Opened = { ok: boolean; code?: string; error?: string } | null;
+
+/**
+ * Open the step that follows one that just executed. The dry run of the next
+ * step reads the chain, and right after an execution it may still show the
+ * state before it, so a dry run that fails is tried again a few times. Any
+ * other refusal is final. Nothing is signed here: a step that opens still
+ * waits for its owners.
+ */
+export async function openWhenReady<T extends Opened>(open: () => Promise<T>, pause: (ms: number) => Promise<void> = (ms) => new Promise((resolve) => setTimeout(resolve, ms))): Promise<T | { ok: false; code: string; error: string }> {
+  const attempt = () => open().catch((error: unknown) => ({ ok: false as const, code: 'not_opened', error: error instanceof Error ? error.message : String(error) }));
+  let result = await attempt();
+  for (const ms of NEXT_STEP_WAITS_MS) {
+    if (!result || result.ok || !TOO_EARLY.includes(result.code ?? '')) return result;
+    await pause(ms);
+    result = await attempt();
+  }
+  return result;
+}
+
 type RequestLike = { id: string; purpose: string; status: string; nextStep: unknown; createdAt: Date };
 
 function nextPurpose(r: RequestLike): string | null {

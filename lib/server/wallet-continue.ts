@@ -14,7 +14,7 @@
  */
 import 'server-only';
 
-import { continueWalletSteps, type WalletContext } from '@/lib/server/business-wallet';
+import { continueWalletSteps, walletRegistration, type WalletContext, type WalletMembers } from '@/lib/server/business-wallet';
 import { stalledWalletStep } from '@/lib/wallet/wallet-steps';
 import type { SigningFailure } from '@/lib/server/wallet-signing';
 import type { DrizzleDb } from '@/lib/server/wallet-signing-store';
@@ -31,6 +31,23 @@ const NOTHING: SigningFailure = { ok: false, status: 409, code: 'nothing_to_cont
 export async function stalledStepOf(db: DrizzleDb, orgId: string): Promise<{ id: string; purpose: string; next: string } | null> {
   const stalled = stalledWalletStep(await listSigningRequests(db, orgId, undefined, WALLET_STEPS));
   return stalled ? { id: stalled.request.id, purpose: stalled.request.purpose, next: stalled.next } : null;
+}
+
+/**
+ * The missing step an owner is shown. After a change of signers the last step
+ * is moving the old wallet's USDC, which is not asked for when the old wallet
+ * is empty: that is finished, not missing. So it is only named while the old
+ * wallet is seen to hold USDC (also when someone still pays the old address).
+ */
+export async function missingStepOf(ctx: Pick<WalletContext, 'readUsdc'>, db: DrizzleDb, orgId: string): Promise<{ purpose: string; next: string } | null> {
+  const stalled = stalledWalletStep(await listSigningRequests(db, orgId, undefined, WALLET_STEPS));
+  if (!stalled) return null;
+  if (stalled.next === 'rotation_transfer') {
+    const from = (stalled.request.nextStep as { from: WalletMembers }).from;
+    const held = await ctx.readUsdc?.(walletRegistration(from).address).catch(() => null);
+    if (!held || held.addressBalanceMinor + held.coinMinor <= 0n) return null;
+  }
+  return { purpose: stalled.request.purpose, next: stalled.next };
 }
 
 /** Open the missing follow-up of the org's last executed wallet step. Refused when none is missing. */

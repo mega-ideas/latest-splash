@@ -13,9 +13,9 @@ import test from 'node:test';
 
 import { fromBase64 } from '@mysten/sui/utils';
 
-import { startBusinessWallet } from '../lib/server/business-wallet.ts';
-import { resumeWalletSteps, stalledStepOf } from '../lib/server/wallet-continue.ts';
-import { stalledWalletStep } from '../lib/wallet/wallet-steps.ts';
+import { currentWalletMembers, startBusinessWallet, startWalletRotation } from '../lib/server/business-wallet.ts';
+import { missingStepOf, resumeWalletSteps, stalledStepOf } from '../lib/server/wallet-continue.ts';
+import { openWhenReady, stalledWalletStep } from '../lib/wallet/wallet-steps.ts';
 import { cancelSigningRequest, signingInbox, submitPartialSignature } from '../lib/server/wallet-signing.ts';
 import { world } from './fixtures/wallet-world.mjs';
 
@@ -113,4 +113,76 @@ test('the route takes the org from the session, only an owner continues, and it 
   assert.match(route, /requireOwner\(route, /);
   assert.match(route, /limitWalletRequests\(route\)/);
   assert.doesNotMatch(route, /request\.json|readJsonBody|searchParams/, 'nothing about the step is read from the request');
+});
+
+/** Who signs, in turn, until the request executes. */
+async function signBy(w, view, ...names) {
+  for (const name of names) {
+    const done = await submitPartialSignature(w.signing, { orgId: 'acme', userId: `u-${name}`, id: view.id, signature: await sign(w.keys[name], view), digest: view.digest });
+    assert.equal(done.ok, true, JSON.stringify(done));
+  }
+}
+
+const waitingFor = async (w, userId, purpose) => (await signingInbox(w.signing, { orgId: 'acme', userId })).find((r) => r.purpose === purpose);
+
+test('a change of signers whose confirmation never opened is named as missing, and an owner opens it (29 Dec 2026)', async () => {
+  const w = await nominatedWithoutRegistration();
+  // Each step is made after the one before it, as in life: the test world's own clock stands still.
+  let seconds = 0;
+  const start = w.signing.now().getTime();
+  w.signing.now = () => new Date(start + (seconds += 1) * 1000);
+  const registration = await resumeWalletSteps(w.ctx, w.db, 'acme');
+  await signBy(w, registration.request, 'founder', 'two');
+  assert.equal(await missingStepOf(w.ctx, w.db, 'acme'), null, 'a finished wallet misses nothing');
+  const { address: old, members } = await currentWalletMembers(w.ctx, w.db, 'acme');
+
+  const rotate = await startWalletRotation(w.ctx, { orgId: 'acme', requestedBy: 'u-two', current: members, owners: w.owners, threshold: 3 });
+  assert.equal(rotate.ok, true, JSON.stringify(rotate));
+  await signBy(w, rotate.request, 'founder', 'two');
+  assert.equal(await waitingFor(w, 'u-three', 'confirm_wallet_rotation'), undefined, 'nobody is asked: the change is stuck');
+  assert.deepEqual(await missingStepOf(w.ctx, w.db, 'acme'), { purpose: 'rotate_wallet', next: 'confirm_wallet_rotation' });
+
+  const confirm = await resumeWalletSteps(w.ctx, w.db, 'acme');
+  assert.equal(confirm.ok, true, JSON.stringify(confirm));
+  await signBy(w, confirm.request, 'founder', 'two', 'three');
+
+  // The last step moves the old wallet's USDC: an empty one has nothing to move, so nothing is missing.
+  w.balances.set(old, { coinMinor: 0n, addressBalanceMinor: 0n });
+  assert.equal((await stalledStepOf(w.db, 'acme'))?.next, 'rotation_transfer');
+  assert.equal(await missingStepOf(w.ctx, w.db, 'acme'), null, 'an empty old wallet is finished');
+  w.balances.set(old, { coinMinor: 0n, addressBalanceMinor: 7_000_000n });
+  assert.equal((await missingStepOf(w.ctx, w.db, 'acme'))?.next, 'rotation_transfer', 'money left behind is named');
+  assert.equal(await missingStepOf({ readUsdc: async () => { throw new Error('offline'); } }, w.db, 'acme'), null, 'a balance that cannot be read is never guessed');
+  const move = await resumeWalletSteps(w.ctx, w.db, 'acme');
+  assert.equal(move.request.purpose, 'rotation_transfer');
+  assert.equal(move.request.sender, old);
+  await w.client.close();
+});
+
+test('the next step is tried again while the node is a moment behind, and only then', async () => {
+  const late = { ok: false, code: 'simulation_failed', error: 'no pending wallet yet' };
+  const waited = [];
+  const pause = async (ms) => void waited.push(ms);
+  const answers = [late, late, { ok: true, request: { id: 'wsr_1' } }];
+  assert.equal((await openWhenReady(async () => answers.shift(), pause)).ok, true);
+  assert.equal(waited.length, 2, 'two short waits, then it opened');
+
+  let tries = 0;
+  const refused = await openWhenReady(async () => { tries += 1; return { ok: false, code: 'no_sponsor', error: 'no gas sponsor' }; }, pause);
+  assert.equal(refused.code, 'no_sponsor');
+  assert.equal(tries, 1, 'a refusal that time does not change is not tried again');
+  assert.equal(await openWhenReady(async () => null, pause), null, 'no next step is not a failure');
+
+  tries = 0;
+  const gone = await openWhenReady(async () => { tries += 1; throw new Error('the node did not answer'); }, pause);
+  assert.deepEqual([gone.ok, gone.error, tries], [false, 'the node did not answer', 4], 'it stops, and says why');
+});
+
+test('the live wallet page offers the missing step where the signers are, and executing waits for the node', () => {
+  const card = readFileSync(new URL('../components/wallet/SignersCard.tsx', import.meta.url), 'utf8');
+  assert.match(card, /\/api\/wallet\/business\/continue/);
+  assert.match(card, /Open the next step/);
+  const deps = readFileSync(new URL('../lib/server/wallet-deps.ts', import.meta.url), 'utf8');
+  assert.match(deps, /waitForTransaction\(\{ digest: result\.digest, timeout: 8_000 \}\)\.catch/);
+  assert.match(deps, /openWhenReady\(\(\) => continueWalletSteps\(ctx, request\)\)/);
 });
