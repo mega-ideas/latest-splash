@@ -1,6 +1,8 @@
 import { CircleCheck, CircleDashed, CircleX } from 'lucide-react';
 
 import AdminPageHead from '@/components/admin/AdminPageHead';
+import GoLiveList from '@/components/admin/GoLiveList';
+import { goLiveText, type GoLiveList as GoLiveState } from '@/lib/server/go-live-list';
 import type { Check, HealthReport } from '@/lib/server/health-checks';
 
 /**
@@ -51,7 +53,7 @@ function StatusChip({ status }: { status: Check['status'] }) {
 
 function CheckList({ id, title, lead, rows, report }: { id: string; title: string; lead: string; rows: Row[]; report: HealthReport }) {
   return (
-    <section aria-labelledby={id} className="dash-surface p-5 md:p-6">
+    <section aria-labelledby={id}>
       <h2 id={id} className="text-[19px] font-black tracking-tight text-[var(--jd-ink)]">{title}</h2>
       <p className="mt-1 max-w-3xl text-sm leading-6 text-[var(--jd-sub)]">{lead}</p>
       <ul className="mt-4 divide-y divide-[var(--jd-line)]">
@@ -76,46 +78,57 @@ function CheckList({ id, title, lead, rows, report }: { id: string; title: strin
   );
 }
 
-export default function GoLiveView({ report, rerunHref }: { report: HealthReport; rerunHref: string }) {
-  const all = Object.values(report.checks);
-  const count = (status: Check['status']) => all.filter((check) => check.status === status).length;
-  const failing = count('fail');
-  const notSetUp = count('skipped');
+export default function GoLiveView({ report, list, rerunHref }: { report: HealthReport; list: GoLiveState; rerunHref: string }) {
+  const failing = Object.values(report.checks).filter((check) => check.status === 'fail').length;
+  const rows = list.must.flatMap((group) => group.items);
+  const count = (state: 'done' | 'todo' | 'ask') => rows.filter((row) => row.state === state).length;
+  const left = count('todo') + count('ask');
 
   return (
     <div className="space-y-6">
       <AdminPageHead title="Is this server ready to move real money?">
-        The checks <code className="text-[14px]">npm run doctor</code> prints, run now on this server.
-        &ldquo;Not set up&rdquo; means a step nobody has done yet, and says what stays closed until it is.
-        &ldquo;Failing&rdquo; means something is set but wrong, or a source did not answer, and says what to fix.
+        Every line says who does it, what stays closed without it, and what to do.
+        &ldquo;Done&rdquo; and &ldquo;Not yet&rdquo; are what this server sees by itself. &ldquo;Ask&rdquo; means only a person knows.
         Nothing here sends a message or moves money.
       </AdminPageHead>
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-[16px] text-[var(--jd-sub)]" role="status">
-          <strong className="text-[var(--jd-ink)]">
-            {failing === 0 ? 'Nothing is failing.' : `${failing} failing.`}
-            {notSetUp > 0 ? ` ${notSetUp} not set up yet.` : ''}
-          </strong>{' '}
-          Checked {report.checkedAt.slice(11, 19)} UTC.
+      <div className="ja-live-top">
+        <p role="status" data-guide="golive-count" className="text-[17px] leading-7 text-[var(--jd-text)]">
+          <strong className="block text-[24px] font-black leading-tight tracking-tight text-[var(--jd-ink)]">
+            {left === 0 ? 'Yes. Everything is done.' : `Not yet. ${count('done')} of ${rows.length} done.`}
+          </strong>
+          {left === 0 ? '' : `${count('todo')} are missing, and for ${count('ask')} only a person knows. `}
+          This is {list.server}.{list.realNetwork ? '' : ' On a test server most lines say “Not yet”. That is normal.'}
         </p>
         <a href={rerunHref} className="dash-btn dash-btn-ghost ja-btn-sm">Run the checks again</a>
       </div>
 
-      <CheckList
-        id="go-live-money"
-        title="Moving real money"
-        lead="The setup a person does by hand: the price sources payouts and the treasury preview read, the fee wallet, WhatsApp delivery, the passkey domain and wallet screening."
-        rows={MONEY}
-        report={report}
-      />
-      <CheckList
-        id="go-live-infrastructure"
-        title="Infrastructure"
-        lead="What the app needs to run at all."
-        rows={INFRASTRUCTURE}
-        report={report}
-      />
+      <GoLiveList list={list} text={goLiveText(list, report.checkedAt)} />
+
+      <details className="dash-surface ja-live-fold" open={failing > 0 && list.realNetwork}>
+        <summary>
+          The server&rsquo;s own checks
+          <small>
+            {failing === 0 ? 'Nothing is failing.' : `${failing} failing.`} Checked {report.checkedAt.slice(11, 19)} UTC. For Sebastian: the same list as <code>npm run doctor</code>.
+          </small>
+        </summary>
+        <div className="space-y-6">
+          <CheckList
+            id="go-live-money"
+            title="Moving real money"
+            lead="The setup a person does by hand: the price sources payouts and the treasury preview read, the fee wallet, WhatsApp delivery, the passkey domain and wallet screening."
+            rows={MONEY}
+            report={report}
+          />
+          <CheckList
+            id="go-live-infrastructure"
+            title="Infrastructure"
+            lead="What the app needs to run at all."
+            rows={INFRASTRUCTURE}
+            report={report}
+          />
+        </div>
+      </details>
     </div>
   );
 }
