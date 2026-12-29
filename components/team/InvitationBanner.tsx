@@ -48,13 +48,13 @@ export default function InvitationBanner() {
       setError(errorText(result, 'That did not work. Nothing was changed.'));
       return;
     }
+    // Answered: its box goes at once, and does not wait for the page to load again.
+    setInvitations((current) => current.filter((x) => x.id !== i.id));
     if (decision === 'accept') {
       // A new business, a new role: start the workspace afresh.
       router.push('/dashboard');
       router.refresh();
-      return;
     }
-    setInvitations((current) => current.filter((x) => x.id !== i.id));
   }
 
   return (
